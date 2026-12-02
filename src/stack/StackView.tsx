@@ -17,7 +17,10 @@ import { listedDay } from "./catalog";
 import { familyOf, ModelPick, modelGroups, priceLine } from "./ModelPick";
 import type { ProviderPreset } from "./presets";
 import { useReaches } from "./reach";
+import { SeatMark } from "./SeatMark";
 import { TrialSection } from "./TrialSection";
+import { formatCost } from "../thread/fold";
+import { listed, outcomeFor, testIsFree, testProgress, type StackTesting } from "./useStackTest";
 import type { Trial } from "./useTrial";
 import { watch } from "./watch";
 import { locale } from "../shell/locale";
@@ -42,6 +45,8 @@ interface StackViewProps {
   onSeeModels: (models: ModelId[]) => void;
   /** One-tap stacks on the other providers the person has connected. */
   presets?: ProviderPreset[];
+  /** The last test of a stack, and how to start one. */
+  testing: StackTesting;
 }
 
 function when(at: number): string {
@@ -63,6 +68,7 @@ export function StackView({
   seenModels,
   onSeeModels,
   presets = [],
+  testing,
 }: StackViewProps) {
   const [draft, setDraft] = useState<Stack | null>(null);
   // Which role's model list Watching asked to open, and when.
@@ -87,6 +93,21 @@ export function StackView({
     edit({ ...shown, ...Object.fromEntries(roles.map((role) => [role, { ...shown[role], model }])) });
     document.getElementById("trial-h")?.scrollIntoView?.({ block: "start" });
   };
+  const test = testing.test;
+  const progress = test && testProgress(test);
+  const outcomes = ROLES.map((role) => ({ role, outcome: outcomeFor(test, role, shown[role]) }));
+  const stopped = outcomes.filter((o) => o.outcome?.status === "failed").map((o) => ROLE_NAMES[o.role].label);
+  // What the last test came to, once it has ended and while the stack is still the one it tested.
+  const tested =
+    !test || !progress || progress.running
+      ? null
+      : progress.stopped
+        ? `The test couldn't run: ${progress.stopped}`
+        : stopped.length
+          ? `${listed(stopped)} can't run as ${stopped.length > 1 ? "they are" : "it is"}. Pick another model, then test again.`
+          : outcomes.every((o) => o.outcome?.status === "answered")
+            ? `Every model answered.${progress.spent > 0 ? ` The test cost ${formatCost(progress.spent)}.` : ""}`
+            : null;
   const save = () =>
     onSave(shown).then(
       () => {
@@ -103,6 +124,15 @@ export function StackView({
         <h1>Stack</h1>
         <span className="r">
           <span className="note">Changes apply to the next thread</span>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={!!progress?.running}
+            title={`Each model answers one short message, so one that can't run says so now.${testIsFree(shown) ? "" : " It costs under a cent."}`}
+            onClick={() => void testing.start(shown, repo)}
+          >
+            {progress?.running ? "Testing" : "Test the stack"}
+          </button>
         </span>
       </div>
 
@@ -160,11 +190,14 @@ export function StackView({
               ))}
 
             <div className="card">
-              {ROLES.map((role) => (
+              {outcomes.map(({ role, outcome }) => (
                 <div key={role} className="srow role" data-changed={changed.includes(role) || undefined}>
                   <div>
-                    <b>{ROLE_NAMES[role].label}</b>
-                    <span className="d">{ROLE_NAMES[role].does}</span>
+                    <b>
+                      {ROLE_NAMES[role].label}
+                      <SeatMark outcome={outcome} />
+                    </b>
+                    <span className="d">{outcome?.status === "failed" ? outcome.problem : ROLE_NAMES[role].does}</span>
                   </div>
                   <ModelPick
                     label={`${ROLE_NAMES[role].label} model`}
@@ -189,6 +222,12 @@ export function StackView({
                 </div>
               ))}
             </div>
+
+            {tested && (
+              <p className="tested" role="status">
+                {tested}
+              </p>
+            )}
 
             {(draft || saveError || error) && (
               <div className="savebar" role="status">
@@ -285,11 +324,6 @@ export function rolesFor(model: ModelId, stack: Stack): Role[] {
   const gap = (role: Role) => Math.abs(MODELS[stack[role].model].output - MODELS[model].output);
   const nearest = Math.min(...ROLES.map(gap));
   return ROLES.filter((role) => gap(role) === nearest);
-}
-
-/** "Scout", "Scout and Review", "Plan, Build and Review". */
-function listed(names: string[]): string {
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
 }
 
 /** Models in the saved stack that got slower, dearer or worse at their role this week. Each can open its

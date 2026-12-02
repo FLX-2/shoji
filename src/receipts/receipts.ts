@@ -72,6 +72,12 @@ export const isTrial = (thread: LedgerThread) => thread.runs[0]?.kind === "trial
 /** Scout reading a project to write its SHOJI.md. It spends once per project, and isn't work to accept either. */
 export const isNotes = (thread: LedgerThread) => thread.runs[0]?.kind === "notes";
 
+/** A test of a stack: one short message to each seat's model. It spends a little, and isn't work to accept either. */
+export const isTest = (thread: LedgerThread) => thread.runs[0]?.kind === "test";
+
+/** Work the person asked for and can accept, as against a trial, a project's notes or a stack test. */
+export const isWork = (thread: LedgerThread) => !isTrial(thread) && !isNotes(thread) && !isTest(thread);
+
 /** Runs that pick the work up where it stopped, at the thread's limit or a provider's, rather than redo it: Keep
  *  going, Pick up where it stopped, and Carry on with another provider. */
 const PICKED_UP = /^(Keep going|Pick up where it stopped|Carry on with .+)$/;
@@ -126,6 +132,8 @@ export interface MonthSummary {
   trials: number;
   /** Projects Scout read for their notes. */
   notes: number;
+  /** Tests of a stack. */
+  tests: number;
 }
 
 export function summarize(threads: LedgerThread[], month: string): MonthSummary {
@@ -133,7 +141,7 @@ export function summarize(threads: LedgerThread[], month: string): MonthSummary 
   const spent = inMonth.reduce((sum, t) => sum + threadSpend(t), 0);
   const oneModel = inMonth.reduce((sum, t) => sum + oneModelCost(t), 0);
   const acceptedCount = inMonth.filter(accepted).length;
-  const work = inMonth.filter((t) => !isTrial(t) && !isNotes(t));
+  const work = inMonth.filter(isWork);
   return {
     threads: inMonth,
     spent,
@@ -143,6 +151,7 @@ export function summarize(threads: LedgerThread[], month: string): MonthSummary 
     firstTry: work.length ? work.filter(firstTry).length / work.length : null,
     trials: inMonth.filter(isTrial).length,
     notes: inMonth.filter(isNotes).length,
+    tests: inMonth.filter(isTest).length,
   };
 }
 
@@ -212,6 +221,10 @@ export function outcome(thread: LedgerThread): string {
     const status = thread.runs[0].status;
     if (status === null) return "Running";
     return status === "ready" ? "Notes written" : status === "stopped" ? "Stopped" : "Failed";
+  }
+  if (isTest(thread)) {
+    const status = thread.runs[0].status;
+    return status === null ? "Running" : status === "ready" ? "All answered" : "Not all answered";
   }
   const last = thread.runs[thread.runs.length - 1];
   switch (last?.status) {

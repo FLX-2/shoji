@@ -1,7 +1,7 @@
 import { labelOf, type ModelId } from "../../runtime/src/models";
 import { ROLES, type Role, type Stack } from "../../runtime/src/stack";
 import type { LedgerThread } from "../bridge";
-import { firstTry, isNotes, isTrial, reworked } from "../receipts/receipts";
+import { firstTry, isWork, reworked } from "../receipts/receipts";
 import { ROLE_NAMES } from "./lock";
 import { locale } from "../shell/locale";
 
@@ -82,7 +82,7 @@ const percent = (ratio: number) => `${Math.round((ratio - 1) * 100)}%`;
  * they don't count.
  */
 export function watch(ledger: LedgerThread[], stack: Stack, now: number): Watch {
-  const work = ledger.filter((t) => !isTrial(t) && !isNotes(t) && t.startedAt >= now - RECENT - BEFORE);
+  const work = ledger.filter((t) => isWork(t) && t.startedAt >= now - RECENT - BEFORE);
   let compared = false;
   const regressions: Regression[] = [];
 

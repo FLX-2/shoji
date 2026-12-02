@@ -1,9 +1,21 @@
 import { act } from "@testing-library/react";
 import type { RuntimeEvent } from "../../runtime/src/events";
 import type { NotesEvent } from "../../runtime/src/notes";
+import type { TestEvent } from "../../runtime/src/testStack";
 import type { TrialEvent } from "../../runtime/src/trial";
 import type { SlashCommand } from "../shell/mention";
-import type { AvailableUpdate, Bridge, FoundProject, KeyStatus, LedgerThread, NotesRequest, RunExit, RunRequest, TrialRequest } from "../bridge";
+import type {
+  AvailableUpdate,
+  Bridge,
+  FoundProject,
+  KeyStatus,
+  LedgerThread,
+  NotesRequest,
+  RunExit,
+  RunRequest,
+  TestRequest,
+  TrialRequest,
+} from "../bridge";
 
 /** Stands in for the Rust side: records what the app asks for and plays back runtime events. */
 export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
@@ -30,6 +42,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
   const onEvent: ((run: number, event: RuntimeEvent) => void)[] = [];
   const onTrialEvent: ((run: number, event: TrialEvent) => void)[] = [];
   const onNotesEvent: ((run: number, event: NotesEvent) => void)[] = [];
+  const onTestEvent: ((run: number, event: TestEvent) => void)[] = [];
   const onExit: ((exit: RunExit) => void)[] = [];
   const onTerminalOutput: ((terminal: number, data: string) => void)[] = [];
   const onTerminalExit: ((terminal: number) => void)[] = [];
@@ -39,6 +52,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     starts: [] as RunRequest[],
     trials: [] as TrialRequest[],
     notes: [] as NotesRequest[],
+    tests: [] as TestRequest[],
     stops: 0,
     forgot: 0,
     savedKeys: [] as string[],
@@ -190,6 +204,10 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       calls.notes.push(request);
       return files.hasNotes ? null : ++runs;
     },
+    startTest: async (request) => {
+      calls.tests.push(request);
+      return ++runs;
+    },
     answerAsk: async (run, allow) => {
       calls.answers.push(allow);
       calls.answeredRuns.push(run);
@@ -292,6 +310,10 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       onNotesEvent.push(handler);
       return () => onNotesEvent.splice(onNotesEvent.indexOf(handler), 1);
     },
+    onTestEvent: async (handler) => {
+      onTestEvent.push(handler);
+      return () => onTestEvent.splice(onTestEvent.indexOf(handler), 1);
+    },
     onExit: async (handler) => {
       onExit.push(handler);
       return () => onExit.splice(onExit.indexOf(handler), 1);
@@ -374,6 +396,9 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     /** Sends project notes events from the latest run. */
     emitNotes: (...events: NotesEvent[]) =>
       act(() => events.forEach((event) => onNotesEvent.forEach((h) => h(runs, event)))),
+    /** Sends stack test events from the latest run. */
+    emitTest: (...events: TestEvent[]) =>
+      act(() => events.forEach((event) => onTestEvent.forEach((h) => h(runs, event)))),
     exit: (code: number | null = 0, error = "") => act(() => onExit.forEach((h) => h({ run: runs, code, error }))),
     /** Sends events from one run, when several are going. */
     emitTo: (run: number, ...events: RuntimeEvent[]) =>

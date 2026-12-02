@@ -156,6 +156,55 @@ describe("first-run setup", () => {
     expect(document.querySelector(".app")!.getAttribute("data-state")).toBe("idle");
   });
 
+  it("tests the chosen stack once a provider is connected, and says which role can't run and why", async () => {
+    const fake = await open();
+    // Nothing to test until a provider is connected.
+    expect(screen.queryByText("Test the stack")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Anthropic API key"), { target: { value: "sk-ant-test" } });
+    await click("Connect");
+    expect(screen.getByText(/Each model answers one short message.*It costs under a cent\./)).toBeTruthy();
+
+    await click("Test");
+    expect(fake.calls.tests).toEqual([expect.objectContaining({ stack: STACKS.balanced, cap: 0.05, repo: null })]);
+    expect(screen.getByText("asking")).toBeTruthy();
+    expect(document.querySelector(".app")!.getAttribute("data-state")).toBe("running");
+
+    const gone = "Anthropic doesn't offer Opus 5.5 to your API key. Pick another model in Stack.";
+    const seat = (role: "scout" | "plan" | "build" | "review") => ({ type: "seat" as const, role, model: STACKS.balanced[role].model });
+    fake.emitTest(
+      { ...seat("scout"), status: "answered", seconds: 0.6 },
+      { ...seat("review"), status: "answered", seconds: 0.6 },
+      { ...seat("build"), status: "answered", seconds: 0.9 },
+      { ...seat("plan"), status: "failed", problem: gone },
+      { type: "tested", result: { status: "failed", failed: ["plan"], cost: 0.0003 } },
+    );
+    fake.exit(1);
+    expect(screen.getByText(`Plan: ${gone}`)).toBeTruthy();
+    expect(screen.getByText("Scout, Build and Review answered.")).toBeTruthy();
+    expect(document.querySelector(".app")!.getAttribute("data-state")).toBe("idle");
+
+    // Another stack hasn't been tested, so the row offers the test again from the start.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("radio", { name: "Haiku" }));
+    });
+    expect(screen.queryByText(`Plan: ${gone}`)).toBeNull();
+    await click("Test");
+    expect(fake.calls.tests[1].stack).toEqual(STACKS.haiku);
+    fake.emitTest(
+      ...(["scout", "plan", "build", "review"] as const).map((role) => ({
+        type: "seat" as const,
+        role,
+        model: "claude-haiku-5-5",
+        status: "answered" as const,
+        seconds: 0.5,
+      })),
+      { type: "tested", result: { status: "ready", failed: [], cost: 0.0001 } },
+    );
+    expect(screen.getByText("Every model answered.")).toBeTruthy();
+    expect(screen.getByText("answered")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Test/ })).toBeNull();
+  });
+
   it("keeps notes the project already has", async () => {
     const fake = fakeBridge();
     fake.files.hasNotes = true;

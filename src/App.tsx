@@ -39,6 +39,7 @@ import { stackFor } from "./thread/route";
 import { keyLabel } from "./settings/shortcuts";
 import { SEPARATOR, type MenuEntry } from "./shell/Menu";
 import { useStack } from "./stack/useStack";
+import { testProgress, useStackTest } from "./stack/useStackTest";
 import { trialProgress, useTrial } from "./stack/useTrial";
 import { Broken, Crash } from "./shell/Crash";
 import { Mark } from "./shell/Mark";
@@ -149,6 +150,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const trialRunning = !!trials.trial && trialProgress(trials.trial).running;
   const notes = useNotes(bridge);
   const notesRunning = !!notes.notes && notesProgress(notes.notes).running;
+  const testing = useStackTest(bridge);
+  const testRunning = !!testing.test && testProgress(testing.test).running;
   // Scout's notes end with a few first tasks, offered on Home until the first thread.
   const notesResult = notes.notes && notesProgress(notes.notes).result;
   useEffect(() => {
@@ -159,7 +162,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   }, [notesResult]);
   const threadRunning = isRunning(thread?.turns.at(-1));
   const live = threads.filter((t) => isRunning(t.turns.at(-1)));
-  const running = live.length > 0 || trialRunning || notesRunning;
+  const running = live.length > 0 || trialRunning || notesRunning || testRunning;
   const current = SECTIONS[section];
 
   // Setup opens on its own at launch when there's no saved key and it was never finished. It stays
@@ -211,7 +214,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       })
       .catch(() => setLedger([]));
     // Read again on a commit or on opening Threads too, so each thread shows where it got to.
-  }, [bridge, activity, trialRunning, notesRunning, section, ledgerTick]);
+  }, [bridge, activity, trialRunning, notesRunning, testRunning, section, ledgerTick]);
   const pastThreads = useMemo(() => workThreads(ledger), [ledger]);
   // Threads the person hasn't put away: what Home, Agents and the projects count.
   const keptThreads = useMemo(() => pastThreads.filter((t) => !t.archivedAt), [pastThreads]);
@@ -911,6 +914,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             onChange={setPrefs}
             notes={notes.notes}
             onWriteNotes={(repo, picked) => notes.start(repo, picked)}
+            testing={testing}
             onDone={() => {
               setPrefs({ setupDone: true });
               setInSetup(false);
@@ -970,6 +974,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onSave={stack.save}
                 ledger={ledger}
                 presets={presets}
+                testing={testing}
                 seenModels={prefs.seenModels ?? Object.keys(MODELS)}
                 onSeeModels={(models) =>
                   setPrefs({ seenModels: [...new Set([...(prefs.seenModels ?? Object.keys(MODELS)), ...models])] })

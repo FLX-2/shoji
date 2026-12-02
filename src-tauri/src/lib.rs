@@ -783,6 +783,69 @@ fn start_notes(
     Ok(Some(id))
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TestRequest {
+    /// The open project, if there is one, which Receipts lists the test under. The test itself touches no project.
+    repo: Option<String>,
+    /// The stack to test, as the runtime's --stack-json takes it.
+    stack: serde_json::Value,
+    /// Dollars the whole test may spend.
+    cap: f64,
+    /// The downloaded model list, as the runtime's --models-json takes it. None keeps the built-in one.
+    models: Option<serde_json::Value>,
+}
+
+/// Sends each seat's model one short message, so one that can't run says so before a task. Its events and
+/// exit arrive like a thread's, under the returned run number, and its cost is kept for Receipts.
+#[tauri::command(async)]
+fn start_test(
+    app: AppHandle,
+    run: State<Run>,
+    ledger: State<Ledger>,
+    request: TestRequest,
+) -> Result<u64, String> {
+    let keys = run_keys(&app, &request.stack)?;
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let runs = data.join("runs");
+    fs::create_dir_all(&runs).map_err(|e| e.to_string())?;
+    let stamp = now_ms();
+    let log = runs.join(format!("{stamp}.jsonl"));
+
+    let stack = request.stack.to_string();
+    let thread = ledger
+        .start_thread("Stack test", request.repo.as_deref().unwrap_or(""), "", &stack, stamp)
+        .map_err(|e| e.to_string())?;
+    let entry = ledger
+        .start_run(thread, "test", &log.display().to_string(), stamp)
+        .map_err(|e| e.to_string())?;
+    let mut args = vec![
+        "--json".to_string(),
+        "--test".into(),
+        "--stack-json".into(),
+        stack,
+        "--cap".into(),
+        format!("{:.4}", request.cap),
+        "--log".into(),
+        log.display().to_string(),
+    ];
+    args.extend(models_args(&request.models));
+    let command = app.shell().sidecar("shoji-runtime").map_err(|e| e.to_string())?;
+    let (events, child) = command
+        .args(args)
+        .envs(keys)
+        .set_process_group(true)
+        .spawn()
+        .map_err(|e| {
+            noted(ledger.end_run(entry, "failed"));
+            e.to_string()
+        })?;
+    let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
+    run.live.lock().unwrap().insert(id, Live { child, entry, thread });
+    watch(app, events, id, entry);
+    Ok(id)
+}
+
 /// The person's answer to a running thread's question about a command.
 #[tauri::command]
 fn answer_ask(run: State<Run>, id: u64, allow: bool) -> Result<(), String> {
@@ -1453,6 +1516,7 @@ pub fn run() {
             start_run,
             start_trial,
             start_notes,
+            start_test,
             stop_run,
             answer_ask,
             steer_run,

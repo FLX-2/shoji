@@ -1,7 +1,7 @@
 import { MODELS, providerOf, type ModelId } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
 import type { LedgerThread } from "../bridge";
-import { callsOf, isNotes, isTrial, priceAs } from "../receipts/receipts";
+import { callsOf, isWork, priceAs } from "../receipts/receipts";
 
 /** How much a task is worth: the stack moves down for a draft and up for the best result. */
 export type Tier = "draft" | "balanced" | "max";
@@ -60,7 +60,7 @@ const RECENT = 20;
  */
 export function estimateCost(threads: LedgerThread[], stack: Stack): number | null {
   const recent = threads
-    .filter((t) => !isTrial(t) && !isNotes(t) && t.runs.some((run) => run.status && run.status !== "planned"))
+    .filter((t) => isWork(t) && t.runs.some((run) => run.status && run.status !== "planned"))
     .sort((a, b) => b.startedAt - a.startedAt)
     .slice(0, RECENT);
   if (recent.length < LEAST_HISTORY) return null;

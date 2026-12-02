@@ -24,6 +24,7 @@ export const STEP_NAMES: Record<string, string> = {
   "fix-2": "Second fix",
   review: "Review",
   notes: "Project notes",
+  test: "Stack test",
   lead: "Lead",
   answer: "Answer",
 };
