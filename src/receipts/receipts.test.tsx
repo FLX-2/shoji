@@ -149,6 +149,7 @@ describe("receipts", () => {
     const s = summarize(threads, monthOf(OCT));
     expect([s.tests, s.firstTry, s.threads.length]).toEqual([1, 1, 2]);
     expect(s.spent).toBeCloseTo(routed().reduce((sum, c) => sum + c.cost, 0) + threads[1].runs[0].calls[0].cost);
+    expect(s.saved).toBeCloseTo(summarize(threads.slice(0, 1), monthOf(OCT)).saved);
     expect([isWork(threads[0]), isWork(threads[1])]).toEqual([true, false]);
     expect([outcome(test(2, "ready")), outcome(test(2, "failed")), outcome(test(2, null))]).toEqual([
       "All answered",

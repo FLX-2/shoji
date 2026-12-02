@@ -2820,6 +2820,8 @@ button.rrow:focus-visible {
   -webkit-backdrop-filter: blur(14px) saturate(120%);
   padding: 32px 24px;
   display: grid;
+  /* One column no wider than the pane, so a long line shortens instead of pushing the costs out of sight. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 14px;
 }
@@ -2845,6 +2847,7 @@ button.rrow:focus-visible {
   padding: 12px 0 0;
   list-style: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-2);
   border-top: 1px solid var(--hair);
   font-size: var(--t-md);

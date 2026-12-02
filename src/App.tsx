@@ -49,7 +49,7 @@ import { WindowControls } from "./shell/WindowControls";
 import { Search, type SearchItem } from "./shell/Search";
 import { Toast, type Note } from "./shell/Toast";
 import { useUpdate } from "./shell/useUpdate";
-import { minorOf, whatsNew } from "./shell/whatsNew";
+import { minorOf, newsIsIn, whatsNew } from "./shell/whatsNew";
 import { diagnostics } from "./settings/diagnostics";
 import { reportFields } from "./settings/report";
 import { threadMenu, type ThreadActions } from "./thread/actions";
@@ -505,7 +505,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     if (!last || testProgress(last).running) return null;
     return testProgress(last).stopped ?? testLines(last, last.stack).map((line) => line.text).join(" ");
   };
-  const diagnosticsNow = () =>
+  const diagnosticsNow = (using: Stack = stack.stack) =>
     diagnostics({
       version: __APP_VERSION__,
       userAgent: navigator.userAgent,
@@ -515,7 +515,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       openrouter: openrouter.status,
       gemini: `${gemini.status}, ${prefs.geminiTier === "free" ? "free tier" : "paid"}`,
       ollama: { status: ollama.status, models: ollama.models.length },
-      stack: stack.stack,
+      stack: using,
       pricesListed: pricesListed(),
       threads,
       lastShown: lastShown.current,
@@ -541,10 +541,13 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         text: news,
         stays: true,
         action: {
-          label: "See them",
+          label: newsIsIn(__APP_VERSION__) === "stack" ? "Open Stack" : "See them",
           run: () => {
-            setSettingsPage("models");
-            setSection("settings");
+            if (newsIsIn(__APP_VERSION__) === "stack") setSection("stack");
+            else {
+              setSettingsPage("models");
+              setSection("settings");
+            }
             setNote(null);
           },
         },
@@ -929,7 +932,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             notes={notes.notes}
             onWriteNotes={(repo, picked) => notes.start(repo, picked)}
             testing={testing}
-            onReportProblem={() => reportProblem()}
+            onReportProblem={(chosen) => reportProblem(null, diagnosticsNow(chosen))}
             onDone={() => {
               setPrefs({ setupDone: true });
               setInSetup(false);

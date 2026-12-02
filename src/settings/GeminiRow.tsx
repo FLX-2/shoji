@@ -6,7 +6,7 @@ export function geminiNote(gemini: Gemini, tier: GeminiTier): string {
   if (gemini.error) return gemini.error;
   const terms =
     tier === "free"
-      ? "On the free tier, steps cost nothing, Google limits how many run a day, and Google may use what Shoji sends to improve its models."
+      ? "On the free tier, steps cost nothing, Google allows about two small tasks a day, and Google may use what Shoji sends to improve its models."
       : "Billed by Google at its API prices. Google doesn't use what's sent on a paid key to improve its models.";
   if (gemini.status !== "connected") return `A key from Google AI Studio. ${terms}`;
   const how = gemini.fromShell ? "Using the key from your shell." : "Saved in your system keychain.";

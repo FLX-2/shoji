@@ -197,7 +197,10 @@ export function StackView({
                       {ROLE_NAMES[role].label}
                       <SeatMark outcome={outcome} />
                     </b>
-                    <span className="d">{outcome?.status === "failed" ? outcome.problem : ROLE_NAMES[role].does}</span>
+                    <span className="d">
+                      {/* The advice names Stack for a thread to send people here; here it's this screen. */}
+                      {outcome?.status === "failed" ? outcome.problem.replace(/ in Stack\./, ".") : ROLE_NAMES[role].does}
+                    </span>
                   </div>
                   <ModelPick
                     label={`${ROLE_NAMES[role].label} model`}

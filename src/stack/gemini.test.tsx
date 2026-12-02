@@ -36,7 +36,7 @@ describe("Gemini", () => {
     await openModels();
     expect(
       screen.getByText(
-        "A key from Google AI Studio. On the free tier, steps cost nothing, Google limits how many run a day, and Google may use what Shoji sends to improve its models.",
+        "A key from Google AI Studio. On the free tier, steps cost nothing, Google allows about two small tasks a day, and Google may use what Shoji sends to improve its models.",
       ),
     ).toBeTruthy();
 

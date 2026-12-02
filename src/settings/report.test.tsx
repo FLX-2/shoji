@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { RuntimeEvent } from "../../runtime/src/events";
 import App from "../App";
 import { Broken } from "../shell/Crash";
@@ -76,6 +76,20 @@ describe("Report a problem", () => {
       fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
     });
     expect(field(fake.calls.reports[0], "extra")).toContain("Anthropic key: none");
+  });
+
+  it("names the stack chosen in setup, which isn't saved yet", async () => {
+    const fake = fakeBridge();
+    render(<App bridge={fake.bridge} />);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Run setup again" }));
+    });
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Starting stack" })).getByRole("radio", { name: "Haiku" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
+    });
+    expect(field(fake.calls.reports[0], "extra")).toContain("plan claude-haiku-5-5");
   });
 
   it("reports a failed run from where it failed, with what it said", async () => {

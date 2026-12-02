@@ -110,7 +110,7 @@ describe("Test the stack, in Stack", () => {
     expect(within(row("Build")).getByText("answered in 1.3 s")).toBeTruthy();
     expect(within(row("Plan")).getByText("can't run")).toBeTruthy();
     // The role's line says why, in place of what the role does.
-    expect(within(row("Plan")).getByText(GONE)).toBeTruthy();
+    expect(within(row("Plan")).getByText("Anthropic doesn't offer Opus 5.5 to your API key. Pick another model.")).toBeTruthy();
     expect(within(row("Plan")).queryByText("Writes the steps the build follows.")).toBeNull();
     expect(screen.getByText("Plan can't run as it is. Pick another model, then test again.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Test the stack" }).hasAttribute("disabled")).toBe(false);

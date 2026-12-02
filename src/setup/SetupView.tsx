@@ -44,7 +44,8 @@ interface SetupViewProps {
   /** The last test of a stack, and how to start one. */
   testing: StackTesting;
   /** Opens a bug report on GitHub with the diagnostics filled in, for when setup itself goes wrong. */
-  onReportProblem: () => void;
+  /** Opens a bug report that names the stack chosen here, which isn't saved until setup ends. */
+  onReportProblem: (stack: Stack) => void;
   onDone: () => void;
 }
 
@@ -128,7 +129,7 @@ export function SetupView(props: SetupViewProps) {
             type="button"
             className="btn ghost"
             title="Opens a bug report on GitHub with Shoji's version, your system and the last error filled in. Nothing is sent until you submit it there."
-            onClick={props.onReportProblem}
+            onClick={() => props.onReportProblem(picked)}
           >
             Report a problem
           </button>
@@ -420,7 +421,8 @@ function Project({
   useEffect(() => {
     bridge
       .ledgerThreads()
-      .then((threads) => setRecent([...new Set(threads.map((t) => t.repo))].slice(0, 4)))
+      // A stack test from before a project was open belongs to no project.
+      .then((threads) => setRecent([...new Set(threads.map((t) => t.repo).filter(Boolean))].slice(0, 4)))
       .catch(() => setRecent([]));
     bridge
       .foundProjects()

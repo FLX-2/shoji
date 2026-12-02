@@ -6,6 +6,7 @@ import { formatCost } from "../thread/fold";
 import {
   baselineName,
   dailySpend,
+  isTest,
   modelLabel,
   modelsUsed,
   monthName,
@@ -212,8 +213,14 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
             </div>
             <div>
               <dt>First-try accept</dt>
-              <dd>{percent(summary.firstTry ?? 0)}</dd>
-              <dd className="s">Accepted without a request for changes</dd>
+              {summary.firstTry === null ? (
+                <dd className="s">No tasks yet</dd>
+              ) : (
+                <>
+                  <dd>{percent(summary.firstTry)}</dd>
+                  <dd className="s">Accepted without a request for changes</dd>
+                </>
+              )}
             </div>
           </dl>
 
@@ -354,6 +361,7 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
       (e) => setShared(String(e).replace(/^Error: /, "")),
     );
   const changes = thread.runs.filter(reworked).length;
+  const tested = isTest(thread);
   return (
     <aside className="rpane" aria-label="Receipt">
       <h2>{threadTitle(thread)}</h2>
@@ -368,10 +376,15 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
           <ul className="lines">
             {r.lines.map((line, i) => (
               <li key={i}>
-                <span title={`${STEPS[line.step] ?? line.step} · ${modelLabel(line.model)}`}>
-                  {STEPS[line.step] ?? line.step}
-                  <span className="m"> · {modelLabel(line.model)}</span>
-                </span>
+                {tested ? (
+                  // A test's lines are the models it asked: the heading already says what this is.
+                  <span title={modelLabel(line.model)}>{modelLabel(line.model)}</span>
+                ) : (
+                  <span title={`${STEPS[line.step] ?? line.step} · ${modelLabel(line.model)}`}>
+                    {STEPS[line.step] ?? line.step}
+                    <span className="m"> · {modelLabel(line.model)}</span>
+                  </span>
+                )}
                 <span className="n">{costWords(line.model, line.cost)}</span>
               </li>
             ))}
@@ -383,16 +396,18 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
                 {compact(r.tokensIn)} / {compact(r.tokensOut)}
               </span>
             </li>
-            {r.cacheReuse !== null && (
+            {r.cacheReuse !== null && !tested && (
               <li>
                 <span>Read from cache</span>
                 <span className="n">{percent(r.cacheReuse)}</span>
               </li>
             )}
-            <li>
-              <span>{r.baselineName === "Claude" ? "On Claude, estimated" : `On ${r.baselineName} alone, estimated`}</span>
-              <span className="n">{dollars(r.oneModel, 3)}</span>
-            </li>
+            {!tested && (
+              <li>
+                <span>{r.baselineName === "Claude" ? "On Claude, estimated" : `On ${r.baselineName} alone, estimated`}</span>
+                <span className="n">{dollars(r.oneModel, 3)}</span>
+              </li>
+            )}
           </ul>
         </>
       )}
@@ -404,7 +419,7 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
         {thread.committed ? `Accepted as ${thread.committed} on ${thread.branch}` : outcome(thread)}
         {changes > 0 && ` · ${changes} ${changes === 1 ? "request" : "requests"} for changes`}
       </p>
-      {r.lines.length > 0 && (
+      {r.lines.length > 0 && !tested && (
         <p className="share">
           <button
             type="button"

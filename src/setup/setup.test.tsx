@@ -115,6 +115,25 @@ describe("first-run setup", () => {
     expect(prefs().repo).toBe("/code/axon");
   });
 
+  it("doesn't list a stack test from before any project was open as a project", async () => {
+    const fake = fakeBridge({ saved: false, fromEnv: false });
+    fake.ledger.push({
+      id: 1,
+      task: "Stack test",
+      repo: "",
+      branch: "",
+      stack: "balanced",
+      startedAt: 1,
+      committed: null,
+      committedAt: null,
+      runs: [{ id: 1, kind: "test", startedAt: 1, status: "ready", calls: [] }],
+    });
+    await open(fake);
+    await act(async () => {});
+    const project = screen.getByRole("region", { name: "Project" });
+    expect(within(project).getAllByRole("button").filter((b) => b.classList.contains("proj"))).toEqual([]);
+  });
+
   /** Opens setup with a project already chosen. */
   async function projectStep(fake = fakeBridge()) {
     localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page" }));

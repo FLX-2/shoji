@@ -139,13 +139,15 @@ export interface MonthSummary {
 export function summarize(threads: LedgerThread[], month: string): MonthSummary {
   const inMonth = threads.filter((t) => monthOf(t.startedAt) === month);
   const spent = inMonth.reduce((sum, t) => sum + threadSpend(t), 0);
-  const oneModel = inMonth.reduce((sum, t) => sum + oneModelCost(t), 0);
+  // A stack test is spend, but it isn't work that one model could have done instead.
+  const compared = inMonth.filter((t) => !isTest(t));
+  const saved = compared.reduce((sum, t) => sum + oneModelCost(t) - threadSpend(t), 0);
   const acceptedCount = inMonth.filter(accepted).length;
   const work = inMonth.filter(isWork);
   return {
     threads: inMonth,
     spent,
-    saved: oneModel - spent,
+    saved,
     accepted: acceptedCount,
     perAccepted: acceptedCount ? spent / acceptedCount : null,
     firstTry: work.length ? work.filter(firstTry).length / work.length : null,
