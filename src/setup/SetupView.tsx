@@ -43,6 +43,8 @@ interface SetupViewProps {
   onWriteNotes: (repo: string, stack: Stack) => void;
   /** The last test of a stack, and how to start one. */
   testing: StackTesting;
+  /** Opens a bug report on GitHub with the diagnostics filled in, for when setup itself goes wrong. */
+  onReportProblem: () => void;
   onDone: () => void;
 }
 
@@ -122,6 +124,14 @@ export function SetupView(props: SetupViewProps) {
         <div className="suf">
           <span className="note">{names.length ? `${and(names)} ${names.length > 1 ? "are" : "is"} connected` : "Connect a provider to start"}</span>
           <span className="sp" />
+          <button
+            type="button"
+            className="btn ghost"
+            title="Opens a bug report on GitHub with Shoji's version, your system and the last error filled in. Nothing is sent until you submit it there."
+            onClick={props.onReportProblem}
+          >
+            Report a problem
+          </button>
           <button type="button" className="btn solid" disabled={!connected} onClick={start}>
             Start using Shoji
           </button>

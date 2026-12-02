@@ -9,6 +9,7 @@ mod gemini;
 mod openrouter;
 mod practice;
 mod push;
+mod report;
 mod updates;
 #[cfg(unix)]
 mod shell_path;
@@ -178,6 +179,13 @@ fn open_in_browser(url: &str) -> Result<(), String> {
         Command::new("xdg-open")
     };
     command.arg(url).spawn().map(|_| ()).map_err(|_| "Shoji couldn't open your browser.".to_string())
+}
+
+/// Opens a new bug report on Shoji's GitHub page, with the form's fields filled in for the person to read,
+/// change and submit. Shoji itself sends nothing.
+#[tauri::command]
+fn report_problem(fields: Vec<(String, String)>) -> Result<(), String> {
+    open_in_browser(&report::issue_url(&fields))
 }
 
 #[tauri::command]
@@ -1498,6 +1506,7 @@ pub fn run() {
             save_key,
             use_shell_key,
             forget_key,
+            report_problem,
             ollama_models,
             local_models,
             chatgpt_status,

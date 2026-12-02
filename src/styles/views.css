@@ -1242,6 +1242,13 @@
   color: var(--z8);
 }
 
+/* A failed run can be reported from where it failed: a quiet link after what it said. */
+.outcome .link {
+  margin-left: 10px;
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+
 /* A long bar wraps onto a second line rather than squeezing the sum into a column. */
 .review {
   display: flex;

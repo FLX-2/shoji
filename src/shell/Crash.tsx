@@ -47,7 +47,18 @@ export function crashReport(problem: Error, version: string): string {
 }
 
 /** Shown where a screen would be when it couldn't be drawn. */
-export function Broken({ problem, version, onAgain }: { problem: Error; version: string; onAgain: () => void }) {
+export function Broken({
+  problem,
+  version,
+  onAgain,
+  onReport,
+}: {
+  problem: Error;
+  version: string;
+  onAgain: () => void;
+  /** Opens a bug report with what went wrong filled in. Missing where the whole window broke, bridge and all. */
+  onReport?: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -74,6 +85,11 @@ export function Broken({ problem, version, onAgain }: { problem: Error; version:
         >
           {copied ? "Copied" : "Copy what went wrong"}
         </button>
+        {onReport && (
+          <button type="button" className="btn sm" onClick={onReport}>
+            Report a problem
+          </button>
+        )}
       </div>
     </div>
   );

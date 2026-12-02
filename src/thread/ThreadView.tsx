@@ -88,6 +88,8 @@ const TerminalView = lazy(() =>
 interface ThreadViewProps {
   bridge: Bridge;
   thread: Thread;
+  /** Opens a bug report with what a failed run said filled in. */
+  onReport?: (problem: string) => void;
   onStop: () => void;
   /** Sending returns, or resolves to, false when it was held back, which keeps what was written. `once` is a stack
    *  for that run alone, as when the person named a model for it. */
@@ -228,6 +230,7 @@ const STATUS = {
 export function ThreadView({
   bridge,
   thread,
+  onReport,
   onStop,
   onRequestChanges,
   onReviewAgain,
@@ -890,6 +893,7 @@ export function ThreadView({
                   {...(i === workAt && redoable && { redo: redoFor, onRedo })}
                   onOpenFile={openFile}
                   onCompare={(page) => openCompare(i, page)}
+                  onReport={onReport}
                 />
               ))}
             </PlanNoting.Provider>
@@ -1332,11 +1336,14 @@ function TurnView({
   onRedo,
   onOpenFile,
   onCompare,
+  onReport,
 }: {
   turn: Turn;
   run: RunView;
   live: boolean;
   waiting: boolean;
+  /** Opens a bug report with what a failed run said filled in. */
+  onReport?: (problem: string) => void;
   /** Which role a step can be done again as, on another model, if it can. */
   redo?: (steps: StepView[], index: number) => Redo | undefined;
   onRedo?: (role: Redo, model: ModelId) => void;
@@ -1394,7 +1401,7 @@ function TurnView({
               without it. {u.error}
             </p>
           ))}
-          <Outcome turn={turn} run={run} live={live} />
+          <Outcome turn={turn} run={run} live={live} onReport={onReport} />
         </div>
       </div>
     </>
@@ -1886,10 +1893,12 @@ function Outcome({
   turn,
   run,
   live,
+  onReport,
 }: {
   turn: Turn;
   run: RunView;
   live: boolean;
+  onReport?: (problem: string) => void;
 }) {
   if (live) return null;
   if (turn.cleared)
@@ -1930,9 +1939,18 @@ function Outcome({
     text =
       "Shoji stopped before the next step could take this thread past its limit. Keep going gives it more to spend, or you can accept the work as it is.";
   else text = result.reason ?? STATUS[result.status];
+  // A run that failed, as against one the person stopped, a limit that held or a review that sent it back, may
+  // be Shoji's own fault, so it can be reported from where it happened.
+  const broke =
+    !!turn.error || (!result && !turn.stoppedByYou) || result?.status === "failed";
   return (
     <p className={result?.status === "ready" ? "outcome" : "outcome warn"}>
       {text}
+      {broke && onReport && (
+        <button type="button" className="link" onClick={() => onReport(text)}>
+          Report this
+        </button>
+      )}
     </p>
   );
 }

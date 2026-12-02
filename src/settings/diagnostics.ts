@@ -19,6 +19,8 @@ export interface DiagnosticsInput {
   threads: Thread[];
   /** The last problem Shoji showed outside a thread, if any. */
   lastShown: string | null;
+  /** What the last test of a stack found, if one ran since Shoji opened. */
+  stackTest?: string | null;
 }
 
 const key = (status: KeyStatus | null) =>
@@ -54,6 +56,7 @@ export function diagnostics(d: DiagnosticsInput): string {
     `Ollama: ${d.ollama.status}, ${d.ollama.models} models that can use tools`,
     `Stack: ${ROLES.map((role) => `${role} ${d.stack[role].model} (${d.stack[role].effort})`).join(", ")}`,
     `Models known: ${Object.keys(MODELS).length}, prices listed ${d.pricesListed}`,
+    ...(d.stackTest ? [`Stack test: ${d.stackTest.replace(/\s+/g, " ").slice(0, 400)}`] : []),
     `Last error: ${problem ? problem.replace(/\s+/g, " ").slice(0, 600) : "none"}`,
   ].join("\n");
 }

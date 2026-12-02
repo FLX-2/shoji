@@ -39,9 +39,9 @@ import { stackFor } from "./thread/route";
 import { keyLabel } from "./settings/shortcuts";
 import { SEPARATOR, type MenuEntry } from "./shell/Menu";
 import { useStack } from "./stack/useStack";
-import { testProgress, useStackTest } from "./stack/useStackTest";
+import { testLines, testProgress, useStackTest } from "./stack/useStackTest";
 import { trialProgress, useTrial } from "./stack/useTrial";
-import { Broken, Crash } from "./shell/Crash";
+import { Broken, Crash, crashReport } from "./shell/Crash";
 import { Mark } from "./shell/Mark";
 import { threadsMentioned, type SlashCommand } from "./shell/mention";
 import { Rail } from "./shell/Rail";
@@ -51,6 +51,7 @@ import { Toast, type Note } from "./shell/Toast";
 import { useUpdate } from "./shell/useUpdate";
 import { minorOf, whatsNew } from "./shell/whatsNew";
 import { diagnostics } from "./settings/diagnostics";
+import { reportFields } from "./settings/report";
 import { threadMenu, type ThreadActions } from "./thread/actions";
 import { liveTitle, threadTitle } from "./thread/title";
 import { SECTIONS, type SectionId } from "./shell/sections";
@@ -498,25 +499,38 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     lastShown.current = String(error).replace(/^Error: /, "");
     setNote({ text: lastShown.current, problem: true });
   };
+  // What the last stack test found, for a report: why it couldn't run, or each role's line.
+  const testFound = () => {
+    const last = testing.test;
+    if (!last || testProgress(last).running) return null;
+    return testProgress(last).stopped ?? testLines(last, last.stack).map((line) => line.text).join(" ");
+  };
+  const diagnosticsNow = () =>
+    diagnostics({
+      version: __APP_VERSION__,
+      userAgent: navigator.userAgent,
+      anthropic: keyStatus,
+      openai: openaiKey,
+      chatgpt: chatgpt.status,
+      openrouter: openrouter.status,
+      gemini: `${gemini.status}, ${prefs.geminiTier === "free" ? "free tier" : "paid"}`,
+      ollama: { status: ollama.status, models: ollama.models.length },
+      stack: stack.stack,
+      pricesListed: pricesListed(),
+      threads,
+      lastShown: lastShown.current,
+      stackTest: testFound(),
+    });
   const copyDiagnostics = () =>
-    navigator.clipboard
-      .writeText(
-        diagnostics({
-          version: __APP_VERSION__,
-          userAgent: navigator.userAgent,
-          anthropic: keyStatus,
-          openai: openaiKey,
-          chatgpt: chatgpt.status,
-          openrouter: openrouter.status,
-          gemini: `${gemini.status}, ${prefs.geminiTier === "free" ? "free tier" : "paid"}`,
-          ollama: { status: ollama.status, models: ollama.models.length },
-          stack: stack.stack,
-          pricesListed: pricesListed(),
-          threads,
-          lastShown: lastShown.current,
-        }),
+    navigator.clipboard.writeText(diagnosticsNow()).then(() => setNote({ text: "Copied diagnostics" }), failed);
+  // Opens a bug report on GitHub with the diagnostics filled in, and what went wrong when it starts from a failure.
+  // The person submits it there, or doesn't.
+  const reportProblem = (problem?: string | null, details = diagnosticsNow()) =>
+    void bridge
+      .reportProblem(
+        reportFields({ version: __APP_VERSION__, userAgent: navigator.userAgent, diagnostics: details, problem }),
       )
-      .then(() => setNote({ text: "Copied diagnostics" }), failed);
+      .catch(failed);
   // A newer Shoji waits at the foot of the window, behind any other note, until nothing runs.
   const update = useUpdate(given, prefs.checkUpdates, running, failed);
   // What's new, once, on the first open after an update. A new install starts from this release.
@@ -915,6 +929,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             notes={notes.notes}
             onWriteNotes={(repo, picked) => notes.start(repo, picked)}
             testing={testing}
+            onReportProblem={() => reportProblem()}
             onDone={() => {
               setPrefs({ setupDone: true });
               setInSetup(false);
@@ -929,7 +944,19 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             {/* A screen that can't be drawn leaves the rest of the window working, and a move elsewhere clears it. */}
             <Crash
               at={`${section}:${thread?.id ?? ""}:${opening?.id ?? ""}`}
-              fallback={(problem, again) => <Broken problem={problem} version={__APP_VERSION__} onAgain={again} />}
+              fallback={(problem, again) => (
+                <Broken
+                  problem={problem}
+                  version={__APP_VERSION__}
+                  onAgain={again}
+                  onReport={() =>
+                    reportProblem(
+                      `A screen couldn't be shown. ${problem.message}`,
+                      crashReport(problem, __APP_VERSION__),
+                    )
+                  }
+                />
+              )}
             >
             {section === "home" ? (
               <div className={projects.length > 1 ? "split" : "solo"}>
@@ -1050,6 +1077,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     key={thread.id ?? "new"}
                     bridge={bridge}
                     thread={thread}
+                    onReport={reportProblem}
                     onStop={stop}
                     onRequestChanges={sending(requestChanges)}
                     onReviewAgain={sending(reviewAgain)}
@@ -1190,6 +1218,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onSaveKey={(key) => bridge.saveKey(key).then(refreshKey)}
                 onForgetKey={() => bridge.forgetKey().then(refreshKey)}
                 onCopyDiagnostics={copyDiagnostics}
+                onReportProblem={() => reportProblem()}
                 onOldDataSize={bridge.oldDataSize}
                 onClearOldData={bridge.clearOldData}
                 onRunSetup={() => setInSetup(true)}

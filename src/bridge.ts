@@ -305,6 +305,9 @@ export const bridge = {
   /** Saves the key the app found in its environment to the keychain. The key never reaches this side. */
   useShellKey: (provider?: KeyedProvider) => invoke<void>("use_shell_key", { provider }),
   forgetKey: (provider?: KeyedProvider) => invoke<void>("forget_key", { provider }),
+  /** Opens a new bug report on Shoji's GitHub page with the form's fields filled in, by the form's ids. The person
+   *  reads it and submits it there; Shoji sends nothing. */
+  reportProblem: (fields: [string, string][]) => invoke<void>("report_problem", { fields }),
   /** The models pulled into Ollama on this computer that can use tools, largest first. Fails when Ollama
    *  isn't running. */
   ollamaModels: () => invoke<PulledModel[]>("ollama_models"),

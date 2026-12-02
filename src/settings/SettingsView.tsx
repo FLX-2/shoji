@@ -56,6 +56,8 @@ interface SettingsViewProps {
   onRunSetup: () => void;
   /** Copies what a bug report needs, with no keys or code. */
   onCopyDiagnostics: () => void;
+  /** Opens a bug report on GitHub with the diagnostics filled in. */
+  onReportProblem: () => void;
   /** Bytes that clearing old data would free. */
   onOldDataSize: () => Promise<number>;
   /** Clears old data, and resolves with the bytes it freed. */
@@ -98,6 +100,7 @@ export function SettingsView({
   onForgetKey,
   onRunSetup,
   onCopyDiagnostics,
+  onReportProblem,
   onOldDataSize,
   onClearOldData,
 }: SettingsViewProps) {
@@ -322,13 +325,19 @@ export function SettingsView({
                       <div>
                         <b>Diagnostics</b>
                         <span className="d">
-                          Shoji's version, your system, which providers are connected and the last error, to paste
-                          into a bug report. No keys, code or tasks.
+                          Shoji's version, your system, which providers are connected and the last error. No keys,
+                          code or tasks. Report a problem opens a bug report on GitHub with them filled in, and
+                          nothing is sent until you submit it there.
                         </span>
                       </div>
-                      <button type="button" className="btn sm" onClick={onCopyDiagnostics}>
-                        Copy diagnostics
-                      </button>
+                      <span className="acts">
+                        <button type="button" className="btn sm" onClick={onCopyDiagnostics}>
+                          Copy diagnostics
+                        </button>
+                        <button type="button" className="btn sm" onClick={onReportProblem}>
+                          Report a problem
+                        </button>
+                      </span>
                     </div>
                     <OldDataRow onSize={onOldDataSize} onClear={onClearOldData} />
                   </>

@@ -53,6 +53,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     trials: [] as TrialRequest[],
     notes: [] as NotesRequest[],
     tests: [] as TestRequest[],
+    reports: [] as [string, string][][],
     stops: 0,
     forgot: 0,
     savedKeys: [] as string[],
@@ -203,6 +204,9 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     startNotes: async (request) => {
       calls.notes.push(request);
       return files.hasNotes ? null : ++runs;
+    },
+    reportProblem: async (fields) => {
+      calls.reports.push(fields);
     },
     startTest: async (request) => {
       calls.tests.push(request);
