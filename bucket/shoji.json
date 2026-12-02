@@ -1,13 +1,13 @@
 {
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Plans, builds and checks code changes with a team of AI models, each chosen for its step.",
   "homepage": "https://shoji-app.vercel.app",
   "license": "MIT",
   "notes": "Shoji came from Scoop, so update it with: scoop update shoji",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/FLX-2/shoji/releases/download/v0.5.2/Shoji_0.5.2_x64_en-US.msi",
-      "hash": "623c30ed038ed0576b0a1e6433c4ebd6851660f911c5a62b4c48f7cdfc889271",
+      "url": "https://github.com/FLX-2/shoji/releases/download/v0.6.0/Shoji_0.6.0_x64_en-US.msi",
+      "hash": "5c1049ba6cdc96244c93e4d5d58635c9f1942f13825657158c4d009479c73852",
       "extract_dir": "PFiles\\Shoji"
     }
   },

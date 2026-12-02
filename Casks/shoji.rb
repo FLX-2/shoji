@@ -4,9 +4,9 @@
 cask "shoji" do
   arch arm: "aarch64", intel: "x64"
 
-  version "0.5.2"
-  sha256 arm:   "eecd844b4d53d087d35e3adebb47ad67baa819d40d92aa3a94d76b029fa937f6",
-         intel: "d60b4a18835e47d75494b7b67dcd1bb61cb5fcbfa4e0b6fa7645f618dcc468f7"
+  version "0.6.0"
+  sha256 arm:   "07dbd2282f1147b57d20bd0c8b8ae0fda7d18acce58275b7931ce1c555b0d063",
+         intel: "76ed97768e6ba86d47e32f85cc4794f8b4bf464ecfae58bef4c266ecab195085"
 
   url "https://github.com/FLX-2/shoji/releases/download/v#{version}/Shoji_#{version}_#{arch}.dmg"
   name "Shoji"
