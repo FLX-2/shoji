@@ -9,6 +9,7 @@ import { fakeBridge } from "../test/fakeBridge";
 import {
   dailySpend,
   firstTry,
+  isWork,
   reworked,
   monthOf,
   oneModelCost,
@@ -136,6 +137,25 @@ describe("receipts", () => {
     expect([s.trials, s.notes, s.firstTry]).toEqual([1, 1, 1]);
     expect(s.spent).toBeCloseTo(2 * routed().reduce((sum, c) => sum + c.cost, 0) + threads[2].runs[0].calls[0].cost);
     expect(outcome(threads[2])).toBe("Notes written");
+  });
+
+  it("counts a stack test as spend, but not as work, a project or a thread to reopen", () => {
+    const test = (id: number, status: "ready" | "failed" | null) =>
+      thread(id, "Stack test", [run("test", status, [call("test", "scout", "claude-haiku-5-5")])], {
+        branch: "",
+        repo: "",
+      });
+    const threads = [thread(1, "First try", [run("task", "ready", routed())], { committed: "a1" }), test(2, "ready")];
+    const s = summarize(threads, monthOf(OCT));
+    expect([s.tests, s.firstTry, s.threads.length]).toEqual([1, 1, 2]);
+    expect(s.spent).toBeCloseTo(routed().reduce((sum, c) => sum + c.cost, 0) + threads[1].runs[0].calls[0].cost);
+    expect(s.saved).toBeCloseTo(summarize(threads.slice(0, 1), monthOf(OCT)).saved);
+    expect([isWork(threads[0]), isWork(threads[1])]).toEqual([true, false]);
+    expect([outcome(test(2, "ready")), outcome(test(2, "failed")), outcome(test(2, null))]).toEqual([
+      "All answered",
+      "Not all answered",
+      "Running",
+    ]);
   });
 
   it("writes a receipt line per step and model, in order", () => {

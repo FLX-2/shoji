@@ -39,8 +39,9 @@ import { stackFor } from "./thread/route";
 import { keyLabel } from "./settings/shortcuts";
 import { SEPARATOR, type MenuEntry } from "./shell/Menu";
 import { useStack } from "./stack/useStack";
+import { testLines, testProgress, useStackTest } from "./stack/useStackTest";
 import { trialProgress, useTrial } from "./stack/useTrial";
-import { Broken, Crash } from "./shell/Crash";
+import { Broken, Crash, crashReport } from "./shell/Crash";
 import { Mark } from "./shell/Mark";
 import { threadsMentioned, type SlashCommand } from "./shell/mention";
 import { Rail } from "./shell/Rail";
@@ -48,8 +49,9 @@ import { WindowControls } from "./shell/WindowControls";
 import { Search, type SearchItem } from "./shell/Search";
 import { Toast, type Note } from "./shell/Toast";
 import { useUpdate } from "./shell/useUpdate";
-import { minorOf, whatsNew } from "./shell/whatsNew";
+import { minorOf, newsIsIn, whatsNew } from "./shell/whatsNew";
 import { diagnostics } from "./settings/diagnostics";
+import { reportFields } from "./settings/report";
 import { threadMenu, type ThreadActions } from "./thread/actions";
 import { liveTitle, threadTitle } from "./thread/title";
 import { SECTIONS, type SectionId } from "./shell/sections";
@@ -149,6 +151,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const trialRunning = !!trials.trial && trialProgress(trials.trial).running;
   const notes = useNotes(bridge);
   const notesRunning = !!notes.notes && notesProgress(notes.notes).running;
+  const testing = useStackTest(bridge);
+  const testRunning = !!testing.test && testProgress(testing.test).running;
   // Scout's notes end with a few first tasks, offered on Home until the first thread.
   const notesResult = notes.notes && notesProgress(notes.notes).result;
   useEffect(() => {
@@ -159,7 +163,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   }, [notesResult]);
   const threadRunning = isRunning(thread?.turns.at(-1));
   const live = threads.filter((t) => isRunning(t.turns.at(-1)));
-  const running = live.length > 0 || trialRunning || notesRunning;
+  const running = live.length > 0 || trialRunning || notesRunning || testRunning;
   const current = SECTIONS[section];
 
   // Setup opens on its own at launch when there's no saved key and it was never finished. It stays
@@ -211,7 +215,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       })
       .catch(() => setLedger([]));
     // Read again on a commit or on opening Threads too, so each thread shows where it got to.
-  }, [bridge, activity, trialRunning, notesRunning, section, ledgerTick]);
+  }, [bridge, activity, trialRunning, notesRunning, testRunning, section, ledgerTick]);
   const pastThreads = useMemo(() => workThreads(ledger), [ledger]);
   // Threads the person hasn't put away: what Home, Agents and the projects count.
   const keptThreads = useMemo(() => pastThreads.filter((t) => !t.archivedAt), [pastThreads]);
@@ -495,25 +499,38 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     lastShown.current = String(error).replace(/^Error: /, "");
     setNote({ text: lastShown.current, problem: true });
   };
+  // What the last stack test found, for a report: why it couldn't run, or each role's line.
+  const testFound = () => {
+    const last = testing.test;
+    if (!last || testProgress(last).running) return null;
+    return testProgress(last).stopped ?? testLines(last, last.stack).map((line) => line.text).join(" ");
+  };
+  const diagnosticsNow = (using: Stack = stack.stack) =>
+    diagnostics({
+      version: __APP_VERSION__,
+      userAgent: navigator.userAgent,
+      anthropic: keyStatus,
+      openai: openaiKey,
+      chatgpt: chatgpt.status,
+      openrouter: openrouter.status,
+      gemini: `${gemini.status}, ${prefs.geminiTier === "free" ? "free tier" : "paid"}`,
+      ollama: { status: ollama.status, models: ollama.models.length },
+      stack: using,
+      pricesListed: pricesListed(),
+      threads,
+      lastShown: lastShown.current,
+      stackTest: testFound(),
+    });
   const copyDiagnostics = () =>
-    navigator.clipboard
-      .writeText(
-        diagnostics({
-          version: __APP_VERSION__,
-          userAgent: navigator.userAgent,
-          anthropic: keyStatus,
-          openai: openaiKey,
-          chatgpt: chatgpt.status,
-          openrouter: openrouter.status,
-          gemini: `${gemini.status}, ${prefs.geminiTier === "free" ? "free tier" : "paid"}`,
-          ollama: { status: ollama.status, models: ollama.models.length },
-          stack: stack.stack,
-          pricesListed: pricesListed(),
-          threads,
-          lastShown: lastShown.current,
-        }),
+    navigator.clipboard.writeText(diagnosticsNow()).then(() => setNote({ text: "Copied diagnostics" }), failed);
+  // Opens a bug report on GitHub with the diagnostics filled in, and what went wrong when it starts from a failure.
+  // The person submits it there, or doesn't.
+  const reportProblem = (problem?: string | null, details = diagnosticsNow()) =>
+    void bridge
+      .reportProblem(
+        reportFields({ version: __APP_VERSION__, userAgent: navigator.userAgent, diagnostics: details, problem }),
       )
-      .then(() => setNote({ text: "Copied diagnostics" }), failed);
+      .catch(failed);
   // A newer Shoji waits at the foot of the window, behind any other note, until nothing runs.
   const update = useUpdate(given, prefs.checkUpdates, running, failed);
   // What's new, once, on the first open after an update. A new install starts from this release.
@@ -524,10 +541,13 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         text: news,
         stays: true,
         action: {
-          label: "See them",
+          label: newsIsIn(__APP_VERSION__) === "stack" ? "Open Stack" : "See them",
           run: () => {
-            setSettingsPage("models");
-            setSection("settings");
+            if (newsIsIn(__APP_VERSION__) === "stack") setSection("stack");
+            else {
+              setSettingsPage("models");
+              setSection("settings");
+            }
             setNote(null);
           },
         },
@@ -911,6 +931,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             onChange={setPrefs}
             notes={notes.notes}
             onWriteNotes={(repo, picked) => notes.start(repo, picked)}
+            testing={testing}
+            onReportProblem={(chosen) => reportProblem(null, diagnosticsNow(chosen))}
             onDone={() => {
               setPrefs({ setupDone: true });
               setInSetup(false);
@@ -925,7 +947,19 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             {/* A screen that can't be drawn leaves the rest of the window working, and a move elsewhere clears it. */}
             <Crash
               at={`${section}:${thread?.id ?? ""}:${opening?.id ?? ""}`}
-              fallback={(problem, again) => <Broken problem={problem} version={__APP_VERSION__} onAgain={again} />}
+              fallback={(problem, again) => (
+                <Broken
+                  problem={problem}
+                  version={__APP_VERSION__}
+                  onAgain={again}
+                  onReport={() =>
+                    reportProblem(
+                      `A screen couldn't be shown. ${problem.message}`,
+                      crashReport(problem, __APP_VERSION__),
+                    )
+                  }
+                />
+              )}
             >
             {section === "home" ? (
               <div className={projects.length > 1 ? "split" : "solo"}>
@@ -970,6 +1004,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onSave={stack.save}
                 ledger={ledger}
                 presets={presets}
+                testing={testing}
                 seenModels={prefs.seenModels ?? Object.keys(MODELS)}
                 onSeeModels={(models) =>
                   setPrefs({ seenModels: [...new Set([...(prefs.seenModels ?? Object.keys(MODELS)), ...models])] })
@@ -1045,6 +1080,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     key={thread.id ?? "new"}
                     bridge={bridge}
                     thread={thread}
+                    onReport={reportProblem}
                     onStop={stop}
                     onRequestChanges={sending(requestChanges)}
                     onReviewAgain={sending(reviewAgain)}
@@ -1185,6 +1221,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onSaveKey={(key) => bridge.saveKey(key).then(refreshKey)}
                 onForgetKey={() => bridge.forgetKey().then(refreshKey)}
                 onCopyDiagnostics={copyDiagnostics}
+                onReportProblem={() => reportProblem()}
                 onOldDataSize={bridge.oldDataSize}
                 onClearOldData={bridge.clearOldData}
                 onRunSetup={() => setInSetup(true)}

@@ -18,12 +18,14 @@ import { inbox } from "./inbox";
 import type { Steering } from "./steer";
 import { answerQuestion } from "./question";
 import { describeStacks, parseStack, ROLES, type Stack, STACKS, type StackName } from "./stack";
+import { testStack, type TestEvent } from "./testStack";
 import { describeBriefing, finished, runTrial, type TrialEvent, type TrialTask } from "./trial";
 import { DEFAULT_PRIVATE, Workspace } from "./workspace";
 
 const USAGE = `Usage: shoji-runtime --task "<what to change>" [options]
        shoji-runtime --trial-file <file> [options]
        shoji-runtime --notes [options]
+       shoji-runtime --test [options]
 
 A task that starts with a command, such as "/fix-issue 12", runs that command from the
 project's .claude/commands or ~/.claude/commands. Skills in .claude/skills and
@@ -80,6 +82,8 @@ Options:
   --notes             Have the stack's scout read the project and write SHOJI.md, the notes
                       Plan reads before every task. Git is told to ignore the file. A project
                       that already has one keeps it
+  --test              Send each role's model one short message, on its own effort and with a
+                      tool on offer, and say which answered. Needs no project
   --models-json <json>
                       The downloaded model list, as {"version":1,"updated":…,"models":{…}};
                       adds models and updates prices over the built-in list
@@ -210,6 +214,18 @@ function describeNotes(event: NotesEvent): string | null {
   return r.status === "ready" ? `\nWrote SHOJI.md for $${r.cost.toFixed(4)}.` : `\n${r.status}: ${r.reason}`;
 }
 
+function describeTest(event: TestEvent): string | null {
+  if (event.type === "tested") {
+    const { failed, cost } = event.result;
+    return failed.length
+      ? `\n${failed.length} of ${ROLES.length} roles can't run as they are. Cost $${cost.toFixed(4)}.`
+      : `\nEvery role's model answered. Cost $${cost.toFixed(4)}.`;
+  }
+  if (event.type !== "seat" || event.status === "asking") return null;
+  const seat = `${event.role} · ${labelOf(event.model)}`;
+  return event.status === "answered" ? `${seat}: answered in ${event.seconds} s` : `${seat}: ${event.problem}`;
+}
+
 function readTrialTasks(file: string): TrialTask[] {
   let tasks: unknown;
   try {
@@ -258,6 +274,7 @@ async function main() {
       private: { type: "string", multiple: true },
       "trial-file": { type: "string" },
       notes: { type: "boolean", default: false },
+      test: { type: "boolean", default: false },
       log: { type: "string" },
       json: { type: "boolean", default: false },
       "allow-dirty": { type: "boolean", default: false },
@@ -266,7 +283,7 @@ async function main() {
     },
   });
   if (values.help) return void process.stdout.write(`${USAGE}\n`);
-  if (!values.task && !values["trial-file"] && !values.notes) fail(USAGE);
+  if (!values.task && !values["trial-file"] && !values.notes && !values.test) fail(USAGE);
   // Before the stack, which may name a model only the list knows.
   if (values["models-json"] !== undefined) {
     try {
@@ -301,9 +318,9 @@ async function main() {
     // In the app, a ChatGPT token about to run out is renewed by asking the app, which keeps the sign-in.
     ...(values.json && { renew: renewFromApp }),
   });
-  // Notes use only Scout's model; every other run may use any role's.
+  // Notes use only Scout's model; every other run may use any role's. A test says for each role what's missing.
   const used = values.notes ? [stack.scout.model] : ROLES.map((role) => stack[role].model);
-  const missing = unreachable(provider, used);
+  const missing = values.test ? null : unreachable(provider, used);
   if (missing) fail(missing);
 
   const continuing = [
@@ -323,8 +340,6 @@ async function main() {
   const changes = values.changes !== undefined ? { notes: values.changes, plan } : undefined;
   const replan = values.replan !== undefined ? { notes: values.replan, plan } : undefined;
 
-  const root = path.resolve(values.repo);
-  if (!isGitRepo(root)) fail(`${root} isn't a git repository.`);
   const log = values.log ? fs.openSync(values.log, "a") : null;
   const write = (event: object, text: string | null) => {
     const line = JSON.stringify({ at: new Date().toISOString(), ...event });
@@ -332,6 +347,15 @@ async function main() {
     if (values.json) process.stdout.write(`${line}\n`);
     else if (text) process.stdout.write(`${text}\n`);
   };
+
+  // A test calls the models and touches no project.
+  if (values.test) {
+    const result = await testStack({ stack, provider, cap, emit: (event) => write(event, describeTest(event)) });
+    process.exitCode = result.status === "ready" ? 0 : 1;
+    return;
+  }
+  const root = path.resolve(values.repo);
+  if (!isGitRepo(root)) fail(`${root} isn't a git repository.`);
 
   const privateFiles = values.private ?? DEFAULT_PRIVATE;
 

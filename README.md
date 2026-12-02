@@ -80,6 +80,7 @@ Choose the model and effort for each role, or start from Balanced. The choice is
 
 Before you switch, try the new stack on work you've already accepted.
 
+- **Test the stack** has each role's model answer one short message, so one that can't run says so before a task.
 - **Trial** replays your latest accepted tasks on another stack, in scratch copies of your project, and tells you what changed.
 - **Watching** compares each model's week with the four before, and names one that got slower, dearer or worse at its role.
 - **New models** arrive with the model list, which updates once a day, so a new model needs no new release. You decide when to trial it.
@@ -192,7 +193,7 @@ The agent runtime in `runtime/` also runs on its own, on any git project. See [t
 
 Shoji 0.5 gives every thread one open box: write while a run works, let Shoji pick each message's route, call a seat by name, note the lines of a plan, or let a lead decide which steps a task needs. 0.4 runs on what you have: when a free tier or your ChatGPT plan runs out partway, a thread carries on with another provider you've connected; Ollama models get room for a coding step; LM Studio and llama.cpp join Ollama; Intel Macs get their own build; and Homebrew and Scoop can install it. 0.3 started at $0: Gemini's free tier, OpenRouter's free models and a Claude checks stack that builds on your computer and pays only for the review. Receipts says what free work would have cost on Claude, copies a receipt as an image, and puts it in the pull request. 0.2 added OpenAI, ChatGPT plans, OpenRouter and Ollama. Mac comes first, and Windows and Linux build from the same code on every change.
 
-Found a bug or want something? [Open an issue](https://github.com/FLX-2/shoji/issues/new/choose). To work on Shoji itself, read [CONTRIBUTING](CONTRIBUTING.md).
+Found a bug or want something? Report a problem, in Settings under Data, opens a bug report with Shoji's version and the last error filled in, or [open an issue](https://github.com/FLX-2/shoji/issues/new/choose) yourself. To work on Shoji itself, read [CONTRIBUTING](CONTRIBUTING.md).
 
 ## License
 

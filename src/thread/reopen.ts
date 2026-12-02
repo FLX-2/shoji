@@ -2,11 +2,11 @@ import { committedNow } from "./ThreadList";
 import type { CallRecord, RuntimeEvent, ThreadResult } from "../../runtime/src/events";
 import { parseStack, type Stack, STACKS, type StackName } from "../../runtime/src/stack";
 import type { Bridge, LedgerThread } from "../bridge";
-import { isNotes, isTrial } from "../receipts/receipts";
+import { isWork } from "../receipts/receipts";
 import type { Thread, Turn } from "./useThread";
 
-/** The person's own threads, newest first: trials and project notes aren't threads they work in. */
-export const workThreads = (ledger: LedgerThread[]) => ledger.filter((t) => !isTrial(t) && !isNotes(t));
+/** The person's own threads, newest first: trials, project notes and stack tests aren't threads they work in. */
+export const workThreads = (ledger: LedgerThread[]) => ledger.filter(isWork);
 
 /** What each kind of run asked, for runs from before the ledger kept the person's words. */
 const ASKED: Record<Turn["kind"], string> = {

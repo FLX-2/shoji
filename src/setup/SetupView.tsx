@@ -14,6 +14,7 @@ import type { LocalServer } from "../stack/local";
 import type { OpenRouter } from "../stack/openrouter";
 import type { Gemini } from "../stack/gemini";
 import { providerPresets, type ProviderPreset } from "../stack/presets";
+import { testIsFree, testLines, testProgress, type StackTesting } from "../stack/useStackTest";
 import { ChatGPTRow } from "../settings/ChatGPTRow";
 import { OllamaRow } from "../settings/OllamaRow";
 import { LocalRow } from "../settings/LocalRow";
@@ -40,6 +41,11 @@ interface SetupViewProps {
   notes: Notes | null;
   /** Starts Scout on the project's notes, on the stack picked here. */
   onWriteNotes: (repo: string, stack: Stack) => void;
+  /** The last test of a stack, and how to start one. */
+  testing: StackTesting;
+  /** Opens a bug report on GitHub with the diagnostics filled in, for when setup itself goes wrong. */
+  /** Opens a bug report that names the stack chosen here, which isn't saved until setup ends. */
+  onReportProblem: (stack: Stack) => void;
   onDone: () => void;
 }
 
@@ -104,6 +110,7 @@ export function SetupView(props: SetupViewProps) {
           presets={presets}
           prefs={props.prefs}
           onChange={props.onChange}
+          test={connected ? <TestRow stack={picked} repo={props.prefs.repo} testing={props.testing} /> : null}
         />
         <Project
           bridge={props.bridge}
@@ -118,6 +125,14 @@ export function SetupView(props: SetupViewProps) {
         <div className="suf">
           <span className="note">{names.length ? `${and(names)} ${names.length > 1 ? "are" : "is"} connected` : "Connect a provider to start"}</span>
           <span className="sp" />
+          <button
+            type="button"
+            className="btn ghost"
+            title="Opens a bug report on GitHub with Shoji's version, your system and the last error filled in. Nothing is sent until you submit it there."
+            onClick={() => props.onReportProblem(picked)}
+          >
+            Report a problem
+          </button>
           <button type="button" className="btn solid" disabled={!connected} onClick={start}>
             Start using Shoji
           </button>
@@ -247,6 +262,7 @@ function StackStep({
   presets,
   prefs,
   onChange,
+  test,
 }: {
   choice: Stack;
   onChoose: (stack: Stack) => void;
@@ -256,6 +272,8 @@ function StackStep({
   presets: ProviderPreset[];
   prefs: Prefs;
   onChange: (change: Partial<Prefs>) => void;
+  /** The row that tests the chosen stack, once a provider is connected. */
+  test: ReactNode;
 }) {
   const preset = presetOf(choice);
   return (
@@ -293,6 +311,7 @@ function StackStep({
         ))}
       </div>
       <p className="note">{describeStack(choice)}</p>
+      {test}
       <div className="card">
         <MoneyRow
           id="su-cap"
@@ -310,6 +329,63 @@ function StackStep({
         />
       </div>
     </section>
+  );
+}
+
+/** Each seat's model answers one short message, so one that can't run says so here, not partway through the
+ *  first task. */
+function TestRow({ stack, repo, testing }: { stack: Stack; repo: string | null; testing: StackTesting }) {
+  // Only a test of the stack as it's chosen now says anything about it.
+  const test = testing.test && sameStack(testing.test.stack, stack) ? testing.test : null;
+  const progress = test && testProgress(test);
+  const lines = test && progress && !progress.running ? testLines(test, stack) : [];
+  const failed = !!progress?.stopped || lines.some((line) => !line.ok);
+
+  let action: ReactNode;
+  if (progress?.running) {
+    action = (
+      <span className="pill">
+        <span className="dot live" aria-hidden="true" />
+        asking
+      </span>
+    );
+  } else if (progress && lines.length && !failed) {
+    action = (
+      <span className="pill">
+        <span className="dot ok" aria-hidden="true" />
+        answered
+      </span>
+    );
+  } else {
+    action = (
+      <button type="button" className="btn sm" onClick={() => void testing.start(stack, repo)}>
+        {progress ? "Test again" : "Test"}
+      </button>
+    );
+  }
+
+  return (
+    <div className="card">
+      <div className="srow">
+        <div>
+          <b>Test the stack</b>
+          <span className="d" role="status">
+            {progress?.stopped ? (
+              `The test couldn't run: ${progress.stopped}`
+            ) : lines.length ? (
+              lines.map((line) => (
+                <span key={line.text} className="tline" data-ok={line.ok || undefined}>
+                  {line.text}
+                </span>
+              ))
+            ) : (
+              `Each model answers one short message, so one that can't run says so now, not partway through your first task.${testIsFree(stack) ? "" : " It costs under a cent."}`
+            )}
+          </span>
+        </div>
+        {action}
+      </div>
+    </div>
   );
 }
 
@@ -345,7 +421,8 @@ function Project({
   useEffect(() => {
     bridge
       .ledgerThreads()
-      .then((threads) => setRecent([...new Set(threads.map((t) => t.repo))].slice(0, 4)))
+      // A stack test from before a project was open belongs to no project.
+      .then((threads) => setRecent([...new Set(threads.map((t) => t.repo).filter(Boolean))].slice(0, 4)))
       .catch(() => setRecent([]));
     bridge
       .foundProjects()

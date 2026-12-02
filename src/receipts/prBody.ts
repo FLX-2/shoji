@@ -14,7 +14,7 @@ const MOST_SUMMARY = 1200;
 
 /** What the last review said of the work that was accepted, or nothing when it didn't get one. */
 function verdict(thread: LedgerThread): string | null {
-  const last = thread.runs.filter((run) => run.kind !== "trial" && run.kind !== "notes").at(-1);
+  const last = thread.runs.filter((run) => run.kind !== "trial" && run.kind !== "notes" && run.kind !== "test").at(-1);
   if (last?.status === "ready") return "Review passed";
   if (last?.status === "needs-work") return "Accepted with Review's notes still open";
   return null;

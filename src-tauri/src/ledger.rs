@@ -104,7 +104,7 @@ pub fn title_in(brief: &str) -> Option<String> {
 #[serde(rename_all = "camelCase")]
 pub struct RunRecord {
     pub id: i64,
-    /// "task", "changes", "build", "replan", "trial" or "notes".
+    /// "task", "changes", "build", "replan", "trial", "notes" or "test".
     pub kind: String,
     pub started_at: i64,
     /// ready, needs-work, stopped, failed or planned; none while the run is going.
@@ -291,8 +291,8 @@ impl Ledger {
                     )?;
                 }
             }
-            // A thread ends with its result; project notes end with theirs, in the same shape.
-            Some("result" | "notes") => {
+            // A thread ends with its result; project notes and a stack test end with theirs, in the same shape.
+            Some("result" | "notes" | "tested") => {
                 if let Some(status) = event["result"]["status"].as_str() {
                     self.0.lock().unwrap().execute(
                         "UPDATE runs SET status = ?2 WHERE id = ?1",
@@ -454,7 +454,7 @@ impl Ledger {
             "SELECT r.thread_id, r.log FROM runs r JOIN threads t ON t.id = r.thread_id
              WHERE r.status IS NOT NULL
                AND ((t.archived_at < ?1 AND (t.committed IS NOT NULL OR t.discarded_at IS NOT NULL))
-                    OR (r.kind IN ('trial', 'notes') AND r.started_at < ?1))
+                    OR (r.kind IN ('trial', 'notes', 'test') AND r.started_at < ?1))
              ORDER BY r.id",
         )?;
         let logs = found.query_map([before], |row| Ok((row.get(0)?, row.get(1)?)))?.collect();
@@ -688,6 +688,23 @@ mod tests {
         let runs = &ledger.threads().unwrap()[0].runs;
         assert_eq!((runs[0].kind.as_str(), runs[0].calls.len()), ("notes", 1));
         assert_eq!(runs[0].status.as_deref(), Some("ready"));
+    }
+
+    #[test]
+    fn keeps_how_a_stack_test_ended_and_what_it_cost() {
+        let ledger = Ledger::in_memory().unwrap();
+        let thread = ledger.start_thread("Stack test", "", "", "{}", 1).unwrap();
+        let run = ledger.start_run(thread, "test", "/logs/4.jsonl", 2).unwrap();
+        ledger
+            .record(run, &call("scout", "claude-haiku-5-5", 0.0001), 3)
+            .unwrap();
+        ledger
+            .record(run, &json!({ "type": "tested", "result": { "status": "failed", "failed": ["plan"] } }), 4)
+            .unwrap();
+
+        let runs = &ledger.threads().unwrap()[0].runs;
+        assert_eq!((runs[0].kind.as_str(), runs[0].calls.len()), ("test", 1));
+        assert_eq!(runs[0].status.as_deref(), Some("failed"));
     }
 
     #[test]

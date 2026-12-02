@@ -1242,6 +1242,14 @@
   color: var(--z8);
 }
 
+/* A failed run can be reported from where it failed: a quiet link on its own line under what it said. */
+.outcome .link {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  font-size: var(--t-sm);
+}
+
 /* A long bar wraps onto a second line rather than squeezing the sum into a column. */
 .review {
   display: flex;
@@ -2812,6 +2820,8 @@ button.rrow:focus-visible {
   -webkit-backdrop-filter: blur(14px) saturate(120%);
   padding: 32px 24px;
   display: grid;
+  /* One column no wider than the pane, so a long line shortens instead of pushing the costs out of sight. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 14px;
 }
@@ -2837,6 +2847,7 @@ button.rrow:focus-visible {
   padding: 12px 0 0;
   list-style: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-2);
   border-top: 1px solid var(--hair);
   font-size: var(--t-md);
@@ -2946,6 +2957,62 @@ button.rrow:focus-visible {
 
 .srow.role[data-changed] {
   box-shadow: inset 2px 0 0 var(--z8);
+}
+
+/* How a seat's model did in the last test, beside its role's name: a small mark and a word or two. Asking is
+   the only state that spends, so it's the only one in red; green and the softer red say how it came out. */
+.seatmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+  font-weight: 400;
+  color: var(--z7);
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+.seatmark .dot {
+  width: 6px;
+  height: 6px;
+}
+
+.seatmark[data-status="asking"] .dot {
+  background: var(--safe);
+}
+
+.seatmark[data-status="answered"] .dot {
+  background: var(--good);
+}
+
+.seatmark[data-status="failed"] {
+  color: var(--bad);
+}
+
+.seatmark[data-status="failed"] .dot {
+  background: var(--bad);
+}
+
+/* What the last test came to, in one quiet line under the roles. */
+.tested {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--z7);
+}
+
+/* In setup, the test's findings take the row's description: a line for each problem, and one for what answered. */
+.tline {
+  display: block;
+}
+
+.tline + .tline {
+  margin-top: 3px;
+}
+
+.tline:not([data-ok]) {
+  color: var(--z9);
 }
 
 /* A role's model: the pick on a lifted tile, and under it every model Shoji knows, in families. The list

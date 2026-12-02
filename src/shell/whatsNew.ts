@@ -5,7 +5,11 @@ export const WHATS_NEW: Record<string, string> = {
   "0.3": "Shoji 0.3 adds free ways to run: Gemini's free tier, OpenRouter's free models and Claude checks.",
   "0.4": "Shoji 0.4 carries a thread on with another provider when a free limit runs out, gives Ollama models room to work, and runs LM Studio and llama.cpp.",
   "0.5": "Shoji 0.5 gives every thread one open box: write while a run works, let Shoji pick the route, call a seat by name, note the lines of a plan, or let a lead decide.",
+  "0.6": "Shoji 0.6 tests your stack before you rely on it: Test the stack in Stack has each model answer once. Report a problem in Settings opens a bug report with the details filled in.",
 };
+
+/** Where a release's news is to be seen: Stack for 0.6's test, and Settings' Models and keys for the rest. */
+export const newsIsIn = (version: string): "stack" | "models" => (minorOf(version) === "0.6" ? "stack" : "models");
 
 /** "0.2" for 0.2.3. Point releases share their minor release's news. */
 export const minorOf = (version: string) => version.split(".").slice(0, 2).join(".");

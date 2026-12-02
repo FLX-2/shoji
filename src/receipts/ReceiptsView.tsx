@@ -6,6 +6,7 @@ import { formatCost } from "../thread/fold";
 import {
   baselineName,
   dailySpend,
+  isTest,
   modelLabel,
   modelsUsed,
   monthName,
@@ -32,14 +33,16 @@ const STEPS: Record<string, string> = {
   "fix-2": "Second fix",
   review: "Review",
   notes: "Project notes",
+  test: "Stack test",
   lead: "Lead",
   answer: "Answer",
 };
 
-function counted(threads: number, trials: number, notes: number): string {
+function counted(threads: number, trials: number, notes: number, tests: number): string {
   const parts = [`${threads} ${threads === 1 ? "thread" : "threads"}`];
   if (trials) parts.push(`${trials} ${trials === 1 ? "trial" : "trials"}`);
   if (notes) parts.push(`${notes} ${notes === 1 ? "project read" : "project reads"}`);
+  if (tests) parts.push(`${tests} ${tests === 1 ? "stack test" : "stack tests"}`);
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
 }
 
@@ -127,7 +130,8 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
   const at = all.indexOf(shown);
   const baselines = new Set(summary.threads.map(baselineName));
   // The Project column earns its place only when the month spans more than one project.
-  const projects = new Set(summary.threads.map((t) => t.repo)).size > 1;
+  // A stack test run with no project open belongs to none.
+  const projects = new Set(summary.threads.map((t) => t.repo).filter(Boolean)).size > 1;
   const exportCsv = () => {
     setExported(null);
     bridge
@@ -177,7 +181,12 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
               <dt>Spent</dt>
               <dd>{formatCost(summary.spent)}</dd>
               <dd className="s">
-                {counted(summary.threads.length - summary.trials - summary.notes, summary.trials, summary.notes)}
+                {counted(
+                  summary.threads.length - summary.trials - summary.notes - summary.tests,
+                  summary.trials,
+                  summary.notes,
+                  summary.tests,
+                )}
               </dd>
             </div>
             <div>
@@ -204,8 +213,14 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
             </div>
             <div>
               <dt>First-try accept</dt>
-              <dd>{percent(summary.firstTry ?? 0)}</dd>
-              <dd className="s">Accepted without a request for changes</dd>
+              {summary.firstTry === null ? (
+                <dd className="s">No tasks yet</dd>
+              ) : (
+                <>
+                  <dd>{percent(summary.firstTry)}</dd>
+                  <dd className="s">Accepted without a request for changes</dd>
+                </>
+              )}
             </div>
           </dl>
 
@@ -238,7 +253,7 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
                   {threadTitle(t)}
                 </span>
                 {projects && (
-                  <span role="cell" title={t.repo}>
+                  <span role="cell" title={t.repo || undefined}>
                     {folderName(t.repo)}
                   </span>
                 )}
@@ -256,7 +271,9 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
       </div>
     </>
   );
-  if (byProject.length < 2) return content;
+  // The month's whole spend is under All projects, with what no project was open for.
+  const named = byProject.filter((p) => p.repo);
+  if (named.length < 2) return content;
   const total = byProject.reduce((sum, p) => sum + p.spent, 0);
   return (
     <div className="split">
@@ -266,7 +283,7 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
         </div>
         <div className="groups">
           <ul>
-            {[{ repo: null, spent: total }, ...byProject].map((p) => (
+            {[{ repo: null, spent: total }, ...named].map((p) => (
               <li key={p.repo ?? ""}>
                 <button
                   type="button"
@@ -344,11 +361,13 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
       (e) => setShared(String(e).replace(/^Error: /, "")),
     );
   const changes = thread.runs.filter(reworked).length;
+  const tested = isTest(thread);
   return (
     <aside className="rpane" aria-label="Receipt">
       <h2>{threadTitle(thread)}</h2>
       <p className="meta">
-        {folderName(thread.repo)} · {when(thread.startedAt)}
+        {thread.repo ? `${folderName(thread.repo)} · ` : ""}
+        {when(thread.startedAt)}
       </p>
       {r.lines.length === 0 ? (
         <p className="meta">No model was called.</p>
@@ -357,10 +376,15 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
           <ul className="lines">
             {r.lines.map((line, i) => (
               <li key={i}>
-                <span title={`${STEPS[line.step] ?? line.step} · ${modelLabel(line.model)}`}>
-                  {STEPS[line.step] ?? line.step}
-                  <span className="m"> · {modelLabel(line.model)}</span>
-                </span>
+                {tested ? (
+                  // A test's lines are the models it asked: the heading already says what this is.
+                  <span title={modelLabel(line.model)}>{modelLabel(line.model)}</span>
+                ) : (
+                  <span title={`${STEPS[line.step] ?? line.step} · ${modelLabel(line.model)}`}>
+                    {STEPS[line.step] ?? line.step}
+                    <span className="m"> · {modelLabel(line.model)}</span>
+                  </span>
+                )}
                 <span className="n">{costWords(line.model, line.cost)}</span>
               </li>
             ))}
@@ -372,16 +396,18 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
                 {compact(r.tokensIn)} / {compact(r.tokensOut)}
               </span>
             </li>
-            {r.cacheReuse !== null && (
+            {r.cacheReuse !== null && !tested && (
               <li>
                 <span>Read from cache</span>
                 <span className="n">{percent(r.cacheReuse)}</span>
               </li>
             )}
-            <li>
-              <span>{r.baselineName === "Claude" ? "On Claude, estimated" : `On ${r.baselineName} alone, estimated`}</span>
-              <span className="n">{dollars(r.oneModel, 3)}</span>
-            </li>
+            {!tested && (
+              <li>
+                <span>{r.baselineName === "Claude" ? "On Claude, estimated" : `On ${r.baselineName} alone, estimated`}</span>
+                <span className="n">{dollars(r.oneModel, 3)}</span>
+              </li>
+            )}
           </ul>
         </>
       )}
@@ -393,7 +419,7 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
         {thread.committed ? `Accepted as ${thread.committed} on ${thread.branch}` : outcome(thread)}
         {changes > 0 && ` · ${changes} ${changes === 1 ? "request" : "requests"} for changes`}
       </p>
-      {r.lines.length > 0 && (
+      {r.lines.length > 0 && !tested && (
         <p className="share">
           <button
             type="button"

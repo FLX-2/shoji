@@ -6,6 +6,7 @@ import type { McpServer } from "../runtime/src/mcpConfig";
 import { MODELS, pricesListed, providerOf, type Catalog, type ModelId, type ModelInfo } from "../runtime/src/models";
 import type { NotesEvent } from "../runtime/src/notes";
 import type { Stack } from "../runtime/src/stack";
+import type { TestEvent } from "../runtime/src/testStack";
 import type { TrialEvent, TrialTask } from "../runtime/src/trial";
 import type { SlashCommand } from "./shell/mention";
 
@@ -134,6 +135,17 @@ export interface NotesRequest {
   models?: Catalog & { version: 1 };
 }
 
+export interface TestRequest {
+  /** The open project, if there is one, which Receipts lists the test under. The test touches no project. */
+  repo?: string | null;
+  /** The stack to test: each seat's model gets one short message. */
+  stack: Stack;
+  /** Dollars the whole test may spend. */
+  cap: number;
+  /** The downloaded model list, when there is one, with version 1 as the runtime reads it. */
+  models?: Catalog & { version: 1 };
+}
+
 /** What every run, trial and notes run carries from the app's settings as they are when it starts. */
 export interface Carried {
   privateFiles: string[];
@@ -187,6 +199,11 @@ export function carrying(bridge: Bridge, carried: () => Carried): Bridge {
     },
     startTrial: (request) => bridge.startTrial(add(request)),
     startNotes: (request) => bridge.startNotes(add(request)),
+    // A test reads no files, so only the model list goes with it.
+    startTest: (request) => {
+      const { privateFiles: _, ...withList } = add(request);
+      return bridge.startTest(withList);
+    },
   };
 }
 
@@ -247,7 +264,7 @@ export interface LedgerThread {
 
 export interface LedgerRun {
   id: number;
-  kind: "task" | CarryOn | "trial" | "notes";
+  kind: "task" | CarryOn | "trial" | "notes" | "test";
   startedAt: number;
   /** How the run ended; null while it's going. */
   /** interrupted: Shoji closed or crashed while the run was going. */
@@ -288,6 +305,9 @@ export const bridge = {
   /** Saves the key the app found in its environment to the keychain. The key never reaches this side. */
   useShellKey: (provider?: KeyedProvider) => invoke<void>("use_shell_key", { provider }),
   forgetKey: (provider?: KeyedProvider) => invoke<void>("forget_key", { provider }),
+  /** Opens a new bug report on Shoji's GitHub page with the form's fields filled in, by the form's ids. The person
+   *  reads it and submits it there; Shoji sends nothing. */
+  reportProblem: (fields: [string, string][]) => invoke<void>("report_problem", { fields }),
   /** The models pulled into Ollama on this computer that can use tools, largest first. Fails when Ollama
    *  isn't running. */
   ollamaModels: () => invoke<PulledModel[]>("ollama_models"),
@@ -323,6 +343,8 @@ export const bridge = {
   startTrial: (request: TrialRequest) => invoke<number>("start_trial", { request }),
   /** Has Scout write the project's SHOJI.md. Returns its run number, or null if the project has notes already. */
   startNotes: (request: NotesRequest) => invoke<number | null>("start_notes", { request }),
+  /** Sends each seat's model one short message and returns the test's run number, which its events and exit carry. */
+  startTest: (request: TestRequest) => invoke<number>("start_test", { request }),
   stopRun: (run: number) => invoke<void>("stop_run", { id: run }),
   /** Answers the running thread's question about a command. */
   answerAsk: (run: number, allow: boolean) => invoke<void>("answer_ask", { id: run, allow }),
@@ -390,6 +412,8 @@ export const bridge = {
     listen<{ run: number; event: TrialEvent }>("runtime-event", (e) => handler(e.payload.run, e.payload.event)),
   onNotesEvent: (handler: (run: number, event: NotesEvent) => void) =>
     listen<{ run: number; event: NotesEvent }>("runtime-event", (e) => handler(e.payload.run, e.payload.event)),
+  onTestEvent: (handler: (run: number, event: TestEvent) => void) =>
+    listen<{ run: number; event: TestEvent }>("runtime-event", (e) => handler(e.payload.run, e.payload.event)),
   onExit: (handler: (exit: RunExit) => void) => listen<RunExit>("runtime-exit", (e) => handler(e.payload)),
   /** One of the thread's changed files, as text, for the person to edit by hand. */
   readFile: (repo: string, path: string) => invoke<string>("read_file", { repo, path }),
