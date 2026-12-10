@@ -258,6 +258,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     live.filter((t) => foldRun(t.turns.at(-1)!.events).asking !== undefined).flatMap((t) => (t.id === undefined ? [] : [t.id])),
   );
   const asking = askingIds.size;
+  // What each thread open in this window has cost so far, read from its runs, so every place that shows a thread's
+  // cost says one amount.
+  const spent = new Map(threads.flatMap((t) => (t.id === undefined ? [] : [[t.id, threadCost(t)] as const])));
   // Every run going waits on the person: the window says so, rather than that it's running.
   const waitsOnYou = live.length > 0 && asking === live.length;
   const waiting = prefs.notify
@@ -987,6 +990,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                   {...taskProps}
                   key={homeDraft?.n ?? 0}
                   recent={recent}
+                  spent={spent}
                   firstRun={pastThreads.length === 0 && threads.length === 0}
                   onOpenThread={openRecord}
                   onOpenAgents={() => setSection("agents")}
@@ -1050,6 +1054,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     threads={pastThreads}
                     running={liveIds}
                     asking={askingIds}
+                    spent={spent}
                     unread={unread}
                     current={opening?.id ?? thread?.id}
                     showCosts={prefs.showCosts}

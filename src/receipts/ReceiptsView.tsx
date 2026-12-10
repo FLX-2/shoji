@@ -260,7 +260,7 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
                 <span role="cell">{modelsUsed(t).join(" · ")}</span>
                 <span role="cell">{outcome(t)}</span>
                 <span role="cell" className="n">
-                  {dollars(threadSpend(t), 2)}
+                  {formatCost(threadSpend(t))}
                 </span>
               </button>
             ))}

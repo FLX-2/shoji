@@ -805,7 +805,7 @@ describe("a thread in the app", () => {
     expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("running");
   });
 
-  it("has one lead after a failure: picking up, with accepting beside it", async () => {
+  it("has one move after a failure: picking it up", async () => {
     const fake = await startThread();
     fake.project.diff = "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n";
     fake.emit(running("plan", "plan", OPUS), done("plan", "plan", OPUS, "1. Add it."));
@@ -813,7 +813,8 @@ describe("a thread in the app", () => {
     await act(async () => fake.exit(1));
     const leads = Array.from(document.querySelectorAll(".chip.next.lead")).map((b) => b.textContent);
     expect(leads).toEqual(["Pick up where it stopped"]);
-    expect(screen.getByRole("button", { name: "Accept and commit" }).className).toBe("chip next");
+    // Committing a failed run's changes is a deliberate step, in the thread's menu, not a chip beside the lead.
+    expect(screen.queryByRole("button", { name: "Accept and commit" })).toBeNull();
   });
 
   it("waits for the person before a command beyond the checks, and remembers one always allowed", async () => {

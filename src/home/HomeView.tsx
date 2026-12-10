@@ -20,7 +20,7 @@ import { SECTIONS } from "../shell/sections";
 import { Composer } from "../shell/Composer";
 import { Menu, SEPARATOR, under } from "../shell/Menu";
 import type { SlashCommand } from "../shell/mention";
-import { fileName } from "../thread/useThread";
+import { costSoFar, fileName } from "../thread/useThread";
 import { TIERS, type Tier } from "../stack/tier";
 import { formatCost } from "../thread/fold";
 import { threadTitle } from "../thread/title";
@@ -84,6 +84,8 @@ interface HomeViewProps {
   threads?: { id: number; title: string }[];
   /** The project's threads that are running or wait for the person, latest first. */
   recent?: { thread: LedgerThread; status: string }[];
+  /** What the threads open in this window have cost so far, by ledger id. */
+  spent?: Map<number, number>;
   /** No thread has run yet, so Home says how Shoji works. */
   firstRun?: boolean;
   onOpenThread?: (thread: LedgerThread) => void;
@@ -120,6 +122,7 @@ export function HomeView({
   commands,
   threads,
   recent = [],
+  spent,
   firstRun = false,
   onOpenThread = () => {},
   onOpenAgents,
@@ -497,7 +500,7 @@ export function HomeView({
                   </button>
                 </li>
               ) : recent.map(({ thread, status }) => {
-                const cost = thread.runs.reduce((sum, run) => sum + run.calls.reduce((s, c) => s + c.cost, 0), 0);
+                const cost = costSoFar(thread, spent);
                 return (
                   <li key={thread.id}>
                     <button type="button" onClick={() => onOpenThread(thread)}>

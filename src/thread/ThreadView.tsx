@@ -32,7 +32,7 @@ import { useReaches } from "../stack/reach";
 import { TIERS, type Tier } from "../stack/tier";
 import { Composer } from "../shell/Composer";
 import { Copy } from "../shell/Copy";
-import { Menu, under, type MenuEntry } from "../shell/Menu";
+import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { Working } from "../shell/Mark";
 import type { SlashCommand } from "../shell/mention";
 import {
@@ -228,6 +228,10 @@ const STATUS = {
 
 /** A thread: its Conversation, where each ask is followed by the steps that answered it,
  *  and its Code, the files it changed. */
+/** Whether a thread has been shown in this window yet. The first one is just there; each one after it was opened
+ *  by the person in place of another, and swaps in with a short fade. */
+let shownOne = false;
+
 export function ThreadView({
   bridge,
   thread,
@@ -277,6 +281,11 @@ export function ThreadView({
   onRenamed,
 }: ThreadViewProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const [swapped] = useState(() => {
+    const before = shownOne;
+    shownOne = true;
+    return before;
+  });
   const title = liveTitle(thread);
   const last = thread.turns[thread.turns.length - 1];
   const running = isRunning(last);
@@ -759,7 +768,9 @@ export function ThreadView({
                     }),
                   ]
                 : []),
-              ...(thread.branch && fileCount > 0
+              // A failed run's one move is picking it up; committing what it left is a deliberate step in the
+              // thread's menu.
+              ...(thread.branch && fileCount > 0 && status !== "failed"
                 ? [
                     nextStep("Accept and commit", commit, {
                       disabled: committing,
@@ -891,7 +902,20 @@ export function ThreadView({
             <Menu
               at={menuAt}
               label="Thread actions"
-              items={menu}
+              items={
+                !running && !thread.committed && !thread.discarded && status === "failed" && thread.branch && fileCount > 0
+                  ? [
+                      ...menu,
+                      SEPARATOR,
+                      {
+                        label: "Commit anyway…",
+                        disabled: committing,
+                        confirm: { ask: "The run failed. Commit what it changed?", yes: "Commit" },
+                        run: commit,
+                      },
+                    ]
+                  : menu
+              }
               onClose={() => setMenuAt(null)}
             />
           )}
@@ -915,7 +939,7 @@ export function ThreadView({
           </span>
         </div>
         <div className="scroll" ref={scroller.ref}>
-          <div className="tcol">
+          <div className={swapped ? "tcol swap" : "tcol"}>
             <PlanNoting.Provider value={planNoting}>
               {thread.turns.map((turn, i) => (
                 <TurnView

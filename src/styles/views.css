@@ -47,6 +47,9 @@
 
 .btn:focus-visible,
 .chip:focus-visible,
+.toast .x:focus-visible,
+.tray .x:focus-visible,
+.note-x:focus-visible,
 .link:focus-visible,
 .send:focus-visible,
 .sw:focus-visible,
@@ -2903,7 +2906,7 @@ button.rrow:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--s-3) var(--s-4);
   box-shadow: inset 2px 0 0 transparent;
-  transition: box-shadow var(--d-quick) var(--e-out);
+  transition: box-shadow var(--d-arrive) var(--e-out);
 }
 
 .srow.role[data-changed] {
@@ -3792,11 +3795,13 @@ button.rrow:focus-visible {
   color: var(--z6);
 }
 
+/* The list fades out at its foot rather than slicing a row, and its last row scrolls clear of the fade. */
 .search ul {
   list-style: none;
   margin: 0;
-  padding: 6px;
+  padding: 6px 6px var(--s-5);
   overflow-y: auto;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s-5)), transparent);
 }
 
 .search .k {
@@ -4969,7 +4974,7 @@ input.rename {
   border-radius: 3px;
   color: var(--z6);
   opacity: 0;
-  transition: opacity var(--d-quick) var(--e-out);
+  transition: opacity var(--d-feedback) linear;
 }
 
 .noteable:hover .note-add,
@@ -5025,11 +5030,8 @@ input.rename {
 }
 
 .note-x:hover {
-  background: rgba(var(--ink-rgb), 0.08);
-}
-
-.note-x:hover {
   color: var(--z10);
+  background: rgba(var(--ink-rgb), 0.08);
 }
 
 .note-box {

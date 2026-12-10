@@ -8,31 +8,8 @@
    - off: nothing moves (views.css removes every transition and animation).
    Every part below reads its distance and length from these properties, so a level changes them in one place. */
 
-:root {
-  /* How far an arrival rises, and how long it takes. */
-  --arrive-rise: var(--rise);
-  --d-arrive: var(--d-base);
-  /* The beat between the parts of a sequence. */
-  --arrive-stagger: var(--stagger);
-  /* How long the next step waits: until the last step's tick is legible, as it lands. */
-  --d-handoff: var(--d-quick);
-  /* The next step's model name, which lands with its row. */
-  --d-name: var(--d-arrive);
-  /* A menu opening from where it was called. */
-  --d-open: var(--d-quick);
-  --open-y: -4px;
-  --open-scale: 0.98;
-  /* A sheet over a scrim, such as search: it opens as quickly as a menu, and its scrim keeps the same clock. */
-  --d-sheet: var(--d-quick);
-  /* Hover and press: one clock for every control. A button coming on is a little slower, so it's seen. */
-  --d-feedback: var(--d-instant);
-  --d-come-on: var(--d-quick);
-  /* A tray's lifted tile moving to a new pick. */
-  --d-travel: var(--d-quick);
-  /* The side panel sliding in from the right edge, and how far it comes. */
-  --d-panel: var(--d-base);
-  --panel-x: calc(var(--rise) * 4);
-}
+/* The Full values of every role live with the other motion tokens in tokens.css; the levels below change them. */
+
 
 /* Reduced: every part is a fade of --d-fade or less, and nothing travels, waits or loops. */
 :root[data-motion="reduced"] {
@@ -46,9 +23,10 @@
   --open-scale: 1;
   --d-sheet: var(--d-fade);
   --d-travel: 0ms;
-  --d-come-on: var(--d-fade);
   --d-panel: var(--d-fade);
   --panel-x: 0px;
+  --d-swap: var(--d-fade);
+  --d-draw: var(--d-fade);
 }
 
 /* A switch's knob and a chevron change without travelling under Reduced. */
@@ -97,7 +75,7 @@
 /* Something that arrived while the person watched. Its place in a sequence, i1 to i3, starts it a beat later, so
    a run's end reads in order: the outcome, the receipt line, the review, then the next move. */
 .arrive {
-  animation: z-arrive var(--d-arrive) var(--e-out) both;
+  animation: z-arrive var(--d-arrive) var(--e-out) backwards;
 }
 
 .arrive.i1 {
@@ -116,11 +94,11 @@
    with it, so the eye goes from what was done to who does the next part. */
 .st .c .tick.draw path {
   stroke-dasharray: 1;
-  animation: z-draw var(--d-base) var(--e-out) both;
+  animation: z-draw var(--d-draw) var(--e-out) backwards;
 }
 
 :root[data-motion="reduced"] .st .c .tick.draw {
-  animation: z-fade var(--d-fade) var(--e-out) both;
+  animation: z-fade var(--d-fade) var(--e-out) backwards;
 }
 
 :root[data-motion="reduced"] .st .c .tick.draw path {
@@ -128,7 +106,7 @@
 }
 
 .st[data-arrive] {
-  animation: z-arrive var(--d-arrive) var(--e-out) both;
+  animation: z-arrive var(--d-arrive) var(--e-out) backwards;
   animation-delay: var(--d-handoff);
 }
 
@@ -139,7 +117,7 @@
 
 /* Only the step that's starting: a finished step's name turns into a button, and must not fade in again. */
 .st.now[data-arrive] .sl .m {
-  animation: z-fade var(--d-name) var(--e-out) both;
+  animation: z-fade var(--d-name) var(--e-out) backwards;
   animation-delay: var(--d-handoff);
 }
 
@@ -155,7 +133,7 @@
 }
 
 .tbar .stage .said.arrive {
-  animation: z-fade var(--d-arrive) var(--e-out) both;
+  animation: z-fade var(--d-arrive) var(--e-out) backwards;
 }
 
 /* A later step's name waits for the step it names to start rising; a run's first step doesn't wait. */
@@ -248,15 +226,9 @@
   background: rgba(var(--ink-rgb), 0.06);
 }
 
-/* Send fills in as it becomes possible, a little slower than a hover, so the person sees it come on. */
+/* Send fills in as it becomes possible, and answers a hover and a press, on the same clock as every control. */
 .send {
-  transition: background-color var(--d-come-on) var(--e-out);
-}
-
-.send:not(:disabled):hover,
-.send:not(:disabled):active {
-  transition-duration: var(--d-feedback);
-  transition-timing-function: linear;
+  transition: background-color var(--d-feedback) linear;
 }
 
 .send:not(:disabled):hover {
@@ -286,7 +258,7 @@
   width: var(--pick-w);
   height: var(--pick-h);
   transform: translate(var(--pick-x), var(--pick-y));
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   background: var(--lifted);
   box-shadow: var(--lifted-edge);
   pointer-events: none;
@@ -307,7 +279,7 @@
 
 /* The rail's tile is its own grey square, with the marker at its left edge moving with it. */
 .rail[data-pick]::before {
-  border-radius: 6px;
+  border-radius: var(--r-rail);
   background: var(--z3);
   box-shadow: none;
 }
@@ -359,13 +331,26 @@
 /* The side panel comes in from the right as the person opens it. The conversation takes its new width at once, so
    its text never reflows while the panel moves; closing is immediate. */
 .tpane.slide {
-  animation: z-panel var(--d-panel) var(--e-move) both;
+  animation: z-panel var(--d-panel) var(--e-out) backwards;
 }
 
+/* The panel is there from the first frame, so the room the conversation gave up is never empty. */
 @keyframes z-panel {
   from {
-    opacity: 0;
+    opacity: 0.6;
     transform: translateX(var(--panel-x));
+  }
+}
+
+/* A thread the person opens takes the place of the last one with a short fade from most of the way there: no
+   rise, nothing that reads as waiting. Its bar and the box below hold still. */
+.tcol.swap {
+  animation: z-swap var(--d-swap) var(--e-out) backwards;
+}
+
+@keyframes z-swap {
+  from {
+    opacity: 0.6;
   }
 }
 
@@ -448,7 +433,8 @@
 }
 
 .toast.leaving {
-  animation: z-fade var(--d-arrive) var(--e-out) reverse both;
+  animation: z-fade var(--d-arrive) var(--e-out) reverse forwards;
+  pointer-events: none;
 }
 
 /* "Copied" under a copy button. */

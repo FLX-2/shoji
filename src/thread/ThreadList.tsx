@@ -4,6 +4,7 @@ import { folderName } from "../home/HomeView";
 import { describeRepeat, describeWhen, nextDue, type Queued, type Schedule } from "../schedule/schedule";
 import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { formatCost } from "./fold";
+import { costSoFar } from "./useThread";
 import { threadTitle } from "./title";
 import { locale } from "../shell/locale";
 
@@ -103,6 +104,8 @@ interface ThreadListProps {
   running?: Set<number>;
   /** The ledger ids of running threads that wait for the person to answer. */
   asking?: Set<number>;
+  /** What the threads open in this window have cost so far, by ledger id (see costSoFar in useThread). */
+  spent?: Map<number, number>;
   /** The ledger id of the thread on show. */
   current?: number;
   /** The ledger ids of threads that moved on since the person last looked at them. */
@@ -164,6 +167,7 @@ export function ThreadList({
   threads,
   running,
   asking,
+  spent,
   current,
   unread,
   showCosts,
@@ -202,7 +206,7 @@ export function ThreadList({
   const menuThread = menu && threads.find((t) => t.id === menu.id);
 
   const row = ({ thread: t, status }: (typeof listed)[number]) => {
-    const cost = t.runs.reduce((sum, run) => sum + run.calls.reduce((s, c) => s + c.cost, 0), 0);
+    const cost = costSoFar(t, spent);
     const title = threadTitle(t);
     return (
       <li

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RuntimeEvent } from "../../runtime/src/events";
 import { labelOf, type ModelId } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
-import type { Bridge, CarryOn, ChangesRequest, RunExit } from "../bridge";
+import type { Bridge, CarryOn, ChangesRequest, LedgerThread, RunExit } from "../bridge";
 import { foldRun, reviewNotes } from "./fold";
 
 /** One ask and the run that answered it: the task itself, or a request for changes. */
@@ -75,6 +75,14 @@ const PLAN_AGAIN = "Write the plan again from the start, from your own reading o
 
 export function isRunning(turn: Turn | undefined): boolean {
   return !!turn && !turn.exit && !turn.error;
+}
+
+/**
+ * What a thread has cost so far. `spent` holds the totals of threads open in this window, read from their runs as
+ * they go, so a running thread says the same here as in the thread and the status bar; the rest add up the ledger.
+ */
+export function costSoFar(thread: LedgerThread, spent?: Map<number, number>): number {
+  return spent?.get(thread.id) ?? thread.runs.reduce((sum, run) => sum + run.calls.reduce((s, c) => s + c.cost, 0), 0);
 }
 
 export function threadCost(thread: Thread): number {
