@@ -6,12 +6,9 @@ export const FIELD_NAMES: Record<FieldId, string> = { code: "Code current", dots
 type Rgb = readonly [number, number, number];
 
 export interface Frame {
-  /** Simulated time in seconds. It runs faster while something is running. */
+  /** Simulated time in seconds. It runs at one slow pace: the background never asks for attention, so a run
+   *  is shown by the working mark alone, never by the field turning red or quickening. */
   t: number;
-  /** Something is running, so the brightest parts take the accent. */
-  running: boolean;
-  /** The accent, as red, green and blue. */
-  accent: Rgb;
   /** The glyphs' and dots' own colour: light on the darkroom, a soft warm grey on paper. */
   ink: Rgb;
   /** Glyphs may change from frame to frame. */
@@ -58,7 +55,7 @@ function drawCode(c: CanvasRenderingContext2D, w: number, h: number, f: Frame, s
   c.font = "500 10px 'DM Mono', ui-monospace, monospace";
   c.textAlign = "center";
   c.textBaseline = "middle";
-  const change = f.running ? 0.03 : 0.005;
+  const change = 0.005;
   for (let r = 0; r < rows; r++) {
     for (let i = 0; i < cols; i++) {
       const strength = band(i / cols, r / rows, f.t);
@@ -66,8 +63,7 @@ function drawCode(c: CanvasRenderingContext2D, w: number, h: number, f: Frame, s
       if (a < 0.02) continue;
       const k = r * cols + i;
       if (f.live && Math.random() < change) st.glyphs[k] = (Math.random() * GLYPHS.length) | 0;
-      const hot = f.running && strength > 0.82;
-      c.fillStyle = rgba(hot ? f.accent : f.ink, hot ? a * 1.5 : a);
+      c.fillStyle = rgba(f.ink, a);
       c.fillText(GLYPHS[st.glyphs[k]], i * cw + cw / 2, r * ch + ch / 2);
     }
   }
@@ -88,10 +84,9 @@ function drawDots(c: CanvasRenderingContext2D, w: number, h: number, f: Frame) {
       const sx = w / 2 + x * w * 0.8 * (0.55 + 0.45 * scale);
       const sy = h * (0.1 + 0.86 * z) - swell * h * 0.11 * scale;
       const a = GAIN * (0.28 + 0.7 * z) * (0.45 + 0.55 * swell);
-      const hot = f.running && swell > 0.55;
-      c.fillStyle = rgba(hot ? f.accent : f.ink, hot ? Math.min(0.95, a * 1.8) : a);
+      c.fillStyle = rgba(f.ink, a);
       c.beginPath();
-      c.arc(sx, sy, (0.9 + 2.9 * scale) * (hot ? 1.2 : 1), 0, Math.PI * 2);
+      c.arc(sx, sy, 0.9 + 2.9 * scale, 0, Math.PI * 2);
       c.fill();
     }
   }

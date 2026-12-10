@@ -8,6 +8,7 @@ import "@fontsource/dm-mono/500.css";
 import "./styles/tokens.css";
 import "./styles/shell.css";
 import "./styles/views.css";
+import "./styles/motion.css";
 import App from "./App";
 import { BrokenWindow, Crash } from "./shell/Crash";
 

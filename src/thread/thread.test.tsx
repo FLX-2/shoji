@@ -776,6 +776,28 @@ describe("a thread in the app", () => {
     expect(ask.querySelector("pre.cmd")?.textContent).toBe(command);
   });
 
+  it("rests the working mark while the run waits on the person, so nothing moving says it's busy", async () => {
+    const fake = await startThread();
+    fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command: "npm install" });
+    const step = document.querySelector(".st.now")!;
+    expect(step.querySelector(".working.rest")).toBeTruthy();
+    expect(step.textContent).toContain("Waiting for you");
+    expect(document.querySelector(".stage[data-asking]")).toBeTruthy();
+    fake.emit({ type: "answer", step: "build", command: "npm install", allowed: true });
+    expect(document.querySelector(".st.now .working.rest")).toBeNull();
+  });
+
+  it("has one lead after a failure: picking up, with accepting beside it", async () => {
+    const fake = await startThread();
+    fake.project.diff = "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n";
+    fake.emit(running("plan", "plan", OPUS), done("plan", "plan", OPUS, "1. Add it."));
+    fake.emit(running("build", "build", SONNET), result("failed", 0.1, { plan: "1. Add it.", diff: fake.project.diff }));
+    await act(async () => fake.exit(1));
+    const leads = Array.from(document.querySelectorAll(".chip.next.lead")).map((b) => b.textContent);
+    expect(leads).toEqual(["Pick up where it stopped"]);
+    expect(screen.getByRole("button", { name: "Accept and commit" }).className).toBe("chip next");
+  });
+
   it("waits for the person before a command beyond the checks, and remembers one always allowed", async () => {
     const fake = await startThread();
     fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command: "npm install" });

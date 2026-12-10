@@ -1,8 +1,8 @@
 /* Home, the thread's Conversation and Settings, after the Shoji prototype. */
 
-.app[data-motion="off"] *,
-.app[data-motion="off"] *::before,
-.app[data-motion="off"] *::after {
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
   transition: none !important;
   animation: none !important;
 }
@@ -822,7 +822,7 @@
 .working .pa,
 .working .pb,
 .working .po {
-  animation: 2.4s var(--e-move) infinite;
+  animation: var(--d-breathe) var(--e-move) infinite;
 }
 
 .working .pa {
@@ -882,13 +882,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .working .pa,
-  .working .pb,
-  .working .po {
-    animation: none;
-  }
-}
 
 .st .c .tick {
   width: 12px;
@@ -4516,8 +4509,11 @@ button.rrow:focus-visible {
   gap: 6px;
 }
 
-/* A short note after an action, at the foot of the window, with Undo when it can be undone. */
-.toast {
+/* A short note after an action, at the foot of the window, with Undo when it can be undone. It's named under
+   .app too, so the shell's rule that lifts every layer over the field doesn't put it back in the window's grid,
+   where it took a row and cut the frame short. */
+.toast,
+.app > .toast {
   position: fixed;
   z-index: 30;
   left: 50%;
@@ -4576,14 +4572,14 @@ button.rrow:focus-visible {
   background: rgba(var(--ink-rgb), 0.04);
 }
 
-.app[data-motion="on"] .toast {
-  animation: toast-in var(--d-base) var(--e-out);
+.toast {
+  animation: toast-in var(--d-arrive) var(--e-out);
 }
 
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 6px);
+    transform: translate(-50%, var(--rise));
   }
 }
 
@@ -4849,8 +4845,8 @@ input.rename {
   width: 64%;
 }
 
-.app[data-motion="on"] .skel i {
-  animation: skel 1.4s var(--e-move) infinite alternate;
+[data-motion="full"] .skel i {
+  animation: skel var(--d-breathe) var(--e-move) infinite alternate;
 }
 
 @keyframes skel {
@@ -4948,7 +4944,7 @@ input.rename {
   pointer-events: none;
 }
 
-.app[data-motion="on"] .copy .said {
+.copy .said {
   animation: said-in var(--d-quick) var(--e-out);
 }
 

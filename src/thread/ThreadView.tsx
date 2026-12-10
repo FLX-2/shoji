@@ -69,6 +69,7 @@ import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
+import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
 import {
   fileName,
   isRunning,
@@ -276,6 +277,7 @@ export function ThreadView({
   onRenamed,
 }: ThreadViewProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const settled = useSettled();
   const title = liveTitle(thread);
   const last = thread.turns[thread.turns.length - 1];
   const running = isRunning(last);
@@ -495,6 +497,8 @@ export function ThreadView({
     !stopped &&
     !fixable &&
     (outcome === "failed" || outcome === "stopped");
+  // A run that ended well arrives in reading order. One that went wrong is shown at once: warnings never move.
+  const calm = outcome === "ready" || outcome === "planned" || outcome === "answered";
 
   const commit = () => {
     setCommitting(true);
@@ -758,7 +762,8 @@ export function ThreadView({
                 ? [
                     nextStep("Accept and commit", commit, {
                       disabled: committing,
-                      lead: !(stopped || fixable || limited),
+                      // One lead per state: when the run can go on, going on leads and accepting waits beside it.
+                      lead: !(stopped || fixable || limited || retryable || resumable),
                     }),
                   ]
                 : []),
@@ -826,6 +831,7 @@ export function ThreadView({
   );
 
   return (
+    <Arrivals.Provider value={settled}>
     <section
       className="thread"
       {...(panel.open &&
@@ -875,7 +881,11 @@ export function ThreadView({
               onClose={() => setMenuAt(null)}
             />
           )}
-          <span className="stage" data-outcome={outcome}>
+          <span
+            className="stage"
+            data-outcome={outcome}
+            data-asking={(running && lastRun.asking !== undefined) || undefined}
+          >
             <span className="dot live" aria-hidden="true" />
             {stage}
           </span>
@@ -929,11 +939,13 @@ export function ThreadView({
           </div>
         )}
         {!running && !thread.discarded && (
+          <Arriving>
+          {(arrived) => (
           <>
             {showCosts &&
               routing?.line &&
               (thread.committed || (thread.branch && fileCount > 0)) && (
-                <p className="routed">
+                <p className={arrived && calm ? "routed arrive i1" : "routed"}>
                   {dotted([
                     routing.line,
                     routing.oneModel - routing.spent >= 0.005 &&
@@ -950,7 +962,7 @@ export function ThreadView({
                   )}
                 </p>
               )}
-            <div className="review">
+            <div className={arrived && calm ? "review arrive i2" : "review"}>
               {!nextStepsInBox && nextSteps}
               {thread.committed && (
                 <span className="done">
@@ -995,6 +1007,8 @@ export function ThreadView({
               </span>
             </div>
           </>
+          )}
+          </Arriving>
         )}
 
         {talking && (waiting.length > 0 || queued.length > 0) && (
@@ -1058,7 +1072,11 @@ export function ThreadView({
             })}
             above={
               nextStepsInBox && !running && nextSteps.length > 0 ? (
-                <div className="next">{nextSteps}</div>
+                <Arriving>
+                  {(arrived) => (
+                    <div className={arrived && calm ? "next arrive i2" : "next"}>{nextSteps}</div>
+                  )}
+                </Arriving>
               ) : undefined
             }
             rests={!running}
@@ -1249,6 +1267,7 @@ export function ThreadView({
         </aside>
       )}
     </section>
+    </Arrivals.Provider>
   );
 }
 
@@ -1377,6 +1396,7 @@ function TurnView({
                   steps={run.steps}
                   index={i}
                   live={live}
+                  asking={live && run.asking !== undefined}
                   showPlan={waiting}
                   {...(onRedo &&
                     redo?.(run.steps, i) && {
@@ -1412,6 +1432,7 @@ function StepRow({
   steps,
   index,
   live,
+  asking,
   showPlan,
   redo,
   onRedo,
@@ -1420,6 +1441,8 @@ function StepRow({
   steps: StepView[];
   index: number;
   live: boolean;
+  /** The run is waiting for the person to answer, so its step rests rather than works. */
+  asking: boolean;
   showPlan: boolean;
   redo?: Redo;
   onRedo?: (role: Redo, model: ModelId) => void;
@@ -1435,15 +1458,13 @@ function StepRow({
       : labelOf(step.model);
   const now = live && step.running;
   const finished = !step.running && !step.unfinished;
+  // A step that starts while the person watches rises in after the last one's tick lands: the handoff.
+  const arrived = useArrived();
   return (
-    <li className={now ? "st now" : finished ? "st done" : "st"}>
+    <li className={now ? "st now" : finished ? "st done" : "st"} data-arrive={arrived || undefined}>
       <span className="c" aria-hidden="true">
-        {now && <Working />}
-        {finished && (
-          <svg className="tick" viewBox="0 0 12 12">
-            <path d="M2.5 6.5l2.5 2.5 4.5-5.5" />
-          </svg>
-        )}
+        {now && <Working rest={asking} />}
+        {finished && <Tick />}
       </span>
       <div className="sb">
         <div className="sl">
@@ -1481,7 +1502,13 @@ function StepRow({
             </span>
           )}
         </div>
-        {now && step.doing && <DoingLine doing={step.doing} />}
+        {now && asking ? (
+          <p className="doing">
+            <span className="what">Waiting for you</span>
+          </p>
+        ) : (
+          now && step.doing && <DoingLine doing={step.doing} />
+        )}
         {step.escalation && (
           <p className="esc">
             Moved up to {labelOf(step.escalation.to)}. {step.escalation.reason}
@@ -1496,6 +1523,16 @@ function StepRow({
         <Work step={step} showPlan={showPlan} onOpenFile={onOpenFile} />
       </div>
     </li>
+  );
+}
+
+/** A finished step's tick. One that lands while the person watches draws itself. */
+function Tick() {
+  const arrived = useArrived();
+  return (
+    <svg className={arrived ? "tick draw" : "tick"} viewBox="0 0 12 12">
+      <path d="M2.5 6.5l2.5 2.5 4.5-5.5" pathLength={1} />
+    </svg>
   );
 }
 
@@ -1944,14 +1981,24 @@ function Outcome({
   const broke =
     !!turn.error || (!result && !turn.stoppedByYou) || result?.status === "failed";
   return (
-    <p className={result?.status === "ready" ? "outcome" : "outcome warn"}>
-      {text}
-      {broke && onReport && (
-        <button type="button" className="link" onClick={() => onReport(text)}>
-          Report this
-        </button>
+    <Arriving>
+      {(arrived) => (
+        // Ready arrives in reading order: this line, then the receipt line, then the next move. Warnings never
+        // move: they're there at once.
+        <p
+          className={`${result?.status === "ready" ? "outcome" : "outcome warn"}${
+            arrived && (result?.status === "ready" || result?.status === "planned") ? " arrive" : ""
+          }`}
+        >
+          {text}
+          {broke && onReport && (
+            <button type="button" className="link" onClick={() => onReport(text)}>
+              Report this
+            </button>
+          )}
+        </p>
       )}
-    </p>
+    </Arriving>
   );
 }
 
@@ -2028,7 +2075,7 @@ function useFollow(thread: Thread) {
     if (!el) return;
     atEnd.current = true;
     setAway(false);
-    el.scrollTo?.({ top: el.scrollHeight, behavior: "smooth" });
+    el.scrollTo?.({ top: el.scrollHeight, behavior: travels() ? "smooth" : "auto" });
   }, []);
   return { ref, away, toEnd };
 }

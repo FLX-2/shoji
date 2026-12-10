@@ -18,6 +18,7 @@ import { prBody } from "./receipts/prBody";
 import { Field } from "./look/Field";
 import { lookStyle } from "./look/LookRows";
 import { useTheme } from "./look/theme";
+import { useMotion } from "./look/motion";
 import { ReceiptsView } from "./receipts/ReceiptsView";
 import { useSchedules } from "./schedule/useSchedules";
 import { TEXT_SIZES, usePrefs } from "./settings/prefs";
@@ -85,6 +86,7 @@ const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent
 function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const [prefs, setPrefs] = usePrefs();
   const theme = useTheme(prefs.theme);
+  const motion = useMotion(prefs.motion);
   // Shoji opens where the person left it: the same place, and the thread that was on show.
   const [section, setSection] = useState<SectionId>(() => prefs.place?.section ?? "home");
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("look");
@@ -872,7 +874,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       className="app"
       data-state={running ? "running" : "idle"}
       data-platform={isMac ? "mac" : "other"}
-      data-motion={prefs.motion ? "on" : "off"}
+      data-motion={motion}
       data-opaque={prefs.opaque || undefined}
       data-density={prefs.density}
       data-models={prefs.showModels ? undefined : "hidden"}
@@ -880,7 +882,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       style={lookStyle(prefs, theme)}
     >
       {!prefs.opaque && prefs.field !== "none" && (
-        <Field key={`${prefs.field}-${theme}`} id={prefs.field} running={running} still={!prefs.motion} />
+        <Field key={`${prefs.field}-${theme}`} id={prefs.field} still={motion !== "full"} />
       )}
       <header className="titlebar solid" data-tauri-drag-region>
         <div data-tauri-drag-region />
@@ -1172,7 +1174,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     }}
                     onStopServer={servers.stop}
                     terminals={terminals}
-                    still={!prefs.motion}
+                    still={motion !== "full"}
                     autoPanel={prefs.autoPanel}
                     {...(shownRecord && {
                       menu: menuFor(shownRecord),

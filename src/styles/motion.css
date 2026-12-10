@@ -1,0 +1,151 @@
+/* Motion, as the signals and motion spec has it. Only a change of state moves; motion follows reading order;
+   nothing loops but the working mark; warnings never move.
+
+   Interface motion has three levels, set on the root as data-motion, so menus drawn outside the app follow too:
+   - full: things rise a few pixels as they arrive, floating surfaces open from where they're called, a finished
+     step's tick draws itself, and the next step rises in after it: the handoff.
+   - reduced: the same moments as short fades. Nothing travels or loops.
+   - off: nothing moves (views.css removes every transition and animation).
+   Every part below reads its distance and length from these properties, so a level changes them in one place. */
+
+:root {
+  --arrive-rise: var(--rise);
+  --d-arrive: var(--d-base);
+  --d-open: var(--d-quick);
+  --open-y: -4px;
+  --open-scale: 0.98;
+}
+
+:root[data-motion="reduced"] {
+  --arrive-rise: 0px;
+  --d-arrive: var(--d-fade);
+  --d-open: var(--d-fade);
+  --open-y: 0px;
+  --open-scale: 1;
+}
+
+/* Nothing loops under Reduced: the working mark holds its pose. */
+:root[data-motion="reduced"] .working .pa,
+:root[data-motion="reduced"] .working .pb,
+:root[data-motion="reduced"] .working .po {
+  animation: none;
+}
+
+@keyframes z-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--arrive-rise));
+  }
+}
+
+@keyframes z-open {
+  from {
+    opacity: 0;
+    transform: translateY(var(--open-y)) scale(var(--open-scale));
+  }
+}
+
+@keyframes z-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes z-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* Something that arrived while the person watched. Its place in a sequence, i1 to i3, starts it a beat later, so
+   a run's end reads in order: the outcome, the receipt line, then the next move. */
+.arrive {
+  animation: z-arrive var(--d-arrive) var(--e-out) both;
+}
+
+.arrive.i1 {
+  animation-delay: var(--stagger);
+}
+
+.arrive.i2 {
+  animation-delay: calc(var(--stagger) * 2);
+}
+
+.arrive.i3 {
+  animation-delay: calc(var(--stagger) * 3);
+}
+
+/* The handoff. The step that finished draws its tick; the next step rises in once the tick has landed, its
+   model's name last, so the eye goes from what was done to who does the next part. */
+.st .c .tick.draw path {
+  stroke-dasharray: 1;
+  animation: z-draw var(--d-base) var(--e-out) both;
+}
+
+:root[data-motion="reduced"] .st .c .tick.draw {
+  animation: z-fade var(--d-fade) var(--e-out) both;
+}
+
+:root[data-motion="reduced"] .st .c .tick.draw path {
+  animation: none;
+}
+
+.st[data-arrive] {
+  animation: z-arrive var(--d-arrive) var(--e-out) both;
+  animation-delay: var(--d-quick);
+}
+
+.st[data-arrive] .sl .m {
+  animation: z-fade var(--d-slow) var(--e-move) both;
+  animation-delay: calc(var(--d-quick) + var(--stagger));
+}
+
+/* While a run waits on the person, its working mark holds the mark's own pose, in greys: the red goes out of it,
+   because nothing is being spent. */
+.working.rest .pa,
+.working.rest .pb,
+.working.rest .po {
+  animation: none;
+}
+
+.working.rest .po {
+  fill: var(--z7);
+}
+
+.tbar .stage[data-asking] .dot.live {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--z9);
+}
+
+/* Floating surfaces open from where they're called, and close at once. */
+.menu {
+  transform-origin: top left;
+  animation: z-open var(--d-open) var(--e-out) both;
+}
+
+.scrim {
+  animation: z-fade var(--d-quick) var(--e-out) both;
+}
+
+.search,
+.scrim .ask {
+  transform-origin: top center;
+  animation: z-open var(--d-base) var(--e-out) both;
+}
+
+.cmdask {
+  animation: z-arrive var(--d-arrive) var(--e-out) both;
+}
+
+/* The conversation's top edge fades out over a few pixels, so text scrolled under the thread bar dissolves
+   rather than being sliced. */
+.thread .scroll {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--s-5));
+}
+
+/* A theme change turns the whole window over in one frame. */
+:root[data-turning] *,
+:root[data-turning] *::before,
+:root[data-turning] *::after {
+  transition: none !important;
+}

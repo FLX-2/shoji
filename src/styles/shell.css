@@ -66,11 +66,9 @@ button {
   flex: none;
 }
 
+/* Running is a solid red dot, with no glow: the working mark is what moves. */
 .app[data-state="running"] .dot.live {
   background: var(--safe);
-  box-shadow:
-    0 0 0 3px rgba(var(--safe-rgb), 0.18),
-    0 0 10px var(--safe);
 }
 
 /* Title bar. On macOS the window's own buttons sit in the left gap. */
