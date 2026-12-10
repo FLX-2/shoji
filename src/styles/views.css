@@ -4579,7 +4579,7 @@ button.rrow:focus-visible {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translate(-50%, var(--rise));
+    transform: translate(-50%, var(--arrive-rise));
   }
 }
 
@@ -4684,6 +4684,13 @@ input.rename {
   all: unset;
   cursor: text;
   border-radius: 3px;
+  /* A button keeps its text to itself, so the name carries its own ellipsis inside the title's room. */
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .tbar h1 .name:hover {
@@ -4845,15 +4852,7 @@ input.rename {
   width: 64%;
 }
 
-[data-motion="full"] .skel i {
-  animation: skel var(--d-breathe) var(--e-move) infinite alternate;
-}
 
-@keyframes skel {
-  to {
-    background: var(--z3);
-  }
-}
 
 /* Copy, beside what it copies: shown on hover or focus, and while it says Copied. */
 .copy {
@@ -4945,13 +4944,13 @@ input.rename {
 }
 
 .copy .said {
-  animation: said-in var(--d-quick) var(--e-out);
+  animation: said-in var(--d-open) var(--e-out);
 }
 
 @keyframes said-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 3px);
+    transform: translate(-50%, calc(var(--arrive-rise) / 2));
   }
 }
 

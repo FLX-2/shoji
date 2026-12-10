@@ -26,7 +26,7 @@ interface MenuProps {
 /** A short list of actions, from a right-click or a ⋯ button. Arrow keys move, Enter picks, Escape closes. */
 export function Menu({ at, label, items, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState(at);
+  const [place, setPlace] = useState<{ x: number; y: number; up?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
 
   // Kept inside the window: it opens up or left when there's no room below or to the right.
@@ -36,7 +36,7 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
     const { width, height } = el.getBoundingClientRect();
     const x = Math.max(8, Math.min(at.x, window.innerWidth - width - 8));
     const y = at.y + height + 8 > window.innerHeight ? Math.max(8, at.y - height) : at.y;
-    setPlace({ x, y });
+    setPlace({ x, y, up: y < at.y });
   }, [at.x, at.y, asking]);
 
   useEffect(() => {
@@ -89,6 +89,7 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
       className="menu"
       role="menu"
       aria-label={label}
+      data-up={place.up || undefined}
       style={{ left: place.x, top: place.y }}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}

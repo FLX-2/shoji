@@ -9,19 +9,40 @@
    Every part below reads its distance and length from these properties, so a level changes them in one place. */
 
 :root {
+  /* How far an arrival rises, and how long it takes. */
   --arrive-rise: var(--rise);
   --d-arrive: var(--d-base);
+  /* The beat between the parts of a sequence. */
+  --arrive-stagger: var(--stagger);
+  /* How long the next step waits: until the last step's tick has drawn. */
+  --d-handoff: var(--d-base);
+  /* The next step's model name, the handoff's last word. */
+  --d-name: var(--d-slow);
+  /* A menu opening from where it was called. */
   --d-open: var(--d-quick);
   --open-y: -4px;
   --open-scale: 0.98;
+  /* A sheet over a scrim, such as search: the sheet and its scrim keep one clock. */
+  --d-sheet: var(--d-base);
 }
 
+/* Reduced: every part is a fade of --d-fade or less, and nothing travels, waits or loops. */
 :root[data-motion="reduced"] {
   --arrive-rise: 0px;
   --d-arrive: var(--d-fade);
+  --arrive-stagger: 0ms;
+  --d-handoff: 0ms;
+  --d-name: var(--d-fade);
   --d-open: var(--d-fade);
   --open-y: 0px;
   --open-scale: 1;
+  --d-sheet: var(--d-fade);
+}
+
+/* A switch's knob and a chevron change without travelling under Reduced. */
+:root[data-motion="reduced"] .sw::after,
+:root[data-motion="reduced"] .wk .chev {
+  transition-property: background-color;
 }
 
 /* Nothing loops under Reduced: the working mark holds its pose. */
@@ -64,15 +85,15 @@
 }
 
 .arrive.i1 {
-  animation-delay: var(--stagger);
+  animation-delay: var(--arrive-stagger);
 }
 
 .arrive.i2 {
-  animation-delay: calc(var(--stagger) * 2);
+  animation-delay: calc(var(--arrive-stagger) * 2);
 }
 
 .arrive.i3 {
-  animation-delay: calc(var(--stagger) * 3);
+  animation-delay: calc(var(--arrive-stagger) * 3);
 }
 
 /* The handoff. The step that finished draws its tick; the next step rises in once the tick has landed, its
@@ -92,12 +113,28 @@
 
 .st[data-arrive] {
   animation: z-arrive var(--d-arrive) var(--e-out) both;
-  animation-delay: var(--d-quick);
+  animation-delay: var(--d-handoff);
 }
 
-.st[data-arrive] .sl .m {
-  animation: z-fade var(--d-slow) var(--e-move) both;
-  animation-delay: calc(var(--d-quick) + var(--stagger));
+/* A run's first step has no tick to wait for: it answers the send at once. */
+.st:first-child[data-arrive] {
+  animation-delay: 0ms;
+}
+
+/* Only the step that's starting: a finished step's name turns into a button, and must not fade in again. */
+.st.now[data-arrive] .sl .m {
+  animation: z-fade var(--d-name) var(--e-move) both;
+  animation-delay: calc(var(--d-handoff) + var(--arrive-stagger));
+}
+
+.st.now:first-child[data-arrive] .sl .m {
+  animation-delay: var(--arrive-stagger);
+}
+
+/* The thread bar's stage follows the step it names. */
+.tbar .stage .said.arrive {
+  animation: z-fade var(--d-arrive) var(--e-out) both;
+  animation-delay: var(--d-handoff);
 }
 
 /* While a run waits on the person, its working mark holds the mark's own pose, in greys: the red goes out of it,
@@ -112,25 +149,46 @@
   fill: var(--z7);
 }
 
-.tbar .stage[data-asking] .dot.live {
+.tbar .stage[data-asking] .dot.live,
+.app[data-state="waiting"] .runlight .dot.live {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--z9);
 }
 
-/* Floating surfaces open from where they're called, and close at once. */
+.app[data-state="waiting"] .runlight {
+  color: var(--z9);
+}
+
+/* Floating surfaces open from where they're called, and close at once. A menu with no room below opens upward,
+   from its bottom edge. */
 .menu {
   transform-origin: top left;
   animation: z-open var(--d-open) var(--e-out) both;
 }
 
-.scrim {
-  animation: z-fade var(--d-quick) var(--e-out) both;
+.menu[data-up] {
+  transform-origin: bottom left;
+  --open-y: 4px;
 }
 
-.search,
-.scrim .ask {
+:root[data-motion="reduced"] .menu[data-up] {
+  --open-y: 0px;
+}
+
+.scrim {
+  animation: z-fade var(--d-sheet) var(--e-out) both;
+}
+
+.search {
   transform-origin: top center;
-  animation: z-open var(--d-base) var(--e-out) both;
+  animation: z-open var(--d-sheet) var(--e-out) both;
+}
+
+/* Warnings never move: the ask before passing the day's limit, and a note that something went wrong, are there at
+   once, scrim and all. */
+.scrim.warn,
+.toast.problem {
+  animation: none;
 }
 
 .cmdask {
@@ -148,4 +206,32 @@
 :root[data-turning] *::before,
 :root[data-turning] *::after {
   transition: none !important;
+}
+
+/* Hover, press and a button coming on answer at once: colour and edge only, on the instant clock, with no
+   scale, glow or travel. Off takes these away with every other transition. */
+.btn,
+.chip,
+.sends .also {
+  transition:
+    color var(--d-instant) linear,
+    background-color var(--d-instant) linear,
+    border-color var(--d-instant) linear;
+}
+
+.btn:not(.solid):not(:disabled):active,
+.chip:active,
+.sends .also:active {
+  background: rgba(var(--ink-rgb), 0.06);
+}
+
+/* Send fills in as it becomes possible, a little slower than a hover, so the person sees it come on. */
+.send {
+  transition: background-color var(--d-quick) var(--e-out);
+}
+
+.send:not(:disabled):active,
+.btn.solid:not(:disabled):active {
+  background: var(--z8);
+  border-color: var(--z8);
 }

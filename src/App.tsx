@@ -252,7 +252,12 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   );
   // The icon counts what waits for the person: unread threads that need them, and running ones asking to run a
   // command.
-  const asking = live.filter((t) => foldRun(t.turns.at(-1)!.events).asking !== undefined).length;
+  const askingIds = new Set(
+    live.filter((t) => foldRun(t.turns.at(-1)!.events).asking !== undefined).flatMap((t) => (t.id === undefined ? [] : [t.id])),
+  );
+  const asking = askingIds.size;
+  // Every run going waits on the person: the window says so, rather than that it's running.
+  const waitsOnYou = live.length > 0 && asking === live.length;
   const waiting = prefs.notify
     ? asking + keptThreads.filter((t) => unread.has(t.id) && threadState(t, liveIds).group === "Needs you").length
     : 0;
@@ -753,7 +758,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // The threads in the list's order, for stepping through them from the keyboard.
   const filtered = prefs.listProject && pastThreads.some((t) => t.repo === prefs.listProject);
   const order = listOrder(filtered ? pastThreads.filter((t) => t.repo === prefs.listProject) : pastThreads, liveIds);
-  const askingIds = new Set(live.filter((t) => foldRun(t.turns.at(-1)!.events).asking !== undefined).map((t) => t.id));
   const stepThreads = (by: number, only?: (t: LedgerThread) => boolean) => {
     const pool = only ? order.filter((t) => only(t) || t.id === thread?.id) : order;
     const at = pool.findIndex((t) => t.id === thread?.id);
@@ -872,7 +876,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const view = (
     <div
       className="app"
-      data-state={running ? "running" : "idle"}
+      data-state={waitsOnYou ? "waiting" : running ? "running" : "idle"}
       data-platform={isMac ? "mac" : "other"}
       data-motion={motion}
       data-opaque={prefs.opaque || undefined}
@@ -910,7 +914,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
           )}
           <span className="runlight" role="status">
             <span className="dot live" aria-hidden="true" />
-            {running ? "running" : "idle"}
+            {waitsOnYou ? "waiting for you" : running ? "running" : "idle"}
           </span>
           {!isMac && <WindowControls />}
         </div>
@@ -1043,6 +1047,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     }}
                     threads={pastThreads}
                     running={liveIds}
+                    asking={askingIds}
                     unread={unread}
                     current={opening?.id ?? thread?.id}
                     showCosts={prefs.showCosts}

@@ -277,7 +277,6 @@ export function ThreadView({
   onRenamed,
 }: ThreadViewProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
-  const settled = useSettled();
   const title = liveTitle(thread);
   const last = thread.turns[thread.turns.length - 1];
   const running = isRunning(last);
@@ -439,6 +438,8 @@ export function ThreadView({
     `${ended}-${liveEdits.length}-${codeOpen}-${thread.committed}`,
   );
   const fileCount = changes?.files.length ?? 0;
+  // Settles once the project has been read, so what waits on it shows as it is when the thread opens.
+  const settled = useSettled(changes !== null || error !== null);
   // Comments on lines of the diff, kept across views until they go to Build.
   const [comments, setComments] = useState<LineComment[]>([]);
   useEffect(() => setComments([]), [thread.id]);
@@ -805,6 +806,18 @@ export function ThreadView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, turnCount]);
 
+  // Names what the stage line says, so a new say fades in and the same say stays put.
+  const stageKey = running
+    ? lastRun.asking
+      ? "asking"
+      : lastRun.compare?.running
+        ? "comparing"
+        : now
+          ? `step-${lastRun.steps.indexOf(now)}`
+          : last.stoppedByYou
+            ? "stopping"
+            : (lastRun.result?.status ?? "starting")
+    : (lastWork.result?.status ?? (workTurn.stoppedByYou ? "stopped" : "failed"));
   const stage = running ? (
     lastRun.asking ? (
       "Waiting for you"
@@ -887,7 +900,9 @@ export function ThreadView({
             data-asking={(running && lastRun.asking !== undefined) || undefined}
           >
             <span className="dot live" aria-hidden="true" />
-            {stage}
+            <Arriving key={stageKey}>
+              {(arrived) => <span className={arrived ? "said arrive" : "said"}>{stage}</span>}
+            </Arriving>
           </span>
         </div>
         <div className="scroll" ref={scroller.ref}>

@@ -86,6 +86,8 @@ interface ThreadListProps {
   /** The ledger ids of threads with a run going now. A run the ledger never saw end, as when Shoji closed during
    *  it, isn't running any more. */
   running?: Set<number>;
+  /** The ledger ids of running threads that wait for the person to answer. */
+  asking?: Set<number>;
   /** The ledger id of the thread on show. */
   current?: number;
   /** The ledger ids of threads that moved on since the person last looked at them. */
@@ -146,6 +148,7 @@ export function RenameField({ value, onDone }: { value: string; onDone: (title: 
 export function ThreadList({
   threads,
   running,
+  asking,
   current,
   unread,
   showCosts,
@@ -217,9 +220,16 @@ export function ThreadList({
             <b>{title}</b>
             <span className="meta">
               {projects > 1 && <span>{folderName(t.repo)}</span>}
-              <span className={status === "Committed" ? "good" : status === "Failed" ? "bad" : undefined}>
-                {status}
-              </span>
+              {/* Under the Running heading a running row doesn't say so again; one that waits on the person says that. */}
+              {asking?.has(t.id) ? (
+                <span className="waits">Waiting for you</span>
+              ) : (
+                status !== "Running" && (
+                  <span className={status === "Committed" ? "good" : status === "Failed" ? "bad" : undefined}>
+                    {status}
+                  </span>
+                )
+              )}
               {showCosts && cost > 0 && <span>{formatCost(cost)}</span>}
               <span>{when(t.startedAt, now)}</span>
             </span>

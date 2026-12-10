@@ -783,8 +783,12 @@ describe("a thread in the app", () => {
     expect(step.querySelector(".working.rest")).toBeTruthy();
     expect(step.textContent).toContain("Waiting for you");
     expect(document.querySelector(".stage[data-asking]")).toBeTruthy();
+    // The window says the same: nothing runs while every live thread waits on the person.
+    expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("waiting");
+    expect(document.querySelector(".runlight")?.textContent).toContain("waiting for you");
     fake.emit({ type: "answer", step: "build", command: "npm install", allowed: true });
     expect(document.querySelector(".st.now .working.rest")).toBeNull();
+    expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("running");
   });
 
   it("has one lead after a failure: picking up, with accepting beside it", async () => {

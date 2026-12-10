@@ -53,12 +53,14 @@ export function travels(): boolean {
  *  may move in; what was there when the view opened is shown still, as it was. */
 export const Arrivals = createContext<MutableRefObject<boolean>>({ current: false });
 
-/** For the view that holds arrivals: false through its first showing, true from then on. */
-export function useSettled(): MutableRefObject<boolean> {
+/** For the view that holds arrivals: false through its first showing, true from then on. A view that reads
+ *  something before it can show all of itself passes `ready`, and settles only once that has come in, so parts
+ *  that wait on it show still too. */
+export function useSettled(ready = true): MutableRefObject<boolean> {
   const settled = useRef(false);
   useEffect(() => {
-    settled.current = true;
-  }, []);
+    if (ready) settled.current = true;
+  }, [ready]);
   return settled;
 }
 
