@@ -3,16 +3,15 @@ import { drawField, type FieldId, type FieldState } from "./fields";
 
 interface FieldProps {
   id: FieldId;
-  running: boolean;
   /** Draws one still frame instead of moving, when interface motion is off. */
   still: boolean;
 }
 
 /** The background behind the glass. It draws at most 30 times a second, and not at all while the window is hidden. */
-export function Field({ id, running, still }: FieldProps) {
+export function Field({ id, still }: FieldProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ running, still });
-  live.current = { running, still };
+  const live = useRef({ still });
+  live.current = { still };
 
   useEffect(() => {
     const el = canvas.current;
@@ -37,8 +36,6 @@ export function Field({ id, running, still }: FieldProps) {
         h,
         {
           t,
-          running: live.current.running,
-          accent: read("--safe-rgb", [255, 91, 58]),
           ink: read("--field-rgb", [236, 234, 228]),
           live: moving,
         },
@@ -61,7 +58,7 @@ export function Field({ id, running, still }: FieldProps) {
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.033;
       last = now;
       if (live.current.still || document.hidden || id === "none") return;
-      t += dt * (live.current.running ? 1.5 : 0.55);
+      t += dt * 0.55;
       draw(true);
     };
 

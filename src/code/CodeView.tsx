@@ -88,12 +88,15 @@ export function CodeView({
               </span>
               <span className="fm">
                 {accepted ? (
-                  "accepted"
+                  "kept"
                 ) : f.binary ? (
                   "binary"
                 ) : (
                   <>
-                    <span className="good">+{f.additions}</span> <span className="bad">−{f.deletions}</span>
+                    {/* A side with nothing to say is left out, so no red mark stands beside a new file. */}
+                    {f.additions > 0 && <span className="good">+{f.additions}</span>}
+                    {f.additions > 0 && f.deletions > 0 && " "}
+                    {f.deletions > 0 && <span className="bad">−{f.deletions}</span>}
                   </>
                 )}
               </span>
@@ -201,7 +204,7 @@ function FilePane(props: {
                 {file.status === "added" ? "Delete" : "Discard"}
               </button>
               <button type="button" className="btn sm ghost" onClick={() => setConfirming(false)}>
-                Keep
+                Cancel
               </button>
             </>
           ) : (
@@ -213,18 +216,25 @@ function FilePane(props: {
               )}
               <button
                 type="button"
-                className="btn sm"
+                className="btn sm ghost"
                 disabled={running}
                 title={busy}
                 onClick={() => setConfirming(true)}
               >
                 Revert
               </button>
+              {/* Keeping one file stages it. Accept is said once, by Accept and commit in the box. */}
               {accepted ? (
-                <span className="done">Accepted</span>
+                <span className="done">Kept</span>
               ) : (
-                <button type="button" className="btn sm" disabled={running} title={busy} onClick={props.onAccept}>
-                  Accept
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={running}
+                  title={busy ?? "Keep this file's changes and stage it"}
+                  onClick={props.onAccept}
+                >
+                  Keep
                 </button>
               )}
             </>

@@ -3,6 +3,7 @@ import { DEFAULT_PRIVATE } from "../../runtime/src/private";
 import type { StackName } from "../../runtime/src/stack";
 import type { AccentId } from "../look/accent";
 import type { FieldId } from "../look/fields";
+import { motionFrom, type MotionId } from "../look/motion";
 import type { ThemeId } from "../look/theme";
 import type { Queued, Schedule } from "../schedule/schedule";
 import type { SectionId } from "../shell/sections";
@@ -27,8 +28,9 @@ export interface Prefs {
   nextStepsInBox: boolean;
   /** Darkroom, paper, or whichever the system uses. */
   theme: ThemeId;
-  /** Interface motion. Off removes every transition and holds the background still. */
-  motion: boolean;
+  /** Interface motion: Full, Reduced (short fades only), Off (nothing moves, the background holds still), or
+   *  whatever the system's reduce-motion setting asks for. */
+  motion: MotionId;
   /** The background behind the main stage. */
   field: FieldId;
   /** How frosted the main stage's glass is, 0 to 100. */
@@ -116,7 +118,7 @@ export const DEFAULT_PREFS: Prefs = {
   routeForMe: true,
   nextStepsInBox: true,
   theme: "dark",
-  motion: true,
+  motion: "system",
   field: "code",
   frost: 23,
   opaque: false,
@@ -154,7 +156,8 @@ const STORE = "shoji.prefs";
 
 function load(): Prefs {
   try {
-    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(STORE) ?? "{}") };
+    const saved = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(STORE) ?? "{}") };
+    return { ...saved, motion: motionFrom(saved.motion) };
   } catch {
     return DEFAULT_PREFS;
   }

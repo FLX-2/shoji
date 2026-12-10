@@ -27,7 +27,15 @@ export function useTheme(choice: ThemeId): "dark" | "light" {
 
   useEffect(() => {
     // On the root, so the body behind the app and the terminal, which reads tokens from here, turn over too.
-    document.documentElement.dataset.theme = shown;
+    // The whole window turns over in one frame: for that frame no colour transition runs, or each control would
+    // fade on its own clock and the change would flicker across the screen.
+    const root = document.documentElement;
+    const turning = root.dataset.theme !== undefined && root.dataset.theme !== shown;
+    if (turning) root.dataset.turning = "";
+    root.dataset.theme = shown;
+    const settle = turning
+      ? requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.turning))
+      : 0;
     try {
       // The window's own parts, such as the Mac's buttons and scroll bars, follow along.
       getCurrentWindow()
@@ -36,6 +44,10 @@ export function useTheme(choice: ThemeId): "dark" | "light" {
     } catch {
       // Outside Tauri, as in tests, there's no window.
     }
+    return () => {
+      cancelAnimationFrame(settle);
+      delete root.dataset.turning;
+    };
   }, [choice, shown]);
 
   return shown;

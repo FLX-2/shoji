@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { TEXT_SIZES, type Prefs } from "../settings/prefs";
 import { ACCENTS, type AccentId } from "./accent";
 import { FIELD_NAMES, type FieldId } from "./fields";
+import { MOTION_NAMES, type MotionId } from "./motion";
 import { THEME_NAMES, type ThemeId } from "./theme";
 
 interface RowProps {
@@ -62,16 +63,24 @@ export function MotionRow({ prefs, onChange }: RowProps) {
     <div className="srow">
       <div>
         <b>Interface motion</b>
-        <span className="d">Transitions when things open, close or change. Off also holds the background still.</span>
+        <span className="d">
+          Full lets things rise and hand over as they change. Reduced keeps short fades. Off holds everything still,
+          the background too.
+        </span>
       </div>
-      <button
-        type="button"
-        className="sw"
-        role="switch"
-        aria-checked={prefs.motion}
-        aria-label="Interface motion"
-        onClick={() => onChange({ motion: !prefs.motion })}
-      />
+      <div className="seg" role="radiogroup" aria-label="Interface motion">
+        {(Object.keys(MOTION_NAMES) as MotionId[]).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={prefs.motion === id}
+            onClick={() => onChange({ motion: id })}
+          >
+            {MOTION_NAMES[id]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

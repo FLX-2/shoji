@@ -77,8 +77,46 @@
   --d-base: 220ms;
   --d-slow: 360ms;
   --d-count: 600ms;
+  --d-breathe: 2.4s;
+  /* Reduced motion keeps fades of this length or less. */
+  --d-fade: 120ms;
   --e-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --e-move: cubic-bezier(0.4, 0, 0.2, 1);
+  /* How far a thing rises as it arrives, and how far apart a sequence's parts start. */
+  --rise: 6px;
+  --stagger: 60ms;
+
+  /* Motion roles: what each kind of moment uses at Full motion. Reduced and Off change them in motion.css. */
+  /* How far an arrival rises, and how long it takes. */
+  --arrive-rise: var(--rise);
+  --d-arrive: var(--d-base);
+  /* The beat between the parts of a sequence. */
+  --arrive-stagger: var(--stagger);
+  /* How long the next step waits: until the last step's tick is legible, as it lands. */
+  --d-handoff: var(--d-quick);
+  /* The next step's model name, which lands with its row. */
+  --d-name: var(--d-arrive);
+  /* A menu opening from where it was called. */
+  --d-open: var(--d-quick);
+  --open-y: -4px;
+  --open-scale: 0.98;
+  /* A sheet over a scrim, such as search: it opens as quickly as a menu, and its scrim keeps the same clock. */
+  --d-sheet: var(--d-quick);
+  /* Hover, press and a button coming on: one clock for every control. */
+  --d-feedback: var(--d-instant);
+  /* A tray's lifted tile moving to a new pick. */
+  --d-travel: var(--d-quick);
+  /* The side panel sliding in from the right edge, and how far it comes. */
+  --d-panel: var(--d-base);
+  --panel-x: calc(var(--rise) * 4);
+  /* A conversation shown in place of another, when the person opens a thread. */
+  --d-swap: var(--d-quick);
+  /* A finished step's tick drawing itself. */
+  --d-draw: var(--d-base);
+
+  /* Radii of the lifted tile in a tray, and of the rail's pick. */
+  --r-tile: 3px;
+  --r-rail: 6px;
 
   color-scheme: dark;
 }

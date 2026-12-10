@@ -194,6 +194,18 @@ describe("a thread in the app", () => {
     expect(document.querySelector(".stage")?.textContent).toContain("Planning the change · Opus 5.5");
   });
 
+  it("marks the step a failed run ended on with a still cross", async () => {
+    const fake = await startThread();
+    fake.emit(running("scout", "scout", HAIKU), done("scout", "scout", HAIKU));
+    fake.emit(running("build", "build", SONNET));
+    fake.emit(result("failed", 0.01, { reason: "The checks failed." }));
+    fake.exit(1);
+
+    const steps = Array.from(document.querySelectorAll(".st"));
+    expect(steps.map((s) => s.className)).toEqual(["st done", "st failed"]);
+    expect(steps[1].querySelector(".c .cross")).toBeTruthy();
+  });
+
   it("shows the step a stopped run was on as unfinished", async () => {
     const fake = await startThread();
     fake.emit(running("scout", "scout", HAIKU), done("scout", "scout", HAIKU));
@@ -774,6 +786,35 @@ describe("a thread in the app", () => {
     const ask = screen.getByRole("alertdialog", { name: "Allow this command?" });
     expect(ask.textContent).toContain("Build wants to run this command.");
     expect(ask.querySelector("pre.cmd")?.textContent).toBe(command);
+  });
+
+  it("rests the working mark while the run waits on the person, so nothing moving says it's busy", async () => {
+    const fake = await startThread();
+    fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command: "npm install" });
+    const step = document.querySelector(".st.now")!;
+    expect(step.querySelector(".working.rest")).toBeTruthy();
+    // The ask says what it waits for, so the step doesn't say it again.
+    expect(step.querySelector(".doing")).toBeNull();
+    expect(screen.getByRole("alertdialog", { name: "Allow this command?" }).className).toContain("arrive");
+    expect(document.querySelector(".stage[data-asking]")).toBeTruthy();
+    // The window says the same: nothing runs while every live thread waits on the person.
+    expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("waiting");
+    expect(document.querySelector(".runlight")?.textContent).toContain("waiting for you");
+    fake.emit({ type: "answer", step: "build", command: "npm install", allowed: true });
+    expect(document.querySelector(".st.now .working.rest")).toBeNull();
+    expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("running");
+  });
+
+  it("has one move after a failure: picking it up", async () => {
+    const fake = await startThread();
+    fake.project.diff = "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n";
+    fake.emit(running("plan", "plan", OPUS), done("plan", "plan", OPUS, "1. Add it."));
+    fake.emit(running("build", "build", SONNET), result("failed", 0.1, { plan: "1. Add it.", diff: fake.project.diff }));
+    await act(async () => fake.exit(1));
+    const leads = Array.from(document.querySelectorAll(".chip.next.lead")).map((b) => b.textContent);
+    expect(leads).toEqual(["Pick up where it stopped"]);
+    // Committing a failed run's changes is a deliberate step, in the thread's menu, not a chip beside the lead.
+    expect(screen.queryByRole("button", { name: "Accept and commit" })).toBeNull();
   });
 
   it("waits for the person before a command beyond the checks, and remembers one always allowed", async () => {

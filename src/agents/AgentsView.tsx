@@ -44,6 +44,11 @@ function doing(thread: Thread): { stage: string; target?: string } {
 export function AgentsView({ agents, showCosts, onOpen, onNew, onStop, onAnswer, onBuild }: AgentsViewProps) {
   const waiting = agents.filter((a) => a.status !== "Running").length;
   const projects = new Set(agents.map((a) => a.record.repo)).size;
+  const firstWaiting = agents.findIndex(
+    (a) =>
+      a.status !== "Running" ||
+      (onAnswer && a.live && foldRun(a.live.turns.at(-1)?.events ?? []).asking !== undefined),
+  );
   return (
     <>
       <div className="mh">
@@ -63,8 +68,10 @@ export function AgentsView({ agents, showCosts, onOpen, onNew, onStop, onAnswer,
       ) : (
         <div className="agents">
           <ul>
-            {agents.map(({ record, status, live }) => {
+            {agents.map(({ record, status, live }, i) => {
               const running = status === "Running";
+              // One lead on the board: only the first card that waits for the person fills its button.
+              const lead = i === firstWaiting ? " solid" : "";
               const now = running && live ? doing(live) : null;
               const asking = running && live ? foldRun(live.turns.at(-1)?.events ?? []) : null;
               const name = threadTitle(record);
@@ -76,14 +83,14 @@ export function AgentsView({ agents, showCosts, onOpen, onNew, onStop, onAnswer,
                   <article aria-label={threadTitle(record)}>
                     <header>
                       <h2>{threadTitle(record)}</h2>
-                      <span className="pill">
-                        <span
-                          className={running ? "dot" : "dot ok"}
-                          data-running={running || undefined}
-                          aria-hidden="true"
-                        />
-                        {running ? "running" : "needs you"}
-                      </span>
+                      {/* Which ones need the person is said once, in the heading's count; a card only marks
+                          that it's running. */}
+                      {running && (
+                        <span className="state">
+                          <span className="dot" data-running aria-hidden="true" />
+                          running
+                        </span>
+                      )}
                     </header>
                     <p className="stage">{now ? now.stage : status}</p>
                     {now?.target && <p className="target">{now.target}</p>}
@@ -92,7 +99,7 @@ export function AgentsView({ agents, showCosts, onOpen, onNew, onStop, onAnswer,
                         <>
                           <button
                             type="button"
-                            className="btn sm solid"
+                            className={`btn sm${lead}`}
                             aria-label={`Allow "${asking.asking}" for "${name}"`}
                             onClick={() => onAnswer(record, true)}
                           >
@@ -110,7 +117,7 @@ export function AgentsView({ agents, showCosts, onOpen, onNew, onStop, onAnswer,
                       ) : status === "Plan ready" && onBuild ? (
                         <button
                           type="button"
-                          className="btn sm solid"
+                          className={`btn sm${lead}`}
                           aria-label={`Build the plan of "${name}"`}
                           onClick={() => onBuild(record)}
                         >
@@ -119,7 +126,7 @@ export function AgentsView({ agents, showCosts, onOpen, onNew, onStop, onAnswer,
                       ) : null}
                       <button
                         type="button"
-                        className={running || (status === "Plan ready" && onBuild) ? "btn sm" : "btn sm solid"}
+                        className={running || (status === "Plan ready" && onBuild) ? "btn sm" : `btn sm${lead}`}
                         onClick={() => onOpen(record)}
                       >
                         {running ? "Follow along" : status === "Plan ready" ? "Check the plan" : "Review changes"}

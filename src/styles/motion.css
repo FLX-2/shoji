@@ -1,0 +1,476 @@
+/* Motion, as the signals and motion spec has it. Only a change of state moves; motion follows reading order;
+   nothing loops but the working mark; warnings never move.
+
+   Interface motion has three levels, set on the root as data-motion, so menus drawn outside the app follow too:
+   - full: things rise a few pixels as they arrive, floating surfaces open from where they're called, a finished
+     step's tick draws itself, and the next step rises in after it: the handoff.
+   - reduced: the same moments as short fades. Nothing travels or loops.
+   - off: nothing moves (views.css removes every transition and animation).
+   Every part below reads its distance and length from these properties, so a level changes them in one place. */
+
+/* The Full values of every role live with the other motion tokens in tokens.css; the levels below change them. */
+
+
+/* Reduced: every part is a fade of --d-fade or less, and nothing travels, waits or loops. */
+:root[data-motion="reduced"] {
+  --arrive-rise: 0px;
+  --d-arrive: var(--d-fade);
+  --arrive-stagger: 0ms;
+  --d-handoff: 0ms;
+  --d-name: var(--d-fade);
+  --d-open: var(--d-fade);
+  --open-y: 0px;
+  --open-scale: 1;
+  --d-sheet: var(--d-fade);
+  --d-travel: 0ms;
+  --d-panel: var(--d-fade);
+  --panel-x: 0px;
+  --d-swap: var(--d-fade);
+  --d-draw: var(--d-fade);
+}
+
+/* A switch's knob and a chevron change without travelling under Reduced. */
+:root[data-motion="reduced"] .sw::after,
+:root[data-motion="reduced"] .wk .chev {
+  transition-property: background-color;
+}
+
+/* Nothing loops under Reduced: the working mark holds its pose. */
+:root[data-motion="reduced"] .working .pa,
+:root[data-motion="reduced"] .working .pb,
+:root[data-motion="reduced"] .working .po {
+  animation: none;
+}
+
+@keyframes z-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--arrive-rise));
+  }
+}
+
+/* A floating surface is solid early in its open, so the page never shows through it; only its place settles. */
+@keyframes z-open {
+  from {
+    opacity: 0;
+    transform: translateY(var(--open-y)) scale(var(--open-scale));
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+@keyframes z-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes z-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* Something that arrived while the person watched. Its place in a sequence, i1 to i3, starts it a beat later, so
+   a run's end reads in order: the outcome, the receipt line, the review, then the next move. */
+.arrive {
+  animation: z-arrive var(--d-arrive) var(--e-out) backwards;
+}
+
+.arrive.i1 {
+  animation-delay: var(--arrive-stagger);
+}
+
+.arrive.i2 {
+  animation-delay: calc(var(--arrive-stagger) * 2);
+}
+
+.arrive.i3 {
+  animation-delay: calc(var(--arrive-stagger) * 3);
+}
+
+/* A run's end waits for its last step's tick, the same beat as a handoff, so the tick lands before the outcome. */
+.arrive.end {
+  animation-delay: var(--d-handoff);
+}
+
+.arrive.end.i1 {
+  animation-delay: calc(var(--d-handoff) + var(--arrive-stagger));
+}
+
+.arrive.end.i2 {
+  animation-delay: calc(var(--d-handoff) + var(--arrive-stagger) * 2);
+}
+
+.arrive.end.i3 {
+  animation-delay: calc(var(--d-handoff) + var(--arrive-stagger) * 3);
+}
+
+/* The handoff. The step that finished draws its tick; the next step rises in as the tick lands, its model's name
+   with it, so the eye goes from what was done to who does the next part. */
+.st .c .tick.draw path {
+  stroke-dasharray: 1;
+  animation: z-draw var(--d-draw) var(--e-out) backwards;
+}
+
+:root[data-motion="reduced"] .st .c .tick.draw {
+  animation: z-fade var(--d-fade) var(--e-out) backwards;
+}
+
+:root[data-motion="reduced"] .st .c .tick.draw path {
+  animation: none;
+}
+
+.st[data-arrive] {
+  animation: z-arrive var(--d-arrive) var(--e-out) backwards;
+  animation-delay: var(--d-handoff);
+}
+
+/* A run's first step has no tick to wait for: it answers the send at once. */
+.st:first-child[data-arrive] {
+  animation-delay: 0ms;
+}
+
+/* Only the step that's starting: a finished step's name turns into a button, and must not fade in again. */
+.st.now[data-arrive] .sl .m {
+  animation: z-fade var(--d-name) var(--e-out) backwards;
+  animation-delay: var(--d-handoff);
+}
+
+.st.now:first-child[data-arrive] .sl .m {
+  animation-delay: 0ms;
+}
+
+/* The thread bar's stage follows the step it names. */
+.tbar .stage .said {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.tbar .stage .said.arrive {
+  animation: z-fade var(--d-arrive) var(--e-out) backwards;
+}
+
+/* A later step's name waits for the step it names to start rising; a run's first step doesn't wait. */
+.tbar .stage .said.arrive[data-handoff] {
+  animation-delay: var(--d-handoff);
+}
+
+/* While a run waits on the person, its working mark holds the mark's own pose, in greys: the red goes out of it,
+   because nothing is being spent. */
+.working.rest .pa,
+.working.rest .pb,
+.working.rest .po {
+  animation: none;
+}
+
+.working.rest .po {
+  fill: var(--z7);
+}
+
+.tbar .stage[data-asking] .dot.live,
+.app[data-state="waiting"] .runlight .dot.live {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--z9);
+}
+
+.app[data-state="waiting"] .runlight {
+  color: var(--z9);
+}
+
+/* Floating surfaces open from where they're called, and close at once. A menu with no room below opens upward,
+   from its bottom edge. */
+.menu {
+  transform-origin: top left;
+  animation: z-open var(--d-open) var(--e-out) both;
+}
+
+.menu[data-up] {
+  transform-origin: bottom left;
+  --open-y: 4px;
+}
+
+:root[data-motion="reduced"] .menu[data-up] {
+  --open-y: 0px;
+}
+
+/* A menu placed by its right edge, as under a ⋯ or a caret, grows from the corner by the button. */
+.menu[data-from="right"] {
+  transform-origin: top right;
+}
+
+.menu[data-from="right"][data-up] {
+  transform-origin: bottom right;
+}
+
+.scrim {
+  animation: z-fade var(--d-sheet) var(--e-out) both;
+}
+
+.search {
+  transform-origin: top center;
+  animation: z-open var(--d-sheet) var(--e-out) both;
+}
+
+/* Warnings never move: the ask before passing the day's limit, and a note that something went wrong, are there at
+   once, scrim and all. */
+.scrim.warn,
+.toast.problem {
+  animation: none;
+}
+
+
+/* The conversation's top edge fades out over a few pixels, so text scrolled under the thread bar dissolves
+   rather than being sliced. */
+.thread .scroll {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--s-5));
+}
+
+/* A theme change turns the whole window over in one frame. */
+:root[data-turning] *,
+:root[data-turning] *::before,
+:root[data-turning] *::after {
+  transition: none !important;
+}
+
+/* Hover, press and a button coming on answer at once: colour and edge only, on the instant clock, with no
+   scale, glow or travel. Off takes these away with every other transition. */
+.btn,
+.chip,
+.sends .also {
+  transition:
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear,
+    border-color var(--d-feedback) linear;
+}
+
+.btn:not(.solid):not(:disabled):active,
+.chip:active,
+.sends .also:active {
+  background: rgba(var(--ink-rgb), 0.06);
+}
+
+/* Send fills in as it becomes possible, and answers a hover and a press, on the same clock as every control. */
+.send {
+  transition: background-color var(--d-feedback) linear;
+}
+
+.send:not(:disabled):hover {
+  background: var(--z10);
+}
+
+.send:not(:disabled):active,
+.btn.solid:not(:disabled):active {
+  background: var(--z8);
+  border-color: var(--z8);
+}
+
+/* A tray's pick is one lifted tile that moves to the new pick (src/look/trays.ts puts it there). Only the tile
+   travels; the labels change colour on the feedback clock. Under Reduced the tile jumps, and a still frame looks as
+   it did when each pick drew its own tile. */
+.seg,
+.rail {
+  position: relative;
+}
+
+.seg[data-pick]::before,
+.rail[data-pick]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--pick-w);
+  height: var(--pick-h);
+  transform: translate(var(--pick-x), var(--pick-y));
+  border-radius: var(--r-tile);
+  background: var(--lifted);
+  box-shadow: var(--lifted-edge);
+  pointer-events: none;
+  transition:
+    transform var(--d-travel) var(--e-move),
+    width var(--d-travel) var(--e-move);
+}
+
+.seg[data-pick] > button {
+  position: relative;
+}
+
+.seg[data-pick] > button[aria-checked="true"],
+.seg[data-pick] > button[aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The rail's tile is its own grey square, with the marker at its left edge moving with it. */
+.rail[data-pick]::before {
+  border-radius: var(--r-rail);
+  background: var(--z3);
+  box-shadow: none;
+}
+
+.rail[data-pick]::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: -6px;
+  width: 2px;
+  height: calc(var(--pick-h) - 24px);
+  transform: translate(var(--pick-x), var(--pick-y));
+  border-radius: 2px;
+  background: var(--z10);
+  pointer-events: none;
+  transition: transform var(--d-travel) var(--e-move);
+}
+
+/* A long jump on the rail doesn't sweep past every section: the tile and its marker fade in at the new place. */
+.rail[data-far]::before,
+.rail[data-far]::after {
+  transition: none;
+}
+
+.rail[data-far="a"]::before,
+.rail[data-far="a"]::after {
+  animation: z-fade var(--d-travel) var(--e-out);
+}
+
+.rail[data-far="b"]::before,
+.rail[data-far="b"]::after {
+  animation: z-fade-b var(--d-travel) var(--e-out);
+}
+
+@keyframes z-fade-b {
+  from {
+    opacity: 0;
+  }
+}
+
+.rail[data-pick] > button[aria-current="page"] {
+  background: transparent;
+}
+
+.rail[data-pick] > button[aria-current="page"]::before {
+  content: none;
+}
+
+/* The side panel comes in from the right as the person opens it. The conversation takes its new width at once, so
+   its text never reflows while the panel moves; closing is immediate. */
+.tpane.slide {
+  animation: z-panel var(--d-panel) var(--e-out) backwards;
+}
+
+/* The panel is there from the first frame, so the room the conversation gave up is never empty. */
+@keyframes z-panel {
+  from {
+    opacity: 0.6;
+    transform: translateX(var(--panel-x));
+  }
+}
+
+/* A thread the person opens takes the place of the last one with a short fade from most of the way there: no
+   rise, nothing that reads as waiting. Its bar and the box below hold still. */
+.tcol.swap {
+  animation: z-swap var(--d-swap) var(--e-out) backwards;
+}
+
+@keyframes z-swap {
+  from {
+    opacity: 0.6;
+  }
+}
+
+/* The one loop: the working mark's two panels slide most of the way shut and open again while a step works, and
+   the safelight shows where they overlap. Under Reduced and Off it rests in the mark's own pose. */
+.working .pa,
+.working .pb,
+.working .po {
+  animation: var(--d-breathe) var(--e-move) infinite;
+}
+
+.working .pa {
+  animation-name: working-a;
+}
+
+.working .pb {
+  animation-name: working-b;
+}
+
+.working .po {
+  animation-name: working-o;
+}
+
+/* Rest in the mark's pose, slide most of the way shut, and open again. They never close all the way,
+   so the mark keeps its shape and the red stays a band between the panels. */
+@keyframes working-a {
+  0%,
+  15%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+  85% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes working-b {
+  0%,
+  15%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-2px);
+  }
+  85% {
+    transform: translateX(0);
+  }
+}
+
+/* The overlap grows from 4 wide to 8 as the panels close. */
+@keyframes working-o {
+  0%,
+  15%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(2);
+  }
+  85% {
+    transform: scaleX(1);
+  }
+}
+
+/* A note rises in at the foot of the window. One that times out fades away; the person's own close is instant,
+   and a problem never moves. */
+.toast {
+  animation: toast-in var(--d-arrive) var(--e-out);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, var(--arrive-rise));
+  }
+}
+
+.toast.leaving {
+  animation: z-fade var(--d-arrive) var(--e-out) reverse forwards;
+  pointer-events: none;
+}
+
+/* "Copied" under a copy button. */
+.copy .said {
+  animation: said-in var(--d-open) var(--e-out);
+}
+
+@keyframes said-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(var(--arrive-rise) / 2));
+  }
+}

@@ -77,6 +77,44 @@ describe("the Zone look", () => {
     }
   });
 
+  it("moves fully, follows the system when it asks for less, and can fade only or hold still", async () => {
+    const listeners: (() => void)[] = [];
+    let reduce = false;
+    const was = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      get matches() {
+        return query.includes("reduced-motion") && reduce;
+      },
+      addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await settings();
+      const motion = screen.getByRole("radiogroup", { name: "Interface motion" });
+      expect(within(motion).getByRole("radio", { name: "Match system" }).getAttribute("aria-checked")).toBe("true");
+      expect(document.documentElement.dataset.motion).toBe("full");
+      reduce = true;
+      act(() => listeners.forEach((fn) => fn()));
+      expect(document.documentElement.dataset.motion).toBe("reduced");
+
+      fireEvent.click(within(motion).getByRole("radio", { name: "Full" }));
+      expect(prefs().motion).toBe("full");
+      expect(document.documentElement.dataset.motion).toBe("full");
+      fireEvent.click(within(motion).getByRole("radio", { name: "Off" }));
+      expect(document.documentElement.dataset.motion).toBe("off");
+    } finally {
+      window.matchMedia = was;
+    }
+  });
+
+  it("keeps a motion switch someone turned off before motion had levels", async () => {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ motion: false }));
+    await settings();
+    const motion = screen.getByRole("radiogroup", { name: "Interface motion" });
+    expect(within(motion).getByRole("radio", { name: "Off" }).getAttribute("aria-checked")).toBe("true");
+    expect(document.documentElement.dataset.motion).toBe("off");
+  });
+
   it("draws the Mono accent in dark ink on paper", async () => {
     await settings();
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Accent" })).getByRole("radio", { name: "Mono" }));

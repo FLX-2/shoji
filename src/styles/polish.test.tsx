@@ -119,7 +119,10 @@ describe("a thread's small helps", () => {
   });
 
   it("offers Latest while a run works and the person scrolled up", async () => {
-    const fake = await launch();
+    // At Full motion, Latest travels there smoothly.
+    const fake = await launch([], () =>
+      localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", planFirst: false, motion: "full" })),
+    );
     const box = screen.getByRole("textbox", { name: "Task" });
     fireEvent.change(box, { target: { value: "Add a FAQ" } });
     await act(async () => {

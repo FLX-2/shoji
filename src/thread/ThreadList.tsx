@@ -4,6 +4,7 @@ import { folderName } from "../home/HomeView";
 import { describeRepeat, describeWhen, nextDue, type Queued, type Schedule } from "../schedule/schedule";
 import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { formatCost } from "./fold";
+import { costSoFar } from "./useThread";
 import { threadTitle } from "./title";
 import { locale } from "../shell/locale";
 
@@ -64,20 +65,35 @@ function groupOf(status: string): ThreadGroup {
 
 /**
  * Where a thread stands now, and so its group. With `running`, the ledger ids of threads with a run going, a run
- * the ledger never saw end, as when Shoji closed during it, counts as stopped.
+ * the ledger never saw end, as when Shoji closed during it, counts as stopped. With `asking`, the ids of running
+ * threads that wait on the person, those go under Needs you: nothing is being spent until they answer.
  */
-export function threadState(thread: LedgerThread, running?: Set<number>): { status: string; group: ThreadGroup } {
+export function threadState(
+  thread: LedgerThread,
+  running?: Set<number>,
+  asking?: Set<number>,
+): { status: string; group: ThreadGroup } {
   let status = threadStatus(thread);
   if (running && status === "Running" && !running.has(thread.id)) status = "Stopped";
   if (running?.has(thread.id)) status = "Running";
-  return { status, group: groupOf(status) };
+  return { status, group: asking?.has(thread.id) ? "Needs you" : groupOf(status) };
+}
+
+/** A group's threads, with those waiting on the person first. */
+function waitingFirst<T>(rows: T[], id: (row: T) => number, asking?: Set<number>): T[] {
+  if (!asking?.size) return rows;
+  return [...rows.filter((r) => asking.has(id(r))), ...rows.filter((r) => !asking.has(id(r)))];
 }
 
 /** The threads the list shows, in its order: pinned first, then by group, leaving out archived ones. */
-export function listOrder(threads: LedgerThread[], running?: Set<number>): LedgerThread[] {
-  const shown = threads.filter((t) => !t.archivedAt).map((t) => ({ t, group: threadState(t, running).group }));
+export function listOrder(threads: LedgerThread[], running?: Set<number>, asking?: Set<number>): LedgerThread[] {
+  const shown = threads.filter((t) => !t.archivedAt).map((t) => ({ t, group: threadState(t, running, asking).group }));
   return GROUPS.flatMap((g) =>
-    shown.filter((x) => (g === "Pinned" ? !!x.t.pinned : !x.t.pinned && x.group === g)).map((x) => x.t),
+    waitingFirst(
+      shown.filter((x) => (g === "Pinned" ? !!x.t.pinned : !x.t.pinned && x.group === g)).map((x) => x.t),
+      (t) => t.id,
+      asking,
+    ),
   );
 }
 
@@ -86,6 +102,10 @@ interface ThreadListProps {
   /** The ledger ids of threads with a run going now. A run the ledger never saw end, as when Shoji closed during
    *  it, isn't running any more. */
   running?: Set<number>;
+  /** The ledger ids of running threads that wait for the person to answer. */
+  asking?: Set<number>;
+  /** What the threads open in this window have cost so far, by ledger id (see costSoFar in useThread). */
+  spent?: Map<number, number>;
   /** The ledger id of the thread on show. */
   current?: number;
   /** The ledger ids of threads that moved on since the person last looked at them. */
@@ -146,6 +166,8 @@ export function RenameField({ value, onDone }: { value: string; onDone: (title: 
 export function ThreadList({
   threads,
   running,
+  asking,
+  spent,
   current,
   unread,
   showCosts,
@@ -176,7 +198,7 @@ export function ThreadList({
     queue = queue.filter((q) => q.repo === only);
   }
   const [picking, setPicking] = useState<{ x: number; y: number } | null>(null);
-  const listed = threads.map((thread) => ({ thread, ...threadState(thread, running) }));
+  const listed = threads.map((thread) => ({ thread, ...threadState(thread, running, asking) }));
   const shownNow = listed.filter((t) => !t.thread.archivedAt);
   const archived = listed.filter((t) => t.thread.archivedAt);
   const [showArchived, setShowArchived] = useState(false);
@@ -184,7 +206,7 @@ export function ThreadList({
   const menuThread = menu && threads.find((t) => t.id === menu.id);
 
   const row = ({ thread: t, status }: (typeof listed)[number]) => {
-    const cost = t.runs.reduce((sum, run) => sum + run.calls.reduce((s, c) => s + c.cost, 0), 0);
+    const cost = costSoFar(t, spent);
     const title = threadTitle(t);
     return (
       <li
@@ -217,9 +239,17 @@ export function ThreadList({
             <b>{title}</b>
             <span className="meta">
               {projects > 1 && <span>{folderName(t.repo)}</span>}
-              <span className={status === "Committed" ? "good" : status === "Failed" ? "bad" : undefined}>
-                {status}
-              </span>
+              {/* Under the Running heading a running row doesn't say so again; one that waits on the person, filed
+                  under Needs you, says what it waits for. */}
+              {asking?.has(t.id) ? (
+                <span className="waits">Waiting for you</span>
+              ) : (
+                status !== "Running" && (
+                  <span className={status === "Committed" ? "good" : status === "Failed" ? "bad" : undefined}>
+                    {status}
+                  </span>
+                )
+              )}
               {showCosts && cost > 0 && <span>{formatCost(cost)}</span>}
               <span>{when(t.startedAt, now)}</span>
             </span>
@@ -361,8 +391,10 @@ export function ThreadList({
       )}
       <div className="groups">
         {GROUPS.map((group) => {
-          const shown = shownNow.filter((t) =>
-            group === "Pinned" ? !!t.thread.pinned : !t.thread.pinned && t.group === group,
+          const shown = waitingFirst(
+            shownNow.filter((t) => (group === "Pinned" ? !!t.thread.pinned : !t.thread.pinned && t.group === group)),
+            (t) => t.thread.id,
+            asking,
           );
           if (!shown.length) return null;
           const open = !folded.includes(group);

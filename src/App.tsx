@@ -18,6 +18,8 @@ import { prBody } from "./receipts/prBody";
 import { Field } from "./look/Field";
 import { lookStyle } from "./look/LookRows";
 import { useTheme } from "./look/theme";
+import { useCount, useMotion } from "./look/motion";
+import { useTrays } from "./look/trays";
 import { ReceiptsView } from "./receipts/ReceiptsView";
 import { useSchedules } from "./schedule/useSchedules";
 import { TEXT_SIZES, usePrefs } from "./settings/prefs";
@@ -55,7 +57,7 @@ import { reportFields } from "./settings/report";
 import { threadMenu, type ThreadActions } from "./thread/actions";
 import { liveTitle, threadTitle } from "./thread/title";
 import { SECTIONS, type SectionId } from "./shell/sections";
-import { foldRun, formatCost, reviewNotes } from "./thread/fold";
+import { foldRun, formatCost, formatLiveCost, reviewNotes } from "./thread/fold";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
 import { DEFAULT_PREVIEW } from "./thread/PreviewView";
 import { reopen, workThreads } from "./thread/reopen";
@@ -85,6 +87,8 @@ const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent
 function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const [prefs, setPrefs] = usePrefs();
   const theme = useTheme(prefs.theme);
+  const motion = useMotion(prefs.motion);
+  useTrays();
   // Shoji opens where the person left it: the same place, and the thread that was on show.
   const [section, setSection] = useState<SectionId>(() => prefs.place?.section ?? "home");
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("look");
@@ -121,6 +125,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const allowedIn = useCallback((repo: string) => allowed.current[repo] ?? [], []);
   const {
     thread,
+    shownKey,
     threads,
     start,
     requestChanges,
@@ -250,7 +255,15 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   );
   // The icon counts what waits for the person: unread threads that need them, and running ones asking to run a
   // command.
-  const asking = live.filter((t) => foldRun(t.turns.at(-1)!.events).asking !== undefined).length;
+  const askingIds = new Set(
+    live.filter((t) => foldRun(t.turns.at(-1)!.events).asking !== undefined).flatMap((t) => (t.id === undefined ? [] : [t.id])),
+  );
+  const asking = askingIds.size;
+  // What each thread open in this window has cost so far, read from its runs, so every place that shows a thread's
+  // cost says one amount.
+  const spent = new Map(threads.flatMap((t) => (t.id === undefined ? [] : [[t.id, threadCost(t)] as const])));
+  // Every run going waits on the person: the window says so, rather than that it's running.
+  const waitsOnYou = live.length > 0 && asking === live.length;
   const waiting = prefs.notify
     ? asking + keptThreads.filter((t) => unread.has(t.id) && threadState(t, liveIds).group === "Needs you").length
     : 0;
@@ -404,12 +417,21 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   };
   // A past thread being read back from the ledger, shown at once by its title while its runs load.
   const [opening, setOpening] = useState<LedgerThread | null>(null);
+  // Whether the next thread shown was opened by the person in place of another, so it swaps in with a short fade.
+  // A thread that appears by itself (one restored at launch, a new run) is just there.
+  const [swapNext, setSwapNext] = useState(false);
+  useEffect(() => setSwapNext(false), [shownKey]);
   const openRecord = async (record: LedgerThread, stay = false) => {
     if (!stay) setSection("threads");
+    if (record.id === thread?.id) return;
+    if (!stay) setSwapNext(true);
     if (showId(record.id)) return;
     setOpening(record);
     try {
       open(await reopen(bridge, record, prefs.cap));
+    } catch (error) {
+      setSwapNext(false);
+      throw error;
     } finally {
       setOpening((now) => (now?.id === record.id ? null : now));
     }
@@ -750,8 +772,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   // The threads in the list's order, for stepping through them from the keyboard.
   const filtered = prefs.listProject && pastThreads.some((t) => t.repo === prefs.listProject);
-  const order = listOrder(filtered ? pastThreads.filter((t) => t.repo === prefs.listProject) : pastThreads, liveIds);
-  const askingIds = new Set(live.filter((t) => foldRun(t.turns.at(-1)!.events).asking !== undefined).map((t) => t.id));
+  const order = listOrder(filtered ? pastThreads.filter((t) => t.repo === prefs.listProject) : pastThreads, liveIds, askingIds);
   const stepThreads = (by: number, only?: (t: LedgerThread) => boolean) => {
     const pool = only ? order.filter((t) => only(t) || t.id === thread?.id) : order;
     const at = pool.findIndex((t) => t.id === thread?.id);
@@ -870,9 +891,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const view = (
     <div
       className="app"
-      data-state={running ? "running" : "idle"}
+      data-state={waitsOnYou ? "waiting" : running ? "running" : "idle"}
       data-platform={isMac ? "mac" : "other"}
-      data-motion={prefs.motion ? "on" : "off"}
+      data-motion={motion}
       data-opaque={prefs.opaque || undefined}
       data-density={prefs.density}
       data-models={prefs.showModels ? undefined : "hidden"}
@@ -880,7 +901,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       style={lookStyle(prefs, theme)}
     >
       {!prefs.opaque && prefs.field !== "none" && (
-        <Field key={`${prefs.field}-${theme}`} id={prefs.field} running={running} still={!prefs.motion} />
+        <Field key={`${prefs.field}-${theme}`} id={prefs.field} still={motion !== "full"} />
       )}
       <header className="titlebar solid" data-tauri-drag-region>
         <div data-tauri-drag-region />
@@ -908,7 +929,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
           )}
           <span className="runlight" role="status">
             <span className="dot live" aria-hidden="true" />
-            {running ? "running" : "idle"}
+            {waitsOnYou ? "waiting for you" : running ? "running" : "idle"}
           </span>
           {!isMac && <WindowControls />}
         </div>
@@ -979,6 +1000,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                   {...taskProps}
                   key={homeDraft?.n ?? 0}
                   recent={recent}
+                  spent={spent}
                   firstRun={pastThreads.length === 0 && threads.length === 0}
                   onOpenThread={openRecord}
                   onOpenAgents={() => setSection("agents")}
@@ -1041,6 +1063,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     }}
                     threads={pastThreads}
                     running={liveIds}
+                    asking={askingIds}
+                    spent={spent}
                     unread={unread}
                     current={opening?.id ?? thread?.id}
                     showCosts={prefs.showCosts}
@@ -1077,7 +1101,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                   </section>
                 ) : thread ? (
                   <ThreadView
-                    key={thread.id ?? "new"}
+                    key={shownKey ?? "new"}
+                    swap={swapNext}
                     bridge={bridge}
                     thread={thread}
                     onReport={reportProblem}
@@ -1172,7 +1197,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     }}
                     onStopServer={servers.stop}
                     terminals={terminals}
-                    still={!prefs.motion}
+                    still={motion !== "full"}
                     autoPanel={prefs.autoPanel}
                     {...(shownRecord && {
                       menu: menuFor(shownRecord),
@@ -1254,7 +1279,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         // In Threads it tells of the thread on show, wherever its project is; elsewhere, of the open project.
         <footer className="status solid">
           <span title={place ?? undefined}>{place ? folderName(place) : "No project open"}</span>
-          {thread?.branch && thread.repo === place && (
+          {/* The branch belongs to the thread on screen, so it shows only where that thread is shown. */}
+          {section === "threads" && thread?.branch && thread.repo === place && (
             <span className="branch">
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
@@ -1266,7 +1292,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             {live.length > 1 && <span>{live.length} threads running</span>}
             {thread && threadRunning && prefs.showCosts && (
               <span>
-                this thread <b>{formatCost(threadCost(thread))}</b>
+                this thread <LiveCost dollars={threadCost(thread)} />
               </span>
             )}
             {trials.trial && trialRunning && prefs.showCosts && (
@@ -1276,7 +1302,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             )}
             {prefs.showCosts && (
               <span title="Spent today across every thread and trial, against your daily limit">
-                today <b>{formatCost(spentToday)}</b> of {formatCost(prefs.dailyLimit)}
+                today <LiveCost dollars={spentToday} known={ledgerRead} settled /> of {formatCost(prefs.dailyLimit)}
               </span>
             )}
           </span>
@@ -1288,3 +1314,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 }
 
 export default App;
+
+/** Money in the status bar, which counts to its new amount when it changes while the person watches. A live
+ *  run's spend holds one precision the whole way; a settled figure keeps the usual one. */
+function LiveCost({ dollars, known = true, settled = false }: { dollars: number; known?: boolean; settled?: boolean }) {
+  const shown = useCount(dollars, known);
+  return <b>{settled ? formatCost(shown, dollars) : formatLiveCost(shown)}</b>;
+}

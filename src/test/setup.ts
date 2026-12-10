@@ -19,3 +19,18 @@ process.env.SHOJI_CLAUDE_HOME = "/nonexistent/shoji-test-claude-home";
 
 // Dates and times read the same on every computer the tests run on.
 (globalThis as { shojiLocale?: string }).shojiLocale = "en-GB";
+
+// Tests read every figure as it lands: the system asks for less motion, so nothing counts or travels in script
+// (Match system is then Reduced). A test about motion levels stubs its own.
+if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes("prefers-reduced-motion: reduce"),
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}

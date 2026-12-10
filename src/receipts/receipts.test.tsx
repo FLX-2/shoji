@@ -215,7 +215,8 @@ describe("receipts", () => {
 
   it("names how a thread ended", () => {
     expect(outcome(thread(1, "t", [run("task", "ready", [])], { committed: "a1" }))).toBe("Accepted");
-    expect(outcome(thread(1, "t", [run("task", "ready", [])]))).toBe("Not accepted");
+    expect(outcome(thread(1, "t", [run("task", "ready", [])]))).toBe("Ready to accept");
+    expect(outcome(thread(1, "t", [run("task", "ready", [])], { discardedAt: 1 }))).toBe("Not accepted");
     expect(outcome(thread(1, "t", [run("task", "stopped", [])]))).toBe("Stopped");
     expect(outcome(thread(1, "t", [run("task", null, [])]))).toBe("Running");
     expect(outcome(thread(1, "Project notes", [run("notes", "stopped", [])]))).toBe("Stopped");

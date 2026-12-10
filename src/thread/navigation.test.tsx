@@ -95,6 +95,34 @@ describe("moving around", () => {
     expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Make it blue");
   });
 
+  it("swaps a thread in only when the person opens it, and keeps a new run in place when its id arrives", async () => {
+    const fake = await launch(thread(1, "Fix the footer"), thread(2, "Add a FAQ"));
+    await go("Threads");
+    await openRow(/^Fix the footer/);
+    expect(document.querySelector(".tcol")?.classList.contains("swap")).toBe(true);
+    await openRow(/^Add a FAQ/);
+    expect(document.querySelector(".tcol")?.classList.contains("swap")).toBe(true);
+
+    // The new run's id arrives only when the test lets its start return.
+    const startRun = fake.bridge.startRun;
+    let started = () => {};
+    fake.bridge.startRun = (request) =>
+      new Promise((done) => {
+        started = () => done(startRun(request));
+      });
+    await go("New task");
+    const box = screen.getByRole("textbox", { name: "Task" });
+    fireEvent.change(box, { target: { value: "Add a footer link" } });
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+    const column = document.querySelector(".tcol");
+    expect(column?.classList.contains("swap")).toBe(false);
+    await act(async () => started());
+    expect(fake.calls.starts.map((s) => s.task)).toEqual(["Add a footer link"]);
+    expect(document.querySelector(".tcol")).toBe(column);
+  });
+
   it("opens where the person left it", async () => {
     await launch(thread(1, "Fix the footer"), thread(2, "Add a FAQ"));
     await go("Threads");

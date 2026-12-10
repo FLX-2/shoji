@@ -16,8 +16,9 @@ export const SEPARATOR = "sep" as const;
 export type MenuEntry = MenuItem | typeof SEPARATOR;
 
 interface MenuProps {
-  /** Where it opens: the pointer for a right-click, or under a button. */
-  at: { x: number; y: number };
+  /** Where it opens: the pointer for a right-click, or under a button. `right` when it's placed by its right
+   *  edge, as under a button, so it grows from that corner. */
+  at: { x: number; y: number; right?: boolean };
   label: string;
   items: MenuEntry[];
   onClose: () => void;
@@ -26,7 +27,7 @@ interface MenuProps {
 /** A short list of actions, from a right-click or a ⋯ button. Arrow keys move, Enter picks, Escape closes. */
 export function Menu({ at, label, items, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState(at);
+  const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
 
   // Kept inside the window: it opens up or left when there's no room below or to the right.
@@ -36,8 +37,9 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
     const { width, height } = el.getBoundingClientRect();
     const x = Math.max(8, Math.min(at.x, window.innerWidth - width - 8));
     const y = at.y + height + 8 > window.innerHeight ? Math.max(8, at.y - height) : at.y;
-    setPlace({ x, y });
-  }, [at.x, at.y, asking]);
+    // Placed by its right edge, or pushed left by the window's, it grows from the corner nearest its trigger.
+    setPlace({ x, y, up: y < at.y, right: at.right || x < at.x });
+  }, [at.x, at.y, at.right, asking]);
 
   useEffect(() => {
     const first = box.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
@@ -89,6 +91,8 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
       className="menu"
       role="menu"
       aria-label={label}
+      data-up={place.up || undefined}
+      data-from={place.right ? "right" : undefined}
       style={{ left: place.x, top: place.y }}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
@@ -130,7 +134,7 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
 }
 
 /** Where a menu opens under the button that opened it. */
-export function under(el: Element): { x: number; y: number } {
+export function under(el: Element): { x: number; y: number; right: boolean } {
   const r = el.getBoundingClientRect();
-  return { x: r.right - 200, y: r.bottom + 4 };
+  return { x: r.right - 200, y: r.bottom + 4, right: true };
 }

@@ -88,6 +88,10 @@ export const MODELS: Record<ModelId, ModelInfo> = { ...BUILT_IN };
  *  its provider retired it or the person disconnected it; that one keeps the name its provider knows it by. */
 export const labelOf = (id: ModelId): string => MODELS[id]?.label ?? apiName(id);
 
+/** A model's name in a word, as beside a step: "Sonnet" for Sonnet 5.5. OpenRouter puts the maker first, as in
+ *  "NVIDIA: Nemotron 3 Ultra (free)", and the word is the model's, not the maker's. */
+export const shortName = (label: string): string => label.replace(/^[^:\s][^:]{0,40}:\s+/, "").split(" ")[0];
+
 /** The list of models and prices that Shoji downloads, so a new model or price needs no release. */
 export interface Catalog {
   /** The day the list was last checked against the provider's prices, as YYYY-MM-DD. */

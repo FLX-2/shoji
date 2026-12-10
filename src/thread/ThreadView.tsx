@@ -32,7 +32,7 @@ import { useReaches } from "../stack/reach";
 import { TIERS, type Tier } from "../stack/tier";
 import { Composer } from "../shell/Composer";
 import { Copy } from "../shell/Copy";
-import { Menu, under, type MenuEntry } from "../shell/Menu";
+import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { Working } from "../shell/Mark";
 import type { SlashCommand } from "../shell/mention";
 import {
@@ -69,6 +69,7 @@ import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
+import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
 import {
   fileName,
   isRunning,
@@ -87,6 +88,8 @@ const TerminalView = lazy(() =>
 
 interface ThreadViewProps {
   bridge: Bridge;
+  /** The person opened this thread in place of another, so it swaps in with a short fade. */
+  swap?: boolean;
   thread: Thread;
   /** Opens a bug report with what a failed run said filled in. */
   onReport?: (problem: string) => void;
@@ -227,8 +230,10 @@ const STATUS = {
 
 /** A thread: its Conversation, where each ask is followed by the steps that answered it,
  *  and its Code, the files it changed. */
+
 export function ThreadView({
   bridge,
+  swap = false,
   thread,
   onReport,
   onStop,
@@ -276,6 +281,8 @@ export function ThreadView({
   onRenamed,
 }: ThreadViewProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  // Held from the first render: a thread the person opened swaps in once, and later renders don't change that.
+  const [swapped] = useState(swap);
   const title = liveTitle(thread);
   const last = thread.turns[thread.turns.length - 1];
   const running = isRunning(last);
@@ -437,6 +444,8 @@ export function ThreadView({
     `${ended}-${liveEdits.length}-${codeOpen}-${thread.committed}`,
   );
   const fileCount = changes?.files.length ?? 0;
+  // Settles once the project has been read, so what waits on it shows as it is when the thread opens.
+  const settled = useSettled(changes !== null || error !== null);
   // Comments on lines of the diff, kept across views until they go to Build.
   const [comments, setComments] = useState<LineComment[]>([]);
   useEffect(() => setComments([]), [thread.id]);
@@ -495,6 +504,8 @@ export function ThreadView({
     !stopped &&
     !fixable &&
     (outcome === "failed" || outcome === "stopped");
+  // A run that ended well arrives in reading order. One that went wrong is shown at once: warnings never move.
+  const calm = outcome === "ready" || outcome === "planned" || outcome === "answered";
 
   const commit = () => {
     setCommitting(true);
@@ -754,11 +765,14 @@ export function ThreadView({
                     }),
                   ]
                 : []),
-              ...(thread.branch && fileCount > 0
+              // A failed run's one move is picking it up; committing what it left is a deliberate step in the
+              // thread's menu.
+              ...(thread.branch && fileCount > 0 && status !== "failed"
                 ? [
                     nextStep("Accept and commit", commit, {
                       disabled: committing,
-                      lead: !(stopped || fixable || limited),
+                      // One lead per state: when the run can go on, going on leads and accepting waits beside it.
+                      lead: !(stopped || fixable || limited || retryable || resumable),
                     }),
                   ]
                 : []),
@@ -800,6 +814,19 @@ export function ThreadView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, turnCount]);
 
+  // Names what the stage line says, so a new say fades in and the same say stays put.
+  const stageKey = running
+    ? lastRun.asking
+      ? "asking"
+      : lastRun.compare?.running
+        ? "comparing"
+        : now
+          ? `step-${lastRun.steps.indexOf(now)}`
+          : last.stoppedByYou
+            ? "stopping"
+            : (lastRun.result?.status ?? "starting")
+    : (lastWork.result?.status ?? (workTurn.stoppedByYou ? "stopped" : "failed"));
+  const stageMoves = running && !!(lastRun.asking || lastRun.compare?.running || now);
   const stage = running ? (
     lastRun.asking ? (
       "Waiting for you"
@@ -826,6 +853,7 @@ export function ThreadView({
   );
 
   return (
+    <Arrivals.Provider value={settled}>
     <section
       className="thread"
       {...(panel.open &&
@@ -871,17 +899,44 @@ export function ThreadView({
             <Menu
               at={menuAt}
               label="Thread actions"
-              items={menu}
+              items={
+                !running && !thread.committed && !thread.discarded && status === "failed" && thread.branch && fileCount > 0
+                  ? [
+                      ...menu,
+                      SEPARATOR,
+                      {
+                        label: "Commit anyway…",
+                        disabled: committing,
+                        confirm: { ask: "The run failed. Commit what it changed?", yes: "Commit" },
+                        run: commit,
+                      },
+                    ]
+                  : menu
+              }
               onClose={() => setMenuAt(null)}
             />
           )}
-          <span className="stage" data-outcome={outcome}>
-            <span className="dot live" aria-hidden="true" />
-            {stage}
+          <span
+            className="stage"
+            data-outcome={outcome}
+            data-asking={(running && lastRun.asking !== undefined) || undefined}
+          >
+            {/* The dot and its words change as one. Only a run's own moves fade in, never an outcome. */}
+            <Arriving key={stageKey}>
+              {(arrived) => (
+                <span
+                  className={arrived && stageMoves ? "said arrive" : "said"}
+                  data-handoff={(arrived && stageKey.startsWith("step-") && stageKey !== "step-0") || undefined}
+                >
+                  <span className="dot live" aria-hidden="true" />
+                  <span className="words">{stage}</span>
+                </span>
+              )}
+            </Arriving>
           </span>
         </div>
         <div className="scroll" ref={scroller.ref}>
-          <div className="tcol">
+          <div className={swapped ? "tcol swap" : "tcol"}>
             <PlanNoting.Provider value={planNoting}>
               {thread.turns.map((turn, i) => (
                 <TurnView
@@ -929,11 +984,13 @@ export function ThreadView({
           </div>
         )}
         {!running && !thread.discarded && (
+          <Arriving>
+          {(arrived) => (
           <>
             {showCosts &&
               routing?.line &&
               (thread.committed || (thread.branch && fileCount > 0)) && (
-                <p className="routed">
+                <p className={arrived && calm ? "routed arrive end i1" : "routed"}>
                   {dotted([
                     routing.line,
                     routing.oneModel - routing.spent >= 0.005 &&
@@ -950,7 +1007,7 @@ export function ThreadView({
                   )}
                 </p>
               )}
-            <div className="review">
+            <div className={arrived && calm ? "review arrive end i2" : "review"}>
               {!nextStepsInBox && nextSteps}
               {thread.committed && (
                 <span className="done">
@@ -995,6 +1052,8 @@ export function ThreadView({
               </span>
             </div>
           </>
+          )}
+          </Arriving>
         )}
 
         {talking && (waiting.length > 0 || queued.length > 0) && (
@@ -1058,7 +1117,11 @@ export function ThreadView({
             })}
             above={
               nextStepsInBox && !running && nextSteps.length > 0 ? (
-                <div className="next">{nextSteps}</div>
+                <Arriving>
+                  {(arrived) => (
+                    <div className={arrived && calm ? "next arrive end i3" : "next"}>{nextSteps}</div>
+                  )}
+                </Arriving>
               ) : undefined
             }
             rests={!running}
@@ -1167,88 +1230,93 @@ export function ThreadView({
         </svg>
       </button>
       {panel.open && (
-        <aside className="tpane" id="side-panel" aria-label="Side panel">
-          <PanelResizer width={panelWidth} onWidth={setPanelWidth} />
-          <div className="tph solid">
-            <div className="seg" role="tablist" aria-label="Side panel">
-              {PANES.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={panel.tab === p.id}
-                  aria-controls="side-panel-view"
-                  title={`${p.label} (${SHORTCUT}${p.key})`}
-                  onClick={() => changePanel({ open: true, tab: p.id })}
-                >
-                  {p.label}
-                  {p.id === "code" && fileCount > 0 && (
-                    <span className="cnt">{count(fileCount, "file")}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div
-            className="tpv"
-            role="tabpanel"
-            id="side-panel-view"
-            aria-label={PANES.find((p) => p.id === panel.tab)!.label}
-          >
-            {panel.tab === "code" && (
-              <CodeView
-                changes={changes}
-                error={error}
-                running={running}
-                chosen={chosenFile}
-                onChoose={setChosenFile}
-                onAccept={(path) => act(bridge.acceptFile(place, path))}
-                onRevert={(path) => act(bridge.revertFile(place, path))}
-                onRead={(path) => bridge.readFile(place, path)}
-                {...(!thread.committed && {
-                  onSave: (path: string, text: string) =>
-                    act(bridge.writeFile(place, path, text)),
-                })}
-                comments={comments}
-                {...(canChange && { onComments: setComments })}
-                onSendComments={() => {
-                  onRequestChanges(commentsNote(comments));
-                  setComments([]);
-                }}
-              />
-            )}
+        <Arriving>
+          {(arrived) => (
+            <aside className={arrived ? "tpane slide" : "tpane"} id="side-panel" aria-label="Side panel">
+              <PanelResizer width={panelWidth} onWidth={setPanelWidth} />
+              <div className="tph solid">
+                <div className="seg" role="tablist" aria-label="Side panel">
+                  {PANES.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={panel.tab === p.id}
+                      aria-controls="side-panel-view"
+                      title={`${p.label} (${SHORTCUT}${p.key})`}
+                      onClick={() => changePanel({ open: true, tab: p.id })}
+                    >
+                      {p.label}
+                      {p.id === "code" && fileCount > 0 && (
+                        <span className="cnt">{count(fileCount, "file")}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div
+                className="tpv"
+                role="tabpanel"
+                id="side-panel-view"
+                aria-label={PANES.find((p) => p.id === panel.tab)!.label}
+              >
+                {panel.tab === "code" && (
+                  <CodeView
+                    changes={changes}
+                    error={error}
+                    running={running}
+                    chosen={chosenFile}
+                    onChoose={setChosenFile}
+                    onAccept={(path) => act(bridge.acceptFile(place, path))}
+                    onRevert={(path) => act(bridge.revertFile(place, path))}
+                    onRead={(path) => bridge.readFile(place, path)}
+                    {...(!thread.committed && {
+                      onSave: (path: string, text: string) =>
+                        act(bridge.writeFile(place, path, text)),
+                    })}
+                    comments={comments}
+                    {...(canChange && { onComments: setComments })}
+                    onSendComments={() => {
+                      onRequestChanges(commentsNote(comments));
+                      setComments([]);
+                    }}
+                  />
+                )}
 
-            {panel.tab === "terminal" && (
-              <Suspense fallback={<div className="terminal" />}>
-                <TerminalView
-                  session={terminals.sessions[here]}
-                  history={termHistory}
-                  follow={termFollow}
-                  onOpen={(cols, rows) => terminals.open(here, cols, rows)}
-                  onInput={(data) => terminals.write(here, data)}
-                  onResize={(cols, rows) => terminals.resize(here, cols, rows)}
-                  still={still}
-                />
-              </Suspense>
-            )}
-            {panel.tab === "preview" && (
-              <PreviewView
-                url={previewUrl}
-                onUrl={onPreviewUrl}
-                freshness={String(ended)}
-                server={server}
-                command={devCommand}
-                onStartServer={(command) => onStartServer(here, command)}
-                onStopServer={() => onStopServer(here)}
-                compare={compare}
-                compareAsk={compareAsk}
-                readShot={bridge.readShot}
-              />
-            )}
-          </div>
-        </aside>
+                {panel.tab === "terminal" && (
+                  <Suspense fallback={<div className="terminal" />}>
+                    <TerminalView
+                      session={terminals.sessions[here]}
+                      history={termHistory}
+                      follow={termFollow}
+                      onOpen={(cols, rows) => terminals.open(here, cols, rows)}
+                      onInput={(data) => terminals.write(here, data)}
+                      onResize={(cols, rows) => terminals.resize(here, cols, rows)}
+                      still={still}
+                    />
+                  </Suspense>
+                )}
+                {panel.tab === "preview" && (
+                  <PreviewView
+                    url={previewUrl}
+                    onUrl={onPreviewUrl}
+                    freshness={String(ended)}
+                    server={server}
+                    command={devCommand}
+                    onStartServer={(command) => onStartServer(here, command)}
+                    onStopServer={() => onStopServer(here)}
+                    compare={compare}
+                    compareAsk={compareAsk}
+                    readShot={bridge.readShot}
+                  />
+                )}
+              </div>
+            </aside>
+          )}
+        </Arriving>
       )}
     </section>
+    </Arrivals.Provider>
   );
 }
 
@@ -1268,13 +1336,15 @@ function CommandAsk({
   onAnswer: (allow: boolean, always: boolean) => Promise<void>;
 }) {
   const [sent, setSent] = useState(false);
+  // An ask that came while the person watched rises in; one already waiting when the thread opens is just there.
+  const arrived = useArrived();
   const answer = (allow: boolean, always = false) => {
     setSent(true);
     onAnswer(allow, always).catch(() => setSent(false));
   };
   return (
     <div
-      className="review cmdask"
+      className={arrived ? "review cmdask arrive" : "review cmdask"}
       role="alertdialog"
       aria-label={tool ? "Allow this tool?" : "Allow this command?"}
     >
@@ -1377,6 +1447,8 @@ function TurnView({
                   steps={run.steps}
                   index={i}
                   live={live}
+                  asking={live && run.asking !== undefined}
+                  failed={run.result?.status === "failed"}
                   showPlan={waiting}
                   {...(onRedo &&
                     redo?.(run.steps, i) && {
@@ -1412,6 +1484,8 @@ function StepRow({
   steps,
   index,
   live,
+  asking,
+  failed = false,
   showPlan,
   redo,
   onRedo,
@@ -1420,6 +1494,10 @@ function StepRow({
   steps: StepView[];
   index: number;
   live: boolean;
+  /** The run is waiting for the person to answer, so its step rests rather than works. */
+  asking: boolean;
+  /** The run failed, so a step it cut off is where it failed. */
+  failed?: boolean;
   showPlan: boolean;
   redo?: Redo;
   onRedo?: (role: Redo, model: ModelId) => void;
@@ -1435,13 +1513,21 @@ function StepRow({
       : labelOf(step.model);
   const now = live && step.running;
   const finished = !step.running && !step.unfinished;
+  const failedHere = failed && !!step.unfinished;
+  // A step that starts while the person watches rises in after the last one's tick lands: the handoff.
+  const arrived = useArrived();
   return (
-    <li className={now ? "st now" : finished ? "st done" : "st"}>
+    <li
+      className={now ? "st now" : finished ? "st done" : failedHere ? "st failed" : "st"}
+      data-arrive={arrived || undefined}
+    >
       <span className="c" aria-hidden="true">
-        {now && <Working />}
-        {finished && (
-          <svg className="tick" viewBox="0 0 12 12">
-            <path d="M2.5 6.5l2.5 2.5 4.5-5.5" />
+        {now && <Working rest={asking} />}
+        {finished && <Tick />}
+        {/* Where a run failed: a small mark, still, as every outcome is. */}
+        {failedHere && (
+          <svg className="cross" viewBox="0 0 12 12">
+            <path d="M3.5 3.5l5 5M8.5 3.5l-5 5" />
           </svg>
         )}
       </span>
@@ -1481,7 +1567,8 @@ function StepRow({
             </span>
           )}
         </div>
-        {now && step.doing && <DoingLine doing={step.doing} />}
+        {/* While the run waits on the person, the ask under the steps says so; the step only rests its mark. */}
+        {now && !asking && step.doing && <DoingLine doing={step.doing} />}
         {step.escalation && (
           <p className="esc">
             Moved up to {labelOf(step.escalation.to)}. {step.escalation.reason}
@@ -1496,6 +1583,16 @@ function StepRow({
         <Work step={step} showPlan={showPlan} onOpenFile={onOpenFile} />
       </div>
     </li>
+  );
+}
+
+/** A finished step's tick. One that lands while the person watches draws itself. */
+function Tick() {
+  const arrived = useArrived();
+  return (
+    <svg className={arrived ? "tick draw" : "tick"} viewBox="0 0 12 12">
+      <path d="M2.5 6.5l2.5 2.5 4.5-5.5" pathLength={1} />
+    </svg>
   );
 }
 
@@ -1944,14 +2041,24 @@ function Outcome({
   const broke =
     !!turn.error || (!result && !turn.stoppedByYou) || result?.status === "failed";
   return (
-    <p className={result?.status === "ready" ? "outcome" : "outcome warn"}>
-      {text}
-      {broke && onReport && (
-        <button type="button" className="link" onClick={() => onReport(text)}>
-          Report this
-        </button>
+    <Arriving>
+      {(arrived) => (
+        // Ready arrives in reading order: this line, then the receipt line, then the next move. Warnings never
+        // move: they're there at once.
+        <p
+          className={`${result?.status === "ready" ? "outcome" : "outcome warn"}${
+            arrived && (result?.status === "ready" || result?.status === "planned") ? " arrive end" : ""
+          }`}
+        >
+          {text}
+          {broke && onReport && (
+            <button type="button" className="link" onClick={() => onReport(text)}>
+              Report this
+            </button>
+          )}
+        </p>
       )}
-    </p>
+    </Arriving>
   );
 }
 
@@ -2028,7 +2135,7 @@ function useFollow(thread: Thread) {
     if (!el) return;
     atEnd.current = true;
     setAway(false);
-    el.scrollTo?.({ top: el.scrollHeight, behavior: "smooth" });
+    el.scrollTo?.({ top: el.scrollHeight, behavior: travels() ? "smooth" : "auto" });
   }, []);
   return { ref, away, toEnd };
 }

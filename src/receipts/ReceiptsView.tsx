@@ -260,7 +260,7 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
                 <span role="cell">{modelsUsed(t).join(" · ")}</span>
                 <span role="cell">{outcome(t)}</span>
                 <span role="cell" className="n">
-                  {dollars(threadSpend(t), 2)}
+                  {formatCost(threadSpend(t))}
                 </span>
               </button>
             ))}
@@ -413,7 +413,8 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
       )}
       <p className="total">
         <span>Total</span>
-        <span className="n">{dollars(r.total, 3)}</span>
+        {/* The total reads as it does everywhere else; the lines above it keep three places to line up. */}
+        <span className="n">{formatCost(r.total)}</span>
       </p>
       <p className="meta">
         {thread.committed ? `Accepted as ${thread.committed} on ${thread.branch}` : outcome(thread)}

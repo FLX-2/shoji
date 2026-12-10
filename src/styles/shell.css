@@ -66,11 +66,9 @@ button {
   flex: none;
 }
 
+/* Running is a solid red dot, with no glow: the working mark is what moves. */
 .app[data-state="running"] .dot.live {
   background: var(--safe);
-  box-shadow:
-    0 0 0 3px rgba(var(--safe-rgb), 0.18),
-    0 0 10px var(--safe);
 }
 
 /* Title bar. On macOS the window's own buttons sit in the left gap. */
@@ -106,8 +104,8 @@ button {
   place-items: center;
   color: var(--z8);
   transition:
-    color var(--d-instant) linear,
-    background-color var(--d-instant) linear;
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
 }
 
 .winctl button:hover {
@@ -190,7 +188,7 @@ button {
   border-radius: 5px;
   font-size: var(--t-sm);
   color: var(--z7);
-  transition: border-color var(--d-quick) var(--e-out);
+  transition: border-color var(--d-feedback) linear;
 }
 
 .find:hover {
@@ -263,8 +261,8 @@ button {
   color: var(--z7);
   position: relative;
   transition:
-    color var(--d-quick) var(--e-out),
-    background-color var(--d-quick) var(--e-out);
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
 }
 
 .rail button:hover {
@@ -421,6 +419,7 @@ button {
 .status b {
   font-weight: 500;
   color: var(--z9);
+  font-variant-numeric: tabular-nums;
 }
 
 .status .r {

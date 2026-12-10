@@ -18,7 +18,7 @@ export function LimitAsk({ ask, limit, onClose }: { ask: Ask; limit: number; onC
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => cancel.current?.focus(), []);
   return (
-    <div className="scrim" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <div className="scrim warn" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <div className="ask" role="alertdialog" aria-labelledby="ask-h" aria-describedby="ask-d">
         <h2 id="ask-h">Past today's limit?</h2>
         <p id="ask-d">

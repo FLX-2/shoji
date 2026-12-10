@@ -1,8 +1,8 @@
 /* Home, the thread's Conversation and Settings, after the Shoji prototype. */
 
-.app[data-motion="off"] *,
-.app[data-motion="off"] *::before,
-.app[data-motion="off"] *::after {
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
   transition: none !important;
   animation: none !important;
 }
@@ -27,7 +27,7 @@
   border: 1px solid var(--hair);
   color: var(--z9);
   white-space: nowrap;
-  transition: border-color var(--d-quick) var(--e-out);
+  transition: border-color var(--d-feedback) linear;
 }
 
 .btn.sm {
@@ -47,6 +47,9 @@
 
 .btn:focus-visible,
 .chip:focus-visible,
+.toast .x:focus-visible,
+.tray .x:focus-visible,
+.note-x:focus-visible,
 .link:focus-visible,
 .send:focus-visible,
 .sw:focus-visible,
@@ -445,7 +448,7 @@
   border: 1px solid var(--hair);
   border-radius: 6px;
   background: rgba(var(--z1-rgb), 0.74);
-  transition: border-color var(--d-quick) var(--e-out);
+  transition: border-color var(--d-feedback) linear;
 }
 
 .recent button:hover {
@@ -555,7 +558,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 0;
 }
 
 .tbar .stage {
@@ -565,6 +567,22 @@
   font-size: var(--t-md);
   color: var(--z7);
   white-space: nowrap;
+  /* The title leads the bar: the stage keeps to two fifths of it and gives way first, so the title always has
+     the rest. */
+  flex: none;
+  max-width: 40%;
+}
+
+.tbar .stage .said {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The stage's words carry their own ellipsis, so the model's name goes before the step does. */
+.tbar .stage .words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tbar .stage[data-outcome="ready"] .dot {
@@ -597,8 +615,8 @@
   border-radius: 3px;
   color: var(--z7);
   transition:
-    color var(--d-quick) var(--e-out),
-    background-color var(--d-quick) var(--e-out);
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
 }
 
 .ptoggle:hover {
@@ -654,7 +672,7 @@
   left: 3px;
   width: 2px;
   background: transparent;
-  transition: background var(--d-quick) var(--e-out);
+  transition: background var(--d-feedback) linear;
 }
 
 .presize:hover::after,
@@ -663,8 +681,14 @@
   background: rgba(var(--ink-rgb), 0.24);
 }
 
+/* From the keyboard the edge shows the same ring as every other control, and its line lifts to full ink. */
 .presize:focus-visible {
-  outline: none;
+  outline: 2px solid var(--z10);
+  outline-offset: -2px;
+}
+
+.presize:focus-visible::after {
+  background: var(--z9);
 }
 
 /* The panel's tabs, level with the thread's title. */
@@ -801,6 +825,20 @@
   display: none;
 }
 
+.st.failed .c::before {
+  display: none;
+}
+
+/* A failed step's mark: a small cross in the outcome red, drawn like the tick and never moved. */
+.st .c .cross {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
 /* The working mark: the Shoji mark's two panels slide shut over each other and open again, and the
    safelight shows where they overlap. With motion off it rests in the mark's own pose. */
 .working {
@@ -819,76 +857,6 @@
   transform-origin: center;
 }
 
-.working .pa,
-.working .pb,
-.working .po {
-  animation: 2.4s var(--e-move) infinite;
-}
-
-.working .pa {
-  animation-name: working-a;
-}
-
-.working .pb {
-  animation-name: working-b;
-}
-
-.working .po {
-  animation-name: working-o;
-}
-
-/* Rest in the mark's pose, slide most of the way shut, and open again. They never close all the way,
-   so the mark keeps its shape and the red stays a band between the panels. */
-@keyframes working-a {
-  0%,
-  15%,
-  100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(2px);
-  }
-  85% {
-    transform: translateX(0);
-  }
-}
-
-@keyframes working-b {
-  0%,
-  15%,
-  100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(-2px);
-  }
-  85% {
-    transform: translateX(0);
-  }
-}
-
-/* The overlap grows from 4 wide to 8 as the panels close. */
-@keyframes working-o {
-  0%,
-  15%,
-  100% {
-    transform: scaleX(1);
-  }
-  50% {
-    transform: scaleX(2);
-  }
-  85% {
-    transform: scaleX(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .working .pa,
-  .working .pb,
-  .working .po {
-    animation: none;
-  }
-}
 
 .st .c .tick {
   width: 12px;
@@ -937,7 +905,7 @@
   color: var(--z6);
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--d-quick) var(--e-out);
+  transition: color var(--d-feedback) linear;
 }
 
 .st .sl button.m:hover,
@@ -1116,8 +1084,8 @@
   color: var(--z7);
   width: 100%;
   transition:
-    background-color var(--d-quick) var(--e-out),
-    color var(--d-quick) var(--e-out);
+    background-color var(--d-feedback) linear,
+    color var(--d-feedback) linear;
 }
 
 .wk > summary::-webkit-details-marker {
@@ -1214,7 +1182,7 @@
   all: unset;
   cursor: pointer;
   color: var(--z8);
-  transition: color var(--d-quick) var(--e-out);
+  transition: color var(--d-feedback) linear;
 }
 
 .files .open:hover {
@@ -1273,8 +1241,9 @@
    smallest window with the side panel open, the full composer and the review bar left the work a third of the
    height. Writing in it opens it, with what to send and the quality back under the text. */
 @media (max-height: 720px) {
+  /* The text, the move-on chips and Send share the one line, with Send last at the right edge. */
   .composer.resting {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     padding-block: 8px;
   }
@@ -1661,8 +1630,8 @@
   color: var(--z7);
   white-space: nowrap;
   transition:
-    color var(--d-quick) var(--e-out),
-    background-color var(--d-quick) var(--e-out);
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
 }
 
 .seg button:hover {
@@ -1810,8 +1779,8 @@
   position: relative;
   flex: none;
   transition:
-    background-color var(--d-quick) var(--e-out),
-    border-color var(--d-quick) var(--e-out);
+    background-color var(--d-feedback) linear,
+    border-color var(--d-feedback) linear;
 }
 
 .sw::after {
@@ -1825,7 +1794,7 @@
   background: var(--z6);
   transition:
     transform var(--d-quick) var(--e-move),
-    background-color var(--d-quick) var(--e-out);
+    background-color var(--d-feedback) linear;
 }
 
 .sw:hover::after {
@@ -2047,8 +2016,8 @@
   font-size: var(--t-md);
   color: var(--z7);
   transition:
-    background-color var(--d-quick) var(--e-out),
-    color var(--d-quick) var(--e-out);
+    background-color var(--d-feedback) linear,
+    color var(--d-feedback) linear;
 }
 
 .wk.wkbtn:hover {
@@ -2211,7 +2180,7 @@
   gap: 6px 10px;
   padding: 11px 16px;
   border-bottom: 1px solid var(--hair2);
-  transition: background-color var(--d-quick) var(--e-out);
+  transition: background-color var(--d-feedback) linear;
 }
 
 .fl:hover {
@@ -2506,8 +2475,9 @@
   color: var(--z8);
 }
 
+/* An added line sits on the pane, a faint ink lift and a green mark at its edge: green marks, it never fills. */
 .diff .l.add {
-  background: rgba(var(--good-rgb), 0.07);
+  background: rgba(var(--ink-rgb), 0.03);
 }
 
 .diff .l.add .tx {
@@ -2777,7 +2747,7 @@
 button.rrow {
   cursor: pointer;
   border-radius: 4px;
-  transition: background-color var(--d-quick) var(--e-out);
+  transition: background-color var(--d-feedback) linear;
 }
 
 button.rrow:hover {
@@ -2952,7 +2922,7 @@ button.rrow:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--s-3) var(--s-4);
   box-shadow: inset 2px 0 0 transparent;
-  transition: box-shadow var(--d-quick) var(--e-out);
+  transition: box-shadow var(--d-arrive) var(--e-out);
 }
 
 .srow.role[data-changed] {
@@ -3031,7 +3001,7 @@ button.rrow:focus-visible {
   border: 1px solid var(--hair);
   border-radius: 5px;
   background: var(--z1);
-  transition: border-color var(--d-quick) var(--e-out);
+  transition: border-color var(--d-feedback) linear;
 }
 
 /* The pick, lifted like a .seg pick. */
@@ -3841,11 +3811,13 @@ button.rrow:focus-visible {
   color: var(--z6);
 }
 
+/* The list fades out at its foot rather than slicing a row, and its last row scrolls clear of the fade. */
 .search ul {
   list-style: none;
   margin: 0;
-  padding: 6px;
+  padding: 6px 6px var(--s-5);
   overflow-y: auto;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s-5)), transparent);
 }
 
 .search .k {
@@ -4027,8 +3999,8 @@ button.rrow:focus-visible {
   font-size: var(--t-sm);
   color: var(--z7);
   transition:
-    color var(--d-quick) var(--e-out),
-    background-color var(--d-quick) var(--e-out);
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
 }
 
 .swc i {
@@ -4179,7 +4151,7 @@ button.rrow:focus-visible {
   border: 1px solid var(--hair);
   border-radius: 5px;
   color: var(--z8);
-  transition: border-color var(--d-quick) var(--e-out);
+  transition: border-color var(--d-feedback) linear;
 }
 
 .tlist .add:hover {
@@ -4261,12 +4233,23 @@ button.rrow:focus-visible {
   color: var(--z10);
 }
 
+/* One line under the name, so every row is the same height: what doesn't fit wraps out of sight, the time first. */
 .tlist .meta {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
   font-size: var(--t-sm);
   color: var(--z6);
+  max-height: 1lh;
+  overflow: hidden;
+}
+
+.tlist .meta > span {
+  white-space: nowrap;
+}
+
+.tlist .meta .waits {
+  color: var(--z9);
 }
 
 /* Scheduled tasks, above the threads they started */
@@ -4362,10 +4345,17 @@ button.rrow:focus-visible {
 .agents ul {
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* Bento: the cards meet on hairlines with square joins. Each draws its own edge and overlaps its neighbours'
+     by one, so a short last row ends cleanly. */
+  padding: 0 1px 1px 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--s-3);
+}
+
+.agents li {
+  margin: 0 -1px -1px 0;
+  border: 1px solid var(--hair);
+  background: rgba(var(--z1-rgb), 0.74);
 }
 
 .agents article {
@@ -4376,9 +4366,6 @@ button.rrow:focus-visible {
   gap: var(--s-2);
   min-height: 168px;
   padding: 16px;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
-  background: rgba(var(--z1-rgb), 0.74);
 }
 
 .agents header {
@@ -4396,16 +4383,19 @@ button.rrow:focus-visible {
   color: var(--z10);
 }
 
-.agents .pill {
+.agents .state {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: 3px;
+  font-size: var(--t-sm);
+  color: var(--z7);
 }
 
-.agents .pill .dot {
+.agents .state .dot {
   width: 6px;
   height: 6px;
-}
-
-.agents .pill .dot[data-running] {
   background: var(--safe);
 }
 
@@ -4516,8 +4506,11 @@ button.rrow:focus-visible {
   gap: 6px;
 }
 
-/* A short note after an action, at the foot of the window, with Undo when it can be undone. */
-.toast {
+/* A short note after an action, at the foot of the window, with Undo when it can be undone. It's named under
+   .app too, so the shell's rule that lifts every layer over the field doesn't put it back in the window's grid,
+   where it took a row and cut the frame short. */
+.toast,
+.app > .toast {
   position: fixed;
   z-index: 30;
   left: 50%;
@@ -4574,17 +4567,6 @@ button.rrow:focus-visible {
 .toast .x:hover {
   color: var(--z9);
   background: rgba(var(--ink-rgb), 0.04);
-}
-
-.app[data-motion="on"] .toast {
-  animation: toast-in var(--d-base) var(--e-out);
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 6px);
-  }
 }
 
 /* A thread row's ⋯, shown on hover or focus, and while its menu is open. */
@@ -4688,6 +4670,13 @@ input.rename {
   all: unset;
   cursor: text;
   border-radius: 3px;
+  /* A button keeps its text to itself, so the name carries its own ellipsis inside the title's room. */
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .tbar h1 .name:hover {
@@ -4849,15 +4838,7 @@ input.rename {
   width: 64%;
 }
 
-.app[data-motion="on"] .skel i {
-  animation: skel 1.4s var(--e-move) infinite alternate;
-}
 
-@keyframes skel {
-  to {
-    background: var(--z3);
-  }
-}
 
 /* Copy, beside what it copies: shown on hover or focus, and while it says Copied. */
 .copy {
@@ -4948,17 +4929,6 @@ input.rename {
   pointer-events: none;
 }
 
-.app[data-motion="on"] .copy .said {
-  animation: said-in var(--d-quick) var(--e-out);
-}
-
-@keyframes said-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 3px);
-  }
-}
-
 /* The plan's copy sits at its top right. */
 .wk > .copy {
   float: right;
@@ -5007,7 +4977,7 @@ input.rename {
 /* Notes on the lines of a plan that waits: a quiet mark beside a line on hover, and the notes under it. */
 .noteable {
   border-radius: 3px;
-  transition: background var(--d-quick) var(--e-out);
+  transition: background var(--d-feedback) linear;
 }
 
 .noteable:hover,
@@ -5027,7 +4997,7 @@ input.rename {
   border-radius: 3px;
   color: var(--z6);
   opacity: 0;
-  transition: opacity var(--d-quick) var(--e-out);
+  transition: opacity var(--d-feedback) linear;
 }
 
 .noteable:hover .note-add,
@@ -5083,11 +5053,8 @@ input.rename {
 }
 
 .note-x:hover {
-  background: rgba(var(--ink-rgb), 0.08);
-}
-
-.note-x:hover {
   color: var(--z10);
+  background: rgba(var(--ink-rgb), 0.08);
 }
 
 .note-box {
