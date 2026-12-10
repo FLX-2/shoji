@@ -781,7 +781,9 @@ describe("a thread in the app", () => {
     fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command: "npm install" });
     const step = document.querySelector(".st.now")!;
     expect(step.querySelector(".working.rest")).toBeTruthy();
-    expect(step.textContent).toContain("Waiting for you");
+    // The ask says what it waits for, so the step doesn't say it again.
+    expect(step.querySelector(".doing")).toBeNull();
+    expect(screen.getByRole("alertdialog", { name: "Allow this command?" }).className).toContain("arrive");
     expect(document.querySelector(".stage[data-asking]")).toBeTruthy();
     // The window says the same: nothing runs while every live thread waits on the person.
     expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("waiting");

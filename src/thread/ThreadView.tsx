@@ -818,6 +818,7 @@ export function ThreadView({
             ? "stopping"
             : (lastRun.result?.status ?? "starting")
     : (lastWork.result?.status ?? (workTurn.stoppedByYou ? "stopped" : "failed"));
+  const stageMoves = running && !!(lastRun.asking || lastRun.compare?.running || now);
   const stage = running ? (
     lastRun.asking ? (
       "Waiting for you"
@@ -899,9 +900,17 @@ export function ThreadView({
             data-outcome={outcome}
             data-asking={(running && lastRun.asking !== undefined) || undefined}
           >
-            <span className="dot live" aria-hidden="true" />
+            {/* The dot and its words change as one. Only a run's own moves fade in, never an outcome. */}
             <Arriving key={stageKey}>
-              {(arrived) => <span className={arrived ? "said arrive" : "said"}>{stage}</span>}
+              {(arrived) => (
+                <span
+                  className={arrived && stageMoves ? "said arrive" : "said"}
+                  data-handoff={(arrived && stageKey.startsWith("step-") && stageKey !== "step-0") || undefined}
+                >
+                  <span className="dot live" aria-hidden="true" />
+                  {stage}
+                </span>
+              )}
             </Arriving>
           </span>
         </div>
@@ -1200,86 +1209,90 @@ export function ThreadView({
         </svg>
       </button>
       {panel.open && (
-        <aside className="tpane" id="side-panel" aria-label="Side panel">
-          <PanelResizer width={panelWidth} onWidth={setPanelWidth} />
-          <div className="tph solid">
-            <div className="seg" role="tablist" aria-label="Side panel">
-              {PANES.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={panel.tab === p.id}
-                  aria-controls="side-panel-view"
-                  title={`${p.label} (${SHORTCUT}${p.key})`}
-                  onClick={() => changePanel({ open: true, tab: p.id })}
-                >
-                  {p.label}
-                  {p.id === "code" && fileCount > 0 && (
-                    <span className="cnt">{count(fileCount, "file")}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div
-            className="tpv"
-            role="tabpanel"
-            id="side-panel-view"
-            aria-label={PANES.find((p) => p.id === panel.tab)!.label}
-          >
-            {panel.tab === "code" && (
-              <CodeView
-                changes={changes}
-                error={error}
-                running={running}
-                chosen={chosenFile}
-                onChoose={setChosenFile}
-                onAccept={(path) => act(bridge.acceptFile(place, path))}
-                onRevert={(path) => act(bridge.revertFile(place, path))}
-                onRead={(path) => bridge.readFile(place, path)}
-                {...(!thread.committed && {
-                  onSave: (path: string, text: string) =>
-                    act(bridge.writeFile(place, path, text)),
-                })}
-                comments={comments}
-                {...(canChange && { onComments: setComments })}
-                onSendComments={() => {
-                  onRequestChanges(commentsNote(comments));
-                  setComments([]);
-                }}
-              />
-            )}
+        <Arriving>
+          {(arrived) => (
+            <aside className={arrived ? "tpane slide" : "tpane"} id="side-panel" aria-label="Side panel">
+              <PanelResizer width={panelWidth} onWidth={setPanelWidth} />
+              <div className="tph solid">
+                <div className="seg" role="tablist" aria-label="Side panel">
+                  {PANES.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={panel.tab === p.id}
+                      aria-controls="side-panel-view"
+                      title={`${p.label} (${SHORTCUT}${p.key})`}
+                      onClick={() => changePanel({ open: true, tab: p.id })}
+                    >
+                      {p.label}
+                      {p.id === "code" && fileCount > 0 && (
+                        <span className="cnt">{count(fileCount, "file")}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div
+                className="tpv"
+                role="tabpanel"
+                id="side-panel-view"
+                aria-label={PANES.find((p) => p.id === panel.tab)!.label}
+              >
+                {panel.tab === "code" && (
+                  <CodeView
+                    changes={changes}
+                    error={error}
+                    running={running}
+                    chosen={chosenFile}
+                    onChoose={setChosenFile}
+                    onAccept={(path) => act(bridge.acceptFile(place, path))}
+                    onRevert={(path) => act(bridge.revertFile(place, path))}
+                    onRead={(path) => bridge.readFile(place, path)}
+                    {...(!thread.committed && {
+                      onSave: (path: string, text: string) =>
+                        act(bridge.writeFile(place, path, text)),
+                    })}
+                    comments={comments}
+                    {...(canChange && { onComments: setComments })}
+                    onSendComments={() => {
+                      onRequestChanges(commentsNote(comments));
+                      setComments([]);
+                    }}
+                  />
+                )}
 
-            {panel.tab === "terminal" && (
-              <Suspense fallback={<div className="terminal" />}>
-                <TerminalView
-                  session={terminals.sessions[here]}
-                  history={termHistory}
-                  follow={termFollow}
-                  onOpen={(cols, rows) => terminals.open(here, cols, rows)}
-                  onInput={(data) => terminals.write(here, data)}
-                  onResize={(cols, rows) => terminals.resize(here, cols, rows)}
-                  still={still}
-                />
-              </Suspense>
-            )}
-            {panel.tab === "preview" && (
-              <PreviewView
-                url={previewUrl}
-                onUrl={onPreviewUrl}
-                freshness={String(ended)}
-                server={server}
-                command={devCommand}
-                onStartServer={(command) => onStartServer(here, command)}
-                onStopServer={() => onStopServer(here)}
-                compare={compare}
-                compareAsk={compareAsk}
-                readShot={bridge.readShot}
-              />
-            )}
-          </div>
-        </aside>
+                {panel.tab === "terminal" && (
+                  <Suspense fallback={<div className="terminal" />}>
+                    <TerminalView
+                      session={terminals.sessions[here]}
+                      history={termHistory}
+                      follow={termFollow}
+                      onOpen={(cols, rows) => terminals.open(here, cols, rows)}
+                      onInput={(data) => terminals.write(here, data)}
+                      onResize={(cols, rows) => terminals.resize(here, cols, rows)}
+                      still={still}
+                    />
+                  </Suspense>
+                )}
+                {panel.tab === "preview" && (
+                  <PreviewView
+                    url={previewUrl}
+                    onUrl={onPreviewUrl}
+                    freshness={String(ended)}
+                    server={server}
+                    command={devCommand}
+                    onStartServer={(command) => onStartServer(here, command)}
+                    onStopServer={() => onStopServer(here)}
+                    compare={compare}
+                    compareAsk={compareAsk}
+                    readShot={bridge.readShot}
+                  />
+                )}
+              </div>
+            </aside>
+          )}
+        </Arriving>
       )}
     </section>
     </Arrivals.Provider>
@@ -1302,13 +1315,15 @@ function CommandAsk({
   onAnswer: (allow: boolean, always: boolean) => Promise<void>;
 }) {
   const [sent, setSent] = useState(false);
+  // An ask that came while the person watched rises in; one already waiting when the thread opens is just there.
+  const arrived = useArrived();
   const answer = (allow: boolean, always = false) => {
     setSent(true);
     onAnswer(allow, always).catch(() => setSent(false));
   };
   return (
     <div
-      className="review cmdask"
+      className={arrived ? "review cmdask arrive" : "review cmdask"}
       role="alertdialog"
       aria-label={tool ? "Allow this tool?" : "Allow this command?"}
     >
@@ -1517,13 +1532,8 @@ function StepRow({
             </span>
           )}
         </div>
-        {now && asking ? (
-          <p className="doing">
-            <span className="what">Waiting for you</span>
-          </p>
-        ) : (
-          now && step.doing && <DoingLine doing={step.doing} />
-        )}
+        {/* While the run waits on the person, the ask under the steps says so; the step only rests its mark. */}
+        {now && !asking && step.doing && <DoingLine doing={step.doing} />}
         {step.escalation && (
           <p className="esc">
             Moved up to {labelOf(step.escalation.to)}. {step.escalation.reason}

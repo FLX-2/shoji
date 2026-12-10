@@ -24,6 +24,13 @@
   --open-scale: 0.98;
   /* A sheet over a scrim, such as search: the sheet and its scrim keep one clock. */
   --d-sheet: var(--d-base);
+  /* Hover and press: one clock for every control. */
+  --d-feedback: var(--d-instant);
+  /* A tray's lifted tile moving to a new pick. */
+  --d-travel: var(--d-quick);
+  /* The side panel sliding in from the right edge, and how far it comes. */
+  --d-panel: var(--d-base);
+  --panel-x: calc(var(--rise) * 4);
 }
 
 /* Reduced: every part is a fade of --d-fade or less, and nothing travels, waits or loops. */
@@ -37,6 +44,9 @@
   --open-y: 0px;
   --open-scale: 1;
   --d-sheet: var(--d-fade);
+  --d-travel: 0ms;
+  --d-panel: var(--d-fade);
+  --panel-x: 0px;
 }
 
 /* A switch's knob and a chevron change without travelling under Reduced. */
@@ -132,8 +142,18 @@
 }
 
 /* The thread bar's stage follows the step it names. */
+.tbar .stage .said {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
 .tbar .stage .said.arrive {
   animation: z-fade var(--d-arrive) var(--e-out) both;
+}
+
+/* A later step's name waits for the step it names to start rising; a run's first step doesn't wait. */
+.tbar .stage .said.arrive[data-handoff] {
   animation-delay: var(--d-handoff);
 }
 
@@ -191,9 +211,6 @@
   animation: none;
 }
 
-.cmdask {
-  animation: z-arrive var(--d-arrive) var(--e-out) both;
-}
 
 /* The conversation's top edge fades out over a few pixels, so text scrolled under the thread bar dissolves
    rather than being sliced. */
@@ -214,9 +231,9 @@
 .chip,
 .sends .also {
   transition:
-    color var(--d-instant) linear,
-    background-color var(--d-instant) linear,
-    border-color var(--d-instant) linear;
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear,
+    border-color var(--d-feedback) linear;
 }
 
 .btn:not(.solid):not(:disabled):active,
@@ -230,8 +247,90 @@
   transition: background-color var(--d-quick) var(--e-out);
 }
 
+.send:not(:disabled):hover {
+  background: var(--z10);
+}
+
 .send:not(:disabled):active,
 .btn.solid:not(:disabled):active {
   background: var(--z8);
   border-color: var(--z8);
+}
+
+/* A tray's pick is one lifted tile that moves to the new pick (src/look/trays.ts puts it there). Only the tile
+   travels; the labels change colour on the feedback clock. Under Reduced the tile jumps, and a still frame looks as
+   it did when each pick drew its own tile. */
+.seg,
+.rail {
+  position: relative;
+}
+
+.seg[data-pick]::before,
+.rail[data-pick]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--pick-w);
+  height: var(--pick-h);
+  transform: translate(var(--pick-x), var(--pick-y));
+  border-radius: 3px;
+  background: var(--lifted);
+  box-shadow: var(--lifted-edge);
+  pointer-events: none;
+  transition:
+    transform var(--d-travel) var(--e-move),
+    width var(--d-travel) var(--e-move);
+}
+
+.seg[data-pick] > button {
+  position: relative;
+}
+
+.seg[data-pick] > button[aria-checked="true"],
+.seg[data-pick] > button[aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The rail's tile is its own grey square, with the marker at its left edge moving with it. */
+.rail[data-pick]::before {
+  border-radius: 6px;
+  background: var(--z3);
+  box-shadow: none;
+}
+
+.rail[data-pick]::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: -6px;
+  width: 2px;
+  height: calc(var(--pick-h) - 24px);
+  transform: translate(var(--pick-x), var(--pick-y));
+  border-radius: 2px;
+  background: var(--z10);
+  pointer-events: none;
+  transition: transform var(--d-travel) var(--e-move);
+}
+
+.rail[data-pick] > button[aria-current="page"] {
+  background: transparent;
+}
+
+.rail[data-pick] > button[aria-current="page"]::before {
+  content: none;
+}
+
+/* The side panel comes in from the right as the person opens it. The conversation takes its new width at once, so
+   its text never reflows while the panel moves; closing is immediate. */
+.tpane.slide {
+  animation: z-panel var(--d-panel) var(--e-move) both;
+}
+
+@keyframes z-panel {
+  from {
+    opacity: 0;
+    transform: translateX(var(--panel-x));
+  }
 }

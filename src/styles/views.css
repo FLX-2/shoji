@@ -27,7 +27,7 @@
   border: 1px solid var(--hair);
   color: var(--z9);
   white-space: nowrap;
-  transition: border-color var(--d-quick) var(--e-out);
+  transition: border-color var(--d-feedback) linear;
 }
 
 .btn.sm {
@@ -445,7 +445,7 @@
   border: 1px solid var(--hair);
   border-radius: 6px;
   background: rgba(var(--z1-rgb), 0.74);
-  transition: border-color var(--d-quick) var(--e-out);
+  transition: border-color var(--d-feedback) linear;
 }
 
 .recent button:hover {
@@ -597,8 +597,8 @@
   border-radius: 3px;
   color: var(--z7);
   transition:
-    color var(--d-quick) var(--e-out),
-    background-color var(--d-quick) var(--e-out);
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
 }
 
 .ptoggle:hover {
@@ -654,7 +654,7 @@
   left: 3px;
   width: 2px;
   background: transparent;
-  transition: background var(--d-quick) var(--e-out);
+  transition: background var(--d-feedback) linear;
 }
 
 .presize:hover::after,
@@ -930,7 +930,7 @@
   color: var(--z6);
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--d-quick) var(--e-out);
+  transition: color var(--d-feedback) linear;
 }
 
 .st .sl button.m:hover,
@@ -1109,8 +1109,8 @@
   color: var(--z7);
   width: 100%;
   transition:
-    background-color var(--d-quick) var(--e-out),
-    color var(--d-quick) var(--e-out);
+    background-color var(--d-feedback) linear,
+    color var(--d-feedback) linear;
 }
 
 .wk > summary::-webkit-details-marker {
@@ -1207,7 +1207,7 @@
   all: unset;
   cursor: pointer;
   color: var(--z8);
-  transition: color var(--d-quick) var(--e-out);
+  transition: color var(--d-feedback) linear;
 }
 
 .files .open:hover {
@@ -1654,8 +1654,8 @@
   color: var(--z7);
   white-space: nowrap;
   transition:
-    color var(--d-quick) var(--e-out),
-    background-color var(--d-quick) var(--e-out);
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
 }
 
 .seg button:hover {
@@ -1803,8 +1803,8 @@
   position: relative;
   flex: none;
   transition:
-    background-color var(--d-quick) var(--e-out),
-    border-color var(--d-quick) var(--e-out);
+    background-color var(--d-feedback) linear,
+    border-color var(--d-feedback) linear;
 }
 
 .sw::after {
@@ -1818,7 +1818,7 @@
   background: var(--z6);
   transition:
     transform var(--d-quick) var(--e-move),
-    background-color var(--d-quick) var(--e-out);
+    background-color var(--d-feedback) linear;
 }
 
 .sw:hover::after {
@@ -2040,8 +2040,8 @@
   font-size: var(--t-md);
   color: var(--z7);
   transition:
-    background-color var(--d-quick) var(--e-out),
-    color var(--d-quick) var(--e-out);
+    background-color var(--d-feedback) linear,
+    color var(--d-feedback) linear;
 }
 
 .wk.wkbtn:hover {
@@ -2204,7 +2204,7 @@
   gap: 6px 10px;
   padding: 11px 16px;
   border-bottom: 1px solid var(--hair2);
-  transition: background-color var(--d-quick) var(--e-out);
+  transition: background-color var(--d-feedback) linear;
 }
 
 .fl:hover {
@@ -2770,7 +2770,7 @@
 button.rrow {
   cursor: pointer;
   border-radius: 4px;
-  transition: background-color var(--d-quick) var(--e-out);
+  transition: background-color var(--d-feedback) linear;
 }
 
 button.rrow:hover {
@@ -3024,7 +3024,7 @@ button.rrow:focus-visible {
   border: 1px solid var(--hair);
   border-radius: 5px;
   background: var(--z1);
-  transition: border-color var(--d-quick) var(--e-out);
+  transition: border-color var(--d-feedback) linear;
 }
 
 /* The pick, lifted like a .seg pick. */
@@ -4020,8 +4020,8 @@ button.rrow:focus-visible {
   font-size: var(--t-sm);
   color: var(--z7);
   transition:
-    color var(--d-quick) var(--e-out),
-    background-color var(--d-quick) var(--e-out);
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
 }
 
 .swc i {
@@ -4172,7 +4172,7 @@ button.rrow:focus-visible {
   border: 1px solid var(--hair);
   border-radius: 5px;
   color: var(--z8);
-  transition: border-color var(--d-quick) var(--e-out);
+  transition: border-color var(--d-feedback) linear;
 }
 
 .tlist .add:hover {
@@ -4254,12 +4254,23 @@ button.rrow:focus-visible {
   color: var(--z10);
 }
 
+/* One line under the name, so every row is the same height: what doesn't fit wraps out of sight, the time first. */
 .tlist .meta {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
   font-size: var(--t-sm);
   color: var(--z6);
+  max-height: 1lh;
+  overflow: hidden;
+}
+
+.tlist .meta > span {
+  white-space: nowrap;
+}
+
+.tlist .meta .waits {
+  color: var(--z9);
 }
 
 /* Scheduled tasks, above the threads they started */
@@ -5002,7 +5013,7 @@ input.rename {
 /* Notes on the lines of a plan that waits: a quiet mark beside a line on hover, and the notes under it. */
 .noteable {
   border-radius: 3px;
-  transition: background var(--d-quick) var(--e-out);
+  transition: background var(--d-feedback) linear;
 }
 
 .noteable:hover,

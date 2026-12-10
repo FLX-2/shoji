@@ -19,6 +19,7 @@ import { Field } from "./look/Field";
 import { lookStyle } from "./look/LookRows";
 import { useTheme } from "./look/theme";
 import { useMotion } from "./look/motion";
+import { useTrays } from "./look/trays";
 import { ReceiptsView } from "./receipts/ReceiptsView";
 import { useSchedules } from "./schedule/useSchedules";
 import { TEXT_SIZES, usePrefs } from "./settings/prefs";
@@ -87,6 +88,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const [prefs, setPrefs] = usePrefs();
   const theme = useTheme(prefs.theme);
   const motion = useMotion(prefs.motion);
+  useTrays();
   // Shoji opens where the person left it: the same place, and the thread that was on show.
   const [section, setSection] = useState<SectionId>(() => prefs.place?.section ?? "home");
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("look");
@@ -757,7 +759,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   // The threads in the list's order, for stepping through them from the keyboard.
   const filtered = prefs.listProject && pastThreads.some((t) => t.repo === prefs.listProject);
-  const order = listOrder(filtered ? pastThreads.filter((t) => t.repo === prefs.listProject) : pastThreads, liveIds);
+  const order = listOrder(filtered ? pastThreads.filter((t) => t.repo === prefs.listProject) : pastThreads, liveIds, askingIds);
   const stepThreads = (by: number, only?: (t: LedgerThread) => boolean) => {
     const pool = only ? order.filter((t) => only(t) || t.id === thread?.id) : order;
     const at = pool.findIndex((t) => t.id === thread?.id);
