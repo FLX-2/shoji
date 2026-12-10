@@ -42,11 +42,11 @@ export function Toast({ note, onClose }: { note: Note; onClose: () => void }) {
   }, [leaving, onClose]);
 
   // It sits under the column the person is reading, not the middle of the window: the conversation when a
-  // thread is open, otherwise the main pane, so it lines up with Home's box and the conversation alike.
+  // thread is open, Home's box on Home, otherwise the main pane.
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const place = () => {
-      const column = [".main .convo", ".main"].map((q) => document.querySelector(q)).find(Boolean);
+      const column = [".main .convo", ".main .hwrap", ".main"].map((q) => document.querySelector(q)).find(Boolean);
       const rect = column?.getBoundingClientRect();
       if (box.current && rect && rect.width > 0) box.current.style.left = `${rect.left + rect.width / 2}px`;
     };

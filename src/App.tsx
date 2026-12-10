@@ -1302,7 +1302,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             )}
             {prefs.showCosts && (
               <span title="Spent today across every thread and trial, against your daily limit">
-                today <LiveCost dollars={spentToday} settled /> of {formatCost(prefs.dailyLimit)}
+                today <LiveCost dollars={spentToday} known={ledgerRead} settled /> of {formatCost(prefs.dailyLimit)}
               </span>
             )}
           </span>
@@ -1317,7 +1317,7 @@ export default App;
 
 /** Money in the status bar, which counts to its new amount when it changes while the person watches. A live
  *  run's spend holds one precision the whole way; a settled figure keeps the usual one. */
-function LiveCost({ dollars, settled = false }: { dollars: number; settled?: boolean }) {
-  const shown = useCount(dollars);
-  return <b>{settled ? formatCost(shown) : formatLiveCost(shown)}</b>;
+function LiveCost({ dollars, known = true, settled = false }: { dollars: number; known?: boolean; settled?: boolean }) {
+  const shown = useCount(dollars, known);
+  return <b>{settled ? formatCost(shown, dollars) : formatLiveCost(shown)}</b>;
 }

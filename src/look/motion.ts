@@ -86,16 +86,21 @@ function tokenMs(name: string, fallback: number): number {
 
 /** A figure that counts from what it showed to what it is now, over --d-count, when it changes while the person
  *  watches. Only at Full motion: Reduced and Off show the new figure at once, and so do a figure's first showing
- *  and a window out of sight. */
-export function useCount(value: number): number {
+ *  a window out of sight, and a figure that isn't `known` yet. */
+export function useCount(value: number, known = true): number {
   const [shown, setShown] = useState(value);
   const from = useRef(value);
+  // Known before this change, too: the first amount after a figure becomes known is taken at once, not counted to.
+  const knew = useRef(known);
   useEffect(() => {
     const start = from.current;
+    const counts = knew.current && known;
     from.current = value;
+    knew.current = known;
     if (start === value) return;
-    // A window out of sight has nothing to count for: it shows the figure as it is.
-    if (!travels() || document.hidden || typeof requestAnimationFrame !== "function") {
+    // A window out of sight has nothing to count for, and a figure not known yet (before the ledger is first
+    // read) takes its amount at once: a count from a zero that was never true would say money was just spent.
+    if (!counts || !travels() || document.hidden || typeof requestAnimationFrame !== "function") {
       setShown(value);
       return;
     }
@@ -111,6 +116,6 @@ export function useCount(value: number): number {
       else from.current = value;
     });
     return () => cancelAnimationFrame(frame);
-  }, [value]);
+  }, [value, known]);
   return shown;
 }

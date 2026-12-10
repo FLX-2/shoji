@@ -270,8 +270,14 @@ export function lookScore(review: string | undefined): number | undefined {
   return score >= 0 && score <= 10 ? score : undefined;
 }
 
-export function formatCost(dollars: number): string {
-  return `$${dollars.toFixed(dollars === 0 || dollars >= 0.1 ? 2 : dollars < 0.01 ? 4 : 3)}`;
+export function formatCost(dollars: number, like = dollars): string {
+  return `$${dollars.toFixed(costPlaces(like))}`;
+}
+
+/** How many decimals an amount shows: enough to read a small one, two for the rest. A figure that counts to an
+ *  amount takes that amount's places the whole way (`like` in formatCost). */
+function costPlaces(dollars: number): number {
+  return dollars === 0 || dollars >= 0.1 ? 2 : dollars < 0.01 ? 4 : 3;
 }
 
 /** Spend that is still moving, as a live run's: one number of decimals the whole way, so the figure doesn't
