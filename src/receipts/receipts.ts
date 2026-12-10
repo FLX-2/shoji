@@ -233,8 +233,9 @@ export function outcome(thread: LedgerThread): string {
     case null:
     case undefined:
       return "Running";
+    // The same words the thread list uses: work that's ready waits to be accepted, unless it was thrown away.
     case "ready":
-      return "Not accepted";
+      return thread.discardedAt ? "Not accepted" : "Ready to accept";
     case "needs-work":
       return "Needs work";
     case "stopped":
@@ -242,7 +243,7 @@ export function outcome(thread: LedgerThread): string {
     case "interrupted":
       return "Cut off";
     case "planned":
-      return "Planned";
+      return "Plan ready";
     default:
       return "Failed";
   }

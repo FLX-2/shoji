@@ -88,6 +88,8 @@ const TerminalView = lazy(() =>
 
 interface ThreadViewProps {
   bridge: Bridge;
+  /** The person opened this thread in place of another, so it swaps in with a short fade. */
+  swap?: boolean;
   thread: Thread;
   /** Opens a bug report with what a failed run said filled in. */
   onReport?: (problem: string) => void;
@@ -228,12 +230,10 @@ const STATUS = {
 
 /** A thread: its Conversation, where each ask is followed by the steps that answered it,
  *  and its Code, the files it changed. */
-/** Whether a thread has been shown in this window yet. The first one is just there; each one after it was opened
- *  by the person in place of another, and swaps in with a short fade. */
-let shownOne = false;
 
 export function ThreadView({
   bridge,
+  swap = false,
   thread,
   onReport,
   onStop,
@@ -281,11 +281,8 @@ export function ThreadView({
   onRenamed,
 }: ThreadViewProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
-  const [swapped] = useState(() => {
-    const before = shownOne;
-    shownOne = true;
-    return before;
-  });
+  // Held from the first render: a thread the person opened swaps in once, and later renders don't change that.
+  const [swapped] = useState(swap);
   const title = liveTitle(thread);
   const last = thread.turns[thread.turns.length - 1];
   const running = isRunning(last);
@@ -932,7 +929,7 @@ export function ThreadView({
                   data-handoff={(arrived && stageKey.startsWith("step-") && stageKey !== "step-0") || undefined}
                 >
                   <span className="dot live" aria-hidden="true" />
-                  {stage}
+                  <span className="words">{stage}</span>
                 </span>
               )}
             </Arriving>
@@ -993,7 +990,7 @@ export function ThreadView({
             {showCosts &&
               routing?.line &&
               (thread.committed || (thread.branch && fileCount > 0)) && (
-                <p className={arrived && calm ? "routed arrive i1" : "routed"}>
+                <p className={arrived && calm ? "routed arrive end i1" : "routed"}>
                   {dotted([
                     routing.line,
                     routing.oneModel - routing.spent >= 0.005 &&
@@ -1010,7 +1007,7 @@ export function ThreadView({
                   )}
                 </p>
               )}
-            <div className={arrived && calm ? "review arrive i2" : "review"}>
+            <div className={arrived && calm ? "review arrive end i2" : "review"}>
               {!nextStepsInBox && nextSteps}
               {thread.committed && (
                 <span className="done">
@@ -1122,7 +1119,7 @@ export function ThreadView({
               nextStepsInBox && !running && nextSteps.length > 0 ? (
                 <Arriving>
                   {(arrived) => (
-                    <div className={arrived && calm ? "next arrive i3" : "next"}>{nextSteps}</div>
+                    <div className={arrived && calm ? "next arrive end i3" : "next"}>{nextSteps}</div>
                   )}
                 </Arriving>
               ) : undefined
@@ -2050,7 +2047,7 @@ function Outcome({
         // move: they're there at once.
         <p
           className={`${result?.status === "ready" ? "outcome" : "outcome warn"}${
-            arrived && (result?.status === "ready" || result?.status === "planned") ? " arrive" : ""
+            arrived && (result?.status === "ready" || result?.status === "planned") ? " arrive end" : ""
           }`}
         >
           {text}

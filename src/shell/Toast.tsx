@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface Note {
   /** What just happened, in a few words. */
@@ -41,6 +41,20 @@ export function Toast({ note, onClose }: { note: Note; onClose: () => void }) {
     return () => clearTimeout(gone);
   }, [leaving, onClose]);
 
+  // It sits under the column the person is reading, not the middle of the window: the conversation when a
+  // thread is open, otherwise the main pane, so it lines up with Home's box and the conversation alike.
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const column = [".main .convo", ".main"].map((q) => document.querySelector(q)).find(Boolean);
+      const rect = column?.getBoundingClientRect();
+      if (box.current && rect && rect.width > 0) box.current.style.left = `${rect.left + rect.width / 2}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [note]);
+
   useEffect(() => {
     if (!note.undo) return;
     const onKey = (e: KeyboardEvent) => {
@@ -57,6 +71,7 @@ export function Toast({ note, onClose }: { note: Note; onClose: () => void }) {
 
   return (
     <div
+      ref={box}
       className={["toast", note.problem && "problem", note.stays && "stays", leaving && "leaving"]
         .filter(Boolean)
         .join(" ")}

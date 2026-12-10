@@ -18,7 +18,7 @@ import { prBody } from "./receipts/prBody";
 import { Field } from "./look/Field";
 import { lookStyle } from "./look/LookRows";
 import { useTheme } from "./look/theme";
-import { useMotion } from "./look/motion";
+import { useCount, useMotion } from "./look/motion";
 import { useTrays } from "./look/trays";
 import { ReceiptsView } from "./receipts/ReceiptsView";
 import { useSchedules } from "./schedule/useSchedules";
@@ -57,7 +57,7 @@ import { reportFields } from "./settings/report";
 import { threadMenu, type ThreadActions } from "./thread/actions";
 import { liveTitle, threadTitle } from "./thread/title";
 import { SECTIONS, type SectionId } from "./shell/sections";
-import { foldRun, formatCost, reviewNotes } from "./thread/fold";
+import { foldRun, formatCost, formatLiveCost, reviewNotes } from "./thread/fold";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
 import { DEFAULT_PREVIEW } from "./thread/PreviewView";
 import { reopen, workThreads } from "./thread/reopen";
@@ -125,6 +125,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const allowedIn = useCallback((repo: string) => allowed.current[repo] ?? [], []);
   const {
     thread,
+    shownKey,
     threads,
     start,
     requestChanges,
@@ -416,12 +417,21 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   };
   // A past thread being read back from the ledger, shown at once by its title while its runs load.
   const [opening, setOpening] = useState<LedgerThread | null>(null);
+  // Whether the next thread shown was opened by the person in place of another, so it swaps in with a short fade.
+  // A thread that appears by itself (one restored at launch, a new run) is just there.
+  const [swapNext, setSwapNext] = useState(false);
+  useEffect(() => setSwapNext(false), [shownKey]);
   const openRecord = async (record: LedgerThread, stay = false) => {
     if (!stay) setSection("threads");
+    if (record.id === thread?.id) return;
+    if (!stay) setSwapNext(true);
     if (showId(record.id)) return;
     setOpening(record);
     try {
       open(await reopen(bridge, record, prefs.cap));
+    } catch (error) {
+      setSwapNext(false);
+      throw error;
     } finally {
       setOpening((now) => (now?.id === record.id ? null : now));
     }
@@ -1091,7 +1101,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                   </section>
                 ) : thread ? (
                   <ThreadView
-                    key={thread.id ?? "new"}
+                    key={shownKey ?? "new"}
+                    swap={swapNext}
                     bridge={bridge}
                     thread={thread}
                     onReport={reportProblem}
@@ -1268,7 +1279,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         // In Threads it tells of the thread on show, wherever its project is; elsewhere, of the open project.
         <footer className="status solid">
           <span title={place ?? undefined}>{place ? folderName(place) : "No project open"}</span>
-          {thread?.branch && thread.repo === place && (
+          {/* The branch belongs to the thread on screen, so it shows only where that thread is shown. */}
+          {section === "threads" && thread?.branch && thread.repo === place && (
             <span className="branch">
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
@@ -1280,7 +1292,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             {live.length > 1 && <span>{live.length} threads running</span>}
             {thread && threadRunning && prefs.showCosts && (
               <span>
-                this thread <b>{formatCost(threadCost(thread))}</b>
+                this thread <LiveCost dollars={threadCost(thread)} />
               </span>
             )}
             {trials.trial && trialRunning && prefs.showCosts && (
@@ -1290,7 +1302,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             )}
             {prefs.showCosts && (
               <span title="Spent today across every thread and trial, against your daily limit">
-                today <b>{formatCost(spentToday)}</b> of {formatCost(prefs.dailyLimit)}
+                today <LiveCost dollars={spentToday} settled /> of {formatCost(prefs.dailyLimit)}
               </span>
             )}
           </span>
@@ -1302,3 +1314,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 }
 
 export default App;
+
+/** Money in the status bar, which counts to its new amount when it changes while the person watches. A live
+ *  run's spend holds one precision the whole way; a settled figure keeps the usual one. */
+function LiveCost({ dollars, settled = false }: { dollars: number; settled?: boolean }) {
+  const shown = useCount(dollars);
+  return <b>{settled ? formatCost(shown) : formatLiveCost(shown)}</b>;
+}

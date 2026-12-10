@@ -419,6 +419,7 @@ button {
 .status b {
   font-weight: 500;
   color: var(--z9);
+  font-variant-numeric: tabular-nums;
 }
 
 .status .r {

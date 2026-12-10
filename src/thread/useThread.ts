@@ -509,6 +509,8 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
 
   return {
     thread,
+    /** The key the thread on show is held under, which stays the same when a new thread gets its ledger id. */
+    shownKey,
     threads,
     start,
     requestChanges,

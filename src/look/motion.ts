@@ -75,3 +75,42 @@ export function useArrived(): boolean {
 export function Arriving({ children }: { children: (arrived: boolean) => ReactNode }) {
   return children(useArrived());
 }
+
+/** The length of a motion token, in milliseconds, as the root has it now. */
+function tokenMs(name: string, fallback: number): number {
+  if (typeof getComputedStyle !== "function") return fallback;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const ms = value.endsWith("ms") ? parseFloat(value) : value.endsWith("s") ? parseFloat(value) * 1000 : NaN;
+  return Number.isFinite(ms) ? ms : fallback;
+}
+
+/** A figure that counts from what it showed to what it is now, over --d-count, when it changes while the person
+ *  watches. Only at Full motion: Reduced and Off show the new figure at once, and so do a figure's first showing
+ *  and a window out of sight. */
+export function useCount(value: number): number {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    from.current = value;
+    if (start === value) return;
+    // A window out of sight has nothing to count for: it shows the figure as it is.
+    if (!travels() || document.hidden || typeof requestAnimationFrame !== "function") {
+      setShown(value);
+      return;
+    }
+    const length = tokenMs("--d-count", 600);
+    let began: number | null = null;
+    let frame = requestAnimationFrame(function step(now) {
+      began ??= now;
+      const t = Math.min(1, (now - began) / length);
+      const eased = 1 - (1 - t) ** 3;
+      setShown(start + (value - start) * eased);
+      from.current = start + (value - start) * eased;
+      if (t < 1) frame = requestAnimationFrame(step);
+      else from.current = value;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return shown;
+}

@@ -83,14 +83,14 @@ export function AgentsView({ agents, showCosts, onOpen, onNew, onStop, onAnswer,
                   <article aria-label={threadTitle(record)}>
                     <header>
                       <h2>{threadTitle(record)}</h2>
-                      <span className="pill">
-                        <span
-                          className={running ? "dot" : "dot ok"}
-                          data-running={running || undefined}
-                          aria-hidden="true"
-                        />
-                        {running ? "running" : "needs you"}
-                      </span>
+                      {/* Which ones need the person is said once, in the heading's count; a card only marks
+                          that it's running. */}
+                      {running && (
+                        <span className="state">
+                          <span className="dot" data-running aria-hidden="true" />
+                          running
+                        </span>
+                      )}
                     </header>
                     <p className="stage">{now ? now.stage : status}</p>
                     {now?.target && <p className="target">{now.target}</p>}

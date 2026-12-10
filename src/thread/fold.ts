@@ -273,3 +273,9 @@ export function lookScore(review: string | undefined): number | undefined {
 export function formatCost(dollars: number): string {
   return `$${dollars.toFixed(dollars === 0 || dollars >= 0.1 ? 2 : dollars < 0.01 ? 4 : 3)}`;
 }
+
+/** Spend that is still moving, as a live run's: one number of decimals the whole way, so the figure doesn't
+ *  change width or precision as it grows. */
+export function formatLiveCost(dollars: number): string {
+  return `$${dollars.toFixed(dollars >= 10 ? 2 : 3)}`;
+}

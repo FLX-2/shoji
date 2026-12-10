@@ -558,7 +558,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 0;
 }
 
 .tbar .stage {
@@ -568,6 +567,22 @@
   font-size: var(--t-md);
   color: var(--z7);
   white-space: nowrap;
+  /* The title leads the bar: the stage keeps to two fifths of it and gives way first, so the title always has
+     the rest. */
+  flex: none;
+  max-width: 40%;
+}
+
+.tbar .stage .said {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The stage's words carry their own ellipsis, so the model's name goes before the step does. */
+.tbar .stage .words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tbar .stage[data-outcome="ready"] .dot {
@@ -1226,8 +1241,9 @@
    smallest window with the side panel open, the full composer and the review bar left the work a third of the
    height. Writing in it opens it, with what to send and the quality back under the text. */
 @media (max-height: 720px) {
+  /* The text, the move-on chips and Send share the one line, with Send last at the right edge. */
   .composer.resting {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     padding-block: 8px;
   }
@@ -4329,10 +4345,17 @@ button.rrow:focus-visible {
 .agents ul {
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* Bento: the cards meet on hairlines with square joins. Each draws its own edge and overlaps its neighbours'
+     by one, so a short last row ends cleanly. */
+  padding: 0 1px 1px 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--s-3);
+}
+
+.agents li {
+  margin: 0 -1px -1px 0;
+  border: 1px solid var(--hair);
+  background: rgba(var(--z1-rgb), 0.74);
 }
 
 .agents article {
@@ -4343,9 +4366,6 @@ button.rrow:focus-visible {
   gap: var(--s-2);
   min-height: 168px;
   padding: 16px;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
-  background: rgba(var(--z1-rgb), 0.74);
 }
 
 .agents header {
@@ -4363,16 +4383,19 @@ button.rrow:focus-visible {
   color: var(--z10);
 }
 
-.agents .pill {
+.agents .state {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: 3px;
+  font-size: var(--t-sm);
+  color: var(--z7);
 }
 
-.agents .pill .dot {
+.agents .state .dot {
   width: 6px;
   height: 6px;
-}
-
-.agents .pill .dot[data-running] {
   background: var(--safe);
 }
 

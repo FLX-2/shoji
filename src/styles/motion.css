@@ -90,6 +90,23 @@
   animation-delay: calc(var(--arrive-stagger) * 3);
 }
 
+/* A run's end waits for its last step's tick, the same beat as a handoff, so the tick lands before the outcome. */
+.arrive.end {
+  animation-delay: var(--d-handoff);
+}
+
+.arrive.end.i1 {
+  animation-delay: calc(var(--d-handoff) + var(--arrive-stagger));
+}
+
+.arrive.end.i2 {
+  animation-delay: calc(var(--d-handoff) + var(--arrive-stagger) * 2);
+}
+
+.arrive.end.i3 {
+  animation-delay: calc(var(--d-handoff) + var(--arrive-stagger) * 3);
+}
+
 /* The handoff. The step that finished draws its tick; the next step rises in as the tick lands, its model's name
    with it, so the eye goes from what was done to who does the next part. */
 .st .c .tick.draw path {
@@ -177,6 +194,15 @@
 
 :root[data-motion="reduced"] .menu[data-up] {
   --open-y: 0px;
+}
+
+/* A menu placed by its right edge, as under a ⋯ or a caret, grows from the corner by the button. */
+.menu[data-from="right"] {
+  transform-origin: top right;
+}
+
+.menu[data-from="right"][data-up] {
+  transform-origin: bottom right;
 }
 
 .scrim {
