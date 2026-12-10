@@ -53,7 +53,7 @@ describe("the thread's Code", () => {
       within(list)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Card.tsxsrc+1 −1", "Badge.tsxsrc+1 −0"]);
+    ).toEqual(["Card.tsxsrc+1 −1", "Badge.tsxsrc+1"]);
     const pane = screen.getByRole("region", { name: "src/Card.tsx" });
     expect(pane.querySelector(".l.del .tx")?.textContent).toBe("export const price = plan.monthly;");
     expect(pane.querySelector(".l.add .tx")?.textContent).toBe("export const price = plan.annual / 12;");
@@ -120,13 +120,13 @@ describe("the thread's Code", () => {
     ).toBeTruthy();
   });
 
-  it("accepts a file, and reverts one only after asking", async () => {
+  it("keeps a file, and reverts one only after asking", async () => {
     const fake = await finishedThread();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+      fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     });
     expect(fake.calls.accepted).toEqual(["src/Card.tsx"]);
-    expect(screen.getByText("Accepted")).toBeTruthy();
+    expect(screen.getByText("Kept")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Badge\.tsx/ }));
     fireEvent.click(screen.getByRole("button", { name: "Revert" }));
@@ -179,7 +179,7 @@ describe("the thread's Code", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Side panel" }));
     });
-    expect(screen.getByRole("button", { name: "Accept" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Keep" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Revert" }).hasAttribute("disabled")).toBe(true);
   });
 });

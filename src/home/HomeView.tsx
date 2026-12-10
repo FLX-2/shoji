@@ -399,7 +399,8 @@ export function HomeView({
               </button>
             ))}
           </div>
-          {estimate !== null && (
+          {/* The estimate prices a full task, so it shows once there's one in the box and only on that route. */}
+          {estimate !== null && typed.trim() !== "" && route.kind === "task" && (
             <span className="est" title="The middle of your recent tasks, priced on this tier's models">
               about {formatCost(Number(estimate.toPrecision(2)))}
             </span>

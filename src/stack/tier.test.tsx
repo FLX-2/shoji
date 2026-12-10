@@ -127,12 +127,13 @@ describe("the tier on Home", () => {
     await act(async () => {});
 
     expect(screen.getByRole("radio", { name: "Balanced" }).getAttribute("aria-checked")).toBe("true");
+    // Nothing to price until there's a task in the box.
+    expect(screen.queryByText(/^about \$/)).toBeNull();
+    const box = screen.getByRole("textbox", { name: "Task" });
+    fireEvent.change(box, { target: { value: "Add a toggle" } });
     expect(screen.getByText("about $0.20")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Max" }));
     expect(screen.getByText("about $0.40")).toBeTruthy();
-
-    const box = screen.getByRole("textbox", { name: "Task" });
-    fireEvent.change(box, { target: { value: "Add a toggle" } });
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });

@@ -1098,7 +1098,7 @@ export function ThreadView({
               nextStepsInBox && !running && nextSteps.length > 0 ? (
                 <Arriving>
                   {(arrived) => (
-                    <div className={arrived && calm ? "next arrive i2" : "next"}>{nextSteps}</div>
+                    <div className={arrived && calm ? "next arrive i3" : "next"}>{nextSteps}</div>
                   )}
                 </Arriving>
               ) : undefined
@@ -1427,6 +1427,7 @@ function TurnView({
                   index={i}
                   live={live}
                   asking={live && run.asking !== undefined}
+                  failed={run.result?.status === "failed"}
                   showPlan={waiting}
                   {...(onRedo &&
                     redo?.(run.steps, i) && {
@@ -1463,6 +1464,7 @@ function StepRow({
   index,
   live,
   asking,
+  failed = false,
   showPlan,
   redo,
   onRedo,
@@ -1473,6 +1475,8 @@ function StepRow({
   live: boolean;
   /** The run is waiting for the person to answer, so its step rests rather than works. */
   asking: boolean;
+  /** The run failed, so a step it cut off is where it failed. */
+  failed?: boolean;
   showPlan: boolean;
   redo?: Redo;
   onRedo?: (role: Redo, model: ModelId) => void;
@@ -1488,13 +1492,23 @@ function StepRow({
       : labelOf(step.model);
   const now = live && step.running;
   const finished = !step.running && !step.unfinished;
+  const failedHere = failed && !!step.unfinished;
   // A step that starts while the person watches rises in after the last one's tick lands: the handoff.
   const arrived = useArrived();
   return (
-    <li className={now ? "st now" : finished ? "st done" : "st"} data-arrive={arrived || undefined}>
+    <li
+      className={now ? "st now" : finished ? "st done" : failedHere ? "st failed" : "st"}
+      data-arrive={arrived || undefined}
+    >
       <span className="c" aria-hidden="true">
         {now && <Working rest={asking} />}
         {finished && <Tick />}
+        {/* Where a run failed: a small mark, still, as every outcome is. */}
+        {failedHere && (
+          <svg className="cross" viewBox="0 0 12 12">
+            <path d="M3.5 3.5l5 5M8.5 3.5l-5 5" />
+          </svg>
+        )}
       </span>
       <div className="sb">
         <div className="sl">

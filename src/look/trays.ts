@@ -2,58 +2,101 @@ import { useEffect } from "react";
 
 /** The containers whose pick is one lifted tile: the choice trays, the side panel's tabs, and the rail. */
 const TRAYS = ".seg, .rail";
-const PICKED = ':scope > [aria-checked="true"], :scope > [aria-selected="true"], :scope > [aria-current="page"]';
+const PICKS = ["aria-checked", "aria-selected", "aria-current"];
+const isPick = (el: Element) =>
+  el.getAttribute("aria-checked") === "true" ||
+  el.getAttribute("aria-selected") === "true" ||
+  el.getAttribute("aria-current") === "page";
+
+/** Whether the tile would cross more than a neighbour, or a divider, to reach its new pick. It then fades in at
+ *  the new place rather than sweeping past everything between. */
+function far(tray: HTMLElement, from: Element | undefined, to: Element): boolean {
+  if (!from || from === to || !tray.classList.contains("rail")) return false;
+  const kids = [...tray.children];
+  const [a, b] = [kids.indexOf(from), kids.indexOf(to)].sort((x, y) => x - y);
+  if (a < 0) return false;
+  return b - a > 1;
+}
+
+const last = new WeakMap<HTMLElement, Element>();
 
 /** Puts a tray's tile under its pick, by the pick's place in the tray. Under Full motion the tile then moves to a
  *  new pick instead of jumping (motion.css); a tray that isn't laid out, or has no pick, keeps its still look. */
 function place(tray: HTMLElement) {
-  const pick = tray.querySelector<HTMLElement>(PICKED);
+  const pick = [...tray.children].find(isPick) as HTMLElement | undefined;
   if (!pick || pick.offsetWidth === 0) {
     delete tray.dataset.pick;
+    last.delete(tray);
     return;
   }
-  const at = [`${pick.offsetLeft}px`, `${pick.offsetTop}px`, `${pick.offsetWidth}px`, `${pick.offsetHeight}px`];
+  const before = last.get(tray);
+  if (before !== pick && tray.dataset.pick !== undefined) {
+    // A long jump fades in at the new place. Two names, so a second long jump restarts the fade.
+    if (far(tray, before, pick)) tray.dataset.far = tray.dataset.far === "a" ? "b" : "a";
+    else delete tray.dataset.far;
+  }
+  last.set(tray, pick);
   const s = tray.style;
-  if (
-    s.getPropertyValue("--pick-x") === at[0] &&
-    s.getPropertyValue("--pick-y") === at[1] &&
-    s.getPropertyValue("--pick-w") === at[2] &&
-    s.getPropertyValue("--pick-h") === at[3] &&
-    tray.dataset.pick
-  )
-    return;
-  s.setProperty("--pick-x", at[0]);
-  s.setProperty("--pick-y", at[1]);
-  s.setProperty("--pick-w", at[2]);
-  s.setProperty("--pick-h", at[3]);
+  s.setProperty("--pick-x", `${pick.offsetLeft}px`);
+  s.setProperty("--pick-y", `${pick.offsetTop}px`);
+  s.setProperty("--pick-w", `${pick.offsetWidth}px`);
+  s.setProperty("--pick-h", `${pick.offsetHeight}px`);
   tray.dataset.pick = "";
 }
 
-/** Keeps every tray's tile under its pick as picks change, trays mount and the window resizes. */
+/**
+ * Keeps every tray's tile under its pick. Each tray is watched on its own: a pick that changes places the tile in
+ * the same frame, before paint, and a tray or label that changes size places it again. The rest of the page,
+ * such as a conversation streaming in, is only looked through for trays that come and go.
+ */
 export function useTrays() {
   useEffect(() => {
-    let frame = 0;
-    const all = () => {
-      frame = 0;
-      document.querySelectorAll<HTMLElement>(TRAYS).forEach(place);
-    };
-    const soon = () => {
-      if (!frame) frame = requestAnimationFrame(all);
-    };
-    const watch = new MutationObserver(soon);
-    watch.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ["aria-checked", "aria-selected", "aria-current"],
+    // Without layout to measure, as in tests, every tray keeps its still look.
+    if (typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver((entries) => {
+      const trays = new Set(entries.map((e) => (e.target as Element).closest<HTMLElement>(TRAYS)));
+      trays.forEach((t) => t && place(t));
     });
-    window.addEventListener("resize", soon);
-    document.fonts?.ready.then(soon);
-    soon();
+    const watched = new Set<HTMLElement>();
+    const watch = (tray: HTMLElement) => {
+      if (watched.has(tray)) return;
+      watched.add(tray);
+      sizes.observe(tray);
+      for (const kid of tray.children) sizes.observe(kid);
+      place(tray);
+    };
+    const find = (node: Node) => {
+      if (!(node instanceof HTMLElement)) return;
+      if (node.matches(TRAYS)) watch(node);
+      node.querySelectorAll<HTMLElement>(TRAYS).forEach(watch);
+    };
+    const changes = new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === "attributes") {
+          const tray = (r.target as Element).parentElement;
+          if (tray?.matches(TRAYS)) place(tray);
+        } else {
+          r.addedNodes.forEach(find);
+          // A tray's own children changed, such as a tab that came or went.
+          const target = r.target as HTMLElement;
+          if (target.matches?.(TRAYS) && watched.has(target)) {
+            for (const kid of target.children) sizes.observe(kid);
+            place(target);
+          }
+        }
+      }
+      for (const tray of watched) {
+        if (!tray.isConnected) {
+          watched.delete(tray);
+          sizes.unobserve(tray);
+        }
+      }
+    });
+    changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: PICKS });
+    find(document.body);
     return () => {
-      watch.disconnect();
-      window.removeEventListener("resize", soon);
-      if (frame) cancelAnimationFrame(frame);
+      changes.disconnect();
+      sizes.disconnect();
     };
   }, []);
 }

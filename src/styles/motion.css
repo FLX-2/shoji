@@ -14,18 +14,19 @@
   --d-arrive: var(--d-base);
   /* The beat between the parts of a sequence. */
   --arrive-stagger: var(--stagger);
-  /* How long the next step waits: until the last step's tick has drawn. */
-  --d-handoff: var(--d-base);
-  /* The next step's model name, the handoff's last word. */
-  --d-name: var(--d-slow);
+  /* How long the next step waits: until the last step's tick is legible, as it lands. */
+  --d-handoff: var(--d-quick);
+  /* The next step's model name, which lands with its row. */
+  --d-name: var(--d-arrive);
   /* A menu opening from where it was called. */
   --d-open: var(--d-quick);
   --open-y: -4px;
   --open-scale: 0.98;
-  /* A sheet over a scrim, such as search: the sheet and its scrim keep one clock. */
-  --d-sheet: var(--d-base);
-  /* Hover and press: one clock for every control. */
+  /* A sheet over a scrim, such as search: it opens as quickly as a menu, and its scrim keeps the same clock. */
+  --d-sheet: var(--d-quick);
+  /* Hover and press: one clock for every control. A button coming on is a little slower, so it's seen. */
   --d-feedback: var(--d-instant);
+  --d-come-on: var(--d-quick);
   /* A tray's lifted tile moving to a new pick. */
   --d-travel: var(--d-quick);
   /* The side panel sliding in from the right edge, and how far it comes. */
@@ -45,6 +46,7 @@
   --open-scale: 1;
   --d-sheet: var(--d-fade);
   --d-travel: 0ms;
+  --d-come-on: var(--d-fade);
   --d-panel: var(--d-fade);
   --panel-x: 0px;
 }
@@ -69,10 +71,14 @@
   }
 }
 
+/* A floating surface is solid early in its open, so the page never shows through it; only its place settles. */
 @keyframes z-open {
   from {
     opacity: 0;
     transform: translateY(var(--open-y)) scale(var(--open-scale));
+  }
+  45% {
+    opacity: 1;
   }
 }
 
@@ -89,7 +95,7 @@
 }
 
 /* Something that arrived while the person watched. Its place in a sequence, i1 to i3, starts it a beat later, so
-   a run's end reads in order: the outcome, the receipt line, then the next move. */
+   a run's end reads in order: the outcome, the receipt line, the review, then the next move. */
 .arrive {
   animation: z-arrive var(--d-arrive) var(--e-out) both;
 }
@@ -106,8 +112,8 @@
   animation-delay: calc(var(--arrive-stagger) * 3);
 }
 
-/* The handoff. The step that finished draws its tick; the next step rises in once the tick has landed, its
-   model's name last, so the eye goes from what was done to who does the next part. */
+/* The handoff. The step that finished draws its tick; the next step rises in as the tick lands, its model's name
+   with it, so the eye goes from what was done to who does the next part. */
 .st .c .tick.draw path {
   stroke-dasharray: 1;
   animation: z-draw var(--d-base) var(--e-out) both;
@@ -133,12 +139,12 @@
 
 /* Only the step that's starting: a finished step's name turns into a button, and must not fade in again. */
 .st.now[data-arrive] .sl .m {
-  animation: z-fade var(--d-name) var(--e-move) both;
-  animation-delay: calc(var(--d-handoff) + var(--arrive-stagger));
+  animation: z-fade var(--d-name) var(--e-out) both;
+  animation-delay: var(--d-handoff);
 }
 
 .st.now:first-child[data-arrive] .sl .m {
-  animation-delay: var(--arrive-stagger);
+  animation-delay: 0ms;
 }
 
 /* The thread bar's stage follows the step it names. */
@@ -244,7 +250,13 @@
 
 /* Send fills in as it becomes possible, a little slower than a hover, so the person sees it come on. */
 .send {
-  transition: background-color var(--d-quick) var(--e-out);
+  transition: background-color var(--d-come-on) var(--e-out);
+}
+
+.send:not(:disabled):hover,
+.send:not(:disabled):active {
+  transition-duration: var(--d-feedback);
+  transition-timing-function: linear;
 }
 
 .send:not(:disabled):hover {
@@ -314,6 +326,28 @@
   transition: transform var(--d-travel) var(--e-move);
 }
 
+/* A long jump on the rail doesn't sweep past every section: the tile and its marker fade in at the new place. */
+.rail[data-far]::before,
+.rail[data-far]::after {
+  transition: none;
+}
+
+.rail[data-far="a"]::before,
+.rail[data-far="a"]::after {
+  animation: z-fade var(--d-travel) var(--e-out);
+}
+
+.rail[data-far="b"]::before,
+.rail[data-far="b"]::after {
+  animation: z-fade-b var(--d-travel) var(--e-out);
+}
+
+@keyframes z-fade-b {
+  from {
+    opacity: 0;
+  }
+}
+
 .rail[data-pick] > button[aria-current="page"] {
   background: transparent;
 }
@@ -332,5 +366,99 @@
   from {
     opacity: 0;
     transform: translateX(var(--panel-x));
+  }
+}
+
+/* The one loop: the working mark's two panels slide most of the way shut and open again while a step works, and
+   the safelight shows where they overlap. Under Reduced and Off it rests in the mark's own pose. */
+.working .pa,
+.working .pb,
+.working .po {
+  animation: var(--d-breathe) var(--e-move) infinite;
+}
+
+.working .pa {
+  animation-name: working-a;
+}
+
+.working .pb {
+  animation-name: working-b;
+}
+
+.working .po {
+  animation-name: working-o;
+}
+
+/* Rest in the mark's pose, slide most of the way shut, and open again. They never close all the way,
+   so the mark keeps its shape and the red stays a band between the panels. */
+@keyframes working-a {
+  0%,
+  15%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+  85% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes working-b {
+  0%,
+  15%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-2px);
+  }
+  85% {
+    transform: translateX(0);
+  }
+}
+
+/* The overlap grows from 4 wide to 8 as the panels close. */
+@keyframes working-o {
+  0%,
+  15%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(2);
+  }
+  85% {
+    transform: scaleX(1);
+  }
+}
+
+/* A note rises in at the foot of the window. One that times out fades away; the person's own close is instant,
+   and a problem never moves. */
+.toast {
+  animation: toast-in var(--d-arrive) var(--e-out);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, var(--arrive-rise));
+  }
+}
+
+.toast.leaving {
+  animation: z-fade var(--d-arrive) var(--e-out) reverse both;
+}
+
+/* "Copied" under a copy button. */
+.copy .said {
+  animation: said-in var(--d-open) var(--e-out);
+}
+
+@keyframes said-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(var(--arrive-rise) / 2));
   }
 }

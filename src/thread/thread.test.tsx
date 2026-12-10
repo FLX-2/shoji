@@ -194,6 +194,18 @@ describe("a thread in the app", () => {
     expect(document.querySelector(".stage")?.textContent).toContain("Planning the change · Opus 5.5");
   });
 
+  it("marks the step a failed run ended on with a still cross", async () => {
+    const fake = await startThread();
+    fake.emit(running("scout", "scout", HAIKU), done("scout", "scout", HAIKU));
+    fake.emit(running("build", "build", SONNET));
+    fake.emit(result("failed", 0.01, { reason: "The checks failed." }));
+    fake.exit(1);
+
+    const steps = Array.from(document.querySelectorAll(".st"));
+    expect(steps.map((s) => s.className)).toEqual(["st done", "st failed"]);
+    expect(steps[1].querySelector(".c .cross")).toBeTruthy();
+  });
+
   it("shows the step a stopped run was on as unfinished", async () => {
     const fake = await startThread();
     fake.emit(running("scout", "scout", HAIKU), done("scout", "scout", HAIKU));
