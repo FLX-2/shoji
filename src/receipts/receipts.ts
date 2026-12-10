@@ -1,4 +1,4 @@
-import { labelOf, type ModelId, MODELS, tokensCost } from "../../runtime/src/models";
+import { labelOf, type ModelId, MODELS, shortName, tokensCost } from "../../runtime/src/models";
 import { STACKS } from "../../runtime/src/stack";
 import type { LedgerCall, LedgerThread } from "../bridge";
 import { stackOf, stackSummary } from "../stack/lock";
@@ -168,7 +168,7 @@ export function modelLabel(model: string): string {
 
 /** The models a thread used, short names in the order it first used them. */
 export function modelsUsed(thread: LedgerThread): string[] {
-  return [...new Set(callsOf(thread).map((call) => modelLabel(call.model).split(" ")[0]))];
+  return [...new Set(callsOf(thread).map((call) => shortName(modelLabel(call.model))))];
 }
 
 export interface ReceiptLine {
@@ -293,7 +293,7 @@ export function routingLine(thread: LedgerThread): string {
   const byRole = new Map<string, string[]>();
   for (const call of callsOf(thread)) {
     if (!(call.role in DID)) continue;
-    const model = modelLabel(call.model).split(" ")[0];
+    const model = shortName(modelLabel(call.model));
     const models = byRole.get(call.role) ?? [];
     if (!models.includes(model)) byRole.set(call.role, [...models, model]);
   }

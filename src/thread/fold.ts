@@ -1,6 +1,6 @@
 import type { ComparedPage } from "../../runtime/src/compare";
 import type { CheckResult, RuntimeEvent, ThreadResult } from "../../runtime/src/events";
-import { labelOf, type ModelId } from "../../runtime/src/models";
+import { labelOf, type ModelId, shortName } from "../../runtime/src/models";
 import type { Role } from "../../runtime/src/stack";
 
 export interface ToolUse {
@@ -248,7 +248,7 @@ export function doingLabel(doing: Doing): string {
 
 /** A model's short name, as the conversation shows it beside each step. */
 export function modelName(model: ModelId): string {
-  return labelOf(model).split(" ")[0];
+  return shortName(labelOf(model));
 }
 
 export function approves(review: string | undefined): boolean {

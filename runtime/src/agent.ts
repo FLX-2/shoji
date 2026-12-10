@@ -20,6 +20,11 @@ export const BUILD_TURNS = 30;
 /** What a step answers when it used every turn without finishing. */
 export const OUT_OF_TURNS = "(The step ran out of turns before it finished.)";
 
+/** What a step that only reads is told on its last turn. Some models, many free ones among them, keep reading
+ *  until the turns run out; told plainly, they answer from what they have. */
+export const LAST_TURN =
+  "This is your last turn: answer now, in words, from what you have read so far. Don't call any more tools.";
+
 /** A step's answer ran past the length one answer can be, so what came back is only its start. */
 export class CutOffError extends Error {}
 
@@ -65,6 +70,9 @@ export interface AgentRun {
   steering?: Steering;
   /** Called with what the person wrote, once the step has taken it in. */
   onSteer?: (said: string[]) => void;
+  /** Told on its last turn to answer from what it has. On for steps that only read; a build that runs out of
+   *  turns has half-done work, which is stopped rather than summed up. */
+  wrapUp?: boolean;
 }
 
 type ToolContent = Exclude<Anthropic.ToolResultBlockParam["content"], undefined>;
@@ -96,6 +104,7 @@ export async function runAgent(run: AgentRun): Promise<string> {
     preview,
     steering,
     onSteer,
+    wrapUp = run.role !== "build",
   } = run;
   /** What the person wrote since the step last looked, told to the step as it takes it in. */
   const heard = () => {
@@ -135,7 +144,13 @@ export async function runAgent(run: AgentRun): Promise<string> {
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
   let cutOff = false;
 
+  let last: Anthropic.Message | null = null;
   for (let turn = 0; turn < maxTurns; turn++) {
+    if (wrapUp && turn === maxTurns - 1 && turn > 0) {
+      const ask = messages[messages.length - 1];
+      const content = typeof ask.content === "string" ? [{ type: "text" as const, text: ask.content }] : ask.content;
+      ask.content = [...content, { type: "text", text: LAST_TURN }];
+    }
     const response = await meter.send(role, step, {
       model: seat.model,
       effort: seat.effort,
@@ -155,6 +170,7 @@ export async function runAgent(run: AgentRun): Promise<string> {
       messages.push({ role: "user", content: CARRY_ON });
       continue;
     }
+    last = response;
     // Thinking blocks go back unchanged, as the API expects.
     messages.push({ role: "assistant", content: response.content });
     const uses = response.content.filter((block) => block.type === "tool_use");
@@ -179,5 +195,6 @@ export async function runAgent(run: AgentRun): Promise<string> {
       content: said.length ? [...results, { type: "text", text: steerNote(said) }] : results,
     });
   }
-  return OUT_OF_TURNS;
+  // A step told it had no turns left that still reached for a tool may have said something worth keeping.
+  return (wrapUp && last && textOf(last)) || OUT_OF_TURNS;
 }
