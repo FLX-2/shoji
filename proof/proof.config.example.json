@@ -1,0 +1,24 @@
+{
+  "baseUrl": "http://localhost:3000",
+  "out": "evidence/proof",
+  "capture": "full",
+  "themes": ["light"],
+  "sizes": { "phone": [390, 844], "desktop": [1440, 900] },
+  "narrow": [320, 640],
+  "serve": { "command": "npm run build && npm start" },
+  "setup": "proof/setup.mjs",
+  "routes": [
+    { "path": "/", "name": "home" },
+    {
+      "path": "/inbox",
+      "name": "inbox",
+      "signedIn": true,
+      "act": "proof/act-send-reply.mjs",
+      "states": {
+        "empty": "/inbox?fixture=empty",
+        "overload": "/inbox?fixture=many"
+      }
+    },
+    { "path": "/share/{token}", "name": "shared-link" }
+  ]
+}

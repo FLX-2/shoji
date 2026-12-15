@@ -1,0 +1,277 @@
+# Decisions
+
+The ledger for this product. Newest first. Every thread reads it before working and adds to it through its pull request.
+
+An entry is written when something was chosen over something else: a direction, a layout, a stack, a cut. It records what was looked at, not only what won, so nobody rebuilds a rejected option later.
+
+Rules:
+
+- Add entries. Do not rewrite old ones. To reverse a decision, write a new entry that names the one it replaces.
+- "Rejected" keeps the user's own words where there are any.
+- A number is measured or it is left out.
+- Before proposing options for anything, search this file for the same question.
+
+## Format
+
+```
+## YYYY-MM-DD: <the decision, as a sentence>
+
+Area: <brand | layout | interaction | content | architecture | data | scope | release>
+Compared: <what was built or laid out side by side, and where: canvas link, `?v=` switch, spike branch>
+Chosen: <which, and the reason>
+Rejected: <each other option, and why it lost>
+Evidence: <screenshots, a measurement, a test result, with paths under evidence/>
+Follow-up: <what this commits us to, or what to check later. Omit if none.>
+```
+
+## Taste notes
+
+What the user likes and dislikes for this product, in their words. These belong to this product only. Add a line when a pick or a rejection says something general about how this product should look or feel.
+
+Likes:
+
+- A premium monochrome base with strong hierarchy, and distinction from deliberate, referenced choices: material, tone, type.
+- Frosted glass that visibly shows the background, a matte base, a white field and one safelight splash.
+- Solid chrome (title bar, rail, sidebars) around a clearer main area.
+- The blend of bento square edges with softer rounded controls, like the thread's Conversation and Code switch.
+- A layout that looks familiar for an AI harness: sidebar, thread, composer, preview and terminal.
+- Clean, modern, premium. Calm, with room to read.
+- Everything intentional and equally intuitive: feature-rich, but the user always knows where to look.
+- Customization: every effect, motion and accent can be turned off.
+- The workspace window on the identity page: solid title bar, small centred lockup, a running dot on the right.
+- Motion that is slow and smooth. The owner liked the motion after the 2026-12-10 council on the Mac build.
+
+Dislikes:
+
+- "Everything gets lost": flat hierarchy.
+- Anything "very AI": glows, spectral gradients, glass everywhere, flashy text.
+- A "muddy" middle between two directions.
+- A background field that is too defined, or that distracts.
+- Hand-drawn or grease-pencil marks.
+- Tiny monospace uppercase labels: "flashy", "AI".
+- Circled numbers on steps.
+- A thread that is too compact or overwhelming.
+- Separate tabs for Conversation, Code, Preview and Terminal: unintuitive.
+- A staged, button-driven flow that feels rigid next to other harnesses.
+- Settings that read as "muddy".
+- Much rounding.
+- The word "simplify" for this work, because it suggests cutting features.
+- Stray numbers, filler, and anything placed only to look good.
+
+---
+
+Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
+
+## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
+
+Area: scope
+Compared: nothing side by side. The owner restated the positioning in the project chat.
+Chosen: "the harness to rule them all": every feature of T3 Code and the other leading harnesses, with the emphasis on saving money, intuitive, polished and tested. "Shoji is the all in one, one for all." A redesign, polish, more design or motion, and new or changed features are all open to get there.
+Rejected: being one option among several, which exist only because no one harness does it all.
+Evidence: none yet. The competitor analysis runs in its own thread and will add its own entry.
+Follow-up: BRIEF.md's bet is restated from this. The rivals named besides T3 Code ("Orca", "Rex", "the goad/ram one") are open until the analysis identifies them. The "out of the first release" list of 2026-10-30 is open again.
+
+## 2026-12-10: Motion and polish are judged by a council of five reviewers, then one overseer
+
+Area: interaction
+Compared: six council rounds on the app's real screens, stills and slowed motion strips in both themes. Five independent reviewers scored seven sections each round, then conferred. [Council page](https://claude.ai/artifact/LsKFfkLrhcGfHf8sbh3tHE).
+Chosen: the owner's rules: rounds until the average reaches 7.5 of 10, no more than six or seven rounds, then one overseer on Fable 5.2 at high effort. The average went from 5.1 to 7.57 by round 6, and the overseer gave 7.61. Merged as #125 on the owner's word.
+Rejected: the items each round voted "later" or "no" are on the council page.
+Evidence: the council page. The scores are model judgements, not use.
+Follow-up: on main, not released. The overseer's next moves: shared left edges in the conversation and Code pane, money columns, toast rescue. Board artboards other than Agents and Settings hold older captures.
+
+## 2026-12-02: 0.6 is "Works the first time", and a `shoji` terminal command leads the next release
+
+Area: scope
+Compared: four directions: works the first time, a `shoji` terminal command, after the push (watching pull request checks and review comments), and a public, repeatable benchmark behind the 55% claim.
+Chosen: works the first time as a small release, with the terminal command as the next headline. The owner: "lets go with your recommended". Built in #124: test the stack before the first task, and report a problem.
+Rejected: after the push and the public benchmark were not picked for now. No reason recorded.
+Evidence: a first-run walk of the real app on a free Gemini key, which found and fixed four faults before merging. Not walked: macOS and Windows builds, OpenRouter, Ollama, LM Studio, ChatGPT sign-in.
+
+## 2026-11-26: The cost stays in the app, out of commits and pull requests
+
+Area: content
+Compared: 0.5.1, which put the cost in commits and at the foot of pull request bodies, against none.
+Chosen: commits drop the cost trailer by default and pull request bodies end with "Made with Shoji". The setting "Cost in commits and pull requests" turns it back on. #122.
+Rejected: cost in commits and pull requests by default. The owner wants it only in the app.
+
+## 2026-11-25: Download links go straight to the installers
+
+Area: content
+Compared: the site sending people to GitHub's release page, whose notes sent them back to the site, against direct links to each installer.
+Chosen: direct links on the site and in the README, with "All downloads" leading to GitHub. Release notes point to the installers under Assets, never to the site. #120.
+Rejected: the loop between site and GitHub, which the first outside user ran into.
+
+## 2026-11-25: "Lead decides" is a route the person picks, never the default
+
+Area: architecture
+Compared: a spike on six tasks run on free models and repriced to Anthropic over five: fixed routing 56% cheaper than Opus alone, a lead on a Haiku-class model 55%, a lead on an Opus-class model 47%. [Verdict](https://claude.ai/artifact/SAZfNkiqGYCmmaXLiVebsS).
+Chosen: a lead on the Scout model calls the seats as tools, only when the person picks the route. Check and review always run. Built in #115.
+Rejected: a lead as the default, which risks the routing saving. A lead on an Opus-class model, which saved least.
+Follow-up: not yet run live on a paid model.
+
+## 2026-11-24: The message box stays open in every state ("Say anything")
+
+Area: interaction
+Compared: six directions in a [doc with mockups](https://claude.ai/artifact/U5JPDmgpZMV6f8eXG775Fv): open doors, one box that routes, seats on call, a conductor, a living plan, mode chips.
+Chosen: open doors, one box that routes and seats on call as one release, then the conductor after a spike, then the living plan. The owner: "the 3, then the spike, then so on". Enter steers the working step and Alt+Enter queues. A big task from Home starts at once. Work continues in the same thread after a commit. #115.
+Rejected: mode chips, which put buttons back in the box. The staged, button-driven flow, which the owner found rigid next to T3 Code, Codex, Claude Code, Antigravity and Cursor.
+Follow-up: routing a message uses word rules and a chip the person can flip, with no model call and no per-route estimate.
+
+## 2026-11-24: 0.4 is "Runs on what you have"
+
+Area: scope
+Compared: runs on what you have, easy to get (Intel Macs, Homebrew and Scoop), finish the loop after a push, and Shoji as an MCP server.
+Chosen: runs on what you have, with Intel Macs, Homebrew and Scoop. When a free limit runs out, Shoji asks each time rather than switching by itself. Show HN held until after 0.4. #114.
+Rejected: finish the loop and the MCP server, for later.
+
+## 2026-11-12: 0.3 is "Start at $0"
+
+Area: scope
+Compared: start at $0, receipts that travel, finish the loop after a push, and easy to get and trust.
+Chosen: start at $0: free and local presets, a Gemini key with a warning that its free tier trains Google's models, a practice project and a $1 daily limit to start. Plus the receipt in pull request bodies and sharing a receipt as an image. #99.
+Rejected: the rest, for later. A first "Draft" task on Haiku was dropped while building, as a poor first task.
+
+## 2026-11-10: More providers, by API key, local models and Sign in with ChatGPT
+
+Area: architecture
+Compared: each provider's rules for signing in with a subscription from a third-party app, checked 2026-11-10. [Plan](https://claude.ai/artifact/VTh9Eprvmyo9KZ7S8fuGKq).
+Chosen: a provider layer, then Ollama, Sign in with ChatGPT and OpenAI keys, OpenRouter, and later a Gemini key. Released as 0.2 (#93, #95 to #98).
+Rejected: signing in with a Claude or Gemini subscription, which their terms forbid in third-party apps.
+Replaces: 2026-10-29, "Anthropic only for now".
+
+## 2026-11-10: From the T3 Code comparison, build Look review, one Welcome page and a council pass on Shoji's own screens
+
+Area: scope
+Compared: eight ranked picks from a [teardown of T3 Code](https://claude.ai/artifact/91bVkhNsHGgRJ7HGFLcubU).
+Chosen: picks 1 to 3. The owner: "go with your picks". #94.
+Rejected: none. Picks 4 to 8 waited; the receipt in pull requests and the package managers later shipped in 0.3 and 0.4. Phone and remote: not now.
+
+## 2026-11-02: Keep the name Shoji
+
+Area: brand
+Compared: Shoji against Kumiko, Kumiwaku, Ranmado, Hikite, Tategu and a coined word, after a desk [trademark search](https://claude.ai/artifact/3KKEZXmseT4PrEcjCE17g9) on 2026-11-01: high risk to register, medium risk to use.
+Chosen: Shoji.
+Rejected: the other names. No reason is recorded per name. Kumiko's main domains were taken.
+Follow-up: no trademark filing. Reopen only if a real conflict arrives, such as a cease-and-desist.
+
+## 2026-11-01: Shoji is free, with room for paid features later
+
+Area: scope
+Compared: not recorded as options. On 2026-10-28 the owner said it would most likely be free and must be useful to the owner too.
+Chosen: free. Terax, the nearest rival then, is free and open source too, so Shoji competes on what it does, not on price.
+Rejected: charging now.
+
+## 2026-10-31: The Update idea stays manual: Watch, Trial, Adopt
+
+Area: scope
+Compared: automatic background trials and recommendations, against the manual pieces already built: Watching in Stack, trials only on Run trial under a cap, saved stack versions, and a downloaded model list.
+Chosen: manual, "even when model support expands". Free nudges are fine, since they spend nothing: the "Worth a trial" strip and a New tag (the owner: "Sure"). #68.
+Rejected: automatic, "probably not a great idea". Background trials would spend while the person is away.
+
+## 2026-10-31: Zone and the Shoji board replace the prototype as the visual reference
+
+Area: brand
+Compared: the shipped app against the prototype. The owner liked some of the drift, the bento square edges with softer rounded controls, but not the inconsistency.
+Chosen: the [Zone design system](https://claude.ai/artifact/SLqCMkNxsJ3gPiBLvZ2rSx), written from the code, and the [Shoji board](https://claude.ai/artifact/QmS9N3LtJjXorvwgz7LE6D) of the shipped screens. A UI change starts on the board or updates it in the same pull request. #66.
+Rejected: the prototype as the reference. It is retired.
+
+## 2026-10-31: Code, Preview and Terminal open in one side pane beside the conversation
+
+Area: layout
+Compared: separate Conversation, Code, Preview and Terminal tabs, against one pane beside the conversation.
+Chosen: one side pane toggled from the thread's top right, which opens by itself on a file edit or a page look, and a message box that is always there with Stop inside it. #64, #67.
+Rejected: separate tabs, which the owner found unintuitive.
+
+## 2026-10-31: A Light theme (paper) beside the dark default
+
+Area: brand
+Compared: item M7 on the [UX audit](https://claude.ai/artifact/Wf57ugQtfzWERmbE3ydKci).
+Chosen: Light added, Dark stays the default, and faint lines come from `--ink-rgb` so both themes turn over. The owner: "go ahead". #83.
+Rejected: none recorded.
+
+## 2026-10-31: Threads run in their own git worktrees, several at once
+
+Area: architecture
+Compared: the options on a decision card. The others are not recorded.
+Chosen: "Worktrees, several at once". #43.
+
+## 2026-10-30: No release until Shoji competes and is polished on all fronts
+
+Area: release
+Compared: an early beta from v1, against waiting.
+Chosen: release when "all main features, styling, and everything should be polished and finished on all fronts". "It should be competition upon release." No code signing yet. Shoji may download an updated model list (names and prices), a download only that sends no usage data. No `v*` tag without the owner.
+Rejected: an early, thin beta release.
+Follow-up: v0.1.0 was published on 2026-11-03.
+
+## 2026-10-30: Bento structure with lifted controls, outcome colours and plain labels
+
+Area: brand
+Compared: the prototype's tiny monospace labels and numbered step marks, against what the shipped app had moved to.
+Chosen: bento sectioning on hairlines with lightly rounded, lifted controls (#27). Green and a softer red mark outcomes on small marks and short words, and the Windows Close button keeps the system's red (#26). Steps are marked by a check, the running light or an open ring. Labels are plain sentence-case type at about 12 px (#10, #21).
+Rejected: circled numbers on steps. 9.5 px monospace uppercase labels, "flashy" and "AI".
+
+## 2026-10-29: Checking the plan first is optional and on by default
+
+Area: interaction
+Compared: the options on a decision card, after a first-time tester wanted to approve the plan before building.
+Chosen: "Optional, on by default": a "Check the plan first" switch beside Start, remembered in Settings. #25.
+
+## 2026-10-29: Receipts' savings estimate stands as conservative
+
+Area: data
+Compared: the one-model estimate against the spike's real Opus runs: 49.6% saving estimated, 55.2% measured, 11% under. #16.
+Chosen: accept it as conservative. Don't calibrate it unless the owner asks.
+
+## 2026-10-29: Calmer thread, and "Ready to accept"
+
+Area: content
+Compared: the first build's thread against the owner's notes after the M1 gate.
+Chosen: "Ready to accept", the approval wording the owner suggested. Larger text, more spacing and simple labels, after Antigravity's philosophy without copying it. #10.
+Rejected: "Ready for review", redundant once the automated review has approved. Small conversation text and monospace labels that read as "AI".
+
+## 2026-10-29: Anthropic only for now
+
+Area: architecture
+Compared: Anthropic only, against more providers before the beta.
+Chosen: "Anthropic only for now", and "we plan to add extensive model compatibility later on". Code keeps a provider seam.
+Replaced by: 2026-11-10, more providers.
+
+## 2026-10-29: Routing passes: Opus 5.5 plans, Sonnet 5.5 builds, Haiku 5.5 scouts and reviews
+
+Area: architecture
+Compared: three arms on six real commits of a Tauri and React repo: Opus 5.5 for every role, Opus 5.5 at low effort, and routed. The owner reviewed the diffs blind.
+Chosen: routed as the default stack. Accepted on 6 of 6, the same as Opus alone, at $0.119 per accepted task against $0.266 (55% less).
+Rejected: Opus at low effort as the default. It was accepted on 5 of 6 and was 15% cheaper per accepted task, though it ranked best on quality. It suits an optional Stack setting.
+Evidence: `evidence/measurements/2026-10-29-routing-spike.md`, `src/receipts/fixtures/spike.json`.
+Follow-up: six tasks, one run each. Fix minutes were not recorded. The review seat was later checked against planted bugs (`pnpm review-check`).
+
+## 2026-10-28: Spike first, macOS first, Tauri, open source
+
+Area: architecture
+Compared: the open decisions in the [MVP spec](https://claude.ai/artifact/Qrk8jDyXhC1QbVmTV7fsd5).
+Chosen: all five recommendations. The routing spike gates the build. macOS first, with Windows from day one. Tauri 2 and React. Open source under MIT. Claude builds it.
+Rejected: Electron. No reason recorded beyond the spec's recommendation.
+
+## 2026-10-28: The line is "The right model for every step."
+
+Area: brand
+Compared: "Build with AI. Keep what you accept." against the new line.
+Chosen: "The right model for every step." The owner: "Go ahead". The long form adds "and every step in view".
+Rejected: the old line. In feedback the owner shared, it felt unnatural and missed what sets Shoji apart.
+
+## 2026-10-28: The name is Shoji, and the mark is two sliding panels with a red seal
+
+Area: brand
+Compared: about thirty names over three rounds, listed on the [identity page](https://claude.ai/artifact/1QwVkZ7q2JC7fsH9EAPtvB), and logo options A, B and C.
+Chosen: Shoji, the translucent paper screen. Logo C: two grey panels overlapping, the overlap one tone deeper, and a small red seal on the front panel. Zone stays the name of the design system. Inside the app the mark is drawn without its seal, so red keeps one meaning.
+Rejected: Safelight (too close to Safelite auto glass), Darkslide (unappealing), Zone (generic, and an AI coding tool called Zone exists). Taken in AI or dev tools: Latent, Fixer, Jig, Kiln, Sumi, Fresnel, Vesper, Zonal, Andon, Yugen, Yohaku. Set aside: Lampblack, Kerf, Stillroom, Groundglass, Gaffer, Teinei, Kodawari, Urushi, Kanso, Lagom. Logo A (one panel and a seal) and B (the seal after the word).
+Follow-up: never add lattice lines, colour the panels, or move the seal.
+
+## 2026-10-28: The look is Zone: a matte, monochrome darkroom with one red light, in a familiar harness layout
+
+Area: brand
+Compared: five rounds of directions, materials, moving fields and structures (pages deleted), then a clickable [prototype](https://claude.ai/artifact/4xpofkiwcNHjjhAjh6qfF9) over ten more rounds. DIRECTION.md lists each round.
+Chosen: Zone. Frosted glass, matte, a white field, a safelight splash. Solid title bar, rail and sidebars, frosted surfaces where you read, clear glass over the main stage. A hairline grid frame with bento. Code current at main frost 23 as the default field, the owner's own settings. Light rounding.
+Rejected: Umbra ("everything gets lost"), Aperture ("very AI", lacking visual intention and soul), Yield ("muddy"), Kiln (no comment). Calibre and Folio in round 2. Brushed and carbon materials, heavy glass and the ion splash in round 3. Unfamiliar structures in round 5.
+Follow-up: every effect, motion and accent gets a Settings control and can be turned off.
