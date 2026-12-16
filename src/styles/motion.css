@@ -170,14 +170,9 @@
   fill: var(--z7);
 }
 
-.tslot .stage[data-asking] .dot.live,
-.app[data-state="waiting"] .runlight .dot.live {
+.tslot .stage[data-asking] .dot.live {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--z9);
-}
-
-.app[data-state="waiting"] .runlight {
-  color: var(--z9);
 }
 
 /* Floating surfaces open from where they're called, and close at once. A menu with no room below opens upward,
@@ -270,13 +265,11 @@
 /* A tray's pick is one lifted tile that moves to the new pick (src/look/trays.ts puts it there). Only the tile
    travels; the labels change colour on the feedback clock. Under Reduced the tile jumps, and a still frame looks as
    it did when each pick drew its own tile. */
-.seg,
-.rail {
+.seg {
   position: relative;
 }
 
-.seg[data-pick]::before,
-.rail[data-pick]::before {
+.seg[data-pick]::before {
   content: "";
   position: absolute;
   top: 0;
@@ -301,57 +294,6 @@
 .seg[data-pick] > button[aria-selected="true"] {
   background: transparent;
   box-shadow: none;
-}
-
-/* The rail's tile is its own grey square, with the marker at its left edge moving with it. */
-.rail[data-pick]::before {
-  border-radius: var(--r-rail);
-  background: var(--z3);
-  box-shadow: none;
-}
-
-.rail[data-pick]::after {
-  content: "";
-  position: absolute;
-  top: 12px;
-  left: -6px;
-  width: 2px;
-  height: calc(var(--pick-h) - 24px);
-  transform: translate(var(--pick-x), var(--pick-y));
-  border-radius: 2px;
-  background: var(--z10);
-  pointer-events: none;
-  transition: transform var(--d-travel) var(--e-move);
-}
-
-/* A long jump on the rail doesn't sweep past every section: the tile and its marker fade in at the new place. */
-.rail[data-far]::before,
-.rail[data-far]::after {
-  transition: none;
-}
-
-.rail[data-far="a"]::before,
-.rail[data-far="a"]::after {
-  animation: z-fade var(--d-travel) var(--e-out);
-}
-
-.rail[data-far="b"]::before,
-.rail[data-far="b"]::after {
-  animation: z-fade-b var(--d-travel) var(--e-out);
-}
-
-@keyframes z-fade-b {
-  from {
-    opacity: 0;
-  }
-}
-
-.rail[data-pick] > button[aria-current="page"] {
-  background: transparent;
-}
-
-.rail[data-pick] > button[aria-current="page"]::before {
-  content: none;
 }
 
 /* The side panel comes in from the right as the person opens it. The conversation takes its new width at once, so

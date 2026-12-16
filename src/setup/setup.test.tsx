@@ -25,7 +25,7 @@ describe("first-run setup", () => {
       fireEvent.click(screen.getByRole("button", { name }));
     });
 
-  it("opens on the first run, with the rail put away", async () => {
+  it("opens on the first run, with the sidebar put away", async () => {
     await open();
     expect(screen.getByText("The right model for every step.")).toBeTruthy();
     expect(screen.queryByRole("navigation")).toBeNull();

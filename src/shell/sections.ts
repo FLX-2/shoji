@@ -46,15 +46,3 @@ export const SECTIONS: Record<SectionId, Section> = {
     body: "Models, keys, budgets and the look of Shoji will live here.",
   },
 };
-
-/** Rail order. `null` draws a separator, `"spacer"` pushes the rest to the bottom. */
-export const RAIL: (SectionId | null | "spacer")[] = [
-  "home",
-  "threads",
-  "agents",
-  null,
-  "receipts",
-  "stack",
-  "spacer",
-  "settings",
-];
