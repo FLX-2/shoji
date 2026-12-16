@@ -8,7 +8,7 @@ use objc2_foundation::NSPoint;
 use tauri::{WebviewWindow, WindowEvent};
 
 /// The title bar's height in points, as shell.css draws it.
-const TITLE_BAR: f64 = 42.0;
+const TITLE_BAR: f64 = 44.0;
 /// How far the close button sits from the window's left edge, in points.
 const LEFT: f64 = 16.0;
 

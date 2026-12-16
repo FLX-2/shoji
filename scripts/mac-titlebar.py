@@ -3,7 +3,9 @@
 Usage: python3 scripts/mac-titlebar.py <screenshot.png>
 
 It finds the red close button, then walks up and down from beside it to the window's top edge and
-the title bar's bottom border. The title bar is 42 points tall, which gives the screenshot's scale.
+the title bar's bottom border. The title bar is 44 points tall, which gives the screenshot's scale.
+The lockup and the tabs sit beside the buttons, so it walks several columns and keeps the tallest
+plain run: a column through a mark or a word stops early, a column of plain title bar does not.
 Results go out as GitHub annotations, with a small crop of the title bar to look at.
 """
 
@@ -13,7 +15,7 @@ import sys
 
 from PIL import Image
 
-TITLE_BAR = 42  # points, as shell.css draws it
+TITLE_BAR = 44  # points, as shell.css draws it
 TOLERANCE = 1.5  # points either way
 
 
@@ -35,16 +37,21 @@ def main(path):
     top, bottom = min(y for _, y in reds), max(y for _, y in reds)
     cy = (top + bottom) / 2
 
-    # Beside the buttons is plain title bar. Walk up to the window's edge and down to its border.
-    x = right + 60
-    bar = px[x, int(cy)]
-    edge = int(cy)
-    while edge > 0 and close(px[x, edge - 1], bar, 6):
-        edge -= 1
-    border = int(cy)
-    while border < h - 1 and close(px[x, border + 1], bar, 6):
-        border += 1
-    border += 1
+    # Beside the buttons is title bar. Walk up to the window's edge and down to its border in each of
+    # several columns, and keep the tallest run, which is the one that met no mark or word.
+    def walk(x):
+        bar = px[x, int(cy)]
+        edge = int(cy)
+        while edge > 0 and close(px[x, edge - 1], bar, 6):
+            edge -= 1
+        border = int(cy)
+        while border < h - 1 and close(px[x, border + 1], bar, 6):
+            border += 1
+        return edge, border + 1
+
+    edge, border = max(
+        (walk(x) for x in range(right + 8, min(w - 1, right + 600), 4)), key=lambda run: run[1] - run[0]
+    )
     scale = (border - edge) / TITLE_BAR
     centre = (cy - edge) / scale
     size = (bottom - top + 1) / scale
