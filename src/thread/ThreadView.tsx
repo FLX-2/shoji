@@ -71,6 +71,7 @@ import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
+import { priceLine, priceSays, type PriceGuess } from "../stack/price";
 import { riskOf, type Permission } from "../../runtime/src/risk";
 import { outcomeLine, type RaceResult, type Standing } from "./race";
 import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
@@ -188,6 +189,9 @@ interface ThreadViewProps {
   onAnswer: (command: string, allow: boolean, always: boolean) => Promise<void>;
   /** What the thread has cost, on the review bar. Off in Settings hides it. */
   showCosts: boolean;
+  /** What a message on a route is likely to cost on this thread's stack, from the person's own receipts. Missing
+   *  when costs are hidden. */
+  priceOf?: (route: RouteKind) => PriceGuess | null;
   /** How much runs without asking, from Settings, which says why a command still asks. */
   permission?: Permission;
   /** Where the project's dev server answers, for Preview. */
@@ -274,6 +278,7 @@ export function ThreadView({
   onKeepGoing,
   onFix,
   more,
+  priceOf,
   onRetry,
   onEditTask,
   onResume,
@@ -1353,8 +1358,21 @@ export function ThreadView({
                       ))}
                     </div>
                   )}
-                {spentOut && (
+                {spentOut ? (
                   <span className="est">Up to {formatCost(more)} more</span>
+                ) : (
+                  priceOf &&
+                  !running &&
+                  !thread.committed &&
+                  typed.trim() !== "" &&
+                  "route" in reading && (
+                    <span
+                      className="est"
+                      title={priceSays(priceOf(reading.route.kind), Math.max(0, thread.cap - spent), "run", "messages like this")}
+                    >
+                      {priceLine(priceOf(reading.route.kind), Math.max(0, thread.cap - spent))}
+                    </span>
+                  )
                 )}
               </>
             )}

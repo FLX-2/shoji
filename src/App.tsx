@@ -37,7 +37,9 @@ import { useOllama } from "./stack/ollama";
 import { useAgents } from "./stack/agents";
 import { useLocalServer } from "./stack/local";
 import { StackView } from "./stack/StackView";
-import { estimateCost, tierOf, tierStack, TIERS, type Tier } from "./stack/tier";
+import { tierOf, tierStack, TIERS, type Tier } from "./stack/tier";
+import { routePrice, taskPrice } from "./stack/price";
+import type { RouteKind } from "./thread/route";
 import { stackFor } from "./thread/route";
 import { keyLabel } from "./settings/shortcuts";
 import { SEPARATOR, type MenuEntry } from "./shell/Menu";
@@ -304,10 +306,12 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   const spentToday = useMemo(() => spentOn(ledger, new Date()), [ledger]);
   const [tier, setTier] = useState<Tier>("balanced");
-  const estimate = useMemo(
-    () => (prefs.showCosts ? estimateCost(ledger, tierStack(stack.stack, tier)) : null),
-    [ledger, stack.stack, tier, prefs.showCosts],
-  );
+  // What a task in Home's box is likely to cost at the picked tier, and the most a thread may spend.
+  const price = useMemo(() => {
+    if (!prefs.showCosts) return undefined;
+    const on = tierStack(stack.stack, tier);
+    return { of: (task: string, quick: boolean) => taskPrice(ledger, on, task, quick), most: prefs.cap };
+  }, [ledger, stack.stack, tier, prefs.showCosts, prefs.cap]);
 
   // A thread's whole limit counts against the day when it starts, so its later changes stay inside what
   // was allowed then. Past the daily limit, Shoji asks first.
@@ -742,7 +746,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     onTogglePlanFirst: () => setPrefs({ planFirst: !prefs.planFirst }),
     tier,
     onTier: setTier,
-    estimate,
+    price,
     onPickAttachments: () => bridge.pickAttachments(),
     onSavePasted: async (image) =>
       bridge.saveAttachment(image.name || "pasted.png", Array.from(new Uint8Array(await image.arrayBuffer()))),
@@ -1325,6 +1329,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                       return answer(allow);
                     }}
                     showCosts={prefs.showCosts}
+                    {...(prefs.showCosts && {
+                      priceOf: (route: RouteKind) => routePrice(ledger, thread.stack, route),
+                    })}
                     permission={prefs.permission}
                     previewUrl={prefs.previewUrls[thread.repo] ?? DEFAULT_PREVIEW}
                     onPreviewUrl={(url) => setPrefs({ previewUrls: { ...prefs.previewUrls, [thread.repo]: url } })}

@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: See what a send will likely cost, and the most it can, before pressing Send
+
+Repeated: nothing in this thread.
+Generic: the first tooltip said "what your last 6 cost", which doesn't say 6 of what; the render's text showed it.
+Missed: the render rig's sample tasks all cost about the same, so Home showed "about" rather than a range; the range is proved in tests, not on screen.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-16: Let steps run commands without asking, at the level the person picks
 
 Repeated: nothing in this thread.

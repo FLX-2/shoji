@@ -22,6 +22,7 @@ import { Menu, SEPARATOR, under } from "../shell/Menu";
 import type { SlashCommand } from "../shell/mention";
 import { costSoFar, fileName } from "../thread/useThread";
 import { TIERS, type Tier } from "../stack/tier";
+import { priceLine, priceSays, type PriceGuess } from "../stack/price";
 import { raceLabel, raceTiers } from "../thread/race";
 import { formatCost } from "../thread/fold";
 import { threadTitle } from "../thread/title";
@@ -50,8 +51,9 @@ interface HomeViewProps {
   /** How much the task is worth, which moves the stack up or down for it. */
   tier: Tier;
   onTier: (tier: Tier) => void;
-  /** What a task usually costs at this tier, once there's history to tell; null hides it. */
-  estimate: number | null;
+  /** What a task is likely to cost at this tier, from the person's own receipts, and the most its limit allows.
+   *  Missing when costs are hidden. */
+  price?: { of: (task: string, quick: boolean) => PriceGuess | null; most: number };
   /** Why the last task couldn't start in this folder, if it couldn't. */
   problem?: string | null;
   /** Asks for screenshots or files to attach, and resolves to their paths. */
@@ -115,7 +117,7 @@ export function HomeView({
   onTogglePlanFirst,
   tier,
   onTier,
-  estimate,
+  price,
   problem,
   onPickAttachments,
   onSavePasted,
@@ -176,6 +178,9 @@ export function HomeView({
   const [repeat, setRepeat] = useState<Repeat | "next" | null>(null);
   const [time, setTime] = useState("09:00");
   const [day, setDay] = useState(() => new Date().getDay());
+  // What the task in the box is likely to cost; undefined when there's nothing to price.
+  const priced = !!price && !repeat && typed.trim() !== "" && ["task", "quick", "led"].includes(route.kind);
+  const guessed = priced ? price.of(typed, route.kind === "quick") : undefined;
   // A race runs the task on every tier up to the one chosen, so there's one only above Draft, for a full task.
   const [racing, setRacing] = useState(false);
   const racers = raceTiers(tier);
@@ -428,11 +433,12 @@ export function HomeView({
               </button>
             ))}
           </div>
-          {/* The estimate prices a full task, so it shows once there's one in the box and only on that route. */}
+          {/* A race says what it would run; otherwise the price shows once there's a task in the box, for the
+              routes that change the work. */}
           {race && raceHint && <span className="est">{raceHint}</span>}
-          {!race && estimate !== null && typed.trim() !== "" && route.kind === "task" && (
-            <span className="est" title="The middle of your recent tasks, priced on this tier's models">
-              about {formatCost(Number(estimate.toPrecision(2)))}
+          {!race && guessed !== undefined && (
+            <span className="est" title={priceSays(guessed, price!.most)}>
+              {priceLine(guessed, price!.most)}
             </span>
           )}
         </Composer>
