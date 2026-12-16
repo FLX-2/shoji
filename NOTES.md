@@ -22,6 +22,47 @@ Missed: nothing the render caught that the tests didn't.
 Too much: nothing.
 Asked for: nothing.
 
+## 2026-12-16: Run one task on several tiers and keep the cheapest that passes
+
+Repeated: nothing in this thread.
+Generic: nothing.
+Missed: the tests passed while a stopped entrant told the person "You stopped this thread", though Shoji had stopped it. Only the render showed it; the thread now says Shoji stopped it and why. The render also showed two threads with the same title side by side in the list, so the list now names each raced thread's tier.
+Too much: the render rig's fake ledger already held threads 1 to 6, so the race's new threads took the same ids and read the wrong threads; the rig now offsets them.
+Asked for: nothing.
+
+## 2026-12-16: Click part of the previewed page and send it to Build
+
+Repeated: nothing in this thread.
+Generic: the first picked-element label was the bare tag ("button"), which says nothing on a page with twenty buttons. It now names the component, or else the element's words ("button “Choose Team”"), found from the render.
+Missed: unit tests passed while the picked element's outline vanished the moment it was picked, so the person couldn't see what they were writing about. Only the render showed it; the picker now holds the outline until Send or Cancel.
+Too much: nothing.
+Asked for: nothing.
+
+## 2026-12-16: Rewind and checkpoints
+## 2026-12-16: Watch the pull request after Push
+
+Repeated: nothing.
+Generic: nothing.
+Missed:
+- The render rig showed none of the new links. The cause was the rig, not the app: the old Vite server was still running because its process name didn't match the stop command, and served files from another branch. The rig's notes now name the process to stop.
+- Dropping rewound turns would have lowered what the thread counts as spent, letting it spend past its limit. Writing the money test first caught it; the rewound cost is now kept on the thread.
+- A link added under a message pushed the conversation down by the column's gap; only a screenshot showed it. It now takes no room.
+- The approved plan said "a failed check becomes a fix"; the repository's own Never list rules out spending while the person is away. Reading `CLAUDE.md` after the Product Kit merged caught it before building, so the fix waits for a press.
+- Recorded GitHub answers showed two things no doc example did: a superseded run comes back "cancelled", which isn't a failure, and Vercel posts a comment on every pull request, which isn't an ask.
+- The render rig's old Vite server kept serving files from another branch; it had to be stopped and started again after the branch switch.
+## 2026-12-16: Plans as seats (Claude Code and Codex in the Stack)
+
+Repeated: nothing in this thread.
+Generic: nothing.
+Missed:
+- Every unit test passed while the app could not start: the front end imported a runtime file that pulls in Node's process module. Only rendering the screens caught it. A test now keeps that file out of `src/`.
+- A seat on Claude Code read "Haiku 5.5", the same as Haiku on a key. Only the screenshot of the Stack showed it. Seats now name the agent.
+- An outside article put a "$20/$100/$200 Agent SDK credit" on the plans; the providers' own pages said otherwise. Terms are checked at the source now.
+Too much: nothing.
+Asked for: nothing.
+
+---
+
 ## 2026-12-15: Move Shoji onto the Product Kit
 
 Repeated: nothing in this thread.

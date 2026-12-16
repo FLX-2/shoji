@@ -1,5 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { runsUnasked, type Permission } from "./risk";
+import { isAgentModel } from "./agents";
 import { BUILD_TURNS, MAX_TOKENS, OUT_OF_TURNS, runAgent, whole } from "./agent";
 import { type Attachments, withAttachments } from "./attachments";
 import { runChecks } from "./commands";
@@ -91,7 +92,10 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   const task = expandCommand(input.task, workspace);
   const changes = input.changes && { ...input.changes, notes: expandCommand(input.changes.notes, workspace) };
   const replan = input.replan && { ...input.replan, notes: expandCommand(input.replan.notes, workspace) };
-  const meter = new Meter(input.provider, emit, input.cap);
+  const meter = new Meter(input.provider, emit, input.cap, {
+    cwd: workspace.root,
+    privateFiles: workspace.privateFiles,
+  });
   // `report` is what Build last replied, which for a task that asks for a report is the work itself.
   const state = { plan: "", review: "", report: "", checks: [] as CheckResult[], escalated: false };
   // The project's AGENTS.md and CLAUDE.md, which Plan, Build and Review all follow.
@@ -262,7 +266,9 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       : "";
 
   try {
-    if (input.lead && !input.reviewAgain && !changes && !approved && !replan && !input.quick && !input.planOnly)
+    // A lead calls the seats as tools, which only a model Shoji calls itself can do: on an agent seat the task
+    // takes every step instead.
+    if (input.lead && !isAgentModel(stack.scout.model) && !input.reviewAgain && !changes && !approved && !replan && !input.quick && !input.planOnly)
       return await led();
     if (input.reviewAgain) {
       state.plan = input.reviewAgain.plan;

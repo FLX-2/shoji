@@ -1,0 +1,71 @@
+2026-11-13T03:09:02.5984894Z  [32m✓[39m runtime/test/provider.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+2026-11-13T03:09:03.1986534Z  [32m✓[39m src/shell/composer.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[32m 282[2mms[22m[39m
+2026-11-13T03:09:03.5106135Z  [32m✓[39m src/schedule/schedule.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+2026-11-13T03:09:03.7945268Z  [32m✓[39m runtime/test/question.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 75[2mms[22m[39m
+2026-11-13T03:09:03.9192162Z  [32m✓[39m runtime/test/stack.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-11-13T03:09:04.4326152Z  [32m✓[39m runtime/test/instructions.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 152[2mms[22m[39m
+2026-11-13T03:09:04.5966096Z  [32m✓[39m src/settings/diagnostics.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 357[2mms[22m[39m
+2026-11-13T03:09:04.5993497Z    [32m✓[39m Copy diagnostics [2m(2)[22m
+2026-11-13T03:09:04.5995154Z      [33m[2m✓[22m[39m copies versions, connections and the stack for a bug report, with no keys or account names[33m 354[2mms[22m[39m
+2026-11-13T03:09:05.7329187Z  [32m✓[39m src/App.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 377[2mms[22m[39m
+2026-11-13T03:09:05.9865071Z  [32m✓[39m runtime/test/review-check.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 393[2mms[22m[39m
+2026-11-13T03:09:05.9866286Z    [32m✓[39m review check [2m(2)[22m
+2026-11-13T03:09:05.9867512Z      [33m[2m✓[22m[39m plants each bug in the diff the reviewer sees[33m 308[2mms[22m[39m
+2026-11-13T03:09:06.4465370Z  [32m✓[39m src/code/syntax.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-11-13T03:09:06.5780024Z  [32m✓[39m runtime/test/failures.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-11-13T03:09:06.7159639Z  [32m✓[39m src/code/diff.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-11-13T03:09:07.0202390Z  [32m✓[39m runtime/test/mention.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 117[2mms[22m[39m
+2026-11-13T03:09:07.4751679Z  [32m✓[39m src/thread/markdown.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+2026-11-13T03:09:07.7751517Z  [32m✓[39m src/receipts/estimate.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-11-13T03:09:08.2739019Z  [32m✓[39m src/thread/asks.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-11-13T03:09:08.4826605Z  [32m✓[39m src/shell/whatsNew.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-11-13T03:09:25.1500662Z  [32m✓[39m runtime/test/compare.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 61949[2mms[22m[39m
+2026-11-13T03:09:25.1501925Z    [32m✓[39m comparing a thread's pages before and after [2m(2)[22m
+2026-11-13T03:09:25.1503235Z      [33m[2m✓[22m[39m shoots each page Build looked at, at every width, as it was at the start and as the work has it[33m 46503[2mms[22m[39m
+2026-11-13T03:09:25.1504484Z      [33m[2m✓[22m[39m shoots the before once, and the after again each time the work changes[33m 15367[2mms[22m[39m
+2026-11-13T03:09:25.1556997Z 
+2026-11-13T03:09:25.1558369Z [31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+2026-11-13T03:09:25.1558759Z 
+2026-11-13T03:09:25.1560862Z [41m[1m FAIL [22m[49m runtime/test/preview.test.ts[2m > [22mlooking at a page in a headless browser[2m > [22mstarts the dev server once and shows the page, its title and its console errors
+2026-11-13T03:09:25.1566860Z [31m[1mError[22m: Test timed out in 20000ms.
+2026-11-13T03:09:25.1568184Z If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+2026-11-13T03:09:25.1569322Z [36m [2m❯[22m runtime/test/preview.test.ts:[2m37:3[22m[39m
+2026-11-13T03:09:25.1610066Z     [90m 35|[39m
+2026-11-13T03:09:25.1610870Z     [90m 36|[39m describe.skipIf(!browser)("looking at a page in a headless browser", (…
+2026-11-13T03:09:25.1611771Z     [90m 37|[39m   it("starts the dev server once and shows the page, its title and its…
+2026-11-13T03:09:25.1612325Z     [90m   |[39m   [31m^[39m
+2026-11-13T03:09:25.1612808Z     [90m 38|[39m     const root = tempRepo({ "server.js": SERVER });
+2026-11-13T03:09:25.1613516Z     [90m 39|[39m     const preview = previewFor(root, "node server.js", () => Browser.l…
+2026-11-13T03:09:25.1614111Z 
+2026-11-13T03:09:25.1614480Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+2026-11-13T03:09:25.1614807Z 
+2026-11-13T03:09:25.1614958Z 
+2026-11-13T03:09:25.1622298Z [2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m78 passed[39m[22m[90m (79)[39m
+2026-11-13T03:09:25.1625873Z [2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m442 passed[39m[22m[90m (443)[39m
+2026-11-13T03:09:25.1626547Z [2m   Start at [22m 03:08:06
+2026-11-13T03:09:25.1629972Z [2m   Duration [22m 78.37s[2m (tests 69%, environment 21%, import 8%, transform 2%)[22m
+2026-11-13T03:09:25.1642505Z 
+2026-11-13T03:09:25.1643890Z [2m    Isolate [22m [33m79 workers spawned[39m[2m · ~617ms startup each (spawn + environment, per file)[22m
+2026-11-13T03:09:25.1645341Z [2m            [22m [2mat least ~15.63s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+2026-11-13T03:09:25.1645964Z 
+2026-11-13T03:09:25.1660028Z 
+2026-11-13T03:09:25.1682354Z ##[error]Error: Test timed out in 20000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ runtime/test/preview.test.ts:37:3
+
+
+2026-11-13T03:09:25.1964234Z  ELIFECYCLE  Test failed. See above for more details.
+2026-11-13T03:09:25.2400801Z ##[error]Process completed with exit code 1.
+2026-11-13T03:09:25.2541723Z Post job cleanup.
+2026-11-13T03:09:25.3933867Z Pruning is unnecessary.
+2026-11-13T03:09:25.4113990Z Post job cleanup.
+2026-11-13T03:09:25.4991372Z [command]/usr/bin/git version
+2026-11-13T03:09:25.5035586Z git version 2.56.0
+2026-11-13T03:09:25.5067878Z Temporarily overriding HOME='/home/runner/work/_temp/6966976e-be5f-46ca-b105-5ad7da13c710' before making global git config changes
+2026-11-13T03:09:25.5069587Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-13T03:09:25.5074159Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/shoji/shoji
+2026-11-13T03:09:25.5111733Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-13T03:09:25.5143426Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-13T03:09:25.5406083Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-13T03:09:25.5427722Z http.https://github.com/.extraheader
+2026-11-13T03:09:25.5438836Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader

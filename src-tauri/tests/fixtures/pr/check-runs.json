@@ -1,0 +1,84 @@
+{
+  "check_runs": [
+    {
+      "id": 149383559059,
+      "name": "Desktop app (Windows)",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/FLX-2/shoji/actions/runs/48610803152/job/149383559059",
+      "app": {
+        "slug": "github-actions"
+      }
+    },
+    {
+      "id": 149383559030,
+      "name": "Desktop app (macOS)",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/FLX-2/shoji/actions/runs/48610803152/job/149383559030",
+      "app": {
+        "slug": "github-actions"
+      }
+    },
+    {
+      "id": 149383558994,
+      "name": "Desktop app (macOS Intel)",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "details_url": "https://github.com/FLX-2/shoji/actions/runs/48610803152/job/149383558994",
+      "app": {
+        "slug": "github-actions"
+      }
+    },
+    {
+      "id": 149383558971,
+      "name": "Desktop app (Linux)",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/FLX-2/shoji/actions/runs/48610803152/job/149383558971",
+      "app": {
+        "slug": "github-actions"
+      }
+    },
+    {
+      "id": 149382364299,
+      "name": "Vercel Preview Comments",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://vercel.com/github",
+      "app": {
+        "slug": "vercel"
+      }
+    },
+    {
+      "id": 149382351272,
+      "name": "Title bar (macos-26)",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/FLX-2/shoji/actions/runs/48610803138/job/149382351272",
+      "app": {
+        "slug": "github-actions"
+      }
+    },
+    {
+      "id": 149382351139,
+      "name": "Typecheck, test and build",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/FLX-2/shoji/actions/runs/48610803152/job/149382351139",
+      "app": {
+        "slug": "github-actions"
+      }
+    },
+    {
+      "id": 149382350774,
+      "name": "Title bar (macos-15)",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/FLX-2/shoji/actions/runs/48610803138/job/149382350774",
+      "app": {
+        "slug": "github-actions"
+      }
+    }
+  ]
+}

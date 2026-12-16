@@ -99,6 +99,8 @@ export function listOrder(threads: LedgerThread[], running?: Set<number>, asking
 
 interface ThreadListProps {
   threads: LedgerThread[];
+  /** The tier each raced thread ran on, by ledger id, since a race's entrants share a task. */
+  raced?: Map<number, string>;
   /** The ledger ids of threads with a run going now. A run the ledger never saw end, as when Shoji closed during
    *  it, isn't running any more. */
   running?: Set<number>;
@@ -165,6 +167,7 @@ export function RenameField({ value, onDone }: { value: string; onDone: (title: 
 /** Every thread the person has started, newest first, to read again or carry on. */
 export function ThreadList({
   threads,
+  raced,
   running,
   asking,
   spent,
@@ -239,6 +242,7 @@ export function ThreadList({
             <b>{title}</b>
             <span className="meta">
               {projects > 1 && <span>{folderName(t.repo)}</span>}
+              {raced?.has(t.id) && <span>{raced.get(t.id)}</span>}
               {/* Under the Running heading a running row doesn't say so again; one that waits on the person, filed
                   under Needs you, says what it waits for. */}
               {asking?.has(t.id) ? (

@@ -1,6 +1,8 @@
 import type { ChatGPT } from "../stack/chatgpt";
 import { PERMISSIONS, type Permission } from "../../runtime/src/risk";
+import type { Agents } from "../stack/agents";
 import type { Ollama } from "../stack/ollama";
+import { AgentsRow } from "./AgentsRow";
 import type { LocalServer } from "../stack/local";
 import { ChatGPTRow } from "./ChatGPTRow";
 import { OpenRouterRow } from "./OpenRouterRow";
@@ -44,6 +46,7 @@ interface SettingsViewProps {
   onOpenStack: () => void;
   keyStatus: KeyStatus | null;
   ollama: Ollama;
+  agents: Agents;
   local: LocalServer;
   chatgpt: ChatGPT;
   onManageUsage: () => void;
@@ -89,6 +92,7 @@ export function SettingsView({
   onOpenStack,
   keyStatus,
   ollama,
+  agents,
   local,
   chatgpt,
   onManageUsage,
@@ -161,6 +165,7 @@ export function SettingsView({
                   </h2>
                   <div className="card">
                     <KeyRow status={keyStatus} onSave={onSaveKey} onForget={onForgetKey} />
+                    <AgentsRow agents={agents} />
                     <ChatGPTRow chatgpt={chatgpt} onManageUsage={onManageUsage} />
                     <KeyRow
                       provider="openai"

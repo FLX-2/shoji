@@ -118,6 +118,28 @@ export function localModel(name: string): [ModelId, ModelInfo] {
   ];
 }
 
+/** The models each of the person's agents can run, by the id its maker's API knows them by. Codex offers what the
+ *  person's ChatGPT plan does; one the plan lacks says so when its step starts. */
+export const AGENT_MODELS: Readonly<Record<"claude-code" | "codex", readonly string[]>> = {
+  "claude-code": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+  codex: ["gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
+};
+
+/** A model run by one of the person's agents, on their plan: no charge, with the API's price kept so receipts can
+ *  say what the same work would have cost on a key. */
+export function agentModel(kind: "claude-code" | "codex", name: string): [ModelId, ModelInfo] {
+  const api = MODELS[kind === "codex" ? `openai/${name}` : name];
+  const label = api?.label ?? name;
+  return [
+    `${kind}/${name}`,
+    { label, input: api?.input ?? 0, output: api?.output ?? 0, cacheRead: api?.cacheRead ?? 0, billing: "plan" },
+  ];
+}
+
+/** Every model an agent on this computer can run. */
+export const agentModels = (kinds: readonly ("claude-code" | "codex")[]): Record<ModelId, ModelInfo> =>
+  Object.fromEntries(kinds.flatMap((kind) => AGENT_MODELS[kind].map((name) => agentModel(kind, name))));
+
 /** The models a stack names that live on the person's own connections, Ollama's and their ChatGPT plan's, so a
  *  run knows them however the app found them. */
 export function foundModelsIn(stack: unknown): Record<ModelId, ModelInfo> {
@@ -125,9 +147,12 @@ export function foundModelsIn(stack: unknown): Record<ModelId, ModelInfo> {
   const found: [ModelId, ModelInfo][] = [];
   for (const seat of seats) {
     const model = (seat as { model?: unknown } | null)?.model;
-    if (typeof model !== "string" || !/^(ollama|local|chatgpt)\/./.test(model)) continue;
+    if (typeof model !== "string" || !/^(ollama|local|chatgpt|claude-code|codex)\/./.test(model)) continue;
+    const agent = model.match(/^(claude-code|codex)\//)?.[1] as "claude-code" | "codex" | undefined;
     found.push(
-      model.startsWith("ollama/")
+      agent
+        ? agentModel(agent, apiName(model))
+        : model.startsWith("ollama/")
         ? ollamaModel(apiName(model))
         : model.startsWith("local/")
           ? localModel(apiName(model))

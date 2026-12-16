@@ -53,4 +53,4 @@ Keep this file short. It holds commands and standing conventions. The reasons be
 
 - Push a `v*` tag or publish a release. The owner does.
 - Build automatic background trials or anything else that spends while the person is away.
-- Sign in with a Claude or Gemini subscription. Those providers take API keys only.
+- Sign in with a Claude or Gemini subscription. Those providers take API keys only. Running the person's own, unmodified Claude Code or Codex, which they signed in to themselves, is allowed (`DECISIONS.md`, 2026-12-16).

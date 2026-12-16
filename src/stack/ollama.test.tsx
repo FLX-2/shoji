@@ -15,6 +15,13 @@ const click = (name: string | RegExp) =>
     fireEvent.click(screen.getByRole("button", { name }));
   });
 
+/** Looks again in Ollama's own row: other rows look again for their own things. */
+const lookAgain = () =>
+  act(async () => {
+    const row = screen.getByText("Ollama", { selector: "b" }).closest(".srow") as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: "Look again" }));
+  });
+
 describe("Ollama", () => {
   afterEach(() => {
     cleanup();
@@ -63,10 +70,10 @@ describe("Ollama", () => {
     expect(await screen.findByText(/Install Ollama from ollama.com/)).toBeTruthy();
 
     fake.ollama.models = ["gemma4:31b"];
-    await click("Look again");
+    await lookAgain();
     expect(screen.getByText("gemma4:31b. Free, and your code stays on this computer.")).toBeTruthy();
     fake.ollama.models = [];
-    await click("Look again");
+    await lookAgain();
     expect(screen.getByText(/none of its models can use tools/)).toBeTruthy();
   });
 
@@ -94,7 +101,7 @@ describe("Ollama", () => {
       expect(await screen.findByText(/Install Ollama from ollama.com/)).toBeTruthy();
 
       // Ollama is still starting when the person looks again, and answers a moment later.
-      await click("Look again");
+      await lookAgain();
       expect(screen.getByText("Looking for Ollama on this computer…")).toBeTruthy();
       fake.ollama.models = ["gemma4:31b"];
       await act(() => vi.advanceTimersByTimeAsync(RETRY_MS));
@@ -102,7 +109,7 @@ describe("Ollama", () => {
 
       // Closed again, a look tries for a while, then says it found nothing rather than looking unchanged.
       fake.ollama.models = null;
-      await click("Look again");
+      await lookAgain();
       await act(() => vi.advanceTimersByTimeAsync(RETRIES * RETRY_MS));
       expect(screen.getByText("Ollama didn't answer. Open it, give it a moment, then look again.")).toBeTruthy();
     } finally {
