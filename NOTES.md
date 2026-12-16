@@ -22,6 +22,14 @@ Missed:
 - The approved plan said "a failed check becomes a fix"; the repository's own Never list rules out spending while the person is away. Reading `CLAUDE.md` after the Product Kit merged caught it before building, so the fix waits for a press.
 - Recorded GitHub answers showed two things no doc example did: a superseded run comes back "cancelled", which isn't a failure, and Vercel posts a comment on every pull request, which isn't an ask.
 - The render rig's old Vite server kept serving files from another branch; it had to be stopped and started again after the branch switch.
+## 2026-12-16: Plans as seats (Claude Code and Codex in the Stack)
+
+Repeated: nothing in this thread.
+Generic: nothing.
+Missed:
+- Every unit test passed while the app could not start: the front end imported a runtime file that pulls in Node's process module. Only rendering the screens caught it. A test now keeps that file out of `src/`.
+- A seat on Claude Code read "Haiku 5.5", the same as Haiku on a key. Only the screenshot of the Stack showed it. Seats now name the agent.
+- An outside article put a "$20/$100/$200 Agent SDK credit" on the plans; the providers' own pages said otherwise. Terms are checked at the source now.
 Too much: nothing.
 Asked for: nothing.
 

@@ -70,6 +70,22 @@ Chosen: (3), through `gh`. `CLAUDE.md` rules out anything that spends while the 
 Rejected: (1) and (2), which spend unattended. A Shoji-held GitHub token, which is one more secret to keep for something `gh` already does.
 Evidence: `src-tauri/src/pr.rs` read the real PR #127 live (its checks, Vercel's bot comment left out) and a real failed job's log; screens in `evidence/proof/watch-pr/`.
 Follow-up: the comments themselves aren't shown in the thread yet, only counted; the pull request's page opens from its number. GitLab and Bitbucket aren't followed.
+## 2026-12-16: A step can run on the person's own Claude Code or Codex, on the plan they already pay for
+
+Area: architecture
+Compared: three ways to put a subscription to work, checked against each provider's terms on 2026-12-16. (1) Shoji signs in to the subscription itself. (2) Shoji runs the person's own, unmodified Claude Code or Codex, signed in by them, and reads its output. (3) The same for Gemini CLI.
+Chosen: (2), as Stack seats named "Claude Code" and "Codex", with presets "On my Claude plan" and "On my ChatGPT plan with Codex". Anthropic's legal page allows "an end user signing in to the unmodified Claude Code binary with their own Claude subscription" where another product runs it, so long as the product never pays for or passes on the usage and doesn't use the Claude Code name as its own feature's name. OpenAI allows Codex on a ChatGPT sign-in on the person's computer. This replaces, for these two programs only, the rejection in the 2026-11-10 entry: Shoji still never signs in to a Claude or Gemini subscription itself.
+Rejected: (1), which both providers' terms forbid in third-party apps. (3), because Google says other software using Gemini CLI's sign-in breaks its terms; Gemini stays on an API key.
+Evidence: the rival sweep doc (https://claude.ai/artifact/ESLF2iZdMdwbkoQ23oAbvA); code.claude.com/docs/en/legal-and-compliance; the real Claude Code 2.1.348 and Codex 0.178.0 run signed out with Shoji's flags; a whole task run end to end against a stand-in Claude Code (#127).
+Follow-up: the first real signed-in run is on the owner's Max plan. Watch Anthropic's page for changes to this allowance.
+
+## 2026-12-15: Shoji 0.7 is Wave 1 of the rival sweep, all eleven items
+
+Area: scope
+Compared: three scopes for 0.7 from the rival sweep (https://claude.ai/artifact/ESLF2iZdMdwbkoQ23oAbvA): A, all of Wave 1; B, the money items first; C, the phone view first.
+Chosen: A, on a decision card: plans as seats, watch the PR after Push, rewind, a browser pane with Design mode, race for price, permission modes, price before you send, a context bar with compaction, diff scopes, switching model mid-thread, and a side chat. One pull request each, nothing merged without the owner's word.
+Rejected: B and C, which ship less of what the rivals have. The phone view, a `shoji` command, an MCP server and the rest are Wave 2 (0.8). Cloud agents, share links and image generation are skipped.
+Evidence: the sweep doc's 46-row gap matrix.
 
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 

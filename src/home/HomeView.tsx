@@ -431,11 +431,15 @@ export function HomeView({
           </p>
         ) : !hasKey ? (
           <p className="hint">
-            {unconnected === "chatgpt" || unconnected === "openrouter" || unconnected === "gemini"
-              ? `Your stack uses ${PROVIDER_NAMES[unconnected]}'s models.`
-              : `Shoji needs your ${PROVIDER_NAMES[unconnected ?? "anthropic"]} API key to run.`}{" "}
+            {unconnected === "claude-code" || unconnected === "codex"
+              ? `Your stack runs steps in ${PROVIDER_NAMES[unconnected]}, which Shoji can't find on this computer.`
+              : unconnected === "chatgpt" || unconnected === "openrouter" || unconnected === "gemini"
+                ? `Your stack uses ${PROVIDER_NAMES[unconnected]}'s models.`
+                : `Shoji needs your ${PROVIDER_NAMES[unconnected ?? "anthropic"]} API key to run.`}{" "}
             <button type="button" className="link" onClick={onOpenSettings}>
-              {unconnected === "chatgpt"
+              {unconnected === "claude-code" || unconnected === "codex"
+                ? "Look again in Settings"
+                : unconnected === "chatgpt"
                 ? "Sign in with ChatGPT in Settings"
                 : unconnected === "openrouter"
                   ? "Connect OpenRouter in Settings"

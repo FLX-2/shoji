@@ -16,6 +16,12 @@ export interface PulledModel {
   size: number;
 }
 
+/** A coding agent installed on this computer, such as Claude Code, and where. */
+export interface FoundAgent {
+  kind: "claude-code" | "codex";
+  path: string;
+}
+
 /** LM Studio or llama.cpp's server, whichever answered on this computer, and the models it has loaded. */
 export interface FoundServer {
   name: string;
@@ -345,6 +351,8 @@ export const bridge = {
   /** The models pulled into Ollama on this computer that can use tools, largest first. Fails when Ollama
    *  isn't running. */
   ollamaModels: () => invoke<PulledModel[]>("ollama_models"),
+  /** The coding agents installed on this computer that can take a seat on the person's own plan. */
+  agentClis: () => invoke<FoundAgent[]>("agent_clis"),
   /** The local server running on this computer and its loaded models. Fails when none answers. */
   localModels: () => invoke<FoundServer>("local_models"),
   chatgptStatus: () => invoke<ChatGPTStatus>("chatgpt_status"),
