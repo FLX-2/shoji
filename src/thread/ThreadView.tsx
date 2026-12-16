@@ -20,7 +20,8 @@ import {
   type ProviderId,
 } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
-import type { Bridge, Pushed } from "../bridge";
+import type { Bridge, Pull, Pushed } from "../bridge";
+import { mergeable, pullLine, pullNews, type PullNews } from "./pull";
 import { CodeView } from "../code/CodeView";
 import { commentsNote, type LineComment } from "../code/comments";
 import { useChanges } from "../code/useChanges";
@@ -65,6 +66,7 @@ import { PanelResizer, panelColumns, usePanelWidth } from "./PanelResizer";
 import { Markdown, type Noting } from "./Markdown";
 import { withNotes, type PlanNote } from "./planNotes";
 import { PreviewView } from "./PreviewView";
+import { pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
@@ -168,8 +170,19 @@ interface ThreadViewProps {
     once?: Stack,
   ) => void | boolean | Promise<void | boolean>;
   onCommit: () => Promise<void>;
+  /** Rewinds the thread to the start of a turn: its files and the conversation go back to then. */
+  onRewind?: (index: number) => Promise<void>;
   /** Pushes the committed branch and opens the page for a pull request. Only the person's button does. */
   onPush: () => Promise<Pushed>;
+  /** The thread's pull request on GitHub, once Push opened it or Shoji found one, and what the person has dealt
+   *  with on it. */
+  pull?: Pull | null;
+  pullSeen?: readonly string[];
+  /** Makes the changes the pull request came back with. Only the person's button does. */
+  onFixPull?: (news: PullNews) => void;
+  /** Merges the pull request. Only the person's button does. */
+  onMerge?: () => Promise<void>;
+  onOpenPull?: () => void;
   /** The person's answer about a command the run wants; `always` allows it in this project from now on. */
   onAnswer: (command: string, allow: boolean, always: boolean) => Promise<void>;
   /** What the thread has cost, on the review bar. Off in Settings hides it. */
@@ -273,7 +286,13 @@ export function ThreadView({
   onRedo,
   onQuestion,
   onCommit,
+  onRewind,
   onPush,
+  pull,
+  pullSeen = [],
+  onFixPull,
+  onMerge,
+  onOpenPull,
   onAnswer,
   showCosts,
   previewUrl,
@@ -533,6 +552,43 @@ export function ThreadView({
     );
   };
 
+  // Editing from an earlier turn: sending rewinds the files and the conversation to its start, then sends.
+  const [editing, setEditing] = useState<{ index: number; ask: string } | null>(null);
+  const [rewindError, setRewindError] = useState<string | null>(null);
+  const [resend, setResend] = useState<{ index: number; text: string } | null>(null);
+  useEffect(() => setEditing(null), [thread.id]);
+  const rewindable =
+    !!onRewind && !running && !thread.committed && !thread.discarded && !!thread.workdir;
+  // The pull request, and what came back on it that the person hasn't dealt with.
+  const openPull = pull?.state === "open" ? pull : null;
+  const news = pullNews(pull, pullSeen);
+  const pullNeeds = news.failed.length + news.said.length > 0;
+  // A commit made since the pull request's last push: its checks ran on older work, so it waits to be pushed.
+  const unpushed = !!openPull && !!thread.committed && !openPull.head.startsWith(thread.committed);
+  const [merging, setMerging] = useState<"merging" | string | null>(null);
+  const mergePull = () => {
+    if (!onMerge) return;
+    setMerging("merging");
+    onMerge().then(
+      () => setMerging(null),
+      (e) => setMerging(String(e)),
+    );
+  };
+  // After a fix, accepting the work also pushes it, since the pull request is waiting for it.
+  const commitAndPush = () => {
+    setCommitting(true);
+    setCommitError(null);
+    onCommit()
+      .then(() => {
+        setCommitting(false);
+        pushBranch();
+      })
+      .catch((e) => {
+        setCommitError(String(e));
+        setCommitting(false);
+      });
+  };
+
   const now = lastRun.steps.findLast((s) => s.running);
 
   // Notes the person leaves on lines of the plan that waits. They go to the planner with Plan again, and a new
@@ -662,6 +718,13 @@ export function ThreadView({
         return onRequestChanges(said.text, once);
     }
   };
+  // Once the rewound conversation shows, the edited message goes on as any other would.
+  useEffect(() => {
+    if (!resend || thread.turns.length !== resend.index) return;
+    setResend(null);
+    say(resend.text, picked ?? undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resend, thread.turns.length]);
   // The seats, as typing @ first in the box offers them, with the model each runs on in this thread.
   const seats = SEAT_NAMES.map((name) => ({
     name,
@@ -698,9 +761,30 @@ export function ThreadView({
   const nextSteps: ReactNode[] =
     running || thread.discarded
       ? []
+      : thread.committed && openPull
+        ? [
+            ...(unpushed
+              ? [
+                  nextStep(push && "pushing" in push ? "Pushing…" : `Push to #${openPull.number}`, pushBranch, {
+                    disabled: !!push && "pushing" in push,
+                    lead: true,
+                  }),
+                ]
+              : pullNeeds && onFixPull
+                ? [nextStep("Fix it", () => onFixPull(news), { lead: true })]
+                : mergeable(openPull, news) && onMerge
+                  ? [
+                      nextStep(merging === "merging" ? "Merging…" : "Merge", mergePull, {
+                        disabled: merging === "merging",
+                        lead: true,
+                      }),
+                    ]
+                  : []),
+            nextStep("Carry on in a new thread", onContinue),
+          ]
       : thread.committed
         ? [
-            ...(thread.branch
+            ...(thread.branch && pull?.state !== "merged"
               ? [
                   nextStep(
                     push && "pushing" in push ? "Pushing…" : "Push and open PR",
@@ -779,7 +863,7 @@ export function ThreadView({
               // thread's menu.
               ...(thread.branch && fileCount > 0 && status !== "failed"
                 ? [
-                    nextStep("Accept and commit", commit, {
+                    nextStep(openPull ? `Commit and push to #${openPull.number}` : "Accept and commit", openPull ? commitAndPush : commit, {
                       disabled: committing,
                       // One lead per state: when the run can go on, going on leads and accepting waits beside it.
                       lead: !(stopped || fixable || limited || retryable || resumable),
@@ -962,6 +1046,14 @@ export function ThreadView({
                   onOpenFile={openFile}
                   onCompare={(page) => openCompare(i, page)}
                   onReport={onReport}
+                  {...(rewindable &&
+                    i > 0 &&
+                    turn.entry !== undefined && {
+                      onEditFrom: () => {
+                        setRewindError(null);
+                        setEditing({ index: i, ask: turn.ask });
+                      },
+                    })}
                 />
               ))}
             </PlanNoting.Provider>
@@ -1024,7 +1116,20 @@ export function ThreadView({
               {!nextStepsInBox && nextSteps}
               {thread.committed && (
                 <span className="done">
-                  {push && "done" in push ? (
+                  {pull ? (
+                    <>
+                      <button type="button" className="link" onClick={onOpenPull}>
+                        Pull request #{pull.number}
+                      </button>
+                      {" · "}
+                      {pullLine(pull, news).map((part, i) => (
+                        <Fragment key={part.text}>
+                          {i > 0 && ", "}
+                          <span className={part.mark}>{part.text}</span>
+                        </Fragment>
+                      ))}
+                    </>
+                  ) : push && "done" in push ? (
                     <>
                       Pushed {thread.branch} to {push.done.remote}
                       {!push.done.url &&
@@ -1049,6 +1154,7 @@ export function ThreadView({
               {push && "error" in push && (
                 <span className="err">{push.error}</span>
               )}
+              {merging && merging !== "merging" && <span className="err">{merging}</span>}
               {commitError && <span className="err">{commitError}</span>}
               <span className="sum">
                 {dotted([
@@ -1100,7 +1206,8 @@ export function ThreadView({
 
         {talking && (
           <Composer
-            key={thread.id ?? "new"}
+            key={`${thread.id ?? "new"}${editing ? `-from-${editing.index}` : ""}`}
+            {...(editing && { initial: editing.ask })}
             label="Message"
             placeholder={
               running
@@ -1115,12 +1222,26 @@ export function ThreadView({
               !running && {
                 sendLabel: `Send, up to ${formatCost(more)} more`,
               })}
-            onSend={(text) => say(text, picked ?? undefined)}
+            onSend={(text) => {
+              if (!editing || !onRewind) return say(text, picked ?? undefined);
+              const { index } = editing;
+              return onRewind(index).then(
+                () => {
+                  setEditing(null);
+                  setResend({ index, text });
+                  return true;
+                },
+                (e) => {
+                  setRewindError(String(e));
+                  return false;
+                },
+              );
+            }}
             onText={setTyped}
             files={files}
             commands={commands}
             seats={seats}
-            {...(thread.id !== undefined && { draft: `thread:${thread.id}` })}
+            {...(thread.id !== undefined && !editing && { draft: `thread:${thread.id}` })}
             {...(running && {
               onStop,
               stopping: last.stoppedByYou,
@@ -1129,7 +1250,18 @@ export function ThreadView({
               queueFirst,
             })}
             above={
-              nextStepsInBox && !running && nextSteps.length > 0 ? (
+              editing ? (
+                <div className="editing">
+                  <span>
+                    Editing from “{editing.ask.length > 60 ? `${editing.ask.slice(0, 59)}…` : editing.ask}”. Sending
+                    puts the files and the conversation back to before it.
+                  </span>
+                  <button type="button" className="link" onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                  {rewindError && <span className="err">{rewindError}</span>}
+                </div>
+              ) : nextStepsInBox && !running && nextSteps.length > 0 ? (
                 <Arriving>
                   {(arrived) => (
                     <div className={arrived && calm ? "next arrive end i3" : "next"}>{nextSteps}</div>
@@ -1321,6 +1453,10 @@ export function ThreadView({
                     compare={compare}
                     compareAsk={compareAsk}
                     readShot={bridge.readShot}
+                    proxy={bridge.previewProxy}
+                    {...(canChange && {
+                      onPick: (picked: Picked, note: string) => onRequestChanges(pickNote(picked, note)),
+                    })}
                   />
                 )}
               </div>
@@ -1420,7 +1556,10 @@ function TurnView({
   onOpenFile,
   onCompare,
   onReport,
+  onEditFrom,
 }: {
+  /** Puts this turn's ask in the box to edit; sending it rewinds the thread to before this turn. */
+  onEditFrom?: () => void;
   turn: Turn;
   run: RunView;
   live: boolean;
@@ -1450,6 +1589,11 @@ function TurnView({
           </div>
         )}
       </div>
+      {onEditFrom && (
+        <button type="button" className="link rewind" onClick={onEditFrom}>
+          Edit from here
+        </button>
+      )}
       <div className="amsg">
         <div className="bd">
           {run.steps.length > 0 && (

@@ -1,0 +1,6 @@
+[
+  {"id": 3101, "user": {"login": "maya-k", "type": "User"}, "body": "", "state": "APPROVED", "html_url": "https://github.com/acme/shop/pull/12#pullrequestreview-3101", "submitted_at": "2026-12-16T09:10:00Z"},
+  {"id": 3102, "user": {"login": "dev-ray", "type": "User"}, "body": "The toggle needs a label screen readers can read.", "state": "CHANGES_REQUESTED", "html_url": "https://github.com/acme/shop/pull/12#pullrequestreview-3102", "submitted_at": "2026-12-16T09:20:00Z"},
+  {"id": 3103, "user": {"login": "dev-ray", "type": "User"}, "body": "", "state": "COMMENTED", "html_url": "https://github.com/acme/shop/pull/12#pullrequestreview-3103", "submitted_at": "2026-12-16T09:21:00Z"},
+  {"id": 3104, "user": {"login": "copilot-pull-request-reviewer[bot]", "type": "Bot"}, "body": "Pull request overview: adds a billing toggle.", "state": "COMMENTED", "html_url": "https://github.com/acme/shop/pull/12#pullrequestreview-3104", "submitted_at": "2026-12-16T09:22:00Z"}
+]

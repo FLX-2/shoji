@@ -13,6 +13,8 @@ pub struct Pushed {
     pub remote: String,
     /// The page that opens a pull request for the branch, when the host is one Shoji knows or it named one.
     pub url: Option<String>,
+    /// The pull request Shoji opened for the branch through gh, when gh is there and signed in.
+    pub pull: Option<super::pr::Pull>,
 }
 
 /// The remote to push to: origin, or else the only one there is.
@@ -105,7 +107,7 @@ pub fn push(repo: &str, branch: &str, body: Option<&str>) -> Result<Pushed, Stri
     let address = git(repo, &["remote", "get-url", &remote]).unwrap_or_default();
     let built = || new_pull_request(&address, branch, body);
     let url = if body.is_some() { built().or_else(|| printed_url(&said)) } else { printed_url(&said).or_else(built) };
-    Ok(Pushed { remote, url })
+    Ok(Pushed { remote, url, pull: None })
 }
 
 /// Why the remote didn't take the push, in words, for the snags people meet most.
@@ -216,7 +218,7 @@ mod tests {
         git(&root, &["remote", "add", "origin", &bare.display().to_string()]).unwrap();
 
         let pushed = push(&root, "shoji/add-a-faq", None).unwrap();
-        assert_eq!(pushed, Pushed { remote: "origin".into(), url: None });
+        assert_eq!(pushed, Pushed { remote: "origin".into(), url: None, pull: None });
         let bare = bare.display().to_string();
         assert!(git(&bare, &["rev-parse", "--verify", "--quiet", "refs/heads/shoji/add-a-faq"]).is_ok());
         assert_eq!(git(&root, &["config", "branch.shoji/add-a-faq.remote"]).unwrap().trim(), "origin");
