@@ -62,6 +62,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: The price before Send is a range from the person's own runs, plus the most the limit allows
+
+Area: content
+Compared: three things to show beside Send: (1) the one number Home already showed, the median of recent tasks; (2) a range, the middle half of the person's past tasks most like this one by their words, falling back to recent ones; (3) a model's guess at the task's size.
+Chosen: (2), followed by the most the thread's limit allows, which is always known and needs no history. A single number reads as a promise the next task won't keep; the middle half says how much tasks vary. Alike tasks are picked by shared words, at no cost; a quick change is read from quick changes, once there are enough. In a thread, a request for changes, a new plan, a review or a question is priced from past runs of that kind, up to what's left of the limit.
+Rejected: (1), for the reason above. (3) would spend money to say what something costs.
+Evidence: evidence/proof/price/ (Home and a thread, both themes); `src/stack/price.test.tsx`; `src/stack/tier.test.tsx`.
+Follow-up: matching by words is rough; a task worded unlike the past falls back to recent ones, and the tooltip says which was used.
+
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 
 Area: scope

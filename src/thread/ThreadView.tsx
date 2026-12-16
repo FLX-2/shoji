@@ -69,6 +69,7 @@ import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
+import { priceLine, priceSays, type PriceGuess } from "../stack/price";
 import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
 import {
   fileName,
@@ -167,6 +168,9 @@ interface ThreadViewProps {
   onAnswer: (command: string, allow: boolean, always: boolean) => Promise<void>;
   /** What the thread has cost, on the review bar. Off in Settings hides it. */
   showCosts: boolean;
+  /** What a message on a route is likely to cost on this thread's stack, from the person's own receipts. Missing
+   *  when costs are hidden. */
+  priceOf?: (route: RouteKind) => PriceGuess | null;
   /** Where the project's dev server answers, for Preview. */
   previewUrl: string;
   /** The dev server Shoji started in this thread's copy, if it did. */
@@ -248,6 +252,7 @@ export function ThreadView({
   onKeepGoing,
   onFix,
   more,
+  priceOf,
   onRetry,
   onEditTask,
   onResume,
@@ -1203,8 +1208,21 @@ export function ThreadView({
                       ))}
                     </div>
                   )}
-                {spentOut && (
+                {spentOut ? (
                   <span className="est">Up to {formatCost(more)} more</span>
+                ) : (
+                  priceOf &&
+                  !running &&
+                  !thread.committed &&
+                  typed.trim() !== "" &&
+                  "route" in reading && (
+                    <span
+                      className="est"
+                      title={priceSays(priceOf(reading.route.kind), Math.max(0, thread.cap - spent), "run", "messages like this")}
+                    >
+                      {priceLine(priceOf(reading.route.kind), Math.max(0, thread.cap - spent))}
+                    </span>
+                  )
                 )}
               </>
             )}
