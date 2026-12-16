@@ -5,7 +5,6 @@ import { fakeBridge } from "../test/fakeBridge";
 
 const prefs = () => JSON.parse(localStorage.getItem("shoji.prefs") ?? "{}");
 const app = () => document.querySelector<HTMLElement>(".app")!;
-const field = () => document.querySelector("canvas.field");
 
 describe("the Zone look", () => {
   afterEach(() => {
@@ -21,45 +20,30 @@ describe("the Zone look", () => {
     fireEvent.click(screen.getByRole("button", { name: "Look" }));
   }
 
-  it("has a flat ground by default, and draws Code current behind frosted glass when it's picked", async () => {
+  it("has a flat ground, and drops the field, frost and transparency settings saved before it", async () => {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ field: "code", frost: 80, opaque: true, look: 2 }));
     await settings();
-    expect(field()).toBeNull();
-    const background = screen.getByRole("radiogroup", { name: "Background" });
-    expect(within(background).getByRole("radio", { name: "None" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(background).getByRole("radio", { name: "Code current" }));
-    expect(field()).toBeTruthy();
-    expect(app().style.getPropertyValue("--bm")).toBe("4.2px");
+    expect(document.querySelector("canvas.field")).toBeNull();
+    expect(app().hasAttribute("data-opaque")).toBe(false);
+    expect(screen.queryByRole("radiogroup", { name: "Background" })).toBeNull();
+    expect(screen.queryByRole("slider", { name: /Main area frost/ })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Reduce transparency" })).toBeNull();
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Theme" })).getByRole("radio", { name: "Light" }));
+    expect(prefs().field).toBeUndefined();
+    expect(prefs().frost).toBeUndefined();
+    expect(prefs().opaque).toBeUndefined();
   });
 
-  it("takes away a field chosen before the flat ground, once", async () => {
-    localStorage.setItem("shoji.prefs", JSON.stringify({ field: "code" }));
+  it("shows each theme as a small picture of the app in its own colours", async () => {
     await settings();
-    expect(field()).toBeNull();
-    expect(prefs().look).toBe(2);
-    cleanup();
-    localStorage.setItem("shoji.prefs", JSON.stringify({ field: "code", look: 2 }));
-    await settings();
-    expect(field()).toBeTruthy();
-  });
-
-  it("can draw nothing at all", async () => {
-    await settings();
-    fireEvent.click(
-      within(screen.getByRole("radiogroup", { name: "Background" })).getByRole("radio", { name: "Code current" }),
-    );
-    fireEvent.click(
-      within(screen.getByRole("radiogroup", { name: "Background" })).getByRole("radio", { name: "None" }),
-    );
-    expect(prefs().field).toBe("none");
-    expect(field()).toBeNull();
-  });
-
-  it("sets the frost of the main stage", async () => {
-    await settings();
-    fireEvent.change(screen.getByRole("slider", { name: /Main area frost/ }), { target: { value: "100" } });
-    expect(prefs().frost).toBe(100);
-    expect(app().style.getPropertyValue("--bm")).toBe("15.0px");
-    expect(app().style.getPropertyValue("--tm")).toBe("0.820");
+    const theme = screen.getByRole("radiogroup", { name: "Theme" });
+    const pic = (name: string) =>
+      [...within(theme).getByRole("radio", { name }).querySelectorAll<HTMLElement>(".mini")].map(
+        (m) => m.dataset.theme,
+      );
+    expect(pic("Dark")).toEqual(["dark"]);
+    expect(pic("Light")).toEqual(["light"]);
+    expect(pic("Match system")).toEqual(["dark", "light"]);
   });
 
   it("is dark by default, turns to paper, and follows the system when asked", async () => {
@@ -137,14 +121,6 @@ describe("the Zone look", () => {
     expect(app().style.getPropertyValue("--safe-rgb")).toBe("248,246,242");
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Theme" })).getByRole("radio", { name: "Light" }));
     expect(app().style.getPropertyValue("--safe-rgb")).toBe("18,17,15");
-  });
-
-  it("makes every surface solid and stops drawing when transparency is reduced", async () => {
-    await settings();
-    fireEvent.click(screen.getByRole("switch", { name: "Reduce transparency" }));
-    expect(app().hasAttribute("data-opaque")).toBe(true);
-    expect(field()).toBeNull();
-    expect(screen.getByRole("slider", { name: /Main area frost/ }).hasAttribute("disabled")).toBe(true);
   });
 });
 

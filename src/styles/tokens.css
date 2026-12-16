@@ -1,8 +1,10 @@
 /* Zone design tokens. Locked by the 2026-12 revamp (DIRECTION.md): neutral blacks, Geist, Light fixed for contrast.
    Red (--safe) only ever means running or spending. Green (--good) and a softer red (--bad) mark
    how something came out: passed or failed, lines added or removed. They colour small marks and
-   short words, never surfaces. */
-:root {
+   short words, never surfaces. A theme can also be set on one element (Look's theme thumbnails draw each in its own
+   colours), so each block also answers to [data-theme]. */
+:root,
+[data-theme="dark"] {
   /* Greys, darkest to lightest */
   /* Ground, chrome, raised, lifted: neutral blacks. z6 (faint) still reads at 4.5:1 on z3. */
   --z0: #0a0a0a;
@@ -35,8 +37,6 @@
   --z2-rgb: 22, 22, 22;
   --z3-rgb: 29, 29, 29;
   --matte-rgb: 10, 10, 10;
-  /* The background field's glyphs and dots. */
-  --field-rgb: 236, 234, 228;
   /* Only a menu or a toast casts a shadow. A scrim dims the app behind a dialog. */
   --lift: 0 10px 30px rgba(0, 0, 0, 0.5);
   --scrim: rgba(10, 10, 10, 0.6);
@@ -129,7 +129,8 @@
 /* Paper: the light theme, as in the screens the app is named for. The greys run the other way, so z0 is the
    lightest ground and z10 the darkest ink, and every rule that reads a token turns over with it. Green and the
    softer red are darker here to keep their small words at 4.5:1. */
-:root[data-theme="light"] {
+:root[data-theme="light"],
+[data-theme="light"] {
   --z0: #fdfcfa;
   --z1: #f7f5f1;
   --z2: #f0ede8;
@@ -164,7 +165,6 @@
   --z2-rgb: 250, 248, 245;
   --z3-rgb: 239, 236, 231;
   --matte-rgb: 239, 236, 230;
-  --field-rgb: 120, 112, 104;
   --lift: 0 10px 30px rgba(40, 32, 24, 0.16);
   --scrim: rgba(40, 36, 32, 0.3);
   /* On paper a pick rises as the whitest tile, held by a hairline edge. */

@@ -18,11 +18,8 @@ import type { Stack } from "../../runtime/src/stack";
 import type { KeyedProvider, KeyStatus } from "../bridge";
 import {
   AccentRow,
-  BackgroundRow,
   DensityRow,
-  FrostRow,
   MotionRow,
-  OpaqueRow,
   SwitchRow,
   TextSizeRow,
   ThemeRow,
@@ -225,9 +222,6 @@ export function SettingsView({
                 {shown.id === "look" && (
                   <>
                     <ThemeRow prefs={prefs} onChange={onChange} />
-                    <BackgroundRow prefs={prefs} onChange={onChange} />
-                    <FrostRow prefs={prefs} onChange={onChange} />
-                    <OpaqueRow prefs={prefs} onChange={onChange} />
                     <MotionRow prefs={prefs} onChange={onChange} />
                     <AccentRow prefs={prefs} onChange={onChange} />
                     <DensityRow prefs={prefs} onChange={onChange} />

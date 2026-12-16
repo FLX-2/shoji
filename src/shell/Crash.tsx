@@ -101,7 +101,7 @@ const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent
  *  the same words. */
 export function BrokenWindow(props: { problem: Error; version: string; onAgain: () => void }) {
   return (
-    <div className="app" data-state="idle" data-platform={isMac ? "mac" : "other"} data-status="hidden" data-opaque>
+    <div className="app" data-state="idle" data-platform={isMac ? "mac" : "other"} data-status="hidden">
       <header className="titlebar solid" data-tauri-drag-region>
         <div data-tauri-drag-region />
         <div className="center" data-tauri-drag-region>

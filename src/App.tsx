@@ -16,7 +16,6 @@ import { folderName, type HomeDraft, HomeView } from "./home/HomeView";
 import { startersIn } from "./home/starters";
 import { baselineName, oneModelCost, routingLine, threadSpend } from "./receipts/receipts";
 import { prBody } from "./receipts/prBody";
-import { Field } from "./look/Field";
 import { lookStyle } from "./look/LookRows";
 import { useTheme } from "./look/theme";
 import { useCount, useMotion } from "./look/motion";
@@ -1061,14 +1060,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       data-state={waitsOnYou ? "waiting" : running ? "running" : "idle"}
       data-platform={isMac ? "mac" : "other"}
       data-motion={motion}
-      data-opaque={prefs.opaque || undefined}
       data-density={prefs.density}
       data-models={prefs.showModels ? undefined : "hidden"}
       style={lookStyle(prefs, theme)}
     >
-      {!prefs.opaque && prefs.field !== "none" && (
-        <Field key={`${prefs.field}-${theme}`} id={prefs.field} still={motion !== "full"} />
-      )}
       <header className="titlebar solid" data-tauri-drag-region>
         <span className="lockup" data-tauri-drag-region>
           <Mark />
