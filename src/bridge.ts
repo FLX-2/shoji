@@ -108,8 +108,9 @@ export interface ChangesRequest {
   notes: string;
   plan: string;
   branch: string;
-  /** Changes to the work (the default), building an approved plan, or planning again from notes on it. */
-  kind?: CarryOn;
+  /** Changes to the work (the default), building an approved plan, or planning again from notes on it. An aside
+   *  is a question asked on the side: it can go while the work runs, and it never joins the conversation. */
+  kind?: CarryOn | "aside";
   /** Checks that failed before the thread's first build, which these changes leave alone. */
   failingBefore?: string[];
   /** The failures those checks named then, so a new one inside them still counts. */
@@ -313,7 +314,7 @@ export interface LedgerThread {
 
 export interface LedgerRun {
   id: number;
-  kind: "task" | CarryOn | "trial" | "notes" | "test";
+  kind: "task" | CarryOn | "aside" | "trial" | "notes" | "test";
   startedAt: number;
   /** How the run ended; null while it's going. */
   /** interrupted: Shoji closed or crashed while the run was going. */

@@ -63,6 +63,7 @@ import {
   type Place,
   type RouteKind,
 } from "./route";
+import { AsideView } from "./AsideView";
 import { PanelResizer, panelColumns, usePanelWidth } from "./PanelResizer";
 import { Markdown, type Noting } from "./Markdown";
 import { withNotes, type PlanNote } from "./planNotes";
@@ -175,6 +176,9 @@ interface ThreadViewProps {
   ) => void | boolean | Promise<void | boolean>;
   /** Does a finished step of the latest work again on another model. */
   onRedo?: (role: Redo, model: ModelId) => void;
+  /** Asks about the work on the side, in the panel's Ask: the answer changes nothing and stays out of the
+   *  conversation, so it can go while a run works. Missing until the thread is in the ledger. */
+  onAside?: (question: string) => void | boolean | Promise<void | boolean>;
   /** Asks about the work; the answer changes nothing. */
   onQuestion: (
     question: string,
@@ -227,7 +231,7 @@ interface ThreadViewProps {
 }
 
 /** The side panel's tabs. */
-type Pane = "code" | "preview" | "terminal";
+type Pane = "code" | "preview" | "terminal" | "ask";
 
 /** The side panel beside the conversation: whether it's open, and the tab it shows, kept while it's closed. */
 interface Panel {
@@ -239,7 +243,10 @@ const PANES: { id: Pane; label: string; key: string }[] = [
   { id: "code", label: "Code", key: "2" },
   { id: "preview", label: "Preview", key: "3" },
   { id: "terminal", label: "Terminal", key: "4" },
+  { id: "ask", label: "Ask", key: "5" },
 ];
+/** Before a thread is in the ledger, or once its work is thrown away, there is nothing to ask about on the side. */
+const PANES_WITHOUT_ASK = PANES.filter((p) => p.id !== "ask");
 
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 const SHORTCUT = MAC ? "⌘" : "Ctrl+";
@@ -305,6 +312,7 @@ export function ThreadView({
   onReplan,
   onRedo,
   onQuestion,
+  onAside,
   onCommit,
   onRewind,
   onPush,
@@ -420,7 +428,10 @@ export function ThreadView({
       }),
     [turnCount],
   );
-  usePanelKeys(changePanel);
+  // Ask goes to the ledger with the thread, so it's there once the thread has started, until its work is thrown away.
+  const panes = onAside && thread.id !== undefined && !thread.discarded ? PANES : PANES_WITHOUT_ASK;
+  const tab = panes.some((p) => p.id === panel.tab) ? panel.tab : "code";
+  usePanelKeys(changePanel, panes);
   const [panelWidth, setPanelWidth] = usePanelWidth();
   // Held here so the chosen file outlives closing Code.
   const [chosenFile, setChosenFile] = useState<string | null>(null);
@@ -587,6 +598,7 @@ export function ThreadView({
   useEffect(() => setEditing(null), [thread.id]);
   const rewindable =
     !!onRewind && !running && !thread.committed && !thread.discarded && !!thread.workdir;
+
   // The pull request, and what came back on it that the person hasn't dealt with.
   const openPull = pull?.state === "open" ? pull : null;
   const news = pullNews(pull, pullSeen);
@@ -1443,7 +1455,9 @@ export function ThreadView({
         title={
           panel.open
             ? `Close the side panel (${SHORTCUT}1)`
-            : `Open the side panel: Code, Preview and Terminal (${SHORTCUT}2 to 4)`
+            : panes.length > 3
+              ? `Open the side panel: Code, Preview, Terminal and Ask (${SHORTCUT}2 to 5)`
+              : `Open the side panel: Code, Preview and Terminal (${SHORTCUT}2 to 4)`
         }
         onClick={() => changePanel((now) => ({ ...now, open: !now.open }))}
       >
@@ -1459,12 +1473,12 @@ export function ThreadView({
               <PanelResizer width={panelWidth} onWidth={setPanelWidth} />
               <div className="tph solid">
                 <div className="seg" role="tablist" aria-label="Side panel">
-                  {PANES.map((p) => (
+                  {panes.map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       role="tab"
-                      aria-selected={panel.tab === p.id}
+                      aria-selected={tab === p.id}
                       aria-controls="side-panel-view"
                       title={`${p.label} (${SHORTCUT}${p.key})`}
                       onClick={() => changePanel({ open: true, tab: p.id })}
@@ -1481,9 +1495,9 @@ export function ThreadView({
                 className="tpv"
                 role="tabpanel"
                 id="side-panel-view"
-                aria-label={PANES.find((p) => p.id === panel.tab)!.label}
+                aria-label={panes.find((p) => p.id === tab)!.label}
               >
-                {panel.tab === "code" && (
+                {tab === "code" && (
                   <CodeView
                     changes={shownScope.kind === "uncommitted" ? changes : scoped.changes}
                     error={shownScope.kind === "uncommitted" ? error : scoped.error}
@@ -1508,7 +1522,7 @@ export function ThreadView({
                   />
                 )}
 
-                {panel.tab === "terminal" && (
+                {tab === "terminal" && (
                   <Suspense fallback={<div className="terminal" />}>
                     <TerminalView
                       session={terminals.sessions[here]}
@@ -1521,7 +1535,7 @@ export function ThreadView({
                     />
                   </Suspense>
                 )}
-                {panel.tab === "preview" && (
+                {tab === "preview" && (
                   <PreviewView
                     url={previewUrl}
                     onUrl={onPreviewUrl}
@@ -1538,6 +1552,9 @@ export function ThreadView({
                       onPick: (picked: Picked, note: string) => onRequestChanges(pickNote(picked, note)),
                     })}
                   />
+                )}
+                {tab === "ask" && onAside && (
+                  <AsideView asides={thread.asides ?? []} onAsk={onAside} showCosts={showCosts} />
                 )}
               </div>
             </aside>
@@ -2328,13 +2345,13 @@ function Outcome({
   );
 }
 
-/** Ctrl+2, Ctrl+3 and Ctrl+4 (⌘ on a Mac) open the side panel on Code, Preview or Terminal, or close it when
+/** Ctrl+2 to Ctrl+5 (⌘ on a Mac) open the side panel on Code, Preview, Terminal or Ask, or close it when
  *  it already shows that tab; Ctrl+1 closes it. */
-function usePanelKeys(setPanel: (change: SetStateAction<Panel>) => void) {
+function usePanelKeys(setPanel: (change: SetStateAction<Panel>) => void, panes: typeof PANES) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(MAC ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;
-      const tab = PANES.find((p) => p.key === e.key)?.id;
+      const tab = panes.find((p) => p.key === e.key)?.id;
       if (e.key === "1") setPanel((now) => ({ ...now, open: false }));
       else if (tab)
         setPanel((now) =>
@@ -2347,7 +2364,7 @@ function usePanelKeys(setPanel: (change: SetStateAction<Panel>) => void) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setPanel]);
+  }, [setPanel, panes]);
 }
 
 /** Calls `onRise` after a draw in which `value` went up. */

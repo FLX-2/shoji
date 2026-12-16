@@ -53,7 +53,7 @@ describe("the thread's side panel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("stays closed until something happens, and its toggle keeps Code, Preview and Terminal as tabs", async () => {
+  it("stays closed until something happens, and its toggle keeps Code, Preview, Terminal and Ask as tabs", async () => {
     await startThread();
     expect(shown()).toBeNull();
     expect(toggle().getAttribute("aria-pressed")).toBe("false");
@@ -61,7 +61,7 @@ describe("the thread's side panel", () => {
       fireEvent.click(toggle());
     });
     const tabs = within(screen.getByRole("tablist", { name: "Side panel" })).getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent?.replace(/\d+ files?/, ""))).toEqual(["Code", "Preview", "Terminal"]);
+    expect(tabs.map((t) => t.textContent?.replace(/\d+ files?/, ""))).toEqual(["Code", "Preview", "Terminal", "Ask"]);
     expect(shown()).toBe("Code");
     fireEvent.click(screen.getByRole("tab", { name: "Preview" }));
     expect(shown()).toBe("Preview");
