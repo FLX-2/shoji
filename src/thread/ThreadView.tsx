@@ -162,6 +162,8 @@ interface ThreadViewProps {
     once?: Stack,
   ) => void | boolean | Promise<void | boolean>;
   onCommit: () => Promise<void>;
+  /** Rewinds the thread to the start of a turn: its files and the conversation go back to then. */
+  onRewind?: (index: number) => Promise<void>;
   /** Pushes the committed branch and opens the page for a pull request. Only the person's button does. */
   onPush: () => Promise<Pushed>;
   /** The thread's pull request on GitHub, once Push opened it or Shoji found one, and what the person has dealt
@@ -273,6 +275,7 @@ export function ThreadView({
   onRedo,
   onQuestion,
   onCommit,
+  onRewind,
   onPush,
   pull,
   pullSeen = [],
@@ -538,6 +541,13 @@ export function ThreadView({
     );
   };
 
+  // Editing from an earlier turn: sending rewinds the files and the conversation to its start, then sends.
+  const [editing, setEditing] = useState<{ index: number; ask: string } | null>(null);
+  const [rewindError, setRewindError] = useState<string | null>(null);
+  const [resend, setResend] = useState<{ index: number; text: string } | null>(null);
+  useEffect(() => setEditing(null), [thread.id]);
+  const rewindable =
+    !!onRewind && !running && !thread.committed && !thread.discarded && !!thread.workdir;
   // The pull request, and what came back on it that the person hasn't dealt with.
   const openPull = pull?.state === "open" ? pull : null;
   const news = pullNews(pull, pullSeen);
@@ -697,6 +707,13 @@ export function ThreadView({
         return onRequestChanges(said.text, once);
     }
   };
+  // Once the rewound conversation shows, the edited message goes on as any other would.
+  useEffect(() => {
+    if (!resend || thread.turns.length !== resend.index) return;
+    setResend(null);
+    say(resend.text, picked ?? undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resend, thread.turns.length]);
   // The seats, as typing @ first in the box offers them, with the model each runs on in this thread.
   const seats = SEAT_NAMES.map((name) => ({
     name,
@@ -1015,6 +1032,14 @@ export function ThreadView({
                   onOpenFile={openFile}
                   onCompare={(page) => openCompare(i, page)}
                   onReport={onReport}
+                  {...(rewindable &&
+                    i > 0 &&
+                    turn.entry !== undefined && {
+                      onEditFrom: () => {
+                        setRewindError(null);
+                        setEditing({ index: i, ask: turn.ask });
+                      },
+                    })}
                 />
               ))}
             </PlanNoting.Provider>
@@ -1167,7 +1192,8 @@ export function ThreadView({
 
         {talking && (
           <Composer
-            key={thread.id ?? "new"}
+            key={`${thread.id ?? "new"}${editing ? `-from-${editing.index}` : ""}`}
+            {...(editing && { initial: editing.ask })}
             label="Message"
             placeholder={
               running
@@ -1182,12 +1208,26 @@ export function ThreadView({
               !running && {
                 sendLabel: `Send, up to ${formatCost(more)} more`,
               })}
-            onSend={(text) => say(text, picked ?? undefined)}
+            onSend={(text) => {
+              if (!editing || !onRewind) return say(text, picked ?? undefined);
+              const { index } = editing;
+              return onRewind(index).then(
+                () => {
+                  setEditing(null);
+                  setResend({ index, text });
+                  return true;
+                },
+                (e) => {
+                  setRewindError(String(e));
+                  return false;
+                },
+              );
+            }}
             onText={setTyped}
             files={files}
             commands={commands}
             seats={seats}
-            {...(thread.id !== undefined && { draft: `thread:${thread.id}` })}
+            {...(thread.id !== undefined && !editing && { draft: `thread:${thread.id}` })}
             {...(running && {
               onStop,
               stopping: last.stoppedByYou,
@@ -1196,7 +1236,18 @@ export function ThreadView({
               queueFirst,
             })}
             above={
-              nextStepsInBox && !running && nextSteps.length > 0 ? (
+              editing ? (
+                <div className="editing">
+                  <span>
+                    Editing from “{editing.ask.length > 60 ? `${editing.ask.slice(0, 59)}…` : editing.ask}”. Sending
+                    puts the files and the conversation back to before it.
+                  </span>
+                  <button type="button" className="link" onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                  {rewindError && <span className="err">{rewindError}</span>}
+                </div>
+              ) : nextStepsInBox && !running && nextSteps.length > 0 ? (
                 <Arriving>
                   {(arrived) => (
                     <div className={arrived && calm ? "next arrive end i3" : "next"}>{nextSteps}</div>
@@ -1487,7 +1538,10 @@ function TurnView({
   onOpenFile,
   onCompare,
   onReport,
+  onEditFrom,
 }: {
+  /** Puts this turn's ask in the box to edit; sending it rewinds the thread to before this turn. */
+  onEditFrom?: () => void;
   turn: Turn;
   run: RunView;
   live: boolean;
@@ -1517,6 +1571,11 @@ function TurnView({
           </div>
         )}
       </div>
+      {onEditFrom && (
+        <button type="button" className="link rewind" onClick={onEditFrom}>
+          Edit from here
+        </button>
+      )}
       <div className="amsg">
         <div className="bd">
           {run.steps.length > 0 && (

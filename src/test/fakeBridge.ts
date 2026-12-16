@@ -34,6 +34,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     files: [] as string[],
     /** What a push fails with, as git says it. */
     pushError: null as string | null,
+    rewindError: null as string | null,
     commands: [] as SlashCommand[],
     git: true,
     /** Changed files' text, for the editor. */
@@ -68,6 +69,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     accepted: [] as string[],
     reverted: [] as string[],
     commits: [] as { repo: string; branch: string; message: string; thread: number }[],
+    rewinds: [] as { thread: number; fromRun: number }[],
     pushes: [] as { repo: string; branch: string; body: string | null; title: string | null }[],
     pullReads: [] as { repo: string; branch: string }[],
     merges: [] as { repo: string; number: number }[],
@@ -208,6 +210,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
         thread: request.changes?.thread ?? ++threads,
         branch: request.changes?.branch ?? "shoji/thread",
         workdir: request.changes ? null : "/data/worktrees/thread",
+        entry: 100 + runs,
       };
     },
     startTrial: async (request) => {
@@ -309,6 +312,10 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       project.diff = "";
       project.accepted = [];
       return "a1b2c3d";
+    },
+    rewindThread: async (thread, fromRun) => {
+      calls.rewinds.push({ thread, fromRun });
+      if (project.rewindError) throw project.rewindError;
     },
     pushThread: async (repo, branch, body, title) => {
       calls.pushes.push({ repo, branch, body: body ?? null, title: title ?? null });

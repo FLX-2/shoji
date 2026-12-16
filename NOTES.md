@@ -14,11 +14,15 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Rewind and checkpoints
 ## 2026-12-16: Watch the pull request after Push
 
 Repeated: nothing.
 Generic: nothing.
 Missed:
+- The render rig showed none of the new links. The cause was the rig, not the app: the old Vite server was still running because its process name didn't match the stop command, and served files from another branch. The rig's notes now name the process to stop.
+- Dropping rewound turns would have lowered what the thread counts as spent, letting it spend past its limit. Writing the money test first caught it; the rewound cost is now kept on the thread.
+- A link added under a message pushed the conversation down by the column's gap; only a screenshot showed it. It now takes no room.
 - The approved plan said "a failed check becomes a fix"; the repository's own Never list rules out spending while the person is away. Reading `CLAUDE.md` after the Product Kit merged caught it before building, so the fix waits for a press.
 - Recorded GitHub answers showed two things no doc example did: a superseded run comes back "cancelled", which isn't a failure, and Vercel posts a comment on every pull request, which isn't an ask.
 - The render rig's old Vite server kept serving files from another branch; it had to be stopped and started again after the branch switch.

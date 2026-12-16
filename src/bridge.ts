@@ -263,6 +263,8 @@ export interface StartedRun {
   /** The thread's own copy of the project, where its work happens; null for an older thread that works in
    *  the project itself. */
   workdir: string | null;
+  /** The run's id in the ledger, which rewinding names. */
+  entry?: number;
 }
 
 export interface RunExit {
@@ -314,6 +316,9 @@ export interface LedgerRun {
   /** Dollars the run was allowed: what was left of its thread's limit when it started. Missing for runs from
    *  before it was kept. */
   cap?: number | null;
+  /** When the person rewound the thread to this run or an earlier one: its turn left the conversation, its
+   *  costs stay. */
+  rewoundAt?: number | null;
   calls: LedgerCall[];
 }
 
@@ -418,6 +423,9 @@ export const bridge = {
   openPullRequest: (url: string) => invoke<void>("open_pull_request", { url }),
   /** Merges a pull request. Only the person's button calls it. */
   mergePullRequest: (repo: string, number: number) => invoke<void>("merge_pull_request", { repo, number }),
+  /** Rewinds a thread to the start of its run `fromRun`: the copy's files go back to then, and that run and the
+   *  later ones leave the conversation. Only the person's press calls it. */
+  rewindThread: (thread: number, fromRun: number) => invoke<void>("rewind_thread", { thread, fromRun }),
   /** Names a thread; an empty name gives it back Scout's title or its task. */
   renameThread: (thread: number, title: string) => invoke<void>("rename_thread", { thread, title }),
   pinThread: (thread: number, pinned: boolean) => invoke<void>("pin_thread", { thread, pinned }),
