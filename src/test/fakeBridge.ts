@@ -88,6 +88,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     closedTerminals: [] as number[],
     stoppedServers: [] as number[],
     shots: [] as string[],
+    proxied: [] as string[],
     revealed: [] as string[],
     discarded: [] as number[],
     notified: [] as { title: string; body: string }[],
@@ -286,6 +287,10 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       calls.cleared.push(freed);
       files.oldBytes = 0;
       return freed;
+    },
+    previewProxy: async (url) => {
+      calls.proxied.push(url);
+      return url.replace(/^http:\/\/(localhost|127\.0\.0\.1):\d+/, "http://127.0.0.1:47100");
     },
     readShot: async (path) => {
       calls.shots.push(path);

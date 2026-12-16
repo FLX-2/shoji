@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Click part of the previewed page and send it to Build
+
+Repeated: nothing in this thread.
+Generic: the first picked-element label was the bare tag ("button"), which says nothing on a page with twenty buttons. It now names the component, or else the element's words ("button “Choose Team”"), found from the render.
+Missed: unit tests passed while the picked element's outline vanished the moment it was picked, so the person couldn't see what they were writing about. Only the render showed it; the picker now holds the outline until Send or Cancel.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-16: Rewind and checkpoints
 ## 2026-12-16: Watch the pull request after Push
 

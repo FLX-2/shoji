@@ -11,6 +11,7 @@ mod gemini;
 mod openrouter;
 mod practice;
 mod pr;
+mod proxy;
 mod push;
 mod report;
 mod updates;
@@ -1075,6 +1076,16 @@ async fn push_thread(
     Ok(pushed)
 }
 
+/// The address to show the project's dev server at with Pick on: the same page, through Shoji's proxy, which adds
+/// the picker to its pages. Only a dev server on this computer.
+#[tauri::command]
+async fn preview_proxy(proxies: State<'_, proxy::Proxies>, url: String) -> Result<String, String> {
+    let port = proxy::start(&proxies, &url).await?;
+    let parsed = url::Url::parse(&url).map_err(|e| e.to_string())?;
+    let rest = &parsed[url::Position::BeforePath..];
+    Ok(format!("http://127.0.0.1:{port}{rest}"))
+}
+
 /// Rewinds a thread to the start of one of its runs: its copy's files go back to the checkpoint taken then, and
 /// that run and every later one leave the conversation. Their costs stay. Only the person's press does this, and
 /// never past a commit, which is history the branch already holds.
@@ -1574,6 +1585,7 @@ pub fn run() {
         .manage(Run::default())
         .manage(Servers::default())
         .manage(Terminals::default())
+        .manage(proxy::Proxies::default())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             fs::create_dir_all(&data)?;
@@ -1626,6 +1638,7 @@ pub fn run() {
             project_files,
             slash::project_commands,
             push_thread,
+            preview_proxy,
             rewind_thread,
             pull_request,
             check_failure,

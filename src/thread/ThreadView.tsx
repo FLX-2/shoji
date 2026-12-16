@@ -66,6 +66,7 @@ import { PanelResizer, panelColumns, usePanelWidth } from "./PanelResizer";
 import { Markdown, type Noting } from "./Markdown";
 import { withNotes, type PlanNote } from "./planNotes";
 import { PreviewView } from "./PreviewView";
+import { pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
@@ -1439,6 +1440,10 @@ export function ThreadView({
                     compare={compare}
                     compareAsk={compareAsk}
                     readShot={bridge.readShot}
+                    proxy={bridge.previewProxy}
+                    {...(canChange && {
+                      onPick: (picked: Picked, note: string) => onRequestChanges(pickNote(picked, note)),
+                    })}
                   />
                 )}
               </div>
