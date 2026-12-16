@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { isAgentModel } from "./agents";
 import type { Mcp } from "./mcp";
 import type { Meter } from "./meter";
 import type { Preview } from "./preview";
@@ -112,6 +113,7 @@ export async function runAgent(run: AgentRun): Promise<string> {
     if (said.length) onSteer?.(said);
     return said;
   };
+  if (isAgentModel(seat.model)) return agentSeat(run, heard);
   const use = async (name: string, input: Record<string, string>): Promise<ToolContent> => {
     if (preview?.owns(name)) {
       onTool?.(name, input);
@@ -197,4 +199,35 @@ export async function runAgent(run: AgentRun): Promise<string> {
   }
   // A step told it had no turns left that still reached for a tool may have said something worth keeping.
   return (wrapUp && last && textOf(last)) || OUT_OF_TURNS;
+}
+
+/**
+ * A step on one of the person's agents, such as Claude Code: it reads, edits and runs the checks itself, in its own
+ * loop, and answers once. What the person wrote meanwhile goes back to it once more, as a step's next turn would.
+ */
+async function agentSeat(run: AgentRun, heard: () => string[]): Promise<string> {
+  const { meter, role, step, seat, system, prompt, allowedCommands, onTool } = run;
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
+  const ask = async () =>
+    textOf(
+      await meter.send(role, step, {
+        model: seat.model,
+        effort: seat.effort,
+        system,
+        messages,
+        maxTokens: MAX_TOKENS,
+        agent: {
+          write: role === "build",
+          allowedCommands,
+          onTool: (tool) => onTool?.(tool.name, tool.input),
+        },
+      }),
+    );
+  let answer = await ask();
+  const said = heard();
+  if (said.length) {
+    messages.push({ role: "assistant", content: answer || "(No answer.)" }, { role: "user", content: steerNote(said) });
+    answer = (await ask()) || answer;
+  }
+  return answer || OUT_OF_TURNS;
 }

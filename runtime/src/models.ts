@@ -6,7 +6,17 @@ export type Effort = (typeof EFFORTS)[number];
 
 /** Where models run. Anthropic's models keep their bare ids, such as claude-sonnet-5-5. Every other model's id
  *  starts with its provider, such as ollama/qwen3-coder, so no two providers' models can share an id. */
-export const PROVIDERS = ["anthropic", "ollama", "local", "openai", "chatgpt", "openrouter", "gemini"] as const;
+export const PROVIDERS = [
+  "anthropic",
+  "ollama",
+  "local",
+  "openai",
+  "chatgpt",
+  "openrouter",
+  "gemini",
+  "claude-code",
+  "codex",
+] as const;
 
 export type ProviderId = (typeof PROVIDERS)[number];
 
@@ -18,6 +28,8 @@ export const PROVIDER_NAMES: Readonly<Record<ProviderId, string>> = {
   chatgpt: "ChatGPT",
   openrouter: "OpenRouter",
   gemini: "Gemini",
+  "claude-code": "Claude Code",
+  codex: "Codex",
 };
 
 /** The provider a model id belongs to. An id with no provider in front is Anthropic's. */
@@ -49,6 +61,8 @@ export interface ModelInfo {
   /** Dearer prices for a call whose whole prompt runs past `over` tokens, cache reads and writes counted, as
    *  Haiku 5.5 charges past 100,000. Each call is priced on its own length. */
   long?: LongPrompt;
+  /** How many tokens the model reads in one call, when it's known. */
+  window?: number;
 }
 
 export interface LongPrompt {

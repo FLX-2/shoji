@@ -6,7 +6,8 @@ import { STACKS } from "../../runtime/src/stack";
 import App from "../App";
 import type { LedgerCall, LedgerThread } from "../bridge";
 import { fakeBridge } from "../test/fakeBridge";
-import { estimateCost, tierStack } from "./tier";
+import { taskPrice } from "./price";
+import { tierStack } from "./tier";
 
 function call(role: LedgerCall["role"], model: string, outputTokens: number, cost: number): LedgerCall {
   return {
@@ -100,16 +101,20 @@ describe("quality tiers", () => {
     }
   });
 
-  it("estimates from the middle of recent tasks, priced on the tier's models, once there are enough", () => {
+  it("guesses from the middle half of past tasks, priced on the tier's models, once there are enough", () => {
     const history = [task(1, 10_000), task(2, 20_000)];
-    expect(estimateCost(history, STACKS.balanced)).toBeNull();
+    expect(taskPrice(history, STACKS.balanced, "Add a toggle")).toBeNull();
     // Trials replay old tasks, so they don't count as history.
-    expect(estimateCost([...history, task(3, 90_000, "trial")], STACKS.balanced)).toBeNull();
+    expect(taskPrice([...history, task(3, 90_000, "trial")], STACKS.balanced, "Add a toggle")).toBeNull();
 
     history.push(task(3, 30_000));
-    expect(estimateCost(history, STACKS.balanced)).toBeCloseTo(0.2); // 20k tokens on Sonnet
-    expect(estimateCost(history, tierStack(STACKS.balanced, "max"))).toBeCloseTo(0.4); // on Opus, $20/M
-    expect(estimateCost(history, tierStack(STACKS.balanced, "draft"))).toBeCloseTo(0.01); // on Haiku, $0.50/M
+    const at = (stack: Parameters<typeof taskPrice>[1]) => {
+      const p = taskPrice(history, stack, "Add a toggle")!;
+      return [Number(p.low.toFixed(4)), Number(p.high.toFixed(4))];
+    };
+    expect(at(STACKS.balanced)).toEqual([0.15, 0.25]); // 10k to 30k tokens on Sonnet, $10/M
+    expect(at(tierStack(STACKS.balanced, "max"))).toEqual([0.3, 0.5]); // on Opus, $20/M
+    expect(at(tierStack(STACKS.balanced, "draft"))).toEqual([0.0075, 0.0125]); // on Haiku, $0.50/M
   });
 });
 
@@ -128,30 +133,33 @@ describe("the tier on Home", () => {
 
     expect(screen.getByRole("radio", { name: "Balanced" }).getAttribute("aria-checked")).toBe("true");
     // Nothing to price until there's a task in the box.
-    expect(screen.queryByText(/^about \$/)).toBeNull();
+    expect(document.querySelector(".composer .est")).toBeNull();
     const box = screen.getByRole("textbox", { name: "Task" });
     fireEvent.change(box, { target: { value: "Add a toggle" } });
-    expect(screen.getByText("about $0.20")).toBeTruthy();
+    expect(document.querySelector(".composer .est")?.textContent).toBe("$0.15–$0.25 · at most $0.50");
     fireEvent.click(screen.getByRole("radio", { name: "Max" }));
-    expect(screen.getByText("about $0.40")).toBeTruthy();
+    expect(document.querySelector(".composer .est")?.textContent).toBe("$0.30–$0.50 · at most $0.50");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });
     expect(fake.calls.starts[0].stack).toEqual({ ...STACKS.balanced, build: STACKS.balanced.plan });
   });
 
-  it("shows no estimate without history, or with costs hidden", async () => {
+  it("shows only the most the limit allows without history, and nothing with costs hidden", async () => {
     localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", showCosts: false }));
     const fake = fakeBridge();
     fake.ledger.push(task(1, 10_000), task(2, 20_000), task(3, 30_000));
     render(<App bridge={fake.bridge} />);
     await act(async () => {});
-    expect(screen.queryByText(/^about \$/)).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Task" }), { target: { value: "Add a toggle" } });
+    expect(document.querySelector(".composer .est")).toBeNull();
     cleanup();
 
+    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page" }));
     render(<App bridge={fakeBridge().bridge} />);
     await act(async () => {});
     expect(screen.getByRole("radio", { name: "Draft" })).toBeTruthy();
-    expect(screen.queryByText(/^about \$/)).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Task" }), { target: { value: "Add a toggle" } });
+    expect(document.querySelector(".composer .est")?.textContent).toBe("at most $0.50");
   });
 });

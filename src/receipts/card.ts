@@ -37,7 +37,8 @@ export const dollars = (amount: number) =>
 
 /** A step's cost on the card, or where it ran when that charged nothing. */
 export function costWords(model: string, cost: number): string {
-  if (model.startsWith("chatgpt/")) return "On your ChatGPT plan";
+  if (model.startsWith("chatgpt/") || model.startsWith("codex/")) return "On your ChatGPT plan";
+  if (model.startsWith("claude-code/")) return "On your Claude plan";
   if (model.startsWith("ollama/")) return "On this computer";
   if (cost === 0 && model.startsWith("gemini/")) return "On Gemini's free tier";
   if (cost === 0 && model.startsWith("openrouter/")) return "Free on OpenRouter";

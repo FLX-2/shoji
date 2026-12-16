@@ -1,5 +1,8 @@
 import type { ChatGPT } from "../stack/chatgpt";
+import { PERMISSIONS, type Permission } from "../../runtime/src/risk";
+import type { Agents } from "../stack/agents";
 import type { Ollama } from "../stack/ollama";
+import { AgentsRow } from "./AgentsRow";
 import type { LocalServer } from "../stack/local";
 import { ChatGPTRow } from "./ChatGPTRow";
 import { OpenRouterRow } from "./OpenRouterRow";
@@ -43,6 +46,7 @@ interface SettingsViewProps {
   onOpenStack: () => void;
   keyStatus: KeyStatus | null;
   ollama: Ollama;
+  agents: Agents;
   local: LocalServer;
   chatgpt: ChatGPT;
   onManageUsage: () => void;
@@ -88,6 +92,7 @@ export function SettingsView({
   onOpenStack,
   keyStatus,
   ollama,
+  agents,
   local,
   chatgpt,
   onManageUsage,
@@ -160,6 +165,7 @@ export function SettingsView({
                   </h2>
                   <div className="card">
                     <KeyRow status={keyStatus} onSave={onSaveKey} onForget={onForgetKey} />
+                    <AgentsRow agents={agents} />
                     <ChatGPTRow chatgpt={chatgpt} onManageUsage={onManageUsage} />
                     <KeyRow
                       provider="openai"
@@ -297,6 +303,7 @@ export function SettingsView({
                         onToggle={() => onChange({ lookReview: !prefs.lookReview })}
                       />
                     )}
+                    <PermissionRow prefs={prefs} onChange={onChange} />
                     <AllowedRows prefs={prefs} onChange={onChange} />
                   </>
                 )}
@@ -535,6 +542,39 @@ function KeyRow({
           </button>
         </form>
       )}
+    </div>
+  );
+}
+
+const PERMISSION_NAMES: Record<Permission, string> = { ask: "Ask", auto: "Auto", full: "Full access" };
+
+const PERMISSION_SAYS: Record<Permission, string> = {
+  ask: "Every command beyond your checks waits for you, once a thread, and so does an MCP tool that could change something.",
+  auto: "Commands run on their own in the thread's copy. Ones that delete folders, push or publish, use sudo, reach another computer or the system, or read secrets still wait for you, and so does an MCP tool that could change something.",
+  full: "Nothing waits for you. Commands and MCP tools run as soon as a step asks, in the thread's copy of the project, but a command can still reach past it.",
+};
+
+/** How much a thread's steps may do without asking. Changing files never asks: each thread has its own copy. */
+function PermissionRow({ prefs, onChange }: { prefs: Prefs; onChange: (change: Partial<Prefs>) => void }) {
+  return (
+    <div className="srow">
+      <div>
+        <b>Commands</b>
+        <span className="d">{PERMISSION_SAYS[prefs.permission]}</span>
+      </div>
+      <div className="seg" role="radiogroup" aria-label="Commands">
+        {PERMISSIONS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={prefs.permission === id}
+            onClick={() => onChange({ permission: id })}
+          >
+            {PERMISSION_NAMES[id]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
