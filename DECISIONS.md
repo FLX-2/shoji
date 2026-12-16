@@ -71,6 +71,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: The status bar goes; today's spend sits at the sidebar's foot and the branch in the title bar
+
+Area: layout
+Compared: the locked canvas (no status bar, no rail) against keeping the status bar as a setting.
+Chosen: no status bar, as drawn in every round the owner reacted to. Today's spend moves to the sidebar's foot, the thread's branch to the title bar, and the running state to the tabs' marks and a screen-reader status. The sidebar's rows drop each thread's cost (it stays in the thread and in Receipts) and show its branch instead, as drawn. Groups read Needs you, Working, Settled. A field chosen before the flat ground is set to none once; Look still offers the fields.
+Rejected: keeping "Status bar" as a switch in Settings, which would have kept a second home for the same numbers.
+Evidence: `evidence/proof/revamp-shell/`.
+
 ## 2026-12-16: Shoji's look is "quiet control": one sidebar, threads as tabs, the route as stations, and Home's steps in a drawer of shoji panes
 
 Area: brand

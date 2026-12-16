@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: The revamp's shell: one sidebar, threads as tabs
+
+Repeated: nothing.
+Generic: nothing. The tabs carry the same marks as the canvas (a red dot only while running).
+Missed: a new class name, `.st`, collided with the thread steps' `.st` and drew their rail line through every sidebar row. Seen in the first render, not in tests. The sidebar's row rules also reached Home's project list, which shares `.tlist`, until they were scoped to `.side`.
+Too much: about forty tests clicked the rail's Threads button to see the list, and each needed changing once the list was always there.
+Asked for: nothing.
+
 ## 2026-12-16: Lock Shoji's revamped look
 
 Repeated: the owner had to ask again for the stack choice to be on Home. Round 3's takes had dropped it.
