@@ -1,3 +1,4 @@
+mod agents;
 mod found;
 mod chatgpt;
 mod keys;
@@ -252,6 +253,17 @@ async fn ollama_models() -> Result<Vec<ollama::Pulled>, String> {
     tauri::async_runtime::spawn_blocking(move || ollama::pulled(host.as_deref()))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// The coding agents installed on this computer, such as Claude Code, that can take a seat on the
+/// person's own plan.
+#[tauri::command]
+async fn agent_clis(app: AppHandle) -> Result<Vec<agents::Found>, String> {
+    let path = std::env::var("PATH").ok();
+    let home = app.path().home_dir().ok();
+    tauri::async_runtime::spawn_blocking(move || agents::found(path.as_deref(), home.as_deref()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// LM Studio or llama.cpp's server on this computer, and the models it has loaded.
@@ -1508,6 +1520,7 @@ pub fn run() {
             forget_key,
             report_problem,
             ollama_models,
+            agent_clis,
             local_models,
             chatgpt_status,
             chatgpt_sign_in,

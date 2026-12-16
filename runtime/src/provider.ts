@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import type { AgentCli, AgentKind, AgentTool } from "./agentCli";
 import { apiName, MODELS, PROVIDER_NAMES, providerOf, type Effort, type ModelId, type ProviderId } from "./models";
 
 export interface ModelRequest {
@@ -8,6 +9,8 @@ export interface ModelRequest {
   messages: Anthropic.MessageParam[];
   tools?: Anthropic.Tool[];
   maxTokens: number;
+  /** For a seat that is one of the person's agents: what it may do in the project, and where to tell its tools. */
+  agent?: { write: boolean; allowedCommands: string[]; onTool?: (tool: AgentTool) => void };
 }
 
 /**
@@ -16,6 +19,8 @@ export interface ModelRequest {
  */
 export interface ModelProvider {
   send(request: ModelRequest): Promise<Anthropic.Message>;
+  /** One of the person's agents, such as Claude Code, when it's on this computer. */
+  agent?(kind: AgentKind): AgentCli | undefined;
 }
 
 export class NotConnectedError extends Error {}
@@ -57,15 +62,26 @@ export const perMinuteWait = (ms: number, backoff: number | undefined) =>
 
 /** The message for a model whose provider isn't connected. */
 export const notConnected = (provider: ProviderId) =>
-  `Shoji isn't connected to ${PROVIDER_NAMES[provider]}. Connect it in Settings, or pick another model in Stack.`;
+  provider === "claude-code" || provider === "codex"
+    ? `Shoji can't find ${PROVIDER_NAMES[provider]} on this computer. Install it, or pick another model in Stack.`
+    : `Shoji isn't connected to ${PROVIDER_NAMES[provider]}. Connect it in Settings, or pick another model in Stack.`;
 
 /** Every provider the person has connected. Each call goes to the provider of the model it names. */
 export class Providers implements ModelProvider {
-  constructor(private connected: Partial<Record<ProviderId, ModelProvider>>) {}
+  constructor(
+    private connected: Partial<Record<ProviderId, ModelProvider>>,
+    private agents: Partial<Record<AgentKind, AgentCli>> = {},
+  ) {}
 
-  /** Whether a model's provider is connected, so a run can stop before it starts instead of partway. */
+  /** Whether a model's provider is connected, or its agent is on this computer, so a run can stop before it starts
+   *  instead of partway. */
   reaches(model: ModelId): boolean {
-    return this.connected[providerOf(model)] !== undefined;
+    const provider = providerOf(model);
+    return this.connected[provider] !== undefined || this.agents[provider as AgentKind] !== undefined;
+  }
+
+  agent(kind: AgentKind) {
+    return this.agents[kind];
   }
 
   send(request: ModelRequest) {

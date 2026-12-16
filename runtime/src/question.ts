@@ -48,7 +48,7 @@ export async function answerQuestion(input: QuestionInput): Promise<ThreadResult
   const skills = findSkills(workspace);
   // Only the tools that look: an answer changes nothing.
   const mcp = input.mcp ?? NO_MCP;
-  const meter = new Meter(input.provider, emit, input.cap);
+  const meter = new Meter(input.provider, emit, input.cap, { cwd: workspace.root, privateFiles: workspace.privateFiles });
   const step = "answer";
   const finish = (status: ThreadResult["status"], reason?: string): ThreadResult => {
     const costByRole = Object.fromEntries(
