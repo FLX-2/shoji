@@ -50,6 +50,8 @@ Lead decides is a fourth route, which Shoji never picks for you. A lead on your 
 - **Rethink the plan:** Plan writes the plan again from what you write, and waits for you.
 - **Review again:** the checks and Review look at the work again.
 
+**A step's context.** Each step reads everything it has gathered again on every call to its model, so a long step costs more per call as it goes. The working step shows how much that is, beside what it's doing, with a short bar toward the point where Shoji clears its old tool results: below 90K tokens on Haiku 5.5, whose price is higher past 100K, and at three quarters of what other models can read at once. The latest three results stay whole, and the step can read a file again if it needs it. On Anthropic the clearing happens on Anthropic's side, so the step's thinking stays valid. A step that had results cleared says so. Each run of a thread starts from the plan and the project notes, not the whole conversation, so a long thread doesn't grow any step's context.
+
 While a run works, Enter hands what you write to the step that's working, which reads it at its next turn without stopping. Alt+Enter keeps the message until the run ends, then sends it. A tray over the box shows what is waiting, with × to take a message back.
 
 Start a message with `@scout`, `@plan`, `@build` or `@review` to hand it to that seat, whatever its words suggest. Add `on opus`, or the name of any model you've connected, to run the seat on that model for that one message, as in `@review on opus: is the migration safe?`. Typing @ lists the seats with their models, after the project's files.

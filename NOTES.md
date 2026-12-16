@@ -14,6 +14,13 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Context bar and clearing for long steps (0.7, item 8)
+
+Repeated: nothing in this thread.
+Generic: the first bar measured against the model's whole window, 1M tokens, so a real Haiku step showed a sliver at 6%. Measuring against the point where Shoji acts (90K for Haiku) made the bar say something.
+Missed: the obvious build, trimming old results in Shoji's own copy of the conversation, would have broken the thinking check on Anthropic's current models; the API skill's notes on preserved thinking caught it before any code was written. Nothing in the repo's tests would have.
+Too much: nothing.
+Asked for: nothing; the item came from the rivals sweep.
 ## 2026-12-16: See what a send will likely cost, and the most it can, before pressing Send
 
 Repeated: nothing in this thread.

@@ -61,6 +61,8 @@ export interface ModelInfo {
   /** Dearer prices for a call whose whole prompt runs past `over` tokens, cache reads and writes counted, as
    *  Haiku 5.5 charges past 100,000. Each call is priced on its own length. */
   long?: LongPrompt;
+  /** How many tokens the model reads in one call, when it's known. */
+  window?: number;
 }
 
 export interface LongPrompt {

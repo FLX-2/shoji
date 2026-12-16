@@ -62,6 +62,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: A long step clears its old tool results, on the provider's side where it can, rather than being summarised
+
+Area: architecture
+Compared: four ways to keep a long step's context in check: (1) nothing, as before, so each call pays for every file read so far and a local model's step fails once it outgrows its window; (2) Shoji trimming old tool results in the conversation it sends; (3) Anthropic's context editing (`clear_tool_uses_20250919`), which clears old tool results on Anthropic's side; (4) compaction, which has a model summarise the conversation.
+Chosen: (3) for Anthropic and (2) for every other provider, in a copy it sends, with the cleared part only ever growing so the prompt stays cached. Anthropic's current models check that a conversation sent back is unchanged before reading their earlier thinking; a prompt Shoji trimmed itself would fail that check, and one cleared on Anthropic's side doesn't. The point is set for money first: under Haiku 5.5's higher price past 100K tokens, and otherwise at three quarters of the model's window, where clearing is about fitting, not price, since every clearing makes the cache be written again. The latest three results stay whole.
+Rejected: (1), because it is how a step on Ollama hit "This step outgrew" and how a long Haiku step crossed into the dearer price. (4), because it spends a model call to save tokens and loses detail; Shoji's threads already start each run from the plan and notes, not the transcript, so the long part is always one step's tool loop.
+Evidence: evidence/proof/context/ (a working step with its context and a clearing line, both themes); `runtime/test/context.test.ts`; `src/thread/context.test.tsx`; one live Haiku 5.5 call with a low trigger cleared 4 of 5 results, 5,304 tokens, and the model said it could read them again.
+Follow-up: Ollama's point uses the 64K Shoji gives a model, not a smaller window a model reports. Other providers' windows aren't listed, so their steps aren't cleared.
 ## 2026-12-16: The price before Send is a range from the person's own runs, plus the most the limit allows
 
 Area: content
