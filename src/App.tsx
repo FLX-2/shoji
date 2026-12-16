@@ -71,6 +71,7 @@ import { projectsFrom } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
 import { ThreadView } from "./thread/ThreadView";
 import { isRunning, threadCost, useThreads } from "./thread/useThread";
+import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
 import { guessCommand, useServers } from "./thread/useServers";
 import { useTerminals } from "./thread/useTerminals";
 
@@ -779,9 +780,84 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         });
       });
     },
+    onRace: async (task, attachments, from) => {
+      const repo = prefs.repo;
+      if (!repo) return false;
+      const problem = await folderProblem(bridge, repo);
+      setStartProblem(problem);
+      if (problem) return false;
+      const context = await mentionedContext(task);
+      const tiers = raceTiers(tier);
+      // Each entrant may spend up to the per-thread limit, so the day is asked about for all of them at once.
+      return withinDay("This race", prefs.cap * tiers.length, () => {
+        setSection("threads");
+        setHomeDraft(null);
+        const id = crypto.randomUUID();
+        const entrant = (at: number, change: (e: Race["entrants"][number]) => Race["entrants"][number] | null) =>
+          setPrefs((now) => ({
+            races: now.races.map((r) =>
+              r.id === id
+                ? { ...r, entrants: r.entrants.flatMap((e, i) => (i === at ? (change(e) ?? []) : [e])) }
+                : r,
+            ),
+          }));
+        setPrefs((now) => ({
+          races: [...now.races, { id, repo, task, at: Date.now(), entrants: tiers.map((t) => ({ tier: t })) }],
+        }));
+        tiers.forEach((t, i) =>
+          // The tier the person chose is on show; the cheaper ones run beside it. Every entrant takes the full
+          // route without pausing after the plan, so they finish on equal terms.
+          start(task, repo, tierStack(stack.stack, t), prefs.cap, false, attachments, t !== tier, from, context).then(
+            // One that couldn't start leaves the race, and is said in its own thread.
+            (thread) => entrant(i, (e) => (thread === undefined ? null : { ...e, thread })),
+          ),
+        );
+      });
+    },
+    raceHint: raceHint(prefs.races, prefs.repo),
     routeForMe: prefs.routeForMe,
     stack: tierStack(stack.stack, tier),
   };
+
+  const raced = useMemo(
+    () => new Map(prefs.races.flatMap((r) => r.entrants.flatMap((e) => (e.thread === undefined ? [] : [[e.thread, TIERS[e.tier].label] as const])))),
+    [prefs.races],
+  );
+  // The race the thread on show is in, and once it's decided, the other entrants whose work is still there.
+  const raceHere = raceOf(prefs.races, thread?.id);
+  const raceLosers = raceHere?.result
+    ? pastThreads.filter(
+        (t) =>
+          t.id !== thread?.id &&
+          raceHere.entrants.some((e) => e.thread === t.id) &&
+          !t.committed &&
+          !t.discardedAt &&
+          !liveIds.has(t.id),
+      )
+    : [];
+
+  // A race is decided once an entrant passes and none still running can come in cheaper. Those are stopped, as
+  // they can't win, and the result is kept as it was then.
+  const spentKey = [...spent].join();
+  useEffect(() => {
+    for (const race of prefs.races) {
+      if (race.result || race.entrants.some((e) => e.thread === undefined)) continue;
+      const decided = decide(standings(race, ledger, spent));
+      if (!decided) continue;
+      setPrefs((now) => ({
+        races: now.races.map((r) => (r.id === race.id ? { ...r, result: decided.result } : r)),
+      }));
+      const winner = decided.result.winner;
+      decided.stop.forEach((id) =>
+        elsewhere.stop(
+          id,
+          `Shoji stopped this thread: ${winner ? TIERS[winner].label : "Another tier"} passed for less than this one had already spent, so it couldn't win the race.`,
+        ),
+      );
+    }
+    // `spent` is new each render; its key says when it changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.races, ledger, spentKey, elsewhere]);
 
   useEffect(() => {
     bridge.setZoom(prefs.textSize).catch(() => {});
@@ -1029,6 +1105,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 key={receiptFor ?? "all"}
                 bridge={bridge}
                 onNew={newTask}
+                races={prefs.races}
                 {...(receiptFor !== null && { open: receiptFor })}
               />
             ) : section === "stack" ? (
@@ -1055,6 +1132,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 {(pastThreads.length > 0 || prefs.schedules.length > 0 || prefs.queue.length > 0) &&
                   !prefs.listHidden && (
                   <ThreadList
+                    raced={raced}
                     schedules={prefs.schedules}
                     queue={prefs.queue}
                     onUnqueue={(id) => setPrefs({ queue: prefs.queue.filter((q) => q.id !== id) })}
@@ -1123,6 +1201,18 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     swap={swapNext}
                     bridge={bridge}
                     thread={thread}
+                    {...(raceHere && {
+                      race: { entrants: standings(raceHere, ledger, spent), result: raceHere.result },
+                      onOpenThread: (id: number) => {
+                        const record = pastThreads.find((t) => t.id === id);
+                        if (record) openRecord(record).catch(() => {});
+                      },
+                    })}
+                    {...(raceHere?.result?.winner &&
+                      raceHere.entrants.find((e) => e.tier === raceHere.result!.winner)?.thread === thread.id &&
+                      raceLosers.length > 0 && {
+                        onDiscardOthers: () => raceLosers.forEach((t) => actions.discard(t)),
+                      })}
                     onReport={reportProblem}
                     onStop={stop}
                     onRequestChanges={sending(requestChanges)}

@@ -17,6 +17,8 @@ export interface Turn {
   /** Set when the run couldn't start. */
   error?: string;
   stoppedByYou?: boolean;
+  /** Why Shoji stopped the run itself, as when a race was decided without it. */
+  stoppedWhy?: string;
   /** A past run whose steps were cleared with old data: its calls and how it ended are read from the ledger. */
   cleared?: boolean;
   /** What the person wrote to the run while it worked, in order. The run's steered events say which it took in. */
@@ -205,8 +207,10 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
         }));
         if (started.entry !== undefined) updateLast(key, (t) => ({ ...t, entry: started.entry }));
         if (caught) updateLast(key, (t) => ({ ...t, events: [...t.events, ...caught.events], exit: caught.exit }));
+        return started.thread;
       } catch (error) {
         updateLast(key, (t) => ({ ...t, error: String(error) }));
+        return undefined;
       } finally {
         if (--starting.current === 0) early.current.clear();
       }
@@ -463,11 +467,11 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   const elsewhere = useMemo(
     () => ({
       holds: (id: number) => !!byId(id),
-      stop: async (id: number) => {
+      stop: async (id: number, why?: string) => {
         const h = byId(id);
         const live = h && liveRunOf(h.key);
         if (!h || live === undefined) return;
-        updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true }));
+        updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true, ...(why && { stoppedWhy: why }) }));
         await bridge.stopRun(live);
       },
       answer: async (id: number, allow: boolean) => {

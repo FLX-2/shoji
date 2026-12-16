@@ -71,6 +71,7 @@ import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
+import { outcomeLine, type RaceResult, type Standing } from "./race";
 import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
 import {
   fileName,
@@ -90,6 +91,12 @@ const TerminalView = lazy(() =>
 
 interface ThreadViewProps {
   bridge: Bridge;
+  /** The race this thread is an entrant in: how each entrant stands, and the result once it's decided. */
+  race?: { entrants: Standing[]; result?: RaceResult };
+  /** Opens another thread, as an entrant of the same race. */
+  onOpenThread?: (thread: number) => void;
+  /** Set on a race's winner: throws away the other entrants' work. */
+  onDiscardOthers?: () => void;
   /** The person opened this thread in place of another, so it swaps in with a short fade. */
   swap?: boolean;
   thread: Thread;
@@ -250,6 +257,9 @@ export function ThreadView({
   thread,
   onReport,
   onStop,
+  race,
+  onOpenThread,
+  onDiscardOthers,
   onRequestChanges,
   onReviewAgain,
   onSteer,
@@ -1019,6 +1029,9 @@ export function ThreadView({
             </Arriving>
           </span>
         </div>
+        {race && (
+          <RaceBar race={race} here={thread.id} onOpen={onOpenThread} onDiscardOthers={onDiscardOthers} />
+        )}
         <div className="scroll" ref={scroller.ref}>
           <div className={swapped ? "tcol swap" : "tcol"}>
             <PlanNoting.Provider value={planNoting}>
@@ -2154,7 +2167,9 @@ function Outcome({
   let text: string;
   if (turn.error) text = turn.error;
   else if (!result)
-    text = turn.stoppedByYou
+    text = turn.stoppedWhy
+      ? turn.stoppedWhy
+      : turn.stoppedByYou
       ? "You stopped this thread."
       : turn.exit?.error || "The runtime quit before it finished.";
   else if (result.status === "ready")
@@ -2353,3 +2368,55 @@ const ICONS = {
   note: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3",
   compare: "M4 5h16v14H4zM12 3v18",
 };
+
+const RACE_STATE: Record<Standing["state"], string> = {
+  running: "running",
+  passed: "passed",
+  "not passed": "didn't pass",
+  stopped: "stopped",
+};
+
+/** The race's entrants, each a thread of its own, with how each stands and, once decided, who won. */
+function RaceBar({
+  race,
+  here,
+  onOpen,
+  onDiscardOthers,
+}: {
+  race: { entrants: Standing[]; result?: RaceResult };
+  here?: number;
+  onOpen?: (thread: number) => void;
+  onDiscardOthers?: () => void;
+}) {
+  return (
+    <div className="race">
+      <div className="seg" role="radiogroup" aria-label="Race">
+        {race.entrants.map((e) => {
+          const won = race.result?.winner === e.tier;
+          return (
+            <button
+              key={e.tier}
+              type="button"
+              role="radio"
+              aria-checked={e.thread === here}
+              disabled={e.thread === undefined}
+              data-state={won ? "won" : e.state}
+              aria-label={`${TIERS[e.tier].label}, ${won ? "won" : RACE_STATE[e.state]}, ${formatCost(e.cost)}`}
+              onClick={() => e.thread !== undefined && e.thread !== here && onOpen?.(e.thread)}
+            >
+              {TIERS[e.tier].label}
+              <span className="rs">{won ? "won" : RACE_STATE[e.state]}</span>
+              <span className="n">{formatCost(e.cost)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="rsay">{race.result ? outcomeLine(race.result) : "The cheapest to pass its checks and review wins."}</span>
+      {onDiscardOthers && (
+        <button type="button" className="btn sm ghost" onClick={onDiscardOthers}>
+          Discard the others
+        </button>
+      )}
+    </div>
+  );
+}

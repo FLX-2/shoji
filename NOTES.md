@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Run one task on several tiers and keep the cheapest that passes
+
+Repeated: nothing in this thread.
+Generic: nothing.
+Missed: the tests passed while a stopped entrant told the person "You stopped this thread", though Shoji had stopped it. Only the render showed it; the thread now says Shoji stopped it and why. The render also showed two threads with the same title side by side in the list, so the list now names each raced thread's tier.
+Too much: the render rig's fake ledger already held threads 1 to 6, so the race's new threads took the same ids and read the wrong threads; the rig now offsets them.
+Asked for: nothing.
+
 ## 2026-12-16: Click part of the previewed page and send it to Build
 
 Repeated: nothing in this thread.
