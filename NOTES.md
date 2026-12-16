@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Lock Shoji's revamped look
+
+Repeated: the owner had to ask again for the stack choice to be on Home. Round 3's takes had dropped it.
+Generic: round 1's directions drew on rival harnesses, as the owner asked, and A came out close to T3 Code. The shoji callback came back only when the owner asked for "the shoji concept" in round 2.
+Missed: the boards showed a 1280×800 window filling the canvas, so the owner read the scale as too large. A render at the owner's real screen size, next to a screenshot of an app they use, settled it in one message. Light contrast failures (faint text and outcome words on the lifted grey, and red on paper) were found only once the lock was measured.
+Too much: nothing.
+Asked for: a check at real screen size beside an app the owner knows. The method should offer it at the lock.
+
 ## 2026-12-16: The first press on a resting box's chip was dropped on Windows and Linux
 
 Repeated: nothing.

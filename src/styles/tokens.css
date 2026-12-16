@@ -1,23 +1,23 @@
-/* Zone design tokens, taken from the Shoji prototype (design round 15).
+/* Zone design tokens. Locked by the 2026-12 revamp (DIRECTION.md): neutral blacks, Geist, Light fixed for contrast.
    Red (--safe) only ever means running or spending. Green (--good) and a softer red (--bad) mark
    how something came out: passed or failed, lines added or removed. They colour small marks and
    short words, never surfaces. */
 :root {
   /* Greys, darkest to lightest */
-  --z0: #060505;
-  --z1: #0e0d0c;
-  --z2: #171615;
-  --z3: #222120;
-  --z4: #33312f;
-  --z5: #4d4b48;
-  /* Lifted from #6f6c68 so small quiet text reads at 4.5:1 on the panes (WCAG AA). */
-  --z6: #84817c;
-  --z7: #96938e;
-  --z8: #bebab4;
-  --z9: #e3e0da;
-  --z10: #f8f6f2;
+  /* Ground, chrome, raised, lifted: neutral blacks. z6 (faint) still reads at 4.5:1 on z3. */
+  --z0: #0a0a0a;
+  --z1: #0f0f0f;
+  --z2: #161616;
+  --z3: #1d1d1d;
+  --z4: #2b2b2a;
+  --z5: #4a4947;
+  --z6: #8a8884;
+  --z7: #a3a19d;
+  --z8: #c4c2bd;
+  --z9: #ededeb;
+  --z10: #f2f1ee;
 
-  --matte: #0b0a0a;
+  --matte: #0a0a0a;
   --safe: #ff5b3a;
   --safe-rgb: 255, 91, 58;
   --good: #5fbf8a;
@@ -30,24 +30,24 @@
   /* Channels for tints. Ink is what lines and faint fills are drawn in: white on the darkroom, warm black on
      paper. The others let a surface keep its colour under its own alpha. */
   --ink-rgb: 255, 255, 255;
-  --z0-rgb: 6, 5, 5;
-  --z1-rgb: 14, 13, 12;
-  --z2-rgb: 20, 19, 18;
-  --z3-rgb: 40, 38, 36;
-  --matte-rgb: 11, 10, 10;
+  --z0-rgb: 10, 10, 10;
+  --z1-rgb: 15, 15, 15;
+  --z2-rgb: 22, 22, 22;
+  --z3-rgb: 29, 29, 29;
+  --matte-rgb: 10, 10, 10;
   /* The background field's glyphs and dots. */
   --field-rgb: 236, 234, 228;
   /* Only a menu or a toast casts a shadow. A scrim dims the app behind a dialog. */
   --lift: 0 10px 30px rgba(0, 0, 0, 0.5);
-  --scrim: rgba(6, 5, 5, 0.6);
+  --scrim: rgba(10, 10, 10, 0.6);
   /* The pick in a tray, a switch that is on, a chip pressed in: a lighter tile on the darkroom. */
   --lifted: var(--z3);
   --lifted-edge: 0 0 #0000;
 
   /* Materials: solid chrome, frosted secondary panes, clear main stage */
-  --solid: #0f0e0d;
-  --solid2: #121110;
-  --pane: rgba(14, 13, 12, 0.78);
+  --solid: #0f0f0f;
+  --solid2: #121212;
+  --pane: rgba(15, 15, 15, 0.78);
 
   /* Type: nine sizes, smallest to largest. Marks and keys, labels, meta, body, reading, headings, display. */
   --t-micro: 10.5px;
@@ -58,7 +58,7 @@
   --t-xl: 16px;
   --t-2xl: 21px;
   --t-3xl: 28px;
-  --t-hero: 36px;
+  --t-hero: 30px;
 
   /* Space: gaps and padding step on a 4px grid. */
   --s-1: 4px;
@@ -68,8 +68,10 @@
   --s-5: 24px;
   --s-6: 32px;
 
-  --sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --mono: "DM Mono", ui-monospace, Menlo, monospace;
+  --sans: "Geist Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  /* Only the shoji lockup is set in Hanken Grotesk, so the logo does not change. */
+  --brand: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
 
   /* Motion (see the signals and motion spec) */
   --d-instant: 80ms;
@@ -114,9 +116,12 @@
   /* A finished step's tick drawing itself. */
   --d-draw: var(--d-base);
 
-  /* Radii of the lifted tile in a tray, and of the rail's pick. */
+  /* Radii. Panes and their joins are square. The lifted tile in a tray, controls, then the message box,
+     cards and menus. */
   --r-tile: 3px;
+  --r-ctl: 5px;
   --r-rail: 6px;
+  --r-box: 8px;
 
   color-scheme: dark;
 }
@@ -128,7 +133,8 @@
   --z0: #fdfcfa;
   --z1: #f7f5f1;
   --z2: #f0ede8;
-  --z3: #e7e3dd;
+  /* Lifted from #e7e3dd so faint text and outcome words keep 4.5:1 on it. */
+  --z3: #efece7;
   --z4: #d9d4cd;
   --z5: #b9b3aa;
   --z6: #6b6761;
@@ -140,8 +146,11 @@
   --matte: #efece6;
   --good: #1e7a49;
   --good-rgb: 30, 122, 73;
-  --bad: #c23b40;
-  --bad-rgb: 194, 59, 64;
+  --bad: #bb373c;
+  --bad-rgb: 187, 55, 60;
+  /* The safelight darkened for paper: 4:1 or more on every Light surface, so the running mark reads. */
+  --safe: #d23f1f;
+  --safe-rgb: 210, 63, 31;
   --hair: rgba(20, 18, 16, 0.12);
   --hair2: rgba(20, 18, 16, 0.07);
 
@@ -153,7 +162,7 @@
   --z0-rgb: 253, 252, 250;
   --z1-rgb: 247, 245, 241;
   --z2-rgb: 250, 248, 245;
-  --z3-rgb: 231, 227, 221;
+  --z3-rgb: 239, 236, 231;
   --matte-rgb: 239, 236, 230;
   --field-rgb: 120, 112, 104;
   --lift: 0 10px 30px rgba(40, 32, 24, 0.16);

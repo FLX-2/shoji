@@ -71,6 +71,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: Shoji's look is "quiet control": one sidebar, threads as tabs, the route as stations, and Home's steps in a drawer of shoji panes
+
+Area: brand
+Compared: four revamp rounds on the [revamp canvas](https://claude.ai/artifact/CdFr3HRPaMXwdgZGuAR8pv). Round 1 had four directions (A Quiet control, B Sliding screens, C Route and receipt, D Workbench), shown next to the rivals' screens and Shoji as it was. Round 2 had two versions of A with C and D (2.1, 2.2). Round 3 had five Home takes (3.1 sentence, 3.2 shoji screen, 3.3 sliding doors, 3.4 panel behind the box, 3.5 beside the box), then 3.2 again, then three places for the stack choice and three versions of its bar. Round 4 was the lock: tokens in both themes, components, the mark, and contrast, larger text and phone checks, then the scale at real size.
+Chosen: A's base, close to A, with C's route and D's tabs as 2.2. Home is the 3.1 sentence in a bar joined to the box, which opens as a drawer of touching panes (3.2 without lattice, with icons): "C all the way". Neutral blacks, Geist, Light fixed for contrast, and widths that grow in big windows. Text size stays as drawn, matched to Claude desktop at 100%. The owner said "yes. lock it in".
+Rejected: B, "don't like B's sliding screens - not intuitive". 2.1, which put tabs over the main area. Home's row of five steps: "hard to get behind the horizontal step distribution look". The lattice inside 3.2's panes: "the confusing grid lines within the boxes". 3.3, 3.4 and 3.5 were not kept. Of the stack choice: 3.2b as a sixth pane ("although I love how 3.2b looks"), 3.2c as a chip in the box, and the bar versions that say the route in words or show the steps as cells. One step smaller (90%) lost to keeping the size.
+Evidence: `evidence/options/revamp-2026-12/round-1` to `round-4`, with the scale comparison in `round-4/scale-*`. The tokens before and after in the app are in `evidence/proof/revamp-tokens/`. Contrast was measured from the tokens: every text pair is 4.5:1 or more in both themes, and the red on paper is 4.0:1 at the least, for marks.
+Follow-up: carry the look into every screen as slices with proof (shell and sidebar, tabs, Home drawer, thread stations and receipt, side pane, the rest). Update Zone and the board. Not checked: a real screen reader, Windows text scaling in the app, and T3 Code's own motion (its video could not be opened from the cloud).
+
 ## 2026-12-16: Side chat is an Ask tab in the side panel, answered by Scout, and kept out of the run
 
 Area: interaction
