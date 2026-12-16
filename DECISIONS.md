@@ -62,6 +62,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: A thread can be handed to another stack at any time, from a chip beside its tier
+
+Area: interaction
+Compared: (1) as before: a thread moved to another provider only when a free tier or plan ran out, or one message at a time with "@build on …"; (2) a model picker per seat in the box, as rivals have one model picker; (3) one chip that names who runs the thread and hands it to the person's own stack or a preset their connections allow.
+Chosen: (3). Shoji runs a stack, not one model, so the choice is between stacks, named as the presets already are in Stack and in the limit's "Carry on with". The chip shows only when there's somewhere else to go, so a person with only Anthropic sees the box as before. The tier stays beside it and brings the thread back to the person's own stack. The pick is kept in the ledger, so a reopened thread keeps it, which the tier choice didn't do before either.
+Rejected: (1) leaves the person stuck on a provider until it fails. (2) puts four pickers in a box that already holds a route chip and a tier, and a single seat is already covered by "@seat on model" and "Do this step again on".
+Evidence: evidence/proof/handoff/ (before, menu, after, both themes); `src/thread/handoff.test.tsx`.
+Follow-up: the plan seats from #127 (Claude Code, Codex) will show here as presets once both are merged.
+
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 
 Area: scope

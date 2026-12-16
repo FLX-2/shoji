@@ -26,7 +26,7 @@ import { commentsNote, type LineComment } from "../code/comments";
 import { useChanges } from "../code/useChanges";
 import { ClipIcon } from "../shell/ClipIcon";
 import { ROLE_NAMES } from "../stack/lock";
-import { opensAt, type Route } from "../stack/routes";
+import { opensAt, type HandOff, type Route } from "../stack/routes";
 import { modelGroups } from "../stack/ModelPick";
 import { useReaches } from "../stack/reach";
 import { TIERS, type Tier } from "../stack/tier";
@@ -143,6 +143,13 @@ interface ThreadViewProps {
   tier?: Tier | null;
   /** Moves the thread's next runs to another tier. */
   onTier?: (tier: Tier) => void;
+  /** Where the thread can be handed from its next run: the person's own stack and the presets their connections
+   *  allow. Left out when there's nowhere else to go. */
+  handOffs?: HandOff[];
+  /** Who runs the thread now, as the person knows them. */
+  runsOn?: string;
+  /** Hands the thread's next runs to another stack. */
+  onHandOff?: (to: HandOff) => void;
   /** What routing did for the thread, from the ledger: which model took each role, and what the same calls would
    *  have cost on the stack's Plan model alone. */
   routing?: { line: string; spent: number; oneModel: number; baseline: string };
@@ -257,6 +264,9 @@ export function ThreadView({
   onBuild,
   tier,
   onTier,
+  handOffs,
+  runsOn,
+  onHandOff,
   routing,
   onViewReceipt,
   onReplan,
@@ -590,6 +600,7 @@ export function ThreadView({
   const [typed, setTyped] = useState("");
   const [picked, setPicked] = useState<RouteKind | null>(null);
   const [routeAt, setRouteAt] = useState<{ x: number; y: number } | null>(null);
+  const [handAt, setHandAt] = useState<{ x: number; y: number; right?: boolean } | null>(null);
   useEffect(() => {
     if (typed === "") setPicked(null);
   }, [typed]);
@@ -1179,6 +1190,41 @@ export function ThreadView({
                     onClose={() => setRouteAt(null)}
                   />
                 )}
+                {!thread.committed &&
+                  onHandOff &&
+                  !!handOffs?.length &&
+                  ("move" in reading
+                    ? reading.move !== "commit" && reading.move !== "push"
+                    : reading.route.kind !== "answer") && (
+                    <>
+                      <button
+                        type="button"
+                        className="chip handoff"
+                        aria-haspopup="menu"
+                        aria-expanded={!!handAt}
+                        aria-label={`Runs on ${runsOn}. Hand the thread to another stack`}
+                        title="Who runs this thread, from the next run"
+                        onClick={(e) => setHandAt(handAt ? null : under(e.currentTarget))}
+                      >
+                        {runsOn}
+                        <svg className="dn" viewBox="0 0 12 12" aria-hidden="true">
+                          <path d="M3 4.5l3 3 3-3" />
+                        </svg>
+                      </button>
+                      {handAt && (
+                        <Menu
+                          at={handAt}
+                          label="Hand this thread to"
+                          items={handOffs.map((to) => ({
+                            label: to.name,
+                            hint: to.current ? "✓" : to.who,
+                            run: () => onHandOff(to),
+                          }))}
+                          onClose={() => setHandAt(null)}
+                        />
+                      )}
+                    </>
+                  )}
                 {!thread.committed &&
                   onTier &&
                   ("move" in reading

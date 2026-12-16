@@ -370,6 +370,9 @@ export const bridge = {
   /** Names a thread; an empty name gives it back Scout's title or its task. */
   renameThread: (thread: number, title: string) => invoke<void>("rename_thread", { thread, title }),
   pinThread: (thread: number, pinned: boolean) => invoke<void>("pin_thread", { thread, pinned }),
+  /** Keeps the stack a thread's next runs take, so a reopened thread still runs on it. */
+  setThreadStack: (thread: number, stack: Stack) =>
+    invoke<void>("set_thread_stack", { thread, stack: JSON.stringify(stack) }),
   /** Puts a thread away or brings it back. Its work and costs stay. */
   archiveThread: (thread: number, archived: boolean) => invoke<void>("archive_thread", { thread, archived }),
   /** Throws away an uncommitted thread's own copy of the project and its branch. */

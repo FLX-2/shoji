@@ -5084,3 +5084,12 @@ input.rename {
   justify-content: flex-end;
   gap: 6px;
 }
+
+/* Who runs the thread, beside its tier: a menu of the stacks it can be handed to, from the next run. */
+.chip.handoff .dn {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}

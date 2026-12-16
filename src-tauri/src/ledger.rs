@@ -404,6 +404,16 @@ impl Ledger {
         Ok(())
     }
 
+    /// Keeps the stack a thread's next runs take, as JSON, when the person moves it to another tier or hands it
+    /// to another stack.
+    pub fn set_stack(&self, thread: i64, stack: &str) -> Result<()> {
+        self.0
+            .lock()
+            .unwrap()
+            .execute("UPDATE threads SET stack = ?2 WHERE id = ?1", params![thread, stack])?;
+        Ok(())
+    }
+
     pub fn set_pinned(&self, thread: i64, pinned: bool) -> Result<()> {
         self.0
             .lock()
@@ -486,6 +496,15 @@ impl Ledger {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn keeps_the_stack_a_thread_was_handed_to() {
+        let ledger = Ledger::in_memory().unwrap();
+        let thread = ledger.start_thread("Toggle", "/work/app", "shoji/toggle", "balanced", 0).unwrap();
+        ledger.set_stack(thread, r#"{"scout":{"model":"ollama/qwen3:4b","effort":"low"}}"#).unwrap();
+        let kept = ledger.threads().unwrap().into_iter().find(|t| t.id == thread).unwrap();
+        assert!(kept.stack.contains("ollama/qwen3:4b"));
+    }
 
     #[test]
     fn names_the_old_logs_and_the_committed_copies() {

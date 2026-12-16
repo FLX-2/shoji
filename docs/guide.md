@@ -48,6 +48,8 @@ Lead decides is a fourth route, which Shoji never picks for you. A lead on your 
 - **Rethink the plan:** Plan writes the plan again from what you write, and waits for you.
 - **Review again:** the checks and Review look at the work again.
 
+**Who runs a thread.** Once you've connected another provider, such as Ollama, ChatGPT, OpenRouter or Gemini, a chip in a thread's box names who runs it, such as Anthropic. Pick it to hand the thread's next runs to another stack at any time: your own, or one of the stacks your connections allow, such as On this computer. The work, plan and branch stay. Draft, Balanced and Max bring it back to your own stack. Shoji remembers the choice when the thread is opened again.
+
 While a run works, Enter hands what you write to the step that's working, which reads it at its next turn without stopping. Alt+Enter keeps the message until the run ends, then sends it. A tray over the box shows what is waiting, with × to take a message back.
 
 Start a message with `@scout`, `@plan`, `@build` or `@review` to hand it to that seat, whatever its words suggest. Add `on opus`, or the name of any model you've connected, to run the seat on that model for that one message, as in `@review on opus: is the migration safe?`. Typing @ lists the seats with their models, after the project's files.

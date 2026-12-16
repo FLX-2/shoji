@@ -1,3 +1,4 @@
+import type { Stack } from "../../runtime/src/stack";
 import { act } from "@testing-library/react";
 import type { RuntimeEvent } from "../../runtime/src/events";
 import type { NotesEvent } from "../../runtime/src/notes";
@@ -62,6 +63,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     commits: [] as { repo: string; branch: string; message: string; thread: number }[],
     pushes: [] as { repo: string; branch: string; body: string | null }[],
     exports: [] as { name: string; contents: string }[],
+    stacks: [] as { thread: number; stack: Stack }[],
     lockWrites: [] as string[],
     cleared: [] as number[],
     pasted: [] as { name: string; bytes: number[] }[],
@@ -233,6 +235,11 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     renameThread: async (id, title) => {
       const t = ledger.find((t) => t.id === id);
       if (t) t.title = title.trim() || null;
+    },
+    setThreadStack: async (id, stack) => {
+      calls.stacks.push({ thread: id, stack });
+      const kept = ledger.find((t) => t.id === id);
+      if (kept) kept.stack = JSON.stringify(stack);
     },
     pinThread: async (id, pinned) => {
       const t = ledger.find((t) => t.id === id);
