@@ -57,6 +57,8 @@ import { diagnostics } from "./settings/diagnostics";
 import { reportFields } from "./settings/report";
 import { threadMenu, type ThreadActions } from "./thread/actions";
 import { liveTitle, threadTitle } from "./thread/title";
+import { fixAsk, fixNotes, type PullNews } from "./thread/pull";
+import { usePullRequests } from "./thread/usePullRequests";
 import { SECTIONS, type SectionId } from "./shell/sections";
 import { foldRun, formatCost, formatLiveCost, reviewNotes } from "./thread/fold";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
@@ -138,6 +140,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     keepGoing,
     carryOnWith,
     fix,
+    fixPull,
     resume,
     build,
     replan,
@@ -232,6 +235,12 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // The thread the person is looking at, which has no news for them and needs no notification.
   const viewing = section === "threads" ? thread?.id : undefined;
   useNotify(bridge, threads, viewing, prefs.notify);
+  const pulls = usePullRequests(bridge, prefs.notify);
+  // A committed thread may have a pull request opened outside Shoji: it's looked for once when the thread shows.
+  const lookForPull = pulls.lookFor;
+  useEffect(() => {
+    if (thread?.id !== undefined && thread.committed && thread.branch) lookForPull(thread.id, thread.repo, thread.branch);
+  }, [thread?.id, thread?.committed, thread?.branch, thread?.repo, lookForPull]);
   // A thread whose runs moved on since the person last looked at it is marked unread in the list. At the first
   // read of the ledger every thread counts as seen, so only what happens from then on is news.
   useEffect(() => {
@@ -1180,13 +1189,41 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     }
                     onQuestion={sending(question)}
                     onCommit={() => commit(prefs.costInGit)}
-                    onPush={() =>
-                      bridge.pushThread(
+                    onPush={async () => {
+                      const pushed = await bridge.pushThread(
                         thread.repo,
                         thread.branch!,
                         prBody(thread, shownRecord ?? null, prefs.costInGit),
-                      )
-                    }
+                        threadTitle(thread),
+                      );
+                      if (thread.id !== undefined && pushed.pull)
+                        pulls.watch(thread.id, thread.repo, thread.branch!, pushed.pull);
+                      return pushed;
+                    }}
+                    pull={thread.id !== undefined ? pulls.pulls[thread.id] : undefined}
+                    pullSeen={thread.id !== undefined ? pulls.seenOf(thread.id) : undefined}
+                    onFixPull={(news: PullNews) => {
+                      const id = thread.id!;
+                      const go = (extra: number) => {
+                        pulls.markSeen(id);
+                        const failedJobs = news.failed.filter((c) => c.job !== null);
+                        Promise.all(
+                          failedJobs.map((c) =>
+                            bridge.checkFailure(thread.repo, c.job!).then(
+                              (log) => [c.name, log] as const,
+                              () => [c.name, ""] as const,
+                            ),
+                          ),
+                        ).then((logs) => fixPull(fixAsk(news), fixNotes(news, Object.fromEntries(logs)), extra));
+                      };
+                      if (!spentOut) go(0);
+                      else withinDay("Fixing what the pull request found", prefs.cap, () => go(prefs.cap));
+                    }}
+                    onMerge={() => pulls.merge(thread.id!)}
+                    onOpenPull={() => {
+                      const url = thread.id !== undefined && pulls.pulls[thread.id]?.url;
+                      if (url) bridge.openPullRequest(url).catch(() => {});
+                    }}
                     onAnswer={(command, allow, always) => {
                       if (always) {
                         const now = prefs.allowedCommands[thread.repo] ?? [];
