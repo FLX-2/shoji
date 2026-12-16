@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { runsUnasked, type Permission } from "./risk";
 import { BUILD_TURNS, MAX_TOKENS, OUT_OF_TURNS, runAgent, whole } from "./agent";
 import { type Attachments, withAttachments } from "./attachments";
 import { runChecks } from "./commands";
@@ -66,6 +67,8 @@ export interface ThreadInput {
   /** Asks the person whether a command, or an MCP tool that changes things, may run. Without it, only checks and
    *  `allowed` commands run. */
   ask?: (command: string) => Promise<boolean>;
+  /** How much runs without asking. Ask, the default, asks about every command beyond the checks. */
+  permission?: Permission;
   /** The person's MCP servers' tools. Scout and Plan get the ones that only look; Build gets them all. */
   mcp?: Mcp;
   /** The project's dev server in a headless browser, which Build can look at. */
@@ -117,17 +120,26 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   };
   // What the person answered about each command this thread, so nothing is asked twice.
   const answers = new Map((input.allowed ?? []).map((command) => [command, true]));
+  const permission = input.permission ?? "ask";
   const askAbout = (name: string) =>
-    input.ask &&
-    (async (command: string, tool?: boolean) => {
-      const known = answers.get(command);
-      if (known !== undefined) return known;
-      emit({ type: "ask", step: name, command, ...(tool && { tool }) });
-      const allowed = await input.ask!(command);
-      emit({ type: "answer", step: name, command, allowed });
-      answers.set(command, allowed);
-      return allowed;
-    });
+    input.ask || permission !== "ask"
+      ? async (command: string, tool?: boolean) => {
+          const known = answers.get(command);
+          if (known !== undefined) return known;
+          // Allowed by the thread's permission: said as an answer the person didn't have to give.
+          if (runsUnasked(permission, command, tool)) {
+            emit({ type: "answer", step: name, command, allowed: true, by: permission as "auto" | "full" });
+            answers.set(command, true);
+            return true;
+          }
+          if (!input.ask) return false;
+          emit({ type: "ask", step: name, command, ...(tool && { tool }) });
+          const allowed = await input.ask(command);
+          emit({ type: "answer", step: name, command, allowed });
+          answers.set(command, allowed);
+          return allowed;
+        }
+      : undefined;
   const agent = (name: string, role: Role, seat: Seat, system: string, prompt: string, tools: typeof READ_TOOLS) =>
     step(name, role, seat, () =>
       runAgent({

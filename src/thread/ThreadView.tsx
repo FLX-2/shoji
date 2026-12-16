@@ -69,6 +69,7 @@ import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
+import { riskOf, type Permission } from "../../runtime/src/risk";
 import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
 import {
   fileName,
@@ -167,6 +168,8 @@ interface ThreadViewProps {
   onAnswer: (command: string, allow: boolean, always: boolean) => Promise<void>;
   /** What the thread has cost, on the review bar. Off in Settings hides it. */
   showCosts: boolean;
+  /** How much runs without asking, from Settings, which says why a command still asks. */
+  permission?: Permission;
   /** Where the project's dev server answers, for Preview. */
   previewUrl: string;
   /** The dev server Shoji started in this thread's copy, if it did. */
@@ -266,6 +269,7 @@ export function ThreadView({
   onPush,
   onAnswer,
   showCosts,
+  permission,
   previewUrl,
   onPreviewUrl,
   server,
@@ -970,6 +974,7 @@ export function ThreadView({
             tool={!!lastRun.askingTool}
             step={now ? ROLE_NAMES[now.role].label : undefined}
             project={fileName(thread.repo)}
+            {...(permission && { permission })}
             onAnswer={(allow, always) =>
               onAnswer(lastRun.asking!, allow, always)
             }
@@ -1326,9 +1331,12 @@ function CommandAsk({
   tool,
   step,
   project,
+  permission = "ask",
   onAnswer,
 }: {
   command: string;
+  /** The permission in Settings, which says why this one still asks. */
+  permission?: Permission;
   /** It's an MCP tool that may change something, rather than a command. */
   tool: boolean;
   step?: string;
@@ -1336,6 +1344,11 @@ function CommandAsk({
   onAnswer: (allow: boolean, always: boolean) => Promise<void>;
 }) {
   const [sent, setSent] = useState(false);
+  // Under Auto, only a command that looks risky asks, so the card says what about it.
+  const risk = permission === "auto" ? riskOf(command) : null;
+  const why = risk
+    ? `Auto runs commands on its own, but this one ${risk}, so it waits for you.`
+    : "Checks run on their own; anything else waits for you.";
   // An ask that came while the person watched rises in; one already waiting when the thread opens is just there.
   const arrived = useArrived();
   const answer = (allow: boolean, always = false) => {
@@ -1357,15 +1370,13 @@ function CommandAsk({
       ) : command.includes("\n") || command.length > 80 ? (
         <>
           <p>
-            {step ?? "Shoji"} wants to run this command. Checks run on their
-            own; anything else waits for you.
+            {step ?? "Shoji"} wants to run this command. {why}
           </p>
           <pre className="cmd">{command}</pre>
         </>
       ) : (
         <p>
-          {step ?? "Shoji"} wants to run <code>{command}</code>. Checks run on
-          their own; anything else waits for you.
+          {step ?? "Shoji"} wants to run <code>{command}</code>. {why}
         </p>
       )}
       <button

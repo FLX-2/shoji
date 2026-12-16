@@ -1,5 +1,6 @@
 // The app's only way to the Rust side: the keychain, the folder picker and the runtime.
 import { invoke } from "@tauri-apps/api/core";
+import type { Permission } from "../runtime/src/risk";
 import { listen } from "@tauri-apps/api/event";
 import type { CallRecord, RuntimeEvent } from "../runtime/src/events";
 import type { McpServer } from "../runtime/src/mcpConfig";
@@ -72,6 +73,8 @@ export interface RunRequest {
   attachments?: string[];
   /** Commands beyond the checks that may run without asking. */
   allowedCommands?: string[];
+  /** How much runs without asking, when it's more than the allowed commands. */
+  permission?: "auto" | "full";
   /** Patterns, as in .gitignore, for files no role may read, change or list. */
   privateFiles?: string[];
   /** The downloaded model list, when there is one, with version 1 as the runtime reads it. */
@@ -156,6 +159,8 @@ export interface Carried {
   devCommandFor?: (repo: string) => string;
   /** Review sees the pages Build looked at and scores the look. */
   lookReview?: boolean;
+  /** How much a thread's runs do without asking. */
+  permission?: Permission;
 }
 
 /** The OpenRouter and Gemini models a stack names, with the prices and billing the app found them at. */
@@ -189,10 +194,11 @@ export function carrying(bridge: Bridge, carried: () => Carried): Bridge {
   return {
     ...bridge,
     startRun: (request) => {
-      const { mcpServers, devCommandFor, lookReview } = carried();
+      const { mcpServers, devCommandFor, lookReview, permission } = carried();
       const devCommand = devCommandFor?.(request.repo);
       return bridge.startRun({
         ...add(request),
+        ...(permission && permission !== "ask" && { permission }),
         ...(mcpServers?.length && { mcpServers: serversJson(mcpServers) }),
         ...(devCommand && { devCommand, ...(lookReview && { lookReview }) }),
       });

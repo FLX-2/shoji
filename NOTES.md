@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Let steps run commands without asking, at the level the person picks
+
+Repeated: nothing in this thread.
+Generic: the rivals' four-mode menu would have come over unchanged; two of its modes mean nothing when every thread has its own copy, which only reading Shoji's own runtime showed.
+Missed: nothing the render caught that the tests didn't.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-15: Move Shoji onto the Product Kit
 
 Repeated: nothing in this thread.

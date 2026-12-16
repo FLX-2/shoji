@@ -345,6 +345,8 @@ struct RunRequest {
     /// Commands beyond the checks that the person allowed in this project.
     #[serde(default)]
     allowed_commands: Vec<String>,
+    /// How much runs without asking: "auto" or "full". None asks about every command beyond the allowed ones.
+    permission: Option<String>,
     /// Patterns for files no role may read, change or list. None keeps the runtime's own.
     private_files: Option<Vec<String>>,
     /// The downloaded model list, as the runtime's --models-json takes it. None keeps the built-in one.
@@ -526,6 +528,9 @@ fn start_run(
     }
     args.extend(request.attachments.iter().map(|file| format!("--attach={file}")));
     args.extend(request.allowed_commands.iter().map(|command| format!("--allow={command}")));
+    args.extend(
+        request.permission.iter().filter(|p| matches!(p.as_str(), "auto" | "full")).map(|p| format!("--permission={p}")),
+    );
     args.extend(private_args(&request.private_files));
     args.extend(models_args(&request.models));
     args.extend(mcp_args(&request.mcp_servers));

@@ -62,6 +62,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: Permission is three modes in Settings, Ask, Auto and Full access, and Auto asks before risky commands
+
+Area: interaction
+Compared: the rivals' four modes (supervised, auto-edits, auto, full), against what Shoji's threads can actually do. Every thread already works in its own copy of the project, so file edits never needed asking, which makes "supervised" and "auto-edits" the same thing here.
+Chosen: three modes. Ask, the default and what Shoji did before. Auto: commands run, except ones a fixed list of patterns marks as reaching past the copy or hard to undo (sudo, deleting folders, git push or history rewrites, publishing, deploying, piping a download into a shell, ssh, system folders, reading secrets, scheduling), and MCP tools that change things still ask. Full access: nothing asks. One setting in Settings, under Tools and commands, carried on every run; the ask card says why Auto still asked.
+Rejected: a per-edit "supervised" mode, which would ask about changes the person already reviews in Code before accepting. A per-thread picker in the composer, which would add a fifth control to Home's box for a choice most people make once. A model that judges each command, which would cost a call per command and could be talked round by the code it reads.
+Evidence: evidence/proof/permissions/ (Settings at Auto and Full access, an Auto ask for git push, both themes); `runtime/test/risk.test.ts`, `runtime/test/ask.test.ts`, `src/settings/permission.test.tsx`.
+Follow-up: the risky list is patterns on the command's words, so a command can slip past it (a script that pushes, an alias). The Settings text says Full access can reach past the copy; Auto's list should grow from what people report.
+
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 
 Area: scope
