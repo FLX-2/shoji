@@ -397,8 +397,9 @@
   flex-direction: column;
 }
 
+/* Home's column: one line, the box, and its drawer, which grow a little in big windows, to a cap. */
 .hwrap {
-  width: min(720px, 100% - 64px);
+  width: min(clamp(720px, 40vw, 820px), 100% - 64px);
   margin: 0 auto;
   padding-top: 96px;
   display: grid;
@@ -406,15 +407,187 @@
 }
 
 .hello {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-size: var(--t-hero);
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.05;
-  background: linear-gradient(180deg, var(--z10) 30%, var(--z6));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--z10);
+}
+
+/* The stack drawer hangs from the box's lower edge: the box gives up its lower corners to it. */
+.hwrap > .composer.hero:has(+ .drawer) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.drawer {
+  margin-top: -19px;
+  border: 1px solid rgba(var(--ink-rgb), 0.14);
+  border-radius: 0 0 var(--r-box) var(--r-box);
+  background: rgba(var(--z1-rgb), 0.9);
+  font-size: var(--t-sm);
+  color: var(--z7);
+}
+
+.drawer svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 8px 0 13px;
+}
+
+.dbar > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--z6);
+}
+
+.dbar button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition:
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
+}
+
+.dbar button svg {
+  width: 11px;
+  height: 11px;
+}
+
+.dbar button:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: 1px;
+  border-radius: var(--r-tile);
+}
+
+/* The stack's name, a pick in its own right, lifted like a tray's tile. */
+.dbar .which {
+  height: 26px;
+  padding: 0 8px 0 9px;
+  border-radius: var(--r-tile);
+  background: var(--lifted);
+  box-shadow: var(--lifted-edge);
+  color: var(--z10);
+}
+
+.dbar .says {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dbar .toggle {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: var(--r-tile);
+  color: var(--z7);
+}
+
+.dbar .toggle:hover,
+.dbar .which:hover {
+  color: var(--z10);
+}
+
+.drawer .under {
+  border-top: 1px solid var(--hair);
+}
+
+/* The five steps as touching panes, each with its icon at its top left. */
+.drawer .panes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.drawer .panes > li {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 10px 12px 12px;
+  border-left: 1px solid var(--hair);
+}
+
+.drawer .panes > li:first-child {
+  border-left: 0;
+}
+
+.drawer .panes > li > svg {
+  width: 15px;
+  height: 15px;
+  margin-bottom: 14px;
+  color: var(--z6);
+}
+
+.drawer .panes .step {
+  font-size: var(--t-xs);
+  color: var(--z6);
+}
+
+.drawer .panes .fixed {
+  font-size: var(--t-md);
+  color: var(--z9);
+  line-height: 24px;
+}
+
+/* A step's model reads as plain words with a chevron, not a framed control. */
+.drawer .modelpick {
+  width: 100%;
+}
+
+.drawer .mbtn {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  justify-content: space-between;
+}
+
+.drawer .mbtn .tile {
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  background: none;
+  font-size: var(--t-md);
+  color: var(--z9);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawer .mbtn:hover .tile {
+  color: var(--z10);
+}
+
+.drawer .mlist {
+  left: -12px;
+  right: auto;
+}
+
+.drawer .panes > li:nth-child(n + 4) .mlist {
+  left: auto;
+  right: -10px;
 }
 
 /* How Shoji works, under the task box until the first thread */

@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: The revamp's Home: the stack drawer
+
+Repeated: nothing.
+Generic: nothing. The panes use the canvas's icons and touch on hairlines, as the owner asked in round 3.
+Missed: the drawer's model lists inherited the pane rules (`.panes li`) until they were narrowed to `.panes > li`; seen in the render of an open list, not in tests. The box's chips wrapped at the old 680px width once the drawer sat under it, so the box widened to the lock's width.
+Too much: nothing.
+Asked for: nothing. Home's project list is still there, which the canvas never drew; left for the owner.
+
 ## 2026-12-16: The revamp's shell: one sidebar, threads as tabs
 
 Repeated: nothing.

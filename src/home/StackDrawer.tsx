@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { PROVIDER_NAMES, providerOf, type ModelId } from "../../runtime/src/models";
+import type { Role, Stack } from "../../runtime/src/stack";
+import { Menu, SEPARATOR, under } from "../shell/Menu";
+import { ModelPick } from "../stack/ModelPick";
+import type { ProviderPreset } from "../stack/presets";
+import { describeStack, sameStack } from "../stack/lock";
+
+interface StackDrawerProps {
+  /** The stack a new thread runs on at the chosen quality, which the bar says in words. */
+  stack: Stack;
+  /** The person's own stack, the one Stack edits and the drawer's picks change. */
+  base: Stack;
+  /** The person's own stack as it last was before a preset took its place, which "Your stack" goes back to. */
+  own: Stack;
+  /** One-tap stacks on the providers the person has connected. */
+  presets: ProviderPreset[];
+  open: boolean;
+  onToggle: () => void;
+  /** Saves a new stack: a preset, the person's own again, or one step's model changed. */
+  onSave: (stack: Stack) => void;
+  onOpenStack: () => void;
+}
+
+/** The five steps, as the drawer shows them: Check is the project's own tests, which no model runs. */
+const STEPS: { label: string; role: Role | null; icon: string }[] = [
+  { label: "Read", role: "scout", icon: "M4 5.5c2.5-1 5-1 8 1 3-2 5.5-2 8-1V19c-2.5-1-5-1-8 1-3-2-5.5-2-8-1zM12 6.5V20" },
+  { label: "Plan", role: "plan", icon: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" },
+  { label: "Build", role: "build", icon: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" },
+  { label: "Check", role: null, icon: "M4 7l5 5-5 5M12 18h8" },
+  { label: "Review", role: "review", icon: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" },
+];
+
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
+/** Who the stack's models run on, as "Anthropic" or "Anthropic and Ollama". */
+function runsOn(stack: Stack): string {
+  const names = [...new Set(Object.values(stack).map((seat) => PROVIDER_NAMES[providerOf(seat.model)]))];
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]!;
+}
+
+/**
+ * The stack under Home's box, joined to its lower edge: a bar that names the stack and says its route in a
+ * sentence, and opens like a drawer onto the five steps, each with its model to change.
+ */
+export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave, onOpenStack }: StackDrawerProps) {
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const preset = presets.find((p) => sameStack(p.stack, base));
+  const name = preset?.name ?? "Your stack";
+  const pick = (role: Role, model: ModelId) => onSave({ ...base, [role]: { ...base[role], model } });
+  return (
+    <div className="drawer" data-open={open || undefined}>
+      <div className="dbar">
+        <Icon d="M12 4l8 4-8 4-8-4 8-4zM4 12l8 4 8-4M4 16l8 4 8-4" />
+        <button
+          type="button"
+          className="which"
+          aria-label={`Stack: ${name}`}
+          aria-haspopup="menu"
+          aria-expanded={!!menuAt}
+          onClick={(e) => setMenuAt(menuAt ? null : under(e.currentTarget))}
+        >
+          {name}
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <path d="m3 4.5 3 3 3-3" />
+          </svg>
+        </button>
+        <span className="says">{open ? `Runs on ${runsOn(stack)}` : describeStack(stack)}</span>
+        <button type="button" className="toggle" aria-expanded={open} aria-controls="home-steps" onClick={onToggle}>
+          {open ? "Hide steps" : "Show steps"}
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <path d={open ? "m3 7.5 3-3 3 3" : "m3 4.5 3 3 3-3"} />
+          </svg>
+        </button>
+      </div>
+      <div className="under" id="home-steps" hidden={!open}>
+        <ul className="panes" aria-label="Steps">
+          {STEPS.map(({ label, role, icon }) => (
+            <li key={label}>
+              <Icon d={icon} />
+              <span className="step">{label}</span>
+              {role ? (
+                <ModelPick label={`${label} model`} value={stack[role].model} onPick={(model) => pick(role, model)} />
+              ) : (
+                <span className="fixed">Your tests</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {menuAt && (
+        <Menu
+          at={menuAt}
+          label="Stack"
+          items={[
+            { label: "Your stack", ...(!preset && { hint: "✓" }), run: () => onSave(own) },
+            ...presets.map((p) => ({
+              label: p.name,
+              ...(p === preset && { hint: "✓" }),
+              run: () => onSave(p.stack),
+            })),
+            SEPARATOR,
+            { label: "Edit in Stack", run: onOpenStack },
+          ]}
+          onClose={() => setMenuAt(null)}
+        />
+      )}
+    </div>
+  );
+}

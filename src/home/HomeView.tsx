@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { labelOf, PROVIDER_NAMES, type ProviderId } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
 import { useReaches } from "../stack/reach";
@@ -104,6 +104,8 @@ interface HomeViewProps {
   heading?: string;
   /** Tasks Scout's notes suggest for a first try in this project. */
   starters?: string[];
+  /** What hangs from the box's lower edge: the stack drawer. */
+  drawer?: ReactNode;
 }
 
 /** Start: pick a project and describe a change. */
@@ -142,6 +144,7 @@ export function HomeView({
   projects = [],
   onChooseProject,
   starters = [],
+  drawer,
 }: HomeViewProps) {
   // A starter task the person picked, put in the box.
   const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
@@ -442,6 +445,7 @@ export function HomeView({
             </span>
           )}
         </Composer>
+        {drawer}
         {choosing && onChooseProject && (
           <Menu
             at={choosing}
