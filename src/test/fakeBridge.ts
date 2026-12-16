@@ -1,3 +1,5 @@
+import type { Stack } from "../../runtime/src/stack";
+import type { Scopes } from "../code/scope";
 import { act } from "@testing-library/react";
 import type { RuntimeEvent } from "../../runtime/src/events";
 import type { NotesEvent } from "../../runtime/src/notes";
@@ -11,6 +13,7 @@ import type {
   KeyStatus,
   LedgerThread,
   NotesRequest,
+  Pull,
   RunExit,
   RunRequest,
   TestRequest,
@@ -19,6 +22,13 @@ import type {
 
 /** Stands in for the Rust side: records what the app asks for and plays back runtime events. */
 export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
+  /** The thread's pull request as GitHub's gh would report it; tests set these. */
+  const github = {
+    pull: null as Pull | null,
+    error: null as string | null,
+    mergeError: null as string | null,
+    logs: {} as Record<number, string>,
+  };
   /** The project's changes as git would report them; tests set these. */
   const project = {
     diff: "",
@@ -26,6 +36,10 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     files: [] as string[],
     /** What a push fails with, as git says it. */
     pushError: null as string | null,
+    rewindError: null as string | null,
+    /** A thread's views besides its uncommitted changes, and each view's diff, by scope or commit sha. */
+    scopes: { turn: false, commits: [] } as Scopes,
+    scoped: {} as Record<string, string>,
     commands: [] as SlashCommand[],
     git: true,
     /** Changed files' text, for the editor. */
@@ -60,8 +74,12 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     accepted: [] as string[],
     reverted: [] as string[],
     commits: [] as { repo: string; branch: string; message: string; thread: number }[],
-    pushes: [] as { repo: string; branch: string; body: string | null }[],
+    rewinds: [] as { thread: number; fromRun: number }[],
+    pushes: [] as { repo: string; branch: string; body: string | null; title: string | null }[],
+    pullReads: [] as { repo: string; branch: string }[],
+    merges: [] as { repo: string; number: number }[],
     exports: [] as { name: string; contents: string }[],
+    stacks: [] as { thread: number; stack: Stack }[],
     lockWrites: [] as string[],
     cleared: [] as number[],
     pasted: [] as { name: string; bytes: number[] }[],
@@ -76,6 +94,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     closedTerminals: [] as number[],
     stoppedServers: [] as number[],
     shots: [] as string[],
+    proxied: [] as string[],
     revealed: [] as string[],
     discarded: [] as number[],
     notified: [] as { title: string; body: string }[],
@@ -88,6 +107,8 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
   const release = { update: null as AvailableUpdate | null, installError: null as string | null, checks: 0, installs: 0 };
   /** Ollama's tool-ready models, largest first, or null when it isn't running; tests set it. */
   const ollama = { models: null as string[] | null };
+  /** The coding agents installed on this computer; tests set it. */
+  const agents = { found: [] as ("claude-code" | "codex")[] };
   /** LM Studio or llama.cpp's server and its loaded models, or null when none is running; tests set it. */
   const local = { found: null as { name: string; models: string[] } | null };
   /** ChatGPT: who is signed in, the plan's models, and what signing in fails with; tests set these. */
@@ -153,6 +174,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       if (!ollama.models) throw new Error("Ollama isn't running on this computer.");
       return ollama.models.map((name, i) => ({ name, size: 1000 - i }));
     },
+    agentClis: async () => agents.found.map((kind) => ({ kind, path: `/usr/local/bin/${kind === "codex" ? "codex" : "claude"}` })),
     localModels: async () => {
       if (!local.found) throw new Error("No local server with a model loaded is running on this computer.");
       return { ...local.found, models: [...local.found.models] };
@@ -195,6 +217,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
         thread: request.changes?.thread ?? ++threads,
         branch: request.changes?.branch ?? "shoji/thread",
         workdir: request.changes ? null : "/data/worktrees/thread",
+        entry: 100 + runs,
       };
     },
     startTrial: async (request) => {
@@ -224,6 +247,8 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       calls.stoppedRuns.push(run);
     },
     changes: async () => ({ diff: project.diff, accepted: project.accepted }),
+    diffScopes: async () => project.scopes,
+    scopedDiff: async (_, scope, sha) => project.scoped[sha ?? scope] ?? "",
     projectFiles: async () => {
       if (!project.git) throw new Error("fatal: not a git repository");
       return [...project.files];
@@ -233,6 +258,11 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     renameThread: async (id, title) => {
       const t = ledger.find((t) => t.id === id);
       if (t) t.title = title.trim() || null;
+    },
+    setThreadStack: async (id, stack) => {
+      calls.stacks.push({ thread: id, stack });
+      const kept = ledger.find((t) => t.id === id);
+      if (kept) kept.stack = JSON.stringify(stack);
     },
     pinThread: async (id, pinned) => {
       const t = ledger.find((t) => t.id === id);
@@ -271,6 +301,10 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       files.oldBytes = 0;
       return freed;
     },
+    previewProxy: async (url) => {
+      calls.proxied.push(url);
+      return url.replace(/^http:\/\/(localhost|127\.0\.0\.1):\d+/, "http://127.0.0.1:47100");
+    },
     readShot: async (path) => {
       calls.shots.push(path);
       return `data:image/png;base64,${btoa(path)}`;
@@ -297,10 +331,29 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       project.accepted = [];
       return "a1b2c3d";
     },
-    pushThread: async (repo, branch, body) => {
-      calls.pushes.push({ repo, branch, body: body ?? null });
+    rewindThread: async (thread, fromRun) => {
+      calls.rewinds.push({ thread, fromRun });
+      if (project.rewindError) throw project.rewindError;
+    },
+    pushThread: async (repo, branch, body, title) => {
+      calls.pushes.push({ repo, branch, body: body ?? null, title: title ?? null });
       if (project.pushError) throw project.pushError;
+      if (github.pull) return { remote: "origin", url: github.pull.url, pull: github.pull };
       return { remote: "origin", url: `https://github.com/bob/app/compare/${branch}?expand=1` };
+    },
+    pullRequest: async (repo, branch) => {
+      calls.pullReads.push({ repo, branch });
+      if (github.error) throw github.error;
+      return github.pull;
+    },
+    checkFailure: async (_repo, job) => github.logs[job] ?? "",
+    openPullRequest: async (url) => {
+      calls.revealed.push(url);
+    },
+    mergePullRequest: async (repo, number) => {
+      calls.merges.push({ repo, number });
+      if (github.mergeError) throw github.mergeError;
+      if (github.pull) github.pull = { ...github.pull, state: "merged" };
     },
     onEvent: async (handler) => {
       onEvent.push(handler);
@@ -378,6 +431,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     bridge,
     calls,
     project,
+    github,
     ledger,
     logs,
     files,
@@ -385,6 +439,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     picked,
     release,
     ollama,
+    agents,
     local,
     chatgpt,
     setOpenAIKey: (status: KeyStatus) => {

@@ -1,0 +1,5 @@
+[
+  {"id": 501, "user": {"login": "dev-ray", "type": "User"}, "body": "Use the plans' own prices here, not a hard-coded 20%.", "path": "src/components/PricingCards.tsx", "line": 14, "original_line": 14, "html_url": "https://github.com/acme/shop/pull/12#discussion_r501", "created_at": "2026-12-16T09:21:00Z"},
+  {"id": 502, "user": {"login": "maya-k", "type": "User"}, "body": "Agreed.", "path": "src/components/PricingCards.tsx", "line": 14, "original_line": 14, "in_reply_to_id": 501, "html_url": "https://github.com/acme/shop/pull/12#discussion_r502", "created_at": "2026-12-16T09:25:00Z"},
+  {"id": 503, "user": {"login": "dev-ray", "type": "User"}, "body": "Outdated line, already fixed.", "path": "src/data/plans.ts", "line": null, "original_line": 3, "html_url": "https://github.com/acme/shop/pull/12#discussion_r503", "created_at": "2026-12-16T09:26:00Z"}
+]

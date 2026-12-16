@@ -18,9 +18,11 @@ const STATUS: Record<Exclude<LedgerThread["runs"][number]["status"], "answered" 
 };
 
 /** Where a thread got to: committed, or how its latest run ended. A question leaves the work as it was. */
-export function threadStatus(thread: LedgerThread): string {
-  if (thread.discardedAt) return "Discarded";
-  if (committedNow(thread)) return "Committed";
+export function threadStatus(record: LedgerThread): string {
+  if (record.discardedAt) return "Discarded";
+  if (committedNow(record)) return "Committed";
+  // A question asked on the side leaves the thread where its work stands.
+  const thread = { ...record, runs: record.runs.filter((run) => run.kind !== "aside") };
   if (thread.runs.at(-1)?.status === null) return "Running";
   // A thread that has only been asked questions so far stands where its last answer left it.
   const asked = thread.runs.at(-1)?.status;
@@ -99,6 +101,8 @@ export function listOrder(threads: LedgerThread[], running?: Set<number>, asking
 
 interface ThreadListProps {
   threads: LedgerThread[];
+  /** The tier each raced thread ran on, by ledger id, since a race's entrants share a task. */
+  raced?: Map<number, string>;
   /** The ledger ids of threads with a run going now. A run the ledger never saw end, as when Shoji closed during
    *  it, isn't running any more. */
   running?: Set<number>;
@@ -165,6 +169,7 @@ export function RenameField({ value, onDone }: { value: string; onDone: (title: 
 /** Every thread the person has started, newest first, to read again or carry on. */
 export function ThreadList({
   threads,
+  raced,
   running,
   asking,
   spent,
@@ -239,6 +244,7 @@ export function ThreadList({
             <b>{title}</b>
             <span className="meta">
               {projects > 1 && <span>{folderName(t.repo)}</span>}
+              {raced?.has(t.id) && <span>{raced.get(t.id)}</span>}
               {/* Under the Running heading a running row doesn't say so again; one that waits on the person, filed
                   under Needs you, says what it waits for. */}
               {asking?.has(t.id) ? (

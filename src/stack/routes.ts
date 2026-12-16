@@ -60,3 +60,38 @@ export function opensAt(at: number, now = Date.now()): string {
   if (days === 1) return `tomorrow at ${time}`;
   return `on ${when.toLocaleDateString([], { weekday: "long" })} at ${time}`;
 }
+
+/** A stack a thread can be handed to at any time, from its next run: the person's own, or one of the presets their
+ *  connections allow. */
+export interface HandOff {
+  name: string;
+  stack: Stack;
+  /** Who runs it, as the person knows them: "Anthropic", or "Ollama and Anthropic". */
+  who: string;
+  /** The thread runs on it now. */
+  current: boolean;
+}
+
+/** Who runs a stack, as the person knows them, in the order its seats name them. */
+export function whoRuns(stack: Stack, nameOf: (provider: ProviderId) => string = (p) => PROVIDER_NAMES[p]): string {
+  return [...new Set(ROLES.map((role) => nameOf(providerOf(stack[role].model))))].join(" and ");
+}
+
+/**
+ * Where a thread can be handed: the person's own stack, at the thread's tier, then each preset whose every seat
+ * the person can run now. Only offered when there is somewhere else to go.
+ */
+export function handOffs(
+  stack: Stack,
+  own: Stack,
+  candidates: ProviderPreset[],
+  reaches: (model: ModelId) => boolean,
+  nameOf: (provider: ProviderId) => string = (p) => PROVIDER_NAMES[p],
+): HandOff[] {
+  const same = (a: Stack, b: Stack) => JSON.stringify(a) === JSON.stringify(b);
+  const options = [{ name: "Your stack", stack: own }, ...candidates].filter((o) =>
+    ROLES.every((role) => reaches(o.stack[role].model)),
+  );
+  if (options.length < 2) return [];
+  return options.map((o) => ({ name: o.name, stack: o.stack, who: whoRuns(o.stack, nameOf), current: same(o.stack, stack) }));
+}

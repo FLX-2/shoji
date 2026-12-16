@@ -17,11 +17,28 @@ export interface Turn {
   /** Set when the run couldn't start. */
   error?: string;
   stoppedByYou?: boolean;
+  /** Why Shoji stopped the run itself, as when a race was decided without it. */
+  stoppedWhy?: string;
   /** A past run whose steps were cleared with old data: its calls and how it ended are read from the ledger. */
   cleared?: boolean;
   /** What the person wrote to the run while it worked, in order. The run's steered events say which it took in. */
   steers?: string[];
+  /** The run's id in the ledger, which rewinding names. Missing before it starts. */
+  entry?: number;
 }
+
+/** A question asked on the side: it reads the work, can go while the work runs, and never joins the conversation. */
+export interface Aside {
+  ask: string;
+  events: RuntimeEvent[];
+  /** Set once the answer has ended. */
+  exit?: RunExit;
+  /** Set when the answer couldn't start. */
+  error?: string;
+}
+
+/** Most an aside may spend, in dollars: Scout reads and answers, which costs far less on any model. */
+export const ASIDE_MOST = 0.25;
 
 export interface Thread {
   /** The thread's id in the ledger, once its first run has started. */
@@ -50,7 +67,12 @@ export interface Thread {
   context?: string;
   /** Messages the person wrote while a run worked, to send once it ends. */
   queued?: string[];
+  /** What turns the person rewound past had spent. They left the conversation, but their cost still counts
+   *  against the thread's limit. */
+  rewoundSpent?: number;
   turns: Turn[];
+  /** Questions asked on the side, in order. */
+  asides?: Aside[];
 }
 
 /** How a new thread's first run goes, other than the full route. */
@@ -73,7 +95,7 @@ export type Redo = "plan" | "build" | "review";
 
 const PLAN_AGAIN = "Write the plan again from the start, from your own reading of the task and the code.";
 
-export function isRunning(turn: Turn | undefined): boolean {
+export function isRunning(turn: Turn | Aside | undefined): boolean {
   return !!turn && !turn.exit && !turn.error;
 }
 
@@ -85,8 +107,12 @@ export function costSoFar(thread: LedgerThread, spent?: Map<number, number>): nu
   return spent?.get(thread.id) ?? thread.runs.reduce((sum, run) => sum + run.calls.reduce((s, c) => s + c.cost, 0), 0);
 }
 
+/** What a thread has spent: its turns, and the questions asked on its side. */
 export function threadCost(thread: Thread): number {
-  return thread.turns.reduce((sum, turn) => sum + foldRun(turn.events).cost, 0);
+  return [...thread.turns, ...(thread.asides ?? [])].reduce(
+    (sum, turn) => sum + foldRun(turn.events).cost,
+    thread.rewoundSpent ?? 0,
+  );
 }
 
 /** The commit's message: the task, then which models did the work, and with `withCost`, what it cost. */
@@ -130,6 +156,8 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   const keys = useRef(0);
   // Which thread each live run belongs to, by run number.
   const runs = useRef(new Map<number, number>());
+  // Which thread each live aside belongs to, and its place among the thread's asides, by run number.
+  const asideRuns = useRef(new Map<number, { key: number; at: number }>());
   // Start calls that haven't returned their run's number yet.
   const starting = useRef(0);
   // Events or an exit that arrived before the start call returned the run's number.
@@ -145,6 +173,12 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     [update],
   );
 
+  const updateAside = useCallback(
+    (key: number, at: number, change: (aside: Aside) => Aside) =>
+      update(key, (t) => ({ ...t, asides: (t.asides ?? []).map((a, i) => (i === at ? change(a) : a)) })),
+    [update],
+  );
+
   useEffect(() => {
     const hold = (run: number) => {
       if (!early.current.has(run)) early.current.set(run, { events: [] });
@@ -153,19 +187,25 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     const subscriptions = [
       bridge.onEvent((run, event) => {
         const key = runs.current.get(run);
+        const aside = asideRuns.current.get(run);
         if (key !== undefined) updateLast(key, (turn) => ({ ...turn, events: [...turn.events, event] }));
+        else if (aside) updateAside(aside.key, aside.at, (a) => ({ ...a, events: [...a.events, event] }));
         else if (starting.current > 0) hold(run).events.push(event);
       }),
       bridge.onExit((exit) => {
         const key = runs.current.get(exit.run);
+        const aside = asideRuns.current.get(exit.run);
         if (key !== undefined) {
           runs.current.delete(exit.run);
           updateLast(key, (turn) => ({ ...turn, exit }));
+        } else if (aside) {
+          asideRuns.current.delete(exit.run);
+          updateAside(aside.key, aside.at, (a) => ({ ...a, exit }));
         } else if (starting.current > 0) hold(exit.run).exit = exit;
       }),
     ];
     return () => subscriptions.forEach((s) => s.then((unlisten) => unlisten()));
-  }, [bridge, updateLast]);
+  }, [bridge, updateLast, updateAside]);
 
   const run = useCallback(
     async (key: number, next: Thread, turn: Turn, changes?: ChangesRequest, planOnly?: boolean, how: StartHow = {}) => {
@@ -198,9 +238,12 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           branch: started.branch,
           ...(started.workdir && { workdir: started.workdir }),
         }));
+        if (started.entry !== undefined) updateLast(key, (t) => ({ ...t, entry: started.entry }));
         if (caught) updateLast(key, (t) => ({ ...t, events: [...t.events, ...caught.events], exit: caught.exit }));
+        return started.thread;
       } catch (error) {
         updateLast(key, (t) => ({ ...t, error: String(error) }));
+        return undefined;
       } finally {
         if (--starting.current === 0) early.current.clear();
       }
@@ -211,7 +254,13 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   /** Shows one thread, letting go of others that have finished: the ledger can read those back. */
   const show = useCallback((key: number, adding?: Thread) => {
     setHeld((all) => [
-      ...all.filter((h) => h.key === key || isRunning(h.thread.turns.at(-1)) || h.thread.id === undefined),
+      ...all.filter(
+        (h) =>
+          h.key === key ||
+          isRunning(h.thread.turns.at(-1)) ||
+          isRunning(h.thread.asides?.at(-1)) ||
+          h.thread.id === undefined,
+      ),
       ...(adding ? [{ key, thread: adding }] : []),
     ]);
     setShownKey(key);
@@ -335,6 +384,12 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     [carryOn],
   );
 
+  /** Makes the changes a pull request came back with: `ask` is what the thread shows, `notes` what Build reads. */
+  const fixPull = useCallback(
+    (ask: string, notes: string, extra = 0) => carryOn(ask, notes, "changes", extra),
+    [carryOn],
+  );
+
   /** Raises the thread's limit by `extra` dollars and picks the work up where it stopped. */
   const keepGoing = useCallback((extra: number) => carryOn("Keep going", KEEP_GOING, "changes", extra), [carryOn]);
 
@@ -399,6 +454,49 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     [carryOn],
   );
 
+  /** Asks about the shown thread's work on the side. Scout reads the work and answers, changing nothing, even while
+   *  a run works; the answer stays out of the conversation and the run never sees it. `extra` raises the thread's
+   *  limit first, for a thread that has spent it. */
+  const aside = useCallback(
+    async (text: string, extra = 0) => {
+      if (!shown || shown.thread.id === undefined) return;
+      const { key } = shown;
+      const thread = { ...shown.thread, cap: shown.thread.cap + extra };
+      if (isRunning(thread.asides?.at(-1))) return;
+      const at = thread.asides?.length ?? 0;
+      // The latest plan, or while a run works, the one its Plan step has just written.
+      const plan =
+        thread.turns
+          .map((t) => {
+            const run = foldRun(t.events);
+            return run.result?.plan || run.steps.findLast((s) => s.role === "plan" && !s.running)?.output;
+          })
+          .findLast(Boolean) ?? "";
+      update(key, (t) => ({ ...t, cap: thread.cap, asides: [...(t.asides ?? []), { ask: text, events: [] }] }));
+      starting.current++;
+      try {
+        const started = await bridge.startRun({
+          repo: thread.repo,
+          task: thread.task,
+          stack: thread.stack,
+          cap: Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread))),
+          changes: { thread: thread.id!, notes: text, plan, branch: thread.branch ?? "", kind: "aside" },
+          ask: text,
+          ...(thread.attachments?.length && { attachments: thread.attachments }),
+        });
+        const caught = early.current.get(started.run);
+        early.current.delete(started.run);
+        if (!caught?.exit) asideRuns.current.set(started.run, { key, at });
+        if (caught) updateAside(key, at, (a) => ({ ...a, events: [...a.events, ...caught.events], exit: caught.exit }));
+      } catch (error) {
+        updateAside(key, at, (a) => ({ ...a, error: String(error) }));
+      } finally {
+        if (--starting.current === 0) early.current.clear();
+      }
+    },
+    [bridge, shown, update, updateAside],
+  );
+
   /** Hands what the person wrote to the step that's working in the shown thread's run. */
   const steer = useCallback(
     async (text: string) => {
@@ -451,11 +549,11 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   const elsewhere = useMemo(
     () => ({
       holds: (id: number) => !!byId(id),
-      stop: async (id: number) => {
+      stop: async (id: number, why?: string) => {
         const h = byId(id);
         const live = h && liveRunOf(h.key);
         if (!h || live === undefined) return;
-        updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true }));
+        updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true, ...(why && { stoppedWhy: why }) }));
         await bridge.stopRun(live);
       },
       answer: async (id: number, allow: boolean) => {
@@ -467,6 +565,21 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     }),
     [bridge, byId, liveRunOf, updateLast, carryOnHeld],
   );
+
+  /** Rewinds the thread on show to the start of its turn `index`: the copy's files go back to then, and that turn
+   *  and the later ones leave the conversation, their cost kept against the limit. */
+  const rewind = useCallback(async (index: number) => {
+    if (!shown || shown.thread.id === undefined) return;
+    const { key, thread } = shown;
+    const entry = thread.turns[index]?.entry;
+    if (entry === undefined) throw new Error("That turn can't be rewound to.");
+    await bridge.rewindThread(thread.id!, entry);
+    update(key, (t) => ({
+      ...t,
+      turns: t.turns.slice(0, index),
+      rewoundSpent: t.turns.slice(index).reduce((sum, turn) => sum + foldRun(turn.events).cost, t.rewoundSpent ?? 0),
+    }));
+  }, [bridge, shown, update]);
 
   /** Accepts all of the thread's work as one commit on its branch. */
   const commit = useCallback(async (withCost = false) => {
@@ -521,14 +634,17 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     keepGoing,
     carryOnWith,
     fix,
+    fixPull,
     resume,
     build,
     replan,
     redo,
     question,
+    aside,
     stop,
     answer,
     commit,
+    rewind,
     open,
     showId,
     patch,

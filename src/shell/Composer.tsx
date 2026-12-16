@@ -103,8 +103,12 @@ export function Composer({
     if (!rests || !opened) return;
     // It closes when a press or the focus lands outside it, not when the text loses the focus: on macOS a button
     // pressed inside it takes no focus, and closing under the pointer would move that button away.
+    // A menu opened from one of its chips is drawn outside it, but belongs to it: going there keeps it open, or the
+    // menu's first pick would land while it opens again and be dropped.
     const outside = (e: Event) => {
-      if (!form.current?.contains(e.target as Node)) setOpened(false);
+      const target = e.target as Element | null;
+      if (form.current?.contains(target) || target?.closest?.('[role="menu"]')) return;
+      setOpened(false);
     };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);

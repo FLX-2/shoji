@@ -1,5 +1,8 @@
+mod agents;
 mod found;
 mod chatgpt;
+mod checkpoint;
+mod scopes;
 mod keys;
 mod ledger;
 mod old;
@@ -8,6 +11,8 @@ mod ollama;
 mod gemini;
 mod openrouter;
 mod practice;
+mod pr;
+mod proxy;
 mod push;
 mod report;
 mod updates;
@@ -45,6 +50,8 @@ struct Live {
     child: CommandChild,
     entry: i64,
     thread: i64,
+    /// A question asked beside the thread's work, which can go while the work runs and never touches it.
+    aside: bool,
 }
 
 /// Every runtime process that's going, by run number. Threads work in their own copies of the
@@ -75,11 +82,19 @@ impl Run {
     /// Takes a thread for a new run, or refuses when it has one going or starting. Starting a run makes or
     /// restores the project's copy and reads the keychain, which can take seconds, so the list of live runs
     /// isn't held meanwhile: Stop, an answer to an ask and the other threads' events all need it.
-    fn reserve(&self, thread: Option<i64>) -> Result<Starting<'_>, String> {
+    ///
+    /// An aside only reads, so it goes beside the thread's work: it is refused only when another aside is going.
+    fn reserve(&self, thread: Option<i64>, aside: bool) -> Result<Starting<'_>, String> {
         let live = self.live.lock().unwrap();
+        if aside {
+            if live.values().any(|l| Some(l.thread) == thread && l.aside) {
+                return Err("This thread is already answering a question on the side.".into());
+            }
+            return Ok(Starting { run: self, thread: None });
+        }
         let mut starting = self.starting.lock().unwrap();
         if let Some(thread) = thread {
-            if live.values().any(|l| l.thread == thread) || !starting.insert(thread) {
+            if live.values().any(|l| l.thread == thread && !l.aside) || !starting.insert(thread) {
                 return Err("This thread is already running.".into());
             }
         }
@@ -254,6 +269,17 @@ async fn ollama_models() -> Result<Vec<ollama::Pulled>, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// The coding agents installed on this computer, such as Claude Code, that can take a seat on the
+/// person's own plan.
+#[tauri::command]
+async fn agent_clis(app: AppHandle) -> Result<Vec<agents::Found>, String> {
+    let path = std::env::var("PATH").ok();
+    let home = app.path().home_dir().ok();
+    tauri::async_runtime::spawn_blocking(move || agents::found(path.as_deref(), home.as_deref()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// LM Studio or llama.cpp's server on this computer, and the models it has loaded.
 #[tauri::command]
 async fn local_models() -> Result<local::Found, String> {
@@ -345,6 +371,8 @@ struct RunRequest {
     /// Commands beyond the checks that the person allowed in this project.
     #[serde(default)]
     allowed_commands: Vec<String>,
+    /// How much runs without asking: "auto" or "full". None asks about every command beyond the allowed ones.
+    permission: Option<String>,
     /// Patterns for files no role may read, change or list. None keeps the runtime's own.
     private_files: Option<Vec<String>>,
     /// The downloaded model list, as the runtime's --models-json takes it. None keeps the built-in one.
@@ -393,6 +421,8 @@ struct Started {
     /// The thread's own copy of the project, where its work happens. None for an older thread
     /// that works in the project itself.
     workdir: Option<String>,
+    /// The run's id in the ledger, which rewinding names.
+    entry: i64,
 }
 
 #[derive(Deserialize)]
@@ -406,7 +436,8 @@ struct Changes {
     branch: String,
     /// "changes" to the work (the default), "build" for an approved plan, "rebuild" to build it again
     /// from the start, "review" to check and review the work again, "replan" for notes on the plan,
-    /// or "question" for a question about the work, which changes nothing.
+    /// "question" for a question about the work, which changes nothing, or "aside" for a question asked on the
+    /// side, which can go while the work runs and never joins the conversation.
     #[serde(default)]
     kind: Option<String>,
     /// Checks that failed before the thread's first build, which these changes leave alone.
@@ -428,6 +459,7 @@ impl Changes {
             Some("review") => "review",
             Some("replan") => "replan",
             Some("question") => "question",
+            Some("aside") => "aside",
             _ => "changes",
         }
     }
@@ -462,7 +494,8 @@ fn start_run(
 ) -> Result<Started, String> {
     let ask = request.ask.clone();
     let cap = request.cap;
-    let _starting = run.reserve(request.changes.as_ref().map(|c| c.thread))?;
+    let aside = request.changes.as_ref().is_some_and(|c| c.kind() == "aside");
+    let _starting = run.reserve(request.changes.as_ref().map(|c| c.thread), aside)?;
     let keys = run_keys(&app, &request.stack)?;
 
     // Every event is kept on disk, so receipts have each call's tokens and cost.
@@ -526,6 +559,9 @@ fn start_run(
     }
     args.extend(request.attachments.iter().map(|file| format!("--attach={file}")));
     args.extend(request.allowed_commands.iter().map(|command| format!("--allow={command}")));
+    args.extend(
+        request.permission.iter().filter(|p| matches!(p.as_str(), "auto" | "full")).map(|p| format!("--permission={p}")),
+    );
     args.extend(private_args(&request.private_files));
     args.extend(models_args(&request.models));
     args.extend(mcp_args(&request.mcp_servers));
@@ -553,6 +589,8 @@ fn start_run(
             "rebuild" => args.extend(["--build".into(), "--fresh".into()]),
             "review" if changes.notes.is_empty() => args.push("--review".into()),
             "review" => args.extend(["--review".into(), "--review-notes".into(), changes.notes]),
+            // The runtime answers it as any question: the ledger is what keeps it apart.
+            "aside" => args.extend(["--question".into(), changes.notes]),
             kind => args.extend([format!("--{kind}"), changes.notes]),
         }
     }
@@ -571,6 +609,15 @@ fn start_run(
             ledger.note_ask(entry, ask)?;
         }
         ledger.note_cap(entry, cap)?;
+        // The thread's own copy as it is before this run, so the thread can be rewound to here. A run in the
+        // project itself, from before threads had copies, isn't checkpointed: rewinding would touch the person's
+        // own files.
+        if workdir.is_some() {
+            match checkpoint::take(&dir, entry) {
+                Ok(sha) => ledger.note_checkpoint(entry, &sha)?,
+                Err(e) => eprintln!("no checkpoint for run {entry}: {e}"),
+            }
+        }
         Ok((thread, entry))
     })
     .map_err(|e| e.to_string());
@@ -600,9 +647,9 @@ fn start_run(
         }
     };
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
-    run.live.lock().unwrap().insert(id, Live { child, entry, thread });
+    run.live.lock().unwrap().insert(id, Live { child, entry, thread, aside });
     watch(app, events, id, entry);
-    Ok(Started { run: id, thread, branch, workdir })
+    Ok(Started { run: id, thread, branch, workdir, entry })
 }
 
 /// Passes a run's events to the app and the ledger until the runtime exits.
@@ -713,7 +760,7 @@ fn start_trial(
             e.to_string()
         })?;
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
-    run.live.lock().unwrap().insert(id, Live { child, entry, thread });
+    run.live.lock().unwrap().insert(id, Live { child, entry, thread, aside: false });
     watch(app, events, id, entry);
     Ok(id)
 }
@@ -786,7 +833,7 @@ fn start_notes(
             e.to_string()
         })?;
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
-    run.live.lock().unwrap().insert(id, Live { child, entry, thread });
+    run.live.lock().unwrap().insert(id, Live { child, entry, thread, aside: false });
     watch(app, events, id, entry);
     Ok(Some(id))
 }
@@ -849,7 +896,7 @@ fn start_test(
             e.to_string()
         })?;
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
-    run.live.lock().unwrap().insert(id, Live { child, entry, thread });
+    run.live.lock().unwrap().insert(id, Live { child, entry, thread, aside: false });
     watch(app, events, id, entry);
     Ok(id)
 }
@@ -1025,13 +1072,90 @@ async fn commit_thread(
 /// and opens the page where they open a pull request for it, with the receipt as its description unless they
 /// turned that off. Shoji never pushes on its own.
 #[tauri::command]
-async fn push_thread(app: AppHandle, repo: String, branch: String, body: Option<String>) -> Result<push::Pushed, String> {
-    let pushed = push::push(&repo, &branch, body.as_deref())?;
-    if let Some(url) = pushed.url.as_deref() {
+async fn push_thread(
+    app: AppHandle,
+    repo: String,
+    branch: String,
+    body: Option<String>,
+    title: Option<String>,
+) -> Result<push::Pushed, String> {
+    let mut pushed = push::push(&repo, &branch, body.as_deref())?;
+    // With GitHub's gh signed in, the pull request is opened here, so Shoji can follow its checks and comments,
+    // and its page opens only when it's new. Without gh, the person opens it on the page as before.
+    let mut show = true;
+    if let Some(title) = title.as_deref() {
+        if let Ok((pull, new)) = pr::open(&repo, &branch, title, body.as_deref().unwrap_or_default()) {
+            pushed.url = Some(pull.url.clone());
+            pushed.pull = Some(pull);
+            show = new;
+        }
+    }
+    if let Some(url) = pushed.url.as_deref().filter(|_| show) {
         #[allow(deprecated)]
         let _ = tauri_plugin_shell::ShellExt::shell(&app).open(url, None);
     }
     Ok(pushed)
+}
+
+/// The address to show the project's dev server at with Pick on: the same page, through Shoji's proxy, which adds
+/// the picker to its pages. Only a dev server on this computer.
+#[tauri::command]
+async fn preview_proxy(proxies: State<'_, proxy::Proxies>, url: String) -> Result<String, String> {
+    let port = proxy::start(&proxies, &url).await?;
+    let parsed = url::Url::parse(&url).map_err(|e| e.to_string())?;
+    let rest = &parsed[url::Position::BeforePath..];
+    Ok(format!("http://127.0.0.1:{port}{rest}"))
+}
+
+/// Rewinds a thread to the start of one of its runs: its copy's files go back to the checkpoint taken then, and
+/// that run and every later one leave the conversation. Their costs stay. Only the person's press does this, and
+/// never past a commit, which is history the branch already holds.
+#[tauri::command]
+async fn rewind_thread(run: State<'_, Run>, ledger: State<'_, Ledger>, thread: i64, from_run: i64) -> Result<(), String> {
+    if run.live.lock().unwrap().values().any(|live| live.thread == thread) {
+        return Err("Stop the thread's run before rewinding it.".into());
+    }
+    let (owner, checkpoint, started, committed) = ledger
+        .checkpoint_of(from_run)
+        .map_err(|e| e.to_string())?
+        .ok_or("That turn isn't in the ledger.")?;
+    if owner != thread {
+        return Err("That turn belongs to another thread.".into());
+    }
+    if committed.is_some_and(|at| at > started) {
+        return Err("This work was committed after that turn, so it can't be rewound past the commit.".into());
+    }
+    let checkpoint = checkpoint.ok_or("That turn ran before Shoji kept checkpoints, so it can't be rewound to.")?;
+    let dir = ledger.workdir_of(thread).map_err(|e| e.to_string())?.ok_or("This thread has no copy of its own.")?;
+    checkpoint::restore(&dir, &checkpoint)?;
+    ledger.rewind(thread, from_run, now_ms()).map_err(|e| e.to_string())
+}
+
+/// The pull request for a thread's branch as it stands now: its checks and what people wrote on it.
+#[tauri::command]
+async fn pull_request(repo: String, branch: String) -> Result<Option<pr::Pull>, String> {
+    pr::state(&repo, &branch)
+}
+
+/// Where a failed GitHub Actions check failed, from the end of its job's log.
+#[tauri::command]
+async fn check_failure(repo: String, job: u64) -> Result<String, String> {
+    pr::failure(&repo, job)
+}
+
+/// Opens a thread's pull request on GitHub. Only a pull request's own page: nothing else goes to the browser this way.
+#[tauri::command]
+fn open_pull_request(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") || !url.contains("/pull/") {
+        return Err("That isn't a pull request's page.".into());
+    }
+    open_in_browser(&url)
+}
+
+/// Merges a thread's pull request. Only the person's button does.
+#[tauri::command]
+async fn merge_pull_request(repo: String, number: u64) -> Result<(), String> {
+    pr::merge(&repo, number)
 }
 
 /// Names a thread. An empty name gives it back the title Scout gave it, or its task.
@@ -1041,6 +1165,13 @@ fn rename_thread(ledger: State<Ledger>, thread: i64, title: String) -> Result<()
     ledger
         .set_title(thread, (!title.is_empty()).then_some(title))
         .map_err(|e| e.to_string())
+}
+
+/// Keeps the stack a thread's next runs take, so a reopened thread still runs on what the person picked.
+#[tauri::command]
+fn set_thread_stack(ledger: State<Ledger>, thread: i64, stack: String) -> Result<(), String> {
+    serde_json::from_str::<serde_json::Value>(&stack).map_err(|_| "That isn't a stack.".to_string())?;
+    ledger.set_stack(thread, &stack).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1369,6 +1500,59 @@ fn read_changes(repo: &str) -> Result<ProjectChanges, String> {
     Ok(ProjectChanges { diff, accepted })
 }
 
+/// Where a thread's views are read: its own copy while it has one, or the project once the copy is put away after
+/// a commit, where the branch and its commits still are. Older threads that work in the project itself have no
+/// views but their uncommitted changes.
+struct Copy {
+    repo: String,
+    dir: String,
+    branch: String,
+    /// The copy is there, so a view runs up to its files as they are now, not only to the branch's last commit.
+    live: bool,
+}
+
+fn copy_of(ledger: &Ledger, thread: i64) -> Result<Copy, String> {
+    let place = ledger.place_of(thread).map_err(|e| e.to_string())?.ok_or("That thread isn't in the ledger.")?;
+    let workdir = place.workdir.ok_or("This thread works in the project itself, so it shows only what isn't committed.")?;
+    let live = Path::new(&workdir).is_dir();
+    Ok(Copy { dir: if live { workdir } else { place.repo.clone() }, repo: place.repo, branch: place.branch, live })
+}
+
+/// The views a thread's Code has besides its uncommitted changes: its last turn and the commits on its branch.
+#[tauri::command]
+async fn diff_scopes(ledger: State<'_, Ledger>, thread: i64) -> Result<scopes::Scopes, String> {
+    let Ok(copy) = copy_of(&ledger, thread) else {
+        return Ok(scopes::Scopes { turn: false, commits: Vec::new() });
+    };
+    let turn = ledger.last_built_checkpoint(thread).map_err(|e| e.to_string())?.is_some();
+    let base = scopes::base_of(&copy.repo, &copy.dir, &copy.branch)?;
+    Ok(scopes::Scopes { turn, commits: scopes::commits(&copy.dir, &base, &copy.branch)? })
+}
+
+/// One of a thread's views as a diff: "turn" for what its last turn that built changed, "branch" for everything
+/// since its branch was made, or "commit" for the commit `sha` on its branch.
+#[tauri::command]
+async fn scoped_diff(ledger: State<'_, Ledger>, thread: i64, scope: String, sha: Option<String>) -> Result<String, String> {
+    let copy = copy_of(&ledger, thread)?;
+    let upto = if copy.live { None } else { Some(copy.branch.as_str()) };
+    match scope.as_str() {
+        "turn" => {
+            let checkpoint = ledger
+                .last_built_checkpoint(thread)
+                .map_err(|e| e.to_string())?
+                .ok_or("This thread's last turn ran before Shoji kept checkpoints.")?;
+            scopes::since(&copy.dir, &checkpoint, upto)
+        }
+        "branch" => scopes::since(&copy.dir, &scopes::base_of(&copy.repo, &copy.dir, &copy.branch)?, upto),
+        "commit" => {
+            let sha = sha.ok_or("No commit was named.")?;
+            let base = scopes::base_of(&copy.repo, &copy.dir, &copy.branch)?;
+            scopes::commit(&copy.dir, &sha, &scopes::commits(&copy.dir, &base, &copy.branch)?)
+        }
+        other => Err(format!("{other} isn't a view of a thread's changes.")),
+    }
+}
+
 /// Most files the task box offers to mention; a project bigger than this offers the first ones git lists.
 const MOST_FILES: usize = 20_000;
 
@@ -1482,6 +1666,7 @@ pub fn run() {
         .manage(Run::default())
         .manage(Servers::default())
         .manage(Terminals::default())
+        .manage(proxy::Proxies::default())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             fs::create_dir_all(&data)?;
@@ -1508,6 +1693,7 @@ pub fn run() {
             forget_key,
             report_problem,
             ollama_models,
+            agent_clis,
             local_models,
             chatgpt_status,
             chatgpt_sign_in,
@@ -1533,11 +1719,20 @@ pub fn run() {
             project_files,
             slash::project_commands,
             push_thread,
+            preview_proxy,
+            rewind_thread,
+            pull_request,
+            check_failure,
+            merge_pull_request,
+            open_pull_request,
+            diff_scopes,
+            scoped_diff,
             accept_file,
             revert_file,
             commit_thread,
             rename_thread,
             pin_thread,
+            set_thread_stack,
             archive_thread,
             discard_thread,
             reveal_folder,
@@ -1618,7 +1813,7 @@ mod tests {
         wait_for(&|| sleeping("3143") == 4);
         assert_eq!(sleeping("3143"), 4);
 
-        end(Live { child, entry: 0, thread: 0 }).unwrap();
+        end(Live { child, entry: 0, thread: 0, aside: false }).unwrap();
         wait_for(&|| sleeping("3143") == 0);
         assert_eq!(sleeping("3143"), 0, "something the runtime started outlived the run");
     }
@@ -1626,16 +1821,46 @@ mod tests {
     #[test]
     fn a_thread_starts_one_run_at_a_time_and_is_free_again_when_the_start_ends() {
         let run = Run::default();
-        let first = run.reserve(Some(7)).unwrap();
-        assert_eq!(run.reserve(Some(7)).err().as_deref(), Some("This thread is already running."));
+        let first = run.reserve(Some(7), false).unwrap();
+        assert_eq!(run.reserve(Some(7), false).err().as_deref(), Some("This thread is already running."));
         // Another thread, and a new task that has no thread yet, start alongside it.
-        let other = run.reserve(Some(8)).unwrap();
-        let new_task = run.reserve(None).unwrap();
+        let other = run.reserve(Some(8), false).unwrap();
+        let new_task = run.reserve(None, false).unwrap();
         drop((other, new_task));
         // Live or failed, the start is over, and the thread can run again.
         drop(first);
-        assert!(run.reserve(Some(7)).is_ok());
+        assert!(run.reserve(Some(7), false).is_ok());
         assert!(run.starting.lock().unwrap().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_aside_goes_beside_the_work_but_one_at_a_time() {
+        let app = tauri::test::mock_builder()
+            .plugin(tauri_plugin_shell::init())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        let live = |aside: bool| {
+            let (_events, child) = app.shell().command("sleep").args(["3144"]).spawn().unwrap();
+            Live { child, entry: 0, thread: 7, aside }
+        };
+        let run = Run::default();
+        run.live.lock().unwrap().insert(1, live(false));
+        // The work is going: another run is refused, a question on the side is not, and it holds nothing.
+        assert_eq!(run.reserve(Some(7), false).err().as_deref(), Some("This thread is already running."));
+        drop(run.reserve(Some(7), true).unwrap());
+        assert!(run.starting.lock().unwrap().is_empty());
+
+        run.live.lock().unwrap().insert(2, live(true));
+        assert_eq!(
+            run.reserve(Some(7), true).err().as_deref(),
+            Some("This thread is already answering a question on the side.")
+        );
+        // With only the aside going, the work can carry on.
+        let work = run.live.lock().unwrap().remove(&1).unwrap();
+        end(work).unwrap();
+        assert!(run.reserve(Some(7), false).is_ok());
+        end(run.live.lock().unwrap().remove(&2).unwrap()).unwrap();
     }
 
     /// A throwaway repository with two committed files.
