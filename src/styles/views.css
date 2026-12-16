@@ -5115,3 +5115,51 @@ input.rename {
   justify-content: flex-end;
   gap: 6px;
 }
+
+/* Code's choice of what to show, when a thread has more than its uncommitted work: a bar above the files and
+   the diff, like Preview's. */
+.codeview.scoped {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.cvbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.cvbar .seg button {
+  gap: 5px;
+}
+
+.cvbar .sha {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+}
+
+.cvbar .dn {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.cvbar .cvsub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-sm);
+  color: var(--z7);
+}
+
+@container (max-width: 720px) {
+  .codeview.scoped {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+}

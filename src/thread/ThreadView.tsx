@@ -23,7 +23,8 @@ import type { Stack } from "../../runtime/src/stack";
 import type { Bridge, Pushed } from "../bridge";
 import { CodeView } from "../code/CodeView";
 import { commentsNote, type LineComment } from "../code/comments";
-import { useChanges } from "../code/useChanges";
+import { useChanges, useScopes } from "../code/useChanges";
+import { hasScopes, stillThere, UNCOMMITTED, type DiffScope } from "../code/scope";
 import { ClipIcon } from "../shell/ClipIcon";
 import { ROLE_NAMES } from "../stack/lock";
 import { opensAt, type Route } from "../stack/routes";
@@ -447,6 +448,13 @@ export function ThreadView({
     `${ended}-${liveEdits.length}-${codeOpen}-${thread.committed}`,
   );
   const fileCount = changes?.files.length ?? 0;
+  // Code can also show the last turn, the whole branch or one commit, for a thread with a copy of its own.
+  const [scope, setScope] = useState<DiffScope>(UNCOMMITTED);
+  useEffect(() => setScope(UNCOMMITTED), [thread.id]);
+  const changeVersion = `${ended}-${liveEdits.length}-${codeOpen}-${thread.committed}`;
+  const scopes = useScopes(bridge, thread.workdir && codeOpen && thread.id !== undefined ? thread.id : null, changeVersion);
+  const shownScope = stillThere(scope, scopes) ? scope : UNCOMMITTED;
+  const scoped = useChanges(bridge, null, changeVersion, shownScope, thread.id);
   // Settles once the project has been read, so what waits on it shows as it is when the thread opens.
   const settled = useSettled(changes !== null || error !== null);
   // Comments on lines of the diff, kept across views until they go to Build.
@@ -1314,8 +1322,10 @@ export function ThreadView({
               >
                 {panel.tab === "code" && (
                   <CodeView
-                    changes={changes}
-                    error={error}
+                    changes={shownScope.kind === "uncommitted" ? changes : scoped.changes}
+                    error={shownScope.kind === "uncommitted" ? error : scoped.error}
+                    scope={shownScope}
+                    {...(hasScopes(scopes) && { scopes, onScope: setScope })}
                     running={running}
                     chosen={chosenFile}
                     onChoose={setChosenFile}

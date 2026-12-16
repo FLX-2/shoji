@@ -1,6 +1,7 @@
 mod found;
 mod chatgpt;
 mod checkpoint;
+mod scopes;
 mod keys;
 mod ledger;
 mod old;
@@ -1405,6 +1406,59 @@ fn read_changes(repo: &str) -> Result<ProjectChanges, String> {
     Ok(ProjectChanges { diff, accepted })
 }
 
+/// Where a thread's views are read: its own copy while it has one, or the project once the copy is put away after
+/// a commit, where the branch and its commits still are. Older threads that work in the project itself have no
+/// views but their uncommitted changes.
+struct Copy {
+    repo: String,
+    dir: String,
+    branch: String,
+    /// The copy is there, so a view runs up to its files as they are now, not only to the branch's last commit.
+    live: bool,
+}
+
+fn copy_of(ledger: &Ledger, thread: i64) -> Result<Copy, String> {
+    let place = ledger.place_of(thread).map_err(|e| e.to_string())?.ok_or("That thread isn't in the ledger.")?;
+    let workdir = place.workdir.ok_or("This thread works in the project itself, so it shows only what isn't committed.")?;
+    let live = Path::new(&workdir).is_dir();
+    Ok(Copy { dir: if live { workdir } else { place.repo.clone() }, repo: place.repo, branch: place.branch, live })
+}
+
+/// The views a thread's Code has besides its uncommitted changes: its last turn and the commits on its branch.
+#[tauri::command]
+async fn diff_scopes(ledger: State<'_, Ledger>, thread: i64) -> Result<scopes::Scopes, String> {
+    let Ok(copy) = copy_of(&ledger, thread) else {
+        return Ok(scopes::Scopes { turn: false, commits: Vec::new() });
+    };
+    let turn = ledger.last_built_checkpoint(thread).map_err(|e| e.to_string())?.is_some();
+    let base = scopes::base_of(&copy.repo, &copy.dir, &copy.branch)?;
+    Ok(scopes::Scopes { turn, commits: scopes::commits(&copy.dir, &base, &copy.branch)? })
+}
+
+/// One of a thread's views as a diff: "turn" for what its last turn that built changed, "branch" for everything
+/// since its branch was made, or "commit" for the commit `sha` on its branch.
+#[tauri::command]
+async fn scoped_diff(ledger: State<'_, Ledger>, thread: i64, scope: String, sha: Option<String>) -> Result<String, String> {
+    let copy = copy_of(&ledger, thread)?;
+    let upto = if copy.live { None } else { Some(copy.branch.as_str()) };
+    match scope.as_str() {
+        "turn" => {
+            let checkpoint = ledger
+                .last_built_checkpoint(thread)
+                .map_err(|e| e.to_string())?
+                .ok_or("This thread's last turn ran before Shoji kept checkpoints.")?;
+            scopes::since(&copy.dir, &checkpoint, upto)
+        }
+        "branch" => scopes::since(&copy.dir, &scopes::base_of(&copy.repo, &copy.dir, &copy.branch)?, upto),
+        "commit" => {
+            let sha = sha.ok_or("No commit was named.")?;
+            let base = scopes::base_of(&copy.repo, &copy.dir, &copy.branch)?;
+            scopes::commit(&copy.dir, &sha, &scopes::commits(&copy.dir, &base, &copy.branch)?)
+        }
+        other => Err(format!("{other} isn't a view of a thread's changes.")),
+    }
+}
+
 /// Most files the task box offers to mention; a project bigger than this offers the first ones git lists.
 const MOST_FILES: usize = 20_000;
 
@@ -1570,6 +1624,8 @@ pub fn run() {
             slash::project_commands,
             push_thread,
             rewind_thread,
+            diff_scopes,
+            scoped_diff,
             accept_file,
             revert_file,
             commit_thread,
