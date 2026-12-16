@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: The revamp's Home: projects in the project chip
+
+Repeated: nothing.
+Generic: a project's state in a menu first rode in the shortcut slot, which sets words in mono at key-cap size; menus got a words note in the sans instead.
+Missed: the locked canvas never drew Home's Projects column, so the question only surfaced while building the shell; it went to the owner as a card.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-16: The revamp's thread: header in the title bar, folded route and receipt
 
 Repeated: nothing.

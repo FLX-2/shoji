@@ -71,6 +71,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: Home's Projects column goes; the box's project chip switches, adds and removes projects
+
+Area: layout
+Compared: three options, on a decision card: fold the list into the project chip, keep the Projects column beside the box, or group the sidebar's threads under each project. The locked canvas never drew the column, and the sidebar already filters threads by project.
+Chosen: fold it into the chip (the owner's pick, recommended). The chip's menu lists every project with how it stands in words ("2 running", "1 needs you", or when it was last used), the open one ticked, then Open another folder, Show in folder and Remove from the list. Removing asks which project on a second page of the same menu and offers Undo; the open project can't be removed. The sidebar's "All projects" filter says the same words beside each project.
+Rejected: keeping the column, which repeated the sidebar's filter and pushed the box off centre; grouping the sidebar by project, which would split Needs you across projects.
+Evidence: `evidence/proof/revamp-projects/`.
+
 ## 2026-12-16: A thread's header moves into the title bar, and a finished turn folds to its route with a receipt under it
 
 Area: layout

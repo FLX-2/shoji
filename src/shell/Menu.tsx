@@ -5,6 +5,8 @@ export interface MenuItem {
   label: string;
   /** Shown dimmer on the right, such as a shortcut. */
   hint?: string;
+  /** Shown dimmer on the right in words, such as how a project stands. */
+  note?: string;
   run: () => void;
   disabled?: boolean;
   /** A step that can't be undone asks first, in the menu itself: the question and the button that does it. */
@@ -123,6 +125,7 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
             >
               {item.label}
               {item.confirm && "…"}
+              {item.note && <span className="note">{item.note}</span>}
               {item.hint && <kbd>{item.hint}</kbd>}
             </button>
           ),

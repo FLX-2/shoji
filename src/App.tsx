@@ -43,7 +43,7 @@ import { routePrice, taskPrice } from "./stack/price";
 import type { RouteKind } from "./thread/route";
 import { stackFor } from "./thread/route";
 import { keyLabel } from "./settings/shortcuts";
-import { SEPARATOR, type MenuEntry } from "./shell/Menu";
+import { SEPARATOR } from "./shell/Menu";
 import { useStack } from "./stack/useStack";
 import { testLines, testProgress, useStackTest } from "./stack/useStackTest";
 import { trialProgress, useTrial } from "./stack/useTrial";
@@ -71,8 +71,7 @@ import { DEFAULT_PREVIEW } from "./thread/PreviewView";
 import { reopen, workThreads } from "./thread/reopen";
 import { listOrder, threadState } from "./thread/ThreadList";
 import { AgentsView } from "./agents/AgentsView";
-import { ProjectList } from "./home/ProjectList";
-import { projectsFrom } from "./home/projects";
+import { projectsFrom, projectSays } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
 import { ThreadView } from "./thread/ThreadView";
 import { isRunning, threadCost, useThreads } from "./thread/useThread";
@@ -557,24 +556,19 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     setPrefs({ repo });
     setStartProblem(null);
   };
-  const projectMenu = (repo: string): MenuEntry[] => [
-    { label: "Open folder", run: () => bridge.revealFolder(repo).catch(failed) },
-    {
-      label: "Remove from list",
-      disabled: repo === prefs.repo,
-      run: () => {
-        setPrefs((now) => ({ hiddenProjects: { ...now.hiddenProjects, [repo]: Date.now() } }));
-        setNote({
-          text: `Removed ${folderName(repo)} from the list. Its threads stay.`,
-          undo: () =>
-            setPrefs((now) => {
-              const { [repo]: _, ...rest } = now.hiddenProjects;
-              return { hiddenProjects: rest };
-            }),
-        });
-      },
-    },
-  ];
+  // Taking a project off the lists hides it until it gets a new thread. Its threads stay.
+  const removeProject = (repo: string) => {
+    setPrefs((now) => ({ hiddenProjects: { ...now.hiddenProjects, [repo]: Date.now() } }));
+    setNote({
+      text: `Removed ${folderName(repo)} from the list. Its threads stay.`,
+      undo: () =>
+        setPrefs((now) => {
+          const { [repo]: _, ...rest } = now.hiddenProjects;
+          return { hiddenProjects: rest };
+        }),
+    });
+  };
+  const projectSaysOf = (repo: string) => projectSays(projects.find((p) => p.repo === repo), new Date());
   const recent = useMemo(
     () =>
       keptThreads
@@ -809,6 +803,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     projects: projects.map((p) => p.repo),
     starters: (prefs.repo && prefs.starters[prefs.repo]) || [],
     onChooseProject: openProject,
+    projectSays: projectSaysOf,
+    onRevealProject: (repo: string) => void bridge.revealFolder(repo).catch(failed),
+    onRemoveProject: removeProject,
     onOpenSettings: () => {
       setSettingsPage("models");
       setSection("settings");
@@ -1202,6 +1199,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onRenamed={renamed}
                 project={prefs.listProject ?? null}
                 onProject={(repo) => setPrefs({ listProject: repo })}
+                projectSays={projectSaysOf}
                 folded={prefs.foldedGroups}
                 onFold={(group) =>
                   setPrefs((now) => ({
@@ -1238,19 +1236,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               )}
             >
             {section === "home" ? (
-              <div className={projects.length > 1 ? "split" : "solo"}>
-                {projects.length > 1 && (
-                  <ProjectList
-                    menuFor={projectMenu}
-                    projects={projects}
-                    open={prefs.repo}
-                    onOpen={(repo) => {
-                      setPrefs({ repo });
-                      setStartProblem(null);
-                    }}
-                    onAdd={pickProject}
-                  />
-                )}
+              <div className="solo">
                 <HomeView
                   {...taskProps}
                   key={homeDraft?.n ?? 0}
