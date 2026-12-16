@@ -14,6 +14,7 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Rewind and checkpoints
 ## 2026-12-16: Context bar and clearing for long steps (0.7, item 8)
 
 Repeated: nothing in this thread.
@@ -77,6 +78,14 @@ Too much: nothing.
 Asked for: nothing.
 
 ---
+
+## 2026-12-16: Diff scopes in Code (0.7, item 9)
+
+Repeated: nothing in this thread.
+Generic: nothing came out generic; the bar reuses Preview's toolbar and the seg tray.
+Missed: a thread's copy is put away after a commit, so a view that read only the copy would have shown nothing for the case it exists for. Found while reading how threads are committed, before the render; the views fall back to the project, where the branch is.
+Too much: nothing.
+Asked for: nothing; the item came from the rivals sweep. It builds on Rewind's checkpoints, so this pull request stacks on that one.
 
 ## 2026-12-15: Move Shoji onto the Product Kit
 

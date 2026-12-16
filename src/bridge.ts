@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Permission } from "../runtime/src/risk";
 import { listen } from "@tauri-apps/api/event";
 import type { CallRecord, RuntimeEvent } from "../runtime/src/events";
+import type { DiffScope, Scopes } from "./code/scope";
 import type { McpServer } from "../runtime/src/mcpConfig";
 import { MODELS, pricesListed, providerOf, type Catalog, type ModelId, type ModelInfo } from "../runtime/src/models";
 import type { NotesEvent } from "../runtime/src/notes";
@@ -404,6 +405,11 @@ export const bridge = {
   /** Hands what the person wrote to a running thread to the step that's working. */
   steerRun: (run: number, text: string) => invoke<void>("steer_run", { id: run, text }),
   changes: (repo: string) => invoke<ProjectChanges>("changes", { repo }),
+  /** The views a thread's Code has besides its uncommitted changes: its last turn and its branch's commits. */
+  diffScopes: (thread: number) => invoke<Scopes>("diff_scopes", { thread }),
+  /** One of those views as a unified diff. Nothing in it can be kept or reverted. */
+  scopedDiff: (thread: number, scope: Exclude<DiffScope["kind"], "uncommitted">, sha?: string) =>
+    invoke<string>("scoped_diff", { thread, scope, sha: sha ?? null }),
   /** The project's files, as git sees them, for mentioning with @ in the task. */
   projectFiles: (repo: string) => invoke<string[]>("project_files", { repo }),
   /** The project's commands and the person's own, which a task can start with after a /. */

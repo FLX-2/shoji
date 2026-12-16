@@ -110,6 +110,15 @@ Chosen: (2) with git commits. The person edits what they said where they said it
 Rejected: (1), a second place to look for the same thing. (3), slow on large projects and heavy on disk. Rewinding past a commit, which would rewrite the branch's history.
 Evidence: `src-tauri/src/checkpoint.rs`'s test puts back a changed, a deleted and a new file and leaves ignored packages alone; screens in `evidence/proof/rewind/`.
 Follow-up: there's no undo of a rewind itself. The first message (the task) can't be edited from here.
+
+## 2026-12-16: Code shows four views of a thread's changes, and only the uncommitted one can be changed
+
+Area: interaction
+Compared: (1) one view, what isn't committed, as before; (2) a choice in Code between what isn't committed, the last turn, the whole branch and one commit, as rivals offer; (3) the same choice with each view able to keep and revert files.
+Chosen: (2). The last turn is read from the checkpoint Rewind takes when a run starts, so this stacks on Rewind; the branch is read from where git says it was made, so later work on the project's own branch doesn't show; a commit is picked from a menu of the branch's commits. Keep, Revert and Edit only appear on what isn't committed, which is the only work they act on. The choice only shows once a thread has a turn with a checkpoint or a commit, so a first run's Code looks as before. Once the copy is put away after a commit, the branch and its commits are still read from the project.
+Rejected: (1), because after a few turns or a commit the person can't see what one turn did. (3), because keeping or reverting a file in a past commit isn't a change to the work in front of them and would read as one.
+Evidence: evidence/proof/diffs/ (each view, both themes); `src/code/scopes.test.tsx`; `src-tauri/src/scopes.rs` and ledger tests.
+Follow-up: "Last turn" means the last turn that built (a task, changes or a build), so a question in between doesn't empty it.
 ## 2026-12-16: After Push, Shoji follows the pull request, and a fix or a merge waits for the person's press
 
 Area: interaction

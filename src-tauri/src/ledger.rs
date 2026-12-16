@@ -257,6 +257,22 @@ impl Ledger {
             .optional()
     }
 
+    /// The checkpoint of the thread's last turn that built, rewound turns aside, when it has one.
+    pub fn last_built_checkpoint(&self, thread: i64) -> Result<Option<String>> {
+        self.0
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT checkpoint FROM runs
+                 WHERE thread_id = ?1 AND rewound_at IS NULL AND kind IN ('task', 'changes', 'build', 'rebuild')
+                 ORDER BY id DESC LIMIT 1",
+                [thread],
+                |row| row.get(0),
+            )
+            .optional()
+            .map(Option::flatten)
+    }
+
     /// Marks a run and every later run of its thread as rewound.
     pub fn rewind(&self, thread: i64, from_run: i64, at: i64) -> Result<()> {
         self.0.lock().unwrap().execute(
@@ -525,6 +541,26 @@ impl Ledger {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn finds_the_last_turn_that_built_leaving_out_questions_and_rewound_turns() {
+        let ledger = Ledger::in_memory().unwrap();
+        let thread = ledger.start_thread("Toggle", "/work/app", "shoji/toggle", "balanced", 0).unwrap();
+        assert_eq!(ledger.last_built_checkpoint(thread).unwrap(), None);
+        let run = |kind: &str, checkpoint: &str| {
+            let run = ledger.start_run(thread, kind, "x.jsonl", 0).unwrap();
+            ledger.note_checkpoint(run, checkpoint).unwrap();
+            run
+        };
+        run("task", "aaa");
+        run("changes", "bbb");
+        run("question", "ccc");
+        assert_eq!(ledger.last_built_checkpoint(thread).unwrap().as_deref(), Some("bbb"));
+        let again = run("changes", "ddd");
+        assert_eq!(ledger.last_built_checkpoint(thread).unwrap().as_deref(), Some("ddd"));
+        ledger.rewind(thread, again, 5).unwrap();
+        assert_eq!(ledger.last_built_checkpoint(thread).unwrap().as_deref(), Some("bbb"));
+    }
 
     #[test]
     fn names_the_old_logs_and_the_committed_copies() {

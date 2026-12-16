@@ -1,3 +1,4 @@
+import type { Scopes } from "../code/scope";
 import { act } from "@testing-library/react";
 import type { RuntimeEvent } from "../../runtime/src/events";
 import type { NotesEvent } from "../../runtime/src/notes";
@@ -35,6 +36,9 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     /** What a push fails with, as git says it. */
     pushError: null as string | null,
     rewindError: null as string | null,
+    /** A thread's views besides its uncommitted changes, and each view's diff, by scope or commit sha. */
+    scopes: { turn: false, commits: [] } as Scopes,
+    scoped: {} as Record<string, string>,
     commands: [] as SlashCommand[],
     git: true,
     /** Changed files' text, for the editor. */
@@ -241,6 +245,8 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       calls.stoppedRuns.push(run);
     },
     changes: async () => ({ diff: project.diff, accepted: project.accepted }),
+    diffScopes: async () => project.scopes,
+    scopedDiff: async (_, scope, sha) => project.scoped[sha ?? scope] ?? "",
     projectFiles: async () => {
       if (!project.git) throw new Error("fatal: not a git repository");
       return [...project.files];

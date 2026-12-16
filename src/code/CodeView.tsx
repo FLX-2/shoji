@@ -3,6 +3,8 @@ import { commentOn, isOn, type LineComment } from "./comments";
 import type { DiffLine, FileDiff, Hunk } from "./diff";
 import { highlight, languageOf } from "./syntax";
 import type { Changes } from "./useChanges";
+import { Menu, under } from "../shell/Menu";
+import { nothingIn, UNCOMMITTED, type DiffScope, type Scopes } from "./scope";
 
 interface CodeViewProps {
   changes: Changes | null;
@@ -24,6 +26,11 @@ interface CodeViewProps {
   onRead: (path: string) => Promise<string>;
   /** Set when the work can still be edited by hand; saves the person's edit to a file. */
   onSave?: (path: string, text: string) => Promise<void>;
+  /** Which of the thread's changes are shown. Only uncommitted ones can be kept, reverted or edited. */
+  scope?: DiffScope;
+  /** The thread's other views, with the choice between them; left out when it has none. */
+  scopes?: Scopes;
+  onScope?: (scope: DiffScope) => void;
 }
 
 /** The thread's Code: every changed file, its diff, and accept or revert for each. */
@@ -40,7 +47,12 @@ export function CodeView({
   onSendComments,
   onRead,
   onSave,
+  scope = UNCOMMITTED,
+  scopes,
+  onScope,
 }: CodeViewProps) {
+  const editable = scope.kind === "uncommitted";
+  const bar = scopes && onScope && <ScopeBar scope={scope} scopes={scopes} onScope={onScope} />;
   // chosen and onChoose come from the parent so the choice outlives this view.
   const files = changes?.files ?? [];
   const file = files.find((f) => f.path === chosen) ?? files[0];
@@ -59,21 +71,24 @@ export function CodeView({
   };
 
   if (changes && files.length === 0) {
+    const nothing = nothingIn(scope);
     return (
-      <div className="codeview">
+      <div className={bar ? "codeview scoped" : "codeview"}>
+        {bar}
         <div className="empty">
-          <h2>No changes</h2>
-          <p>{error ?? "The project matches its last commit."}</p>
+          <h2>{nothing.title}</h2>
+          <p>{error ?? nothing.line}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="codeview">
+    <div className={bar ? "codeview scoped" : "codeview"}>
+      {bar}
       <nav className="files-list" aria-label="Changed files" ref={list} onKeyDown={move}>
         {files.map((f) => {
-          const accepted = changes?.accepted.has(f.path);
+          const accepted = editable && changes?.accepted.has(f.path);
           return (
             <button
               key={f.path}
@@ -109,15 +124,14 @@ export function CodeView({
         <FilePane
           key={file.path}
           file={file}
-          accepted={!!changes?.accepted.has(file.path)}
+          accepted={editable && !!changes?.accepted.has(file.path)}
           running={running}
           error={error}
-          onAccept={() => onAccept(file.path)}
-          onRevert={() => onRevert(file.path)}
+          {...(editable && { onAccept: () => onAccept(file.path), onRevert: () => onRevert(file.path) })}
           comments={comments}
           onComments={onComments}
           onRead={() => onRead(file.path)}
-          {...(onSave && { onSave: (text: string) => onSave(file.path, text) })}
+          {...(editable && onSave && { onSave: (text: string) => onSave(file.path, text) })}
         />
       )}
       {comments.length > 0 && (
@@ -142,8 +156,9 @@ function FilePane(props: {
   accepted: boolean;
   running: boolean;
   error: string | null;
-  onAccept: () => void;
-  onRevert: () => void;
+  /** Left out where the view isn't the uncommitted work, which is the only work that can be kept or reverted. */
+  onAccept?: () => void;
+  onRevert?: () => void;
   comments: LineComment[];
   onComments?: (comments: LineComment[]) => void;
   onRead: () => Promise<string>;
@@ -198,7 +213,7 @@ function FilePane(props: {
                 className="btn sm"
                 onClick={() => {
                   setConfirming(false);
-                  props.onRevert();
+                  props.onRevert?.();
                 }}
               >
                 {file.status === "added" ? "Delete" : "Discard"}
@@ -214,17 +229,19 @@ function FilePane(props: {
                   Edit
                 </button>
               )}
-              <button
-                type="button"
-                className="btn sm ghost"
-                disabled={running}
-                title={busy}
-                onClick={() => setConfirming(true)}
-              >
-                Revert
-              </button>
+              {props.onRevert && (
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  disabled={running}
+                  title={busy}
+                  onClick={() => setConfirming(true)}
+                >
+                  Revert
+                </button>
+              )}
               {/* Keeping one file stages it. Accept is said once, by Accept and commit in the box. */}
-              {accepted ? (
+              {!props.onAccept ? null : accepted ? (
                 <span className="done">Kept</span>
               ) : (
                 <button
@@ -423,4 +440,66 @@ function baseName(path: string) {
 
 function dirName(path: string) {
   return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+}
+
+/** Which of the thread's changes Code shows: what isn't committed, the last turn, the whole branch, or one of its
+ *  commits, picked from a menu. */
+function ScopeBar({
+  scope,
+  scopes,
+  onScope,
+}: {
+  scope: DiffScope;
+  scopes: Scopes;
+  onScope: (scope: DiffScope) => void;
+}) {
+  const [menuAt, setMenuAt] = useState<ReturnType<typeof under> | null>(null);
+  const commit = scope.kind === "commit" ? scopes.commits.find((c) => c.sha === scope.sha) : undefined;
+  const pick = (kind: "uncommitted" | "turn" | "branch", label: string) => (
+    <button type="button" role="radio" aria-checked={scope.kind === kind} onClick={() => onScope({ kind })}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="cvbar">
+      <div className="seg" role="radiogroup" aria-label="Show">
+        {pick("uncommitted", "Uncommitted")}
+        {scopes.turn && pick("turn", "Last turn")}
+        {scopes.commits.length > 0 && pick("branch", "Branch")}
+        {scopes.commits.length > 0 && (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!!commit}
+            aria-haspopup="menu"
+            aria-expanded={!!menuAt}
+            aria-label={commit ? `Commit ${commit.short}` : "A commit"}
+            onClick={(e) => setMenuAt(menuAt ? null : under(e.currentTarget))}
+          >
+            {commit ? <span className="sha">{commit.short}</span> : "Commit"}
+            <svg className="dn" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 4.5l3 3 3-3" />
+            </svg>
+          </button>
+        )}
+      </div>
+      {commit && (
+        <span className="cvsub" title={commit.subject}>
+          {commit.subject}
+        </span>
+      )}
+      {menuAt && (
+        <Menu
+          at={menuAt}
+          label="Commits on this branch"
+          items={scopes.commits.map((c) => ({
+            label: c.subject,
+            hint: c.short,
+            run: () => onScope({ kind: "commit", sha: c.sha }),
+          }))}
+          onClose={() => setMenuAt(null)}
+        />
+      )}
+    </div>
+  );
 }
