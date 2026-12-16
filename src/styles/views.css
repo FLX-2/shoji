@@ -1907,7 +1907,7 @@
   gap: var(--s-5);
 }
 
-/* A list beside what it opens: Settings' pages, Home's projects */
+/* A list beside what it opens: Settings' pages, Receipts' projects */
 .split {
   flex: 1;
   min-height: 0;
@@ -5109,6 +5109,18 @@ button.rrow:focus-visible {
 .menu > button:disabled {
   cursor: default;
   color: var(--z6);
+}
+
+.menu .note {
+  margin-left: auto;
+  padding-left: var(--s-4);
+  font-size: var(--t-sm);
+  color: var(--z6);
+  white-space: nowrap;
+}
+
+.menu .note + kbd {
+  margin-left: 0;
 }
 
 .menu kbd {

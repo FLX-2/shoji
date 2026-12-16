@@ -65,12 +65,21 @@ describe("projects", () => {
     expect(chip.getAttribute("aria-haspopup")).toBe("menu");
     await click(chip);
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
-      "docs-site",
+      "docs-site1 needs you",
       "pricing-page✓",
       "Open another folder…",
+      "Show in folder",
+      "Remove from the list…",
     ]);
-    await click(screen.getByRole("menuitem", { name: "docs-site" }));
+    await click(screen.getByRole("menuitem", { name: /^docs-site/ }));
     expect(prefs().repo).toBe("/work/docs-site");
+    // The sidebar's filter says how each project stands too.
+    await click(screen.getByRole("button", { name: "Show threads of" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+      "All projects",
+      "docs-site1 needs you",
+      "pricing-page1 needs you",
+    ]);
   });
 
   it("removes a project from the list, with an undo, and keeps its threads", async () => {
@@ -80,21 +89,26 @@ describe("projects", () => {
       thread(2, "Add a FAQ", "/work/pricing-page"),
       thread(3, "Old post", "/work/blog"),
     );
-    const list = () => screen.getByRole("navigation", { name: "Projects" });
-    await click(within(list()).getByRole("button", { name: "More for pricing-page" }));
-    expect(screen.getByRole("menuitem", { name: "Remove from list" }).hasAttribute("disabled")).toBe(true);
+    const chip = () => screen.getByRole("button", { name: "pricing-page" });
+    const names = () => screen.getAllByRole("menuitem").map((m) => m.textContent);
+    await click(chip());
+    await click(screen.getByRole("menuitem", { name: "Show in folder" }));
+    expect(fake.calls.revealed).toEqual(["/work/pricing-page"]);
+    await click(chip());
+    await click(screen.getByRole("menuitem", { name: "Remove from the list…" }));
+    // The open project can't be taken off, so only the others are offered.
+    expect(screen.getByRole("menu", { name: "Remove from the list" })).toBeTruthy();
+    expect(names()).toEqual(["docs-site", "blog"]);
+    await click(screen.getByRole("menuitem", { name: "blog" }));
+    await click(chip());
+    expect(names().some((n) => n?.startsWith("blog"))).toBe(false);
     await act(async () => {
       fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     });
-    await click(within(list()).getByRole("button", { name: "More for blog" }));
-    await click(screen.getByRole("menuitem", { name: "Open folder" }));
-    expect(fake.calls.revealed).toEqual(["/work/blog"]);
-    await click(within(list()).getByRole("button", { name: "More for blog" }));
-    await click(screen.getByRole("menuitem", { name: "Remove from list" }));
-    expect(within(list()).queryByRole("button", { name: /^blog/ })).toBeNull();
     expect(fake.ledger).toHaveLength(3);
     await click(screen.getByRole("button", { name: "Undo" }));
-    expect(within(list()).getByRole("button", { name: /^blog/ })).toBeTruthy();
+    await click(chip());
+    expect(names().some((n) => n?.startsWith("blog"))).toBe(true);
   });
 
   it("changes the quality of a thread's next run from its composer", async () => {

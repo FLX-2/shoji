@@ -1,5 +1,5 @@
 import type { LedgerThread } from "../bridge";
-import { threadState } from "../thread/ThreadList";
+import { threadState, when } from "../thread/ThreadList";
 
 export interface Project {
   repo: string;
@@ -27,4 +27,16 @@ export function projectsFrom(threads: LedgerThread[], running: Set<number>, open
     project.last = Math.max(project.last, thread.startedAt);
   }
   return [...projects.values()].sort((a, b) => b.last - a.last);
+}
+
+/** A project's state in a few words, for the menus that list projects: what runs and what needs the person,
+ *  or when it was last worked in. */
+export function projectSays(project: Project | undefined, now: Date): string | undefined {
+  if (!project) return undefined;
+  const says = [
+    project.running > 0 && `${project.running} running`,
+    project.waiting > 0 && (project.waiting === 1 ? "1 needs you" : `${project.waiting} need you`),
+  ].filter(Boolean);
+  if (says.length) return says.join(" · ");
+  return project.last > 0 ? when(project.last, now) : undefined;
 }

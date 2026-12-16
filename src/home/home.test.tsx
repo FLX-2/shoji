@@ -42,28 +42,21 @@ describe("Home", () => {
     return fake;
   }
 
-  it("lists the projects worked in, and switches between them", async () => {
+  it("says how each project stands in the project chip's menu, and switches between them", async () => {
     await home([
       thread(1, "Add a FAQ", "/work/pricing-page", "ready"),
       thread(2, "Fix the build", "/work/docs-site", "needs-work"),
       thread(3, "Tidy the nav", "/work/docs-site", "needs-work"),
       thread(4, "Old work", "/work/blog", "ready", true),
     ]);
-    const list = screen.getByRole("navigation", { name: "Projects" });
-    const rows = within(list)
-      .getAllByRole("button")
-      .filter((b) => !b.matches(".add, .more"))
-      .map((b) => b.textContent);
-    expect(rows[0]).toBe("pricing-page1 needs you");
+    expect(screen.queryByRole("navigation", { name: "Projects" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "pricing-page" }));
+    const rows = screen.getAllByRole("menuitem").map((b) => b.textContent);
+    expect(rows[0]).toBe("pricing-page✓");
     expect(rows[1]).toBe("docs-site2 need you");
     expect(rows[2]).toMatch(/^blog\d\d:\d\d$/);
-    expect(
-      within(list)
-        .getByRole("button", { name: /^pricing-page/ })
-        .getAttribute("aria-current"),
-    ).toBe("true");
 
-    fireEvent.click(within(list).getByRole("button", { name: /^docs-site/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^docs-site/ }));
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).repo).toBe("/work/docs-site");
     // Several threads waiting are one line, which opens Agents to look after them.
     const recent = screen.getByRole("region", { name: "Pick up where you left off" });
@@ -75,12 +68,11 @@ describe("Home", () => {
     expect(screen.getByRole("button", { name: "Agents" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("has no projects list for one project, and opens a thread to pick up", async () => {
+  it("opens a thread to pick up", async () => {
     await home([
       thread(1, "Add a FAQ", "/work/pricing-page", "ready"),
       thread(2, "Old", "/work/pricing-page", "ready", true),
     ]);
-    expect(screen.queryByRole("navigation", { name: "Projects" })).toBeNull();
     const recent = screen.getByRole("region", { name: "Pick up where you left off" });
     expect(within(recent).getAllByRole("button")).toHaveLength(1);
     await act(async () => {

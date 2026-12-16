@@ -142,6 +142,8 @@ interface ThreadListProps {
   /** The project whose threads alone are listed, or null for every project. */
   project?: string | null;
   onProject?: (repo: string | null) => void;
+  /** A project's state in a few words, beside it in the filter's menu. */
+  projectSays?: (repo: string) => string | undefined;
   /** The groups the person folded away, by name. */
   folded?: string[];
   onFold?: (group: string) => void;
@@ -194,6 +196,7 @@ export function ThreadList({
   onRenamed,
   project = null,
   onProject,
+  projectSays,
   folded = [],
   onFold,
 }: ThreadListProps) {
@@ -446,7 +449,15 @@ export function ThreadList({
           items={[
             { label: "All projects", run: () => onProject(null) },
             SEPARATOR,
-            ...repos.map((repo) => ({ label: folderName(repo), hint: repo === only ? "✓" : undefined, run: () => onProject(repo) })),
+            ...repos.map((repo) => {
+              const note = projectSays?.(repo);
+              return {
+                label: folderName(repo),
+                ...(repo === only && { hint: "✓" }),
+                ...(note && { note }),
+                run: () => onProject(repo),
+              };
+            }),
           ]}
           onClose={() => setPicking(null)}
         />

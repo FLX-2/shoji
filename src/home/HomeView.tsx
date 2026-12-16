@@ -44,6 +44,12 @@ interface HomeViewProps {
   /** The projects Shoji knows, latest first, for the project chip's menu. */
   projects?: string[];
   onChooseProject?: (repo: string) => void;
+  /** A project's state in a few words, shown beside it in the chip's menu. */
+  projectSays?: (repo: string) => string | undefined;
+  /** Shows the open project's folder in the file manager. */
+  onRevealProject?: (repo: string) => void;
+  /** Takes a project off the chip's list; its threads stay. */
+  onRemoveProject?: (repo: string) => void;
   onOpenSettings: () => void;
   /** New threads pause after the plan. */
   planFirst: boolean;
@@ -143,6 +149,9 @@ export function HomeView({
   heading = "The right model for every step.",
   projects = [],
   onChooseProject,
+  projectSays,
+  onRevealProject,
+  onRemoveProject,
   starters = [],
   drawer,
 }: HomeViewProps) {
@@ -150,6 +159,8 @@ export function HomeView({
   const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
   const offer = firstRun && repo && hasKey ? starters : [];
   const [choosing, setChoosing] = useState<{ x: number; y: number } | null>(null);
+  // The chip's menu asks which project to take off the list on a second page, in the same place.
+  const [removing, setRemoving] = useState<{ x: number; y: number } | null>(null);
   const others = projects.filter((p) => p !== repo);
   const [attached, setAttached] = useState<string[]>(draft?.attachments ?? []);
   const [from, setFrom] = useState(draft?.from);
@@ -451,15 +462,31 @@ export function HomeView({
             at={choosing}
             label="Project"
             items={[
-              ...projects.map((p) => ({
-                label: folderName(p),
-                ...(p === repo && { hint: "✓" }),
-                run: () => onChooseProject(p),
-              })),
+              ...projects.map((p) => {
+                const note = p === repo ? undefined : projectSays?.(p);
+                return {
+                  label: folderName(p),
+                  ...(p === repo && { hint: "✓" }),
+                  ...(note && { note }),
+                  run: () => onChooseProject(p),
+                };
+              }),
               SEPARATOR,
               { label: "Open another folder…", run: onPickProject },
+              ...(repo && onRevealProject ? [{ label: "Show in folder", run: () => onRevealProject(repo) }] : []),
+              ...(others.length > 0 && onRemoveProject
+                ? [{ label: "Remove from the list…", run: () => setRemoving(choosing) }]
+                : []),
             ]}
             onClose={() => setChoosing(null)}
+          />
+        )}
+        {removing && onRemoveProject && (
+          <Menu
+            at={removing}
+            label="Remove from the list"
+            items={others.map((p) => ({ label: folderName(p), run: () => onRemoveProject(p) }))}
+            onClose={() => setRemoving(null)}
           />
         )}
         {shown ? (
