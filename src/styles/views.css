@@ -105,6 +105,37 @@
   margin-bottom: 10px;
 }
 
+/* Under the person's message, shown on hover or focus: edit it and rewind the thread to before it. */
+/* It takes no room: the 36px gap it adds to the column is taken back above and below it, so the conversation
+   doesn't move when it shows. */
+.rewind.link {
+  align-self: flex-end;
+  height: 20px;
+  margin: -30px 0 -26px;
+  padding: 0;
+  line-height: 20px;
+  font-size: var(--t-sm);
+  color: var(--z7);
+  opacity: 0;
+  transition: opacity var(--d-feedback) linear;
+}
+
+.umsg:hover + .rewind.link,
+.rewind.link:hover,
+.rewind.link:focus-visible {
+  opacity: 1;
+}
+
+/* Above the box while an earlier message is being edited. */
+.editing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: var(--t-sm);
+  color: var(--z8);
+}
+
 .umsg .attached {
   margin-top: 10px;
   white-space: normal;

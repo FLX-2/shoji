@@ -70,6 +70,38 @@ Chosen: (3). The page stays in the iframe Preview already has, at every width, a
 Rejected: (1) the dev server is another origin, so the browser forbids it. (2) child webviews are still marked unstable in Tauri 2, cover the app's own UI, and don't follow Preview's widths or scale.
 Evidence: evidence/proof/design/ (Pick, picking, picked and sent, both themes); `src/thread/design.test.tsx`; proxy tests in `src-tauri/src/proxy.rs`.
 Follow-up: a crop of the picked element isn't sent yet, and Preview has no tabs; both were in the 0.7 item's text and are left for later. HTTPS dev servers aren't proxied, so Pick is off for them.
+## 2026-12-16: Rewind is "Edit from here" on a message, backed by a git checkpoint at each turn
+
+Area: interaction
+Compared: where rewinding lives and what it keeps. (1) A list of checkpoints in the thread's menu, as Claude Code's /rewind does. (2) "Edit from here" on each of the person's messages, as T3 Code and Claude's apps do, which undoes nothing until the edit is sent. (3) Copying the whole project at each turn, against a git commit of its tracked and new files.
+Chosen: (2) with git commits. The person edits what they said where they said it, and Cancel leaves everything as it was. A checkpoint is a commit under `refs/shoji/checkpoints/`, written through an index of its own, so the branch, the history and the person's staged files don't move. Rewound turns leave the conversation but their calls stay in the ledger, so Receipts and the thread's limit still count what they spent.
+Rejected: (1), a second place to look for the same thing. (3), slow on large projects and heavy on disk. Rewinding past a commit, which would rewrite the branch's history.
+Evidence: `src-tauri/src/checkpoint.rs`'s test puts back a changed, a deleted and a new file and leaves ignored packages alone; screens in `evidence/proof/rewind/`.
+Follow-up: there's no undo of a rewind itself. The first message (the task) can't be edited from here.
+## 2026-12-16: After Push, Shoji follows the pull request, and a fix or a merge waits for the person's press
+
+Area: interaction
+Compared: three ways to act on a failed check or a reviewer's comment: (1) fix it at once and push, as Claude's own desktop app and Orca do; (2) fix it at once and wait for the person to push; (3) say so in the thread and with a notification, and fix it when the person presses Fix it. Two ways to reach GitHub: a token Shoji keeps, or the person's own `gh`.
+Chosen: (3), through `gh`. `CLAUDE.md` rules out anything that spends while the person is away, and a fix spends, so the thread follows the pull request (reads only) and the person starts each fix. Commit and push sends the fix to the same pull request in one press, and Merge waits for passing checks. `gh` keeps Shoji free of another secret and reads the same project the person's git does.
+Rejected: (1) and (2), which spend unattended. A Shoji-held GitHub token, which is one more secret to keep for something `gh` already does.
+Evidence: `src-tauri/src/pr.rs` read the real PR #127 live (its checks, Vercel's bot comment left out) and a real failed job's log; screens in `evidence/proof/watch-pr/`.
+Follow-up: the comments themselves aren't shown in the thread yet, only counted; the pull request's page opens from its number. GitLab and Bitbucket aren't followed.
+## 2026-12-16: A step can run on the person's own Claude Code or Codex, on the plan they already pay for
+
+Area: architecture
+Compared: three ways to put a subscription to work, checked against each provider's terms on 2026-12-16. (1) Shoji signs in to the subscription itself. (2) Shoji runs the person's own, unmodified Claude Code or Codex, signed in by them, and reads its output. (3) The same for Gemini CLI.
+Chosen: (2), as Stack seats named "Claude Code" and "Codex", with presets "On my Claude plan" and "On my ChatGPT plan with Codex". Anthropic's legal page allows "an end user signing in to the unmodified Claude Code binary with their own Claude subscription" where another product runs it, so long as the product never pays for or passes on the usage and doesn't use the Claude Code name as its own feature's name. OpenAI allows Codex on a ChatGPT sign-in on the person's computer. This replaces, for these two programs only, the rejection in the 2026-11-10 entry: Shoji still never signs in to a Claude or Gemini subscription itself.
+Rejected: (1), which both providers' terms forbid in third-party apps. (3), because Google says other software using Gemini CLI's sign-in breaks its terms; Gemini stays on an API key.
+Evidence: the rival sweep doc (https://claude.ai/artifact/ESLF2iZdMdwbkoQ23oAbvA); code.claude.com/docs/en/legal-and-compliance; the real Claude Code 2.1.348 and Codex 0.178.0 run signed out with Shoji's flags; a whole task run end to end against a stand-in Claude Code (#127).
+Follow-up: the first real signed-in run is on the owner's Max plan. Watch Anthropic's page for changes to this allowance.
+
+## 2026-12-15: Shoji 0.7 is Wave 1 of the rival sweep, all eleven items
+
+Area: scope
+Compared: three scopes for 0.7 from the rival sweep (https://claude.ai/artifact/ESLF2iZdMdwbkoQ23oAbvA): A, all of Wave 1; B, the money items first; C, the phone view first.
+Chosen: A, on a decision card: plans as seats, watch the PR after Push, rewind, a browser pane with Design mode, race for price, permission modes, price before you send, a context bar with compaction, diff scopes, switching model mid-thread, and a side chat. One pull request each, nothing merged without the owner's word.
+Rejected: B and C, which ship less of what the rivals have. The phone view, a `shoji` command, an MCP server and the rest are Wave 2 (0.8). Cloud agents, share links and image generation are skipped.
+Evidence: the sweep doc's 46-row gap matrix.
 
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 
