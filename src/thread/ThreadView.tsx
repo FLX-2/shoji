@@ -20,7 +20,8 @@ import {
   type ProviderId,
 } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
-import type { Bridge, Pushed } from "../bridge";
+import type { Bridge, Pull, Pushed } from "../bridge";
+import { mergeable, pullLine, pullNews, type PullNews } from "./pull";
 import { CodeView } from "../code/CodeView";
 import { commentsNote, type LineComment } from "../code/comments";
 import { useChanges } from "../code/useChanges";
@@ -165,6 +166,15 @@ interface ThreadViewProps {
   onRewind?: (index: number) => Promise<void>;
   /** Pushes the committed branch and opens the page for a pull request. Only the person's button does. */
   onPush: () => Promise<Pushed>;
+  /** The thread's pull request on GitHub, once Push opened it or Shoji found one, and what the person has dealt
+   *  with on it. */
+  pull?: Pull | null;
+  pullSeen?: readonly string[];
+  /** Makes the changes the pull request came back with. Only the person's button does. */
+  onFixPull?: (news: PullNews) => void;
+  /** Merges the pull request. Only the person's button does. */
+  onMerge?: () => Promise<void>;
+  onOpenPull?: () => void;
   /** The person's answer about a command the run wants; `always` allows it in this project from now on. */
   onAnswer: (command: string, allow: boolean, always: boolean) => Promise<void>;
   /** What the thread has cost, on the review bar. Off in Settings hides it. */
@@ -267,6 +277,11 @@ export function ThreadView({
   onCommit,
   onRewind,
   onPush,
+  pull,
+  pullSeen = [],
+  onFixPull,
+  onMerge,
+  onOpenPull,
   onAnswer,
   showCosts,
   previewUrl,
@@ -533,6 +548,35 @@ export function ThreadView({
   useEffect(() => setEditing(null), [thread.id]);
   const rewindable =
     !!onRewind && !running && !thread.committed && !thread.discarded && !!thread.workdir;
+  // The pull request, and what came back on it that the person hasn't dealt with.
+  const openPull = pull?.state === "open" ? pull : null;
+  const news = pullNews(pull, pullSeen);
+  const pullNeeds = news.failed.length + news.said.length > 0;
+  // A commit made since the pull request's last push: its checks ran on older work, so it waits to be pushed.
+  const unpushed = !!openPull && !!thread.committed && !openPull.head.startsWith(thread.committed);
+  const [merging, setMerging] = useState<"merging" | string | null>(null);
+  const mergePull = () => {
+    if (!onMerge) return;
+    setMerging("merging");
+    onMerge().then(
+      () => setMerging(null),
+      (e) => setMerging(String(e)),
+    );
+  };
+  // After a fix, accepting the work also pushes it, since the pull request is waiting for it.
+  const commitAndPush = () => {
+    setCommitting(true);
+    setCommitError(null);
+    onCommit()
+      .then(() => {
+        setCommitting(false);
+        pushBranch();
+      })
+      .catch((e) => {
+        setCommitError(String(e));
+        setCommitting(false);
+      });
+  };
 
   const now = lastRun.steps.findLast((s) => s.running);
 
@@ -706,9 +750,30 @@ export function ThreadView({
   const nextSteps: ReactNode[] =
     running || thread.discarded
       ? []
+      : thread.committed && openPull
+        ? [
+            ...(unpushed
+              ? [
+                  nextStep(push && "pushing" in push ? "Pushing…" : `Push to #${openPull.number}`, pushBranch, {
+                    disabled: !!push && "pushing" in push,
+                    lead: true,
+                  }),
+                ]
+              : pullNeeds && onFixPull
+                ? [nextStep("Fix it", () => onFixPull(news), { lead: true })]
+                : mergeable(openPull, news) && onMerge
+                  ? [
+                      nextStep(merging === "merging" ? "Merging…" : "Merge", mergePull, {
+                        disabled: merging === "merging",
+                        lead: true,
+                      }),
+                    ]
+                  : []),
+            nextStep("Carry on in a new thread", onContinue),
+          ]
       : thread.committed
         ? [
-            ...(thread.branch
+            ...(thread.branch && pull?.state !== "merged"
               ? [
                   nextStep(
                     push && "pushing" in push ? "Pushing…" : "Push and open PR",
@@ -787,7 +852,7 @@ export function ThreadView({
               // thread's menu.
               ...(thread.branch && fileCount > 0 && status !== "failed"
                 ? [
-                    nextStep("Accept and commit", commit, {
+                    nextStep(openPull ? `Commit and push to #${openPull.number}` : "Accept and commit", openPull ? commitAndPush : commit, {
                       disabled: committing,
                       // One lead per state: when the run can go on, going on leads and accepting waits beside it.
                       lead: !(stopped || fixable || limited || retryable || resumable),
@@ -1037,7 +1102,20 @@ export function ThreadView({
               {!nextStepsInBox && nextSteps}
               {thread.committed && (
                 <span className="done">
-                  {push && "done" in push ? (
+                  {pull ? (
+                    <>
+                      <button type="button" className="link" onClick={onOpenPull}>
+                        Pull request #{pull.number}
+                      </button>
+                      {" · "}
+                      {pullLine(pull, news).map((part, i) => (
+                        <Fragment key={part.text}>
+                          {i > 0 && ", "}
+                          <span className={part.mark}>{part.text}</span>
+                        </Fragment>
+                      ))}
+                    </>
+                  ) : push && "done" in push ? (
                     <>
                       Pushed {thread.branch} to {push.done.remote}
                       {!push.done.url &&
@@ -1062,6 +1140,7 @@ export function ThreadView({
               {push && "error" in push && (
                 <span className="err">{push.error}</span>
               )}
+              {merging && merging !== "merging" && <span className="err">{merging}</span>}
               {commitError && <span className="err">{commitError}</span>}
               <span className="sum">
                 {dotted([

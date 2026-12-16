@@ -10,6 +10,9 @@ import { Mark } from "../shell/Mark";
 import { describeStack, presetOf, PRESETS, sameStack } from "../stack/lock";
 import type { ChatGPT } from "../stack/chatgpt";
 import type { Ollama } from "../stack/ollama";
+import type { Agents } from "../stack/agents";
+import { AGENTS } from "../../runtime/src/agents";
+import { AgentsRow } from "../settings/AgentsRow";
 import type { LocalServer } from "../stack/local";
 import type { OpenRouter } from "../stack/openrouter";
 import type { Gemini } from "../stack/gemini";
@@ -29,6 +32,7 @@ interface SetupViewProps {
   /** Reads the key's status again after it changes. */
   onKeyChanged: () => Promise<void>;
   ollama: Ollama;
+  agents: Agents;
   local: LocalServer;
   chatgpt: ChatGPT;
   openrouter: OpenRouter;
@@ -61,6 +65,7 @@ export function SetupView(props: SetupViewProps) {
     openai: false,
     chatgpt: props.chatgpt,
     ollama: props.ollama,
+    agents: props.agents,
     local: props.local,
     openrouterFree: props.openrouter.free,
     gemini: free ? { free: props.gemini.models } : { paid: props.gemini.models },
@@ -68,6 +73,7 @@ export function SetupView(props: SetupViewProps) {
   const connected = anthropic || presets.length > 0;
   const names = [
     anthropic && "Anthropic",
+    ...props.agents.kinds.map((kind) => AGENTS[kind].name),
     props.chatgpt.status === "signed-in" && "ChatGPT",
     props.ollama.status === "ready" && "Ollama",
     props.local.status === "ready" && props.local.name,
@@ -96,6 +102,7 @@ export function SetupView(props: SetupViewProps) {
           </p>
         </div>
         <Models bridge={props.bridge} status={props.keyStatus} onKeyChanged={props.onKeyChanged} ollama={props.ollama}
+          agents={props.agents}
           local={props.local}
           chatgpt={props.chatgpt}
           openrouter={props.openrouter}
@@ -147,6 +154,7 @@ function Models({
   status,
   onKeyChanged,
   ollama,
+  agents,
   local,
   chatgpt,
   openrouter,
@@ -158,6 +166,7 @@ function Models({
   status: KeyStatus | null;
   onKeyChanged: () => Promise<void>;
   ollama: Ollama;
+  agents: Agents;
   local: LocalServer;
   chatgpt: ChatGPT;
   openrouter: OpenRouter;
@@ -179,9 +188,9 @@ function Models({
       <div className="suhd">
         <h3>Connect your models</h3>
         <p>
-          Connect any of them. You can start free: ChatGPT runs on your Plus or Pro plan, Ollama runs models on this
-          computer, and OpenRouter and Gemini have free models with daily limits. Keys stay in your system keychain.
-          You can change these later in Settings.
+          Connect any of them. You can start without a key: Claude Code and Codex run on the plan you already have,
+          ChatGPT on your Plus or Pro plan, Ollama on this computer, and OpenRouter and Gemini have free models with
+          daily limits. Keys stay in your system keychain. You can change these later in Settings.
         </p>
       </div>
       {status?.fromEnv && !saved && (
@@ -237,6 +246,7 @@ function Models({
             </form>
           )}
         </div>
+        <AgentsRow agents={agents} setup />
         <ChatGPTRow chatgpt={chatgpt} onManageUsage={() => void bridge.chatgptManageUsage().catch(() => {})} setup />
         <OllamaRow ollama={ollama} setup />
         <LocalRow local={local} setup />

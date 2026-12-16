@@ -1,3 +1,4 @@
+mod agents;
 mod found;
 mod chatgpt;
 mod checkpoint;
@@ -9,6 +10,7 @@ mod ollama;
 mod gemini;
 mod openrouter;
 mod practice;
+mod pr;
 mod push;
 mod report;
 mod updates;
@@ -253,6 +255,17 @@ async fn ollama_models() -> Result<Vec<ollama::Pulled>, String> {
     tauri::async_runtime::spawn_blocking(move || ollama::pulled(host.as_deref()))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// The coding agents installed on this computer, such as Claude Code, that can take a seat on the
+/// person's own plan.
+#[tauri::command]
+async fn agent_clis(app: AppHandle) -> Result<Vec<agents::Found>, String> {
+    let path = std::env::var("PATH").ok();
+    let home = app.path().home_dir().ok();
+    tauri::async_runtime::spawn_blocking(move || agents::found(path.as_deref(), home.as_deref()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// LM Studio or llama.cpp's server on this computer, and the models it has loaded.
@@ -1037,9 +1050,25 @@ async fn commit_thread(
 /// and opens the page where they open a pull request for it, with the receipt as its description unless they
 /// turned that off. Shoji never pushes on its own.
 #[tauri::command]
-async fn push_thread(app: AppHandle, repo: String, branch: String, body: Option<String>) -> Result<push::Pushed, String> {
-    let pushed = push::push(&repo, &branch, body.as_deref())?;
-    if let Some(url) = pushed.url.as_deref() {
+async fn push_thread(
+    app: AppHandle,
+    repo: String,
+    branch: String,
+    body: Option<String>,
+    title: Option<String>,
+) -> Result<push::Pushed, String> {
+    let mut pushed = push::push(&repo, &branch, body.as_deref())?;
+    // With GitHub's gh signed in, the pull request is opened here, so Shoji can follow its checks and comments,
+    // and its page opens only when it's new. Without gh, the person opens it on the page as before.
+    let mut show = true;
+    if let Some(title) = title.as_deref() {
+        if let Ok((pull, new)) = pr::open(&repo, &branch, title, body.as_deref().unwrap_or_default()) {
+            pushed.url = Some(pull.url.clone());
+            pushed.pull = Some(pull);
+            show = new;
+        }
+    }
+    if let Some(url) = pushed.url.as_deref().filter(|_| show) {
         #[allow(deprecated)]
         let _ = tauri_plugin_shell::ShellExt::shell(&app).open(url, None);
     }
@@ -1068,6 +1097,33 @@ async fn rewind_thread(run: State<'_, Run>, ledger: State<'_, Ledger>, thread: i
     let dir = ledger.workdir_of(thread).map_err(|e| e.to_string())?.ok_or("This thread has no copy of its own.")?;
     checkpoint::restore(&dir, &checkpoint)?;
     ledger.rewind(thread, from_run, now_ms()).map_err(|e| e.to_string())
+}
+
+/// The pull request for a thread's branch as it stands now: its checks and what people wrote on it.
+#[tauri::command]
+async fn pull_request(repo: String, branch: String) -> Result<Option<pr::Pull>, String> {
+    pr::state(&repo, &branch)
+}
+
+/// Where a failed GitHub Actions check failed, from the end of its job's log.
+#[tauri::command]
+async fn check_failure(repo: String, job: u64) -> Result<String, String> {
+    pr::failure(&repo, job)
+}
+
+/// Opens a thread's pull request on GitHub. Only a pull request's own page: nothing else goes to the browser this way.
+#[tauri::command]
+fn open_pull_request(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") || !url.contains("/pull/") {
+        return Err("That isn't a pull request's page.".into());
+    }
+    open_in_browser(&url)
+}
+
+/// Merges a thread's pull request. Only the person's button does.
+#[tauri::command]
+async fn merge_pull_request(repo: String, number: u64) -> Result<(), String> {
+    pr::merge(&repo, number)
 }
 
 /// Names a thread. An empty name gives it back the title Scout gave it, or its task.
@@ -1544,6 +1600,7 @@ pub fn run() {
             forget_key,
             report_problem,
             ollama_models,
+            agent_clis,
             local_models,
             chatgpt_status,
             chatgpt_sign_in,
@@ -1570,6 +1627,10 @@ pub fn run() {
             slash::project_commands,
             push_thread,
             rewind_thread,
+            pull_request,
+            check_failure,
+            merge_pull_request,
+            open_pull_request,
             accept_file,
             revert_file,
             commit_thread,
