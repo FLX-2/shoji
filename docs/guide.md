@@ -57,7 +57,7 @@ The next steps, such as Build it, Fix it, Accept and commit, and Push and open P
 
 Three switches in Settings, under How threads run, change this. Pick the route for me, turned off, leaves the route to you. Enter steers a running step, turned off, swaps the two keys, so Enter keeps a message for after the run. Next steps in the box, turned off, puts the next steps back as buttons under the conversation.
 
-A role can run the project's checks at any time. Any other command, such as installing a package, waits for you to allow it once, always for that project, or not at all.
+A role can run the project's checks at any time. What happens with any other command is set in Settings, under Tools and commands. **Ask**, the default, has a command such as installing a package wait for you to allow it once, always for that project, or not at all. **Auto** runs commands on their own in the thread's copy, and still asks before one that deletes folders, pushes or publishes, deploys, uses sudo, reaches another computer or the system, or reads secrets; the ask says which. **Full access** asks about nothing. Changing files never asks under any of them, since each thread works in its own copy.
 
 **MCP servers.** Add servers in Settings, under Tools, by pasting the JSON from a server's README (`{"mcpServers": {…}}`, with a `command` or a `url`). Each run starts them in the thread's copy of the project. Scout gets the tools that only look; Build gets them all. A tool that could change something waits for you, like a command. A server that can't be reached is named in the conversation, and the run goes on without it.
 
@@ -111,4 +111,4 @@ The loop that plans, builds and checks a change lives in `runtime/`. The app run
 pnpm runtime --repo ../my-project --task "Add a dark mode toggle" --cap 0.50
 ```
 
-`--stack haiku` runs every step on Haiku 5.5, which costs a fraction of a cent per task. `--help` lists every option, including `--attach`, `--allow` and `--private`. The runtime stops before any call that could take the thread past its `--cap`.
+`--stack haiku` runs every step on Haiku 5.5, which costs a fraction of a cent per task. `--help` lists every option, including `--attach`, `--allow`, `--permission` and `--private`. The runtime stops before any call that could take the thread past its `--cap`.

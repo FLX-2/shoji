@@ -6,6 +6,7 @@ import type { FieldId } from "../look/fields";
 import { motionFrom, type MotionId } from "../look/motion";
 import type { ThemeId } from "../look/theme";
 import type { Queued, Schedule } from "../schedule/schedule";
+import type { Permission } from "../../runtime/src/risk";
 import type { Race } from "../thread/race";
 import type { SectionId } from "../shell/sections";
 
@@ -80,6 +81,8 @@ export interface Prefs {
   lookReview: boolean;
   /** Tasks Shoji starts by itself on a schedule. */
   schedules: Schedule[];
+  /** How much a thread's steps do without asking: every command, safe ones, or everything. */
+  permission: Permission;
   /** Tasks waiting their turn, first in line first. */
   queue: Queued[];
   /** Tasks raced on two or three tiers, newest last, with how each was decided. */
@@ -146,6 +149,7 @@ export const DEFAULT_PREFS: Prefs = {
   lookReview: true,
   schedules: [],
   queue: [],
+  permission: "ask",
   races: [],
   notify: true,
   listHidden: false,

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { isPermission, type Permission } from "./risk";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { readAttachments } from "./attachments";
@@ -70,6 +71,10 @@ Options:
   --allow <command>   A command beyond the checks that may run without asking; repeat
                       for more. Any other command asks first: with --json, the run writes
                       an "ask" event and reads {"allow":true} or {"allow":false} on stdin
+  --permission <ask|auto|full>
+                      How much runs without asking. ask (the default) asks about every
+                      command beyond the checks and --allow; auto runs commands unless
+                      they reach past the project or can't be undone; full asks nothing
   --attach <file>     A screenshot, PDF or text file for every role to see with the task;
                       repeat for more
   --private <pattern> A file no role may read, change or list, as in .gitignore; repeat
@@ -171,7 +176,7 @@ function describe(event: RuntimeEvent): string | null {
     case "ask":
       return null; // The question itself is asked on stderr.
     case "answer":
-      return `  ${event.allowed ? "allowed" : "not allowed"}: ${event.command}`;
+      return `  ${event.allowed ? (event.by ? `allowed by ${event.by}` : "allowed") : "not allowed"}: ${event.command}`;
     case "steered":
       return `  heard: ${event.said}`;
     case "doing":
@@ -271,6 +276,7 @@ async function main() {
       "checked-before": { type: "boolean" },
       attach: { type: "string", multiple: true },
       allow: { type: "string", multiple: true },
+      permission: { type: "string" },
       private: { type: "string", multiple: true },
       "trial-file": { type: "string" },
       notes: { type: "boolean", default: false },
@@ -358,6 +364,10 @@ async function main() {
   if (!isGitRepo(root)) fail(`${root} isn't a git repository.`);
 
   const privateFiles = values.private ?? DEFAULT_PRIVATE;
+  if (values.permission !== undefined && !isPermission(values.permission)) {
+    fail(`--permission must be ask, auto or full, not "${values.permission}".`);
+  }
+  const permission: Permission | undefined = values.permission;
 
   if (values.notes) {
     const result = await writeNotes({
@@ -457,6 +467,7 @@ async function main() {
       ...(values["checked-before"] && { checkedBefore: true }),
       ...(values.attach?.length && { attachments: attached(values.attach) }),
       allowed: values.allow,
+      ...(permission && { permission }),
       ask: (command) => askPerson(command, values.json),
       emit,
       mcp,

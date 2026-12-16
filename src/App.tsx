@@ -120,6 +120,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     models: catalog ?? undefined,
     mcpServers: readMcpServers(prefs.mcpServers).servers,
     ...(prefs.lookAtPages && { devCommandFor: devCommandIn, lookReview: prefs.lookReview }),
+    permission: prefs.permission,
   };
   const bridge = useMemo(() => carrying(given, () => carried.current), [given]);
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null);
@@ -1324,6 +1325,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                       return answer(allow);
                     }}
                     showCosts={prefs.showCosts}
+                    permission={prefs.permission}
                     previewUrl={prefs.previewUrls[thread.repo] ?? DEFAULT_PREVIEW}
                     onPreviewUrl={(url) => setPrefs({ previewUrls: { ...prefs.previewUrls, [thread.repo]: url } })}
                     server={servers.servers[thread.committed || !thread.workdir ? thread.repo : thread.workdir]}
