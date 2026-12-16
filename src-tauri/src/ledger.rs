@@ -56,6 +56,9 @@ const MIGRATIONS: &[&str] = &["
     ALTER TABLE threads ADD COLUMN discarded_at INTEGER;
 ", "
     ALTER TABLE runs ADD COLUMN cap REAL;
+", "
+    ALTER TABLE runs ADD COLUMN checkpoint TEXT;
+    ALTER TABLE runs ADD COLUMN rewound_at INTEGER;
 "];
 
 pub struct Ledger(Mutex<Connection>);
@@ -114,6 +117,9 @@ pub struct RunRecord {
     /// Dollars the run was allowed: what was left of its thread's limit when it started. None for runs from
     /// before it was kept, and for trials and project notes.
     pub cap: Option<f64>,
+    /// When the person rewound the thread to this run or an earlier one. Its work is gone from the thread's copy
+    /// and its turn from the conversation; its calls stay, for Receipts and the thread's limit.
+    pub rewound_at: Option<i64>,
     pub calls: Vec<CallRecord>,
 }
 
@@ -225,6 +231,38 @@ impl Ledger {
             .lock()
             .unwrap()
             .execute("UPDATE runs SET cap = ?2 WHERE id = ?1", params![run, cap])?;
+        Ok(())
+    }
+
+    /// Keeps the commit that holds the thread's copy as it was when the run started.
+    pub fn note_checkpoint(&self, run: i64, checkpoint: &str) -> Result<()> {
+        self.0
+            .lock()
+            .unwrap()
+            .execute("UPDATE runs SET checkpoint = ?2 WHERE id = ?1", params![run, checkpoint])?;
+        Ok(())
+    }
+
+    /// A run's thread, its checkpoint, when it started, and when the thread was last committed, for rewinding.
+    pub fn checkpoint_of(&self, run: i64) -> Result<Option<(i64, Option<String>, i64, Option<i64>)>> {
+        self.0
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT r.thread_id, r.checkpoint, r.started_at, t.committed_at
+                 FROM runs r JOIN threads t ON t.id = r.thread_id WHERE r.id = ?1",
+                [run],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .optional()
+    }
+
+    /// Marks a run and every later run of its thread as rewound.
+    pub fn rewind(&self, thread: i64, from_run: i64, at: i64) -> Result<()> {
+        self.0.lock().unwrap().execute(
+            "UPDATE runs SET rewound_at = ?3 WHERE thread_id = ?1 AND id >= ?2 AND rewound_at IS NULL",
+            params![thread, from_run, at],
+        )?;
         Ok(())
     }
 
@@ -351,7 +389,7 @@ impl Ledger {
             })?
             .collect::<Result<Vec<_>>>()?;
         let mut runs = conn.prepare(
-            "SELECT id, kind, started_at, status, ask, cap FROM runs WHERE thread_id = ?1 ORDER BY started_at, id",
+            "SELECT id, kind, started_at, status, ask, cap, rewound_at FROM runs WHERE thread_id = ?1 ORDER BY started_at, id",
         )?;
         let mut calls = conn.prepare(
             "SELECT at, role, step, model, effort, input_tokens, output_tokens, cache_write_tokens,
@@ -368,6 +406,7 @@ impl Ledger {
                         status: row.get(3)?,
                         ask: row.get(4)?,
                         cap: row.get(5)?,
+                        rewound_at: row.get(6)?,
                         calls: Vec::new(),
                     })
                 })?

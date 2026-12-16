@@ -143,6 +143,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     question,
     stop,
     answer,
+    rewind,
     commit,
     open,
     showId,
@@ -1172,6 +1173,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     }
                     onQuestion={sending(question)}
                     onCommit={() => commit(prefs.costInGit)}
+                    onRewind={rewind}
                     onPush={() =>
                       bridge.pushThread(
                         thread.repo,

@@ -14,6 +14,19 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Rewind and checkpoints
+
+Repeated: nothing.
+Generic: nothing.
+Missed:
+- The render rig showed none of the new links. The cause was the rig, not the app: the old Vite server was still running because its process name didn't match the stop command, and served files from another branch. The rig's notes now name the process to stop.
+- Dropping rewound turns would have lowered what the thread counts as spent, letting it spend past its limit. Writing the money test first caught it; the rewound cost is now kept on the thread.
+- A link added under a message pushed the conversation down by the column's gap; only a screenshot showed it. It now takes no room.
+Too much: nothing.
+Asked for: nothing.
+
+---
+
 ## 2026-12-15: Move Shoji onto the Product Kit
 
 Repeated: nothing in this thread.

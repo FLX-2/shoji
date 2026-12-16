@@ -1,5 +1,6 @@
 mod found;
 mod chatgpt;
+mod checkpoint;
 mod keys;
 mod ledger;
 mod old;
@@ -393,6 +394,8 @@ struct Started {
     /// The thread's own copy of the project, where its work happens. None for an older thread
     /// that works in the project itself.
     workdir: Option<String>,
+    /// The run's id in the ledger, which rewinding names.
+    entry: i64,
 }
 
 #[derive(Deserialize)]
@@ -571,6 +574,15 @@ fn start_run(
             ledger.note_ask(entry, ask)?;
         }
         ledger.note_cap(entry, cap)?;
+        // The thread's own copy as it is before this run, so the thread can be rewound to here. A run in the
+        // project itself, from before threads had copies, isn't checkpointed: rewinding would touch the person's
+        // own files.
+        if workdir.is_some() {
+            match checkpoint::take(&dir, entry) {
+                Ok(sha) => ledger.note_checkpoint(entry, &sha)?,
+                Err(e) => eprintln!("no checkpoint for run {entry}: {e}"),
+            }
+        }
         Ok((thread, entry))
     })
     .map_err(|e| e.to_string());
@@ -602,7 +614,7 @@ fn start_run(
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
     run.live.lock().unwrap().insert(id, Live { child, entry, thread });
     watch(app, events, id, entry);
-    Ok(Started { run: id, thread, branch, workdir })
+    Ok(Started { run: id, thread, branch, workdir, entry })
 }
 
 /// Passes a run's events to the app and the ledger until the runtime exits.
@@ -1032,6 +1044,30 @@ async fn push_thread(app: AppHandle, repo: String, branch: String, body: Option<
         let _ = tauri_plugin_shell::ShellExt::shell(&app).open(url, None);
     }
     Ok(pushed)
+}
+
+/// Rewinds a thread to the start of one of its runs: its copy's files go back to the checkpoint taken then, and
+/// that run and every later one leave the conversation. Their costs stay. Only the person's press does this, and
+/// never past a commit, which is history the branch already holds.
+#[tauri::command]
+async fn rewind_thread(run: State<'_, Run>, ledger: State<'_, Ledger>, thread: i64, from_run: i64) -> Result<(), String> {
+    if run.live.lock().unwrap().values().any(|live| live.thread == thread) {
+        return Err("Stop the thread's run before rewinding it.".into());
+    }
+    let (owner, checkpoint, started, committed) = ledger
+        .checkpoint_of(from_run)
+        .map_err(|e| e.to_string())?
+        .ok_or("That turn isn't in the ledger.")?;
+    if owner != thread {
+        return Err("That turn belongs to another thread.".into());
+    }
+    if committed.is_some_and(|at| at > started) {
+        return Err("This work was committed after that turn, so it can't be rewound past the commit.".into());
+    }
+    let checkpoint = checkpoint.ok_or("That turn ran before Shoji kept checkpoints, so it can't be rewound to.")?;
+    let dir = ledger.workdir_of(thread).map_err(|e| e.to_string())?.ok_or("This thread has no copy of its own.")?;
+    checkpoint::restore(&dir, &checkpoint)?;
+    ledger.rewind(thread, from_run, now_ms()).map_err(|e| e.to_string())
 }
 
 /// Names a thread. An empty name gives it back the title Scout gave it, or its task.
@@ -1533,6 +1569,7 @@ pub fn run() {
             project_files,
             slash::project_commands,
             push_thread,
+            rewind_thread,
             accept_file,
             revert_file,
             commit_thread,

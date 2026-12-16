@@ -62,6 +62,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: Rewind is "Edit from here" on a message, backed by a git checkpoint at each turn
+
+Area: interaction
+Compared: where rewinding lives and what it keeps. (1) A list of checkpoints in the thread's menu, as Claude Code's /rewind does. (2) "Edit from here" on each of the person's messages, as T3 Code and Claude's apps do, which undoes nothing until the edit is sent. (3) Copying the whole project at each turn, against a git commit of its tracked and new files.
+Chosen: (2) with git commits. The person edits what they said where they said it, and Cancel leaves everything as it was. A checkpoint is a commit under `refs/shoji/checkpoints/`, written through an index of its own, so the branch, the history and the person's staged files don't move. Rewound turns leave the conversation but their calls stay in the ledger, so Receipts and the thread's limit still count what they spent.
+Rejected: (1), a second place to look for the same thing. (3), slow on large projects and heavy on disk. Rewinding past a commit, which would rewrite the branch's history.
+Evidence: `src-tauri/src/checkpoint.rs`'s test puts back a changed, a deleted and a new file and leaves ignored packages alone; screens in `evidence/proof/rewind/`.
+Follow-up: there's no undo of a rewind itself. The first message (the task) can't be edited from here.
+
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 
 Area: scope
