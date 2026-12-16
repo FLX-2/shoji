@@ -335,6 +335,12 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     [carryOn],
   );
 
+  /** Makes the changes a pull request came back with: `ask` is what the thread shows, `notes` what Build reads. */
+  const fixPull = useCallback(
+    (ask: string, notes: string, extra = 0) => carryOn(ask, notes, "changes", extra),
+    [carryOn],
+  );
+
   /** Raises the thread's limit by `extra` dollars and picks the work up where it stopped. */
   const keepGoing = useCallback((extra: number) => carryOn("Keep going", KEEP_GOING, "changes", extra), [carryOn]);
 
@@ -521,6 +527,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     keepGoing,
     carryOnWith,
     fix,
+    fixPull,
     resume,
     build,
     replan,

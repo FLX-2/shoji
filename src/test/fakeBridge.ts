@@ -11,6 +11,7 @@ import type {
   KeyStatus,
   LedgerThread,
   NotesRequest,
+  Pull,
   RunExit,
   RunRequest,
   TestRequest,
@@ -19,6 +20,13 @@ import type {
 
 /** Stands in for the Rust side: records what the app asks for and plays back runtime events. */
 export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
+  /** The thread's pull request as GitHub's gh would report it; tests set these. */
+  const github = {
+    pull: null as Pull | null,
+    error: null as string | null,
+    mergeError: null as string | null,
+    logs: {} as Record<number, string>,
+  };
   /** The project's changes as git would report them; tests set these. */
   const project = {
     diff: "",
@@ -60,7 +68,9 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     accepted: [] as string[],
     reverted: [] as string[],
     commits: [] as { repo: string; branch: string; message: string; thread: number }[],
-    pushes: [] as { repo: string; branch: string; body: string | null }[],
+    pushes: [] as { repo: string; branch: string; body: string | null; title: string | null }[],
+    pullReads: [] as { repo: string; branch: string }[],
+    merges: [] as { repo: string; number: number }[],
     exports: [] as { name: string; contents: string }[],
     lockWrites: [] as string[],
     cleared: [] as number[],
@@ -297,10 +307,25 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       project.accepted = [];
       return "a1b2c3d";
     },
-    pushThread: async (repo, branch, body) => {
-      calls.pushes.push({ repo, branch, body: body ?? null });
+    pushThread: async (repo, branch, body, title) => {
+      calls.pushes.push({ repo, branch, body: body ?? null, title: title ?? null });
       if (project.pushError) throw project.pushError;
+      if (github.pull) return { remote: "origin", url: github.pull.url, pull: github.pull };
       return { remote: "origin", url: `https://github.com/bob/app/compare/${branch}?expand=1` };
+    },
+    pullRequest: async (repo, branch) => {
+      calls.pullReads.push({ repo, branch });
+      if (github.error) throw github.error;
+      return github.pull;
+    },
+    checkFailure: async (_repo, job) => github.logs[job] ?? "",
+    openPullRequest: async (url) => {
+      calls.revealed.push(url);
+    },
+    mergePullRequest: async (repo, number) => {
+      calls.merges.push({ repo, number });
+      if (github.mergeError) throw github.mergeError;
+      if (github.pull) github.pull = { ...github.pull, state: "merged" };
     },
     onEvent: async (handler) => {
       onEvent.push(handler);
@@ -378,6 +403,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     bridge,
     calls,
     project,
+    github,
     ledger,
     logs,
     files,

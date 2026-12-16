@@ -212,6 +212,40 @@ export interface Pushed {
   remote: string;
   /** The page that opens a pull request for it, which Shoji opened; null when the host isn't one Shoji knows. */
   url: string | null;
+  /** The pull request Shoji opened or found for the branch through GitHub's gh, when it's there and signed in. */
+  pull?: Pull | null;
+}
+
+/** A check on a pull request's latest commit. A run GitHub cancelled for a newer one is skipped, not failed. */
+export interface PullCheck {
+  name: string;
+  state: "running" | "passed" | "failed" | "skipped";
+  url: string | null;
+  /** The GitHub Actions job behind it, whose log says what failed. */
+  job: number | null;
+}
+
+/** Something a person wrote on a pull request: a comment, a review, or a note on a line. Bots are left out. */
+export interface PullSaid {
+  id: string;
+  author: string;
+  body: string;
+  path: string | null;
+  line: number | null;
+  url: string | null;
+  /** A review that asked for changes. */
+  changes: boolean;
+}
+
+/** A thread's pull request on GitHub as it stands. */
+export interface Pull {
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed";
+  /** The commit its checks ran on. */
+  head: string;
+  checks: PullCheck[];
+  said: PullSaid[];
 }
 
 export interface StartedRun {
@@ -365,8 +399,17 @@ export const bridge = {
   /** Pushes a committed thread's branch to the project's remote and opens the page for a pull request. Only the
    *  person's button calls it. */
   /** `body` fills in the pull request's description, where the host takes one from the link. */
-  pushThread: (repo: string, branch: string, body?: string | null) =>
-    invoke<Pushed>("push_thread", { repo, branch, body: body ?? null }),
+  /** With `title`, opens the pull request through GitHub's gh too, when it's there and signed in. */
+  pushThread: (repo: string, branch: string, body?: string | null, title?: string | null) =>
+    invoke<Pushed>("push_thread", { repo, branch, body: body ?? null, title: title ?? null }),
+  /** The branch's pull request on GitHub as it stands, or null when it has none. Reads only. */
+  pullRequest: (repo: string, branch: string) => invoke<Pull | null>("pull_request", { repo, branch }),
+  /** Where a failed GitHub Actions check failed: the end of its job's log. */
+  checkFailure: (repo: string, job: number) => invoke<string>("check_failure", { repo, job }),
+  /** Opens a pull request's page in the browser. */
+  openPullRequest: (url: string) => invoke<void>("open_pull_request", { url }),
+  /** Merges a pull request. Only the person's button calls it. */
+  mergePullRequest: (repo: string, number: number) => invoke<void>("merge_pull_request", { repo, number }),
   /** Names a thread; an empty name gives it back Scout's title or its task. */
   renameThread: (thread: number, title: string) => invoke<void>("rename_thread", { thread, title }),
   pinThread: (thread: number, pinned: boolean) => invoke<void>("pin_thread", { thread, pinned }),

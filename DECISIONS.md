@@ -62,6 +62,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: After Push, Shoji follows the pull request, and a fix or a merge waits for the person's press
+
+Area: interaction
+Compared: three ways to act on a failed check or a reviewer's comment: (1) fix it at once and push, as Claude's own desktop app and Orca do; (2) fix it at once and wait for the person to push; (3) say so in the thread and with a notification, and fix it when the person presses Fix it. Two ways to reach GitHub: a token Shoji keeps, or the person's own `gh`.
+Chosen: (3), through `gh`. `CLAUDE.md` rules out anything that spends while the person is away, and a fix spends, so the thread follows the pull request (reads only) and the person starts each fix. Commit and push sends the fix to the same pull request in one press, and Merge waits for passing checks. `gh` keeps Shoji free of another secret and reads the same project the person's git does.
+Rejected: (1) and (2), which spend unattended. A Shoji-held GitHub token, which is one more secret to keep for something `gh` already does.
+Evidence: `src-tauri/src/pr.rs` read the real PR #127 live (its checks, Vercel's bot comment left out) and a real failed job's log; screens in `evidence/proof/watch-pr/`.
+Follow-up: the comments themselves aren't shown in the thread yet, only counted; the pull request's page opens from its number. GitLab and Bitbucket aren't followed.
+
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 
 Area: scope
