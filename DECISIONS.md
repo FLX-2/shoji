@@ -62,6 +62,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: Design mode picks elements through a local proxy, not a second webview
+
+Area: architecture
+Compared: three ways to let a click on the previewed page reach Shoji, tried against a real Vite dev server: (1) script the iframe from Shoji's window, (2) show the page in a Tauri child webview with an injected script, (3) a proxy on 127.0.0.1 that adds a small picker script to the dev server's HTML and passes everything else through, websockets included.
+Chosen: (3). The page stays in the iframe Preview already has, at every width, and the picker talks to Shoji with `postMessage`. The live test picked a button in Shoji's own rail, named the React component that drew it, and Vite's hot reload kept working through the proxy. The proxy only fronts `http://localhost` or `127.0.0.1`, binds 127.0.0.1 only, and runs only once the person presses Pick.
+Rejected: (1) the dev server is another origin, so the browser forbids it. (2) child webviews are still marked unstable in Tauri 2, cover the app's own UI, and don't follow Preview's widths or scale.
+Evidence: evidence/proof/design/ (Pick, picking, picked and sent, both themes); `src/thread/design.test.tsx`; proxy tests in `src-tauri/src/proxy.rs`.
+Follow-up: a crop of the picked element isn't sent yet, and Preview has no tabs; both were in the 0.7 item's text and are left for later. HTTPS dev servers aren't proxied, so Pick is off for them.
+
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 
 Area: scope

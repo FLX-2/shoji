@@ -434,6 +434,8 @@ export const bridge = {
     listen<{ terminal: number; data: string }>("terminal-output", (e) => handler(e.payload.terminal, e.payload.data)),
   onTerminalExit: (handler: (terminal: number) => void) =>
     listen<{ terminal: number }>("terminal-exit", (e) => handler(e.payload.terminal)),
+  /** The address that shows a dev server's page through Shoji's own local proxy, which adds the element picker. */
+  previewProxy: (url: string) => invoke<string>("preview_proxy", { url }),
   /** Starts the project's dev server in a folder with the person's command, and returns its number. */
   startServer: (dir: string, command: string) => invoke<number>("start_server", { dir, command }),
   /** Stops a dev server and everything it started. Its end arrives through onServerExit. */

@@ -8,6 +8,7 @@ mod ollama;
 mod gemini;
 mod openrouter;
 mod practice;
+mod proxy;
 mod push;
 mod report;
 mod updates;
@@ -1034,6 +1035,16 @@ async fn push_thread(app: AppHandle, repo: String, branch: String, body: Option<
     Ok(pushed)
 }
 
+/// The address to show the project's dev server at with Pick on: the same page, through Shoji's proxy, which adds
+/// the picker to its pages. Only a dev server on this computer.
+#[tauri::command]
+async fn preview_proxy(proxies: State<'_, proxy::Proxies>, url: String) -> Result<String, String> {
+    let port = proxy::start(&proxies, &url).await?;
+    let parsed = url::Url::parse(&url).map_err(|e| e.to_string())?;
+    let rest = &parsed[url::Position::BeforePath..];
+    Ok(format!("http://127.0.0.1:{port}{rest}"))
+}
+
 /// Names a thread. An empty name gives it back the title Scout gave it, or its task.
 #[tauri::command]
 fn rename_thread(ledger: State<Ledger>, thread: i64, title: String) -> Result<(), String> {
@@ -1482,6 +1493,7 @@ pub fn run() {
         .manage(Run::default())
         .manage(Servers::default())
         .manage(Terminals::default())
+        .manage(proxy::Proxies::default())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             fs::create_dir_all(&data)?;
@@ -1533,6 +1545,7 @@ pub fn run() {
             project_files,
             slash::project_commands,
             push_thread,
+            preview_proxy,
             accept_file,
             revert_file,
             commit_thread,

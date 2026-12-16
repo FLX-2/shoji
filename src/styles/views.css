@@ -2119,6 +2119,63 @@
   margin-left: auto;
 }
 
+/* Pick: what to do while picking, then the picked element and what should change about it, along Preview's foot. */
+.pkbar {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-top: 1px solid var(--hair);
+  font-size: var(--t-md);
+  color: var(--z8);
+}
+
+.pkbar p {
+  margin: 0;
+}
+
+.pkbar form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.pkbar .pkwhat {
+  flex: none;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  color: var(--z10);
+}
+
+.pkbar input {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--hair);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: var(--t-md);
+  color: var(--z10);
+  background: var(--z1);
+  user-select: text;
+}
+
+.pkbar input::placeholder {
+  color: var(--z6);
+}
+
+.pkbar input:focus-visible {
+  border-color: rgba(var(--ink-rgb), 0.3);
+}
+
 .pvframe {
   height: 100%;
   overflow: hidden;
