@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: The first press on a resting box's chip was dropped on Windows and Linux
+
+Repeated: nothing.
+Generic: nothing.
+Missed: the tests fired focus on the text only, as macOS does. Windows and Linux give a pressed button the focus, which opened the box and started the double-click guard, so that same press was dropped. Found in the real app under Xvfb, where Accept and commit took two presses.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-16: Ask on the side (0.7, item 11)
 
 Repeated: nothing.
