@@ -47,6 +47,7 @@ Likes:
 - Revamp round 3 (2026-12-16), Home's steps: "keep 3.1" (the steps as one sentence, each model a pick). Also wants to keep working on 3.2 (a shoji screen of five panes): drop "the confusing grid lines within the boxes, but maintain the touching grid boxes themselves"; the spacing is fine; add an icon at the top left of each.
 - Revamp, Home's stack picker (2026-12-16): Home must show the stack (preset) choice. Of three places for it with 3.2: "although I love how 3.2b looks" (the stack as a sixth pane), 3.2a (a header row over the panes) "gives room for it to be a bar by default with an expand option that drops down the stack details when clicked."
 - Of three versions of that bar (one that says the route in words, one that shows the steps as small cells, one joined to the message box's lower edge that opens like a drawer): "C all the way", the drawer.
+- Revamp lock, scale (2026-12-16): seen at real size on a 2560x1440 screen beside Claude's own app, the lock's text size is right ("Perfect"); the boards only looked large because they show a 1280x800 window. "If anything, Shoji looks a bit narrow": the column, the Home box, the sidebar and the side pane should grow in big windows.
 
 Dislikes:
 
