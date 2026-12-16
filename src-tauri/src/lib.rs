@@ -1152,6 +1152,13 @@ fn rename_thread(ledger: State<Ledger>, thread: i64, title: String) -> Result<()
         .map_err(|e| e.to_string())
 }
 
+/// Keeps the stack a thread's next runs take, so a reopened thread still runs on what the person picked.
+#[tauri::command]
+fn set_thread_stack(ledger: State<Ledger>, thread: i64, stack: String) -> Result<(), String> {
+    serde_json::from_str::<serde_json::Value>(&stack).map_err(|_| "That isn't a stack.".to_string())?;
+    ledger.set_stack(thread, &stack).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn pin_thread(ledger: State<Ledger>, thread: i64, pinned: bool) -> Result<(), String> {
     ledger.set_pinned(thread, pinned).map_err(|e| e.to_string())
@@ -1710,6 +1717,7 @@ pub fn run() {
             commit_thread,
             rename_thread,
             pin_thread,
+            set_thread_stack,
             archive_thread,
             discard_thread,
             reveal_folder,

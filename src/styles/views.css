@@ -5248,7 +5248,9 @@ input.rename {
   font-size: var(--t-xs);
 }
 
-.cvbar .dn {
+/* The small down marks on Code's commit pick and on who runs the thread, beside its tier. */
+.cvbar .dn,
+.chip.handoff .dn {
   width: 10px;
   height: 10px;
   fill: none;

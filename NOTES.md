@@ -14,6 +14,13 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Hand a thread to another stack at any time (0.7, item 10)
+
+Repeated: nothing in this thread.
+Generic: nothing; the chip and menu reuse the route chip's.
+Missed: the render caught a bug the tests didn't: a menu opened from the message box dropped its first pick when the box had been written in, because going to the menu, drawn outside the box, closed the box and the pick landed while it opened again. It hit the route menu too. Fixed in the box, with a test that fails without the fix. Also, a thread's tier choice was never kept in the ledger, so a reopened thread lost it; both choices are kept now.
+Too much: nothing.
+Asked for: nothing; the item came from the rivals sweep.
 ## 2026-12-16: Rewind and checkpoints
 ## 2026-12-16: Context bar and clearing for long steps (0.7, item 8)
 

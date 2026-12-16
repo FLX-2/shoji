@@ -31,7 +31,7 @@ import { useChatGPT } from "./stack/chatgpt";
 import { runnable, useOpenRouter } from "./stack/openrouter";
 import { useGemini } from "./stack/gemini";
 import { providerPresets } from "./stack/presets";
-import { carryOnRoutes } from "./stack/routes";
+import { carryOnRoutes, handOffs, whoRuns } from "./stack/routes";
 import { ReachContext } from "./stack/reach";
 import { useOllama } from "./stack/ollama";
 import { useAgents } from "./stack/agents";
@@ -399,6 +399,16 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       (model) => (providerOf(model) === "anthropic" ? anthropicKey : reaches(model)),
       (provider) => (provider === "local" && local.name ? local.name : PROVIDER_NAMES[provider]),
     );
+  const nameOf = (provider: ProviderId) => (provider === "local" && local.name ? local.name : PROVIDER_NAMES[provider]);
+  /** Where a thread can be handed at any time: the person's own stack at the thread's tier, or a preset. */
+  const handOffsFor = (stackNow: Stack) =>
+    handOffs(
+      stackNow,
+      tierStack(stack.stack, tierOf(stackNow, stack.stack) ?? "balanced"),
+      presets,
+      (model) => (providerOf(model) === "anthropic" ? anthropicKey : reaches(model)),
+      nameOf,
+    );
   const hasKey = !unconnected;
   // Scheduled tasks start by themselves, never past the daily limit, since nobody may be here to say yes.
   useSchedules(
@@ -539,6 +549,12 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const [note, setNote] = useState<Note | null>(null);
   const closeNote = useCallback(() => setNote(null), []);
   const lastShown = useRef<string | null>(null);
+  /** Moves a thread's next runs to another stack, and keeps it in the ledger so a reopened thread runs on it too. */
+  const keepStack = (id: number | undefined, next: Stack) => {
+    if (id === undefined) return;
+    patch(id, { stack: next });
+    bridge.setThreadStack(id, next).then(reread, failed);
+  };
   const failed = (error: unknown) => {
     lastShown.current = String(error).replace(/^Error: /, "");
     setNote({ text: lastShown.current, problem: true });
@@ -1278,7 +1294,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                       },
                       onViewReceipt: () => viewReceipt(shownRecord.id),
                     })}
-                    onTier={(t) => thread.id !== undefined && patch(thread.id, { stack: tierStack(stack.stack, t) })}
+                    onTier={(t) => keepStack(thread.id, tierStack(stack.stack, t))}
+                    handOffs={handOffsFor(thread.stack)}
+                    runsOn={whoRuns(thread.stack, nameOf)}
+                    onHandOff={(to) => keepStack(thread.id, to.stack)}
                     onReplan={sending(replan)}
                     onRedo={(role, model) =>
                       withinDay("Doing this step again", prefs.cap, () => redo(role, model, prefs.cap))
