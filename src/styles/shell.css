@@ -270,7 +270,6 @@ svg.tm {
   max-width: 260px;
   height: 28px;
   padding: 0 10px;
-  margin-right: 8px;
   border: 1px solid var(--hair);
   border-radius: var(--r-ctl);
   font-family: var(--mono);
@@ -279,6 +278,36 @@ svg.tm {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* With a thread's actions, the branch is the button that opens them, and says so with a caret. */
+.titlebar button.branch {
+  cursor: pointer;
+  background: none;
+  transition: color var(--d-feedback) linear, border-color var(--d-feedback) linear;
+}
+
+.titlebar button.branch:hover,
+.titlebar button.branch[aria-expanded="true"] {
+  color: var(--z10);
+  border-color: var(--z4);
+}
+
+.titlebar button.branch:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: -2px;
+}
+
+.titlebar .branch .bname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.titlebar .branch svg.chev {
+  width: 10px;
+  height: 10px;
+  stroke-width: 1.4;
 }
 
 .titlebar .branch svg {

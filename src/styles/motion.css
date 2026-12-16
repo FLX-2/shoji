@@ -142,19 +142,19 @@
   animation-delay: 0ms;
 }
 
-/* The thread bar's stage follows the step it names. */
-.tbar .stage .said {
+/* The title bar's stage follows the step it names. */
+.tslot .stage .said {
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
 }
 
-.tbar .stage .said.arrive {
+.tslot .stage .said.arrive {
   animation: z-fade var(--d-arrive) var(--e-out) backwards;
 }
 
 /* A later step's name waits for the step it names to start rising; a run's first step doesn't wait. */
-.tbar .stage .said.arrive[data-handoff] {
+.tslot .stage .said.arrive[data-handoff] {
   animation-delay: var(--d-handoff);
 }
 
@@ -170,7 +170,7 @@
   fill: var(--z7);
 }
 
-.tbar .stage[data-asking] .dot.live,
+.tslot .stage[data-asking] .dot.live,
 .app[data-state="waiting"] .runlight .dot.live {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--z9);

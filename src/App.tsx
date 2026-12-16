@@ -693,6 +693,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   // Search, from the title bar or Ctrl+K (⌘K on a Mac), anywhere in the app.
   const [searching, setSearching] = useState(false);
+  // The title bar's slot, which the thread on show fills with its own controls.
+  const [bar, setBar] = useState<HTMLElement | null>(null);
   // The app's own keys, read afresh on each press, since what they do depends on what's on show.
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
@@ -1090,14 +1092,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
           </>
         )}
         <div className="right" data-tauri-drag-region>
-          {!inSetup && section === "threads" && thread?.branch && (
-            <span className="branch" title={`${folderName(thread.repo)}, on ${thread.branch}`}>
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
-              </svg>
-              {thread.branch}
-            </span>
-          )}
+          {/* The thread on show puts its stage, branch, actions and side panel toggle here. */}
+          {!inSetup && <div className="tslot" ref={setBar} />}
           {!inSetup && (
             <button
               type="button"
@@ -1456,10 +1452,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     terminals={terminals}
                     still={motion !== "full"}
                     autoPanel={prefs.autoPanel}
+                    bar={bar}
                     {...(shownRecord && {
                       menu: menuFor(shownRecord),
-                      renaming: renaming === shownRecord.id,
-                      onStartRename: () => setRenaming(shownRecord.id),
+                      renaming: prefs.listHidden && renaming === shownRecord.id,
                       onRenamed: (title: string | null) => renamed(shownRecord, title),
                     })}
                   />

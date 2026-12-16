@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: The revamp's thread: header in the title bar, folded route and receipt
+
+Repeated: nothing.
+Generic: nothing.
+Missed: folding every finished turn, as drawn, hid the edited files (which open Code), the pages compared before and after, and a failed run's cross; tests caught all three, the renders didn't, since the rig's threads all pass. The canvas showed "Worked for", which nothing records.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-16: The revamp's Home: the stack drawer
 
 Repeated: nothing.

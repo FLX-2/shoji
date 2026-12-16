@@ -100,6 +100,7 @@ describe("a run's pages before and after", () => {
     expect(screen.queryByRole("slider")).toBeNull();
 
     await fake.exit(0);
+    // Folded, the turn keeps its pages before and after in view.
     expect(screen.getByText("Compared the pages before and after", { selector: ".sl" })).toBeTruthy();
     expect(screen.getByText(/^Ready to accept/, { selector: ".outcome" })).toBeTruthy();
   });

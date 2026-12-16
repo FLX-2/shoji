@@ -737,66 +737,73 @@
 }
 
 .thread:has(> .tpane) {
-  grid-template-columns: minmax(360px, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(360px, 1fr) clamp(452px, 26vw, 640px);
 }
 
-/* Title and status, with room at the right for the side panel's toggle. */
-.tbar {
+/* In a narrow window the side panel lies over the conversation rather than squeezing it to a strip. */
+@media (max-width: 1199px) {
+  .thread:has(> .tpane) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .thread > .tpane {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(560px, 100% - 56px);
+    /* Solid, so the conversation underneath doesn't read through; only menus and toasts cast shadows. */
+    background: var(--solid);
+  }
+
+  .thread > .tpane .presize {
+    display: none;
+  }
+}
+
+/* The thread's own controls in the title bar: its stage, its branch with the thread's actions, and the side
+   panel's toggle. The tabs hold its name. */
+.tslot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s-5);
-  height: 46px;
-  flex: none;
-  padding: 0 56px 0 18px;
-  border-bottom: 1px solid var(--hair);
+  gap: 8px;
   min-width: 0;
 }
 
-.thread:has(> .tpane) .tbar {
-  padding-right: 18px;
+.tslot:empty {
+  display: none;
 }
 
-.tbar h1 {
-  margin: 0;
-  font-size: var(--t-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tbar .stage {
+.tslot .stage {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  font-size: var(--t-md);
+  font-size: var(--t-sm);
   color: var(--z7);
   white-space: nowrap;
-  /* The title leads the bar: the stage keeps to two fifths of it and gives way first, so the title always has
-     the rest. */
-  flex: none;
-  max-width: 40%;
+  min-width: 0;
+  max-width: 300px;
+  margin-right: 4px;
 }
 
-.tbar .stage .said {
+.tslot .stage .said {
   min-width: 0;
   max-width: 100%;
 }
 
 /* The stage's words carry their own ellipsis, so the model's name goes before the step does. */
-.tbar .stage .words {
+.tslot .stage .words {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.tbar .stage[data-outcome="ready"] .dot {
+.tslot .stage[data-outcome="ready"] .dot {
   background: var(--good);
 }
 
-.tbar .stage[data-outcome="failed"] .dot {
+.tslot .stage[data-outcome="failed"] .dot {
   background: var(--bad);
 }
 
@@ -857,14 +864,11 @@
   flex-direction: column;
 }
 
-/* The side panel's toggle keeps the top right corner, open or closed. */
+/* The side panel's toggle, in the title bar beside the thread's branch. */
 .ptoggle {
   all: unset;
   cursor: pointer;
-  position: absolute;
-  z-index: 2;
-  top: 9px;
-  right: 12px;
+  flex: none;
   display: grid;
   place-items: center;
   width: 28px;
@@ -1089,7 +1093,8 @@
 }
 
 .tcol {
-  width: min(720px, 100% - 64px);
+  /* The reading column widens with a big window, and keeps its 720 up to 1440. */
+  width: min(clamp(720px, 50vw, 860px), 100% - 64px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -1118,6 +1123,72 @@
   display: grid;
   gap: var(--s-5);
   min-width: 0;
+}
+
+/* A finished turn's route, folded to one line: each step and its model, and the checks where they ran. It opens
+   the steps. */
+.amsg .route {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  max-width: 100%;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hair);
+  width: 100%;
+  font-size: var(--t-sm);
+  color: var(--z6);
+  transition: color var(--d-feedback) linear;
+}
+
+.amsg .route .way {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amsg .route b {
+  font-weight: 500;
+  color: var(--z8);
+}
+
+.amsg .route b .good {
+  color: var(--good);
+}
+
+.amsg .route b .bad {
+  color: var(--bad);
+}
+
+.amsg .route svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.amsg .route:hover,
+.amsg .route:hover b {
+  color: var(--z10);
+}
+
+.amsg .route:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: 2px;
+}
+
+.amsg .bd > .say {
+  margin: 0;
+}
+
+/* Folded, the edited files sit close under what the turn said. */
+.amsg .route ~ .work {
+  margin-top: calc(var(--s-5) * -0.5);
 }
 
 .steps {
@@ -1588,9 +1659,9 @@
 
 /* The review bar and the composer sit under the reading column, not across the window. */
 .convo > .review,
-.convo > .routed,
+.convo > .receipt,
 .convo > .composer {
-  width: min(720px, 100% - 64px);
+  width: min(clamp(720px, 50vw, 860px), 100% - 64px);
   margin-inline: auto;
 }
 
@@ -1679,7 +1750,7 @@
 
 /* What the person wrote to a running step that it hasn't read yet, and what waits for the run to end. */
 .convo > .tray {
-  width: min(720px, 100% - 64px);
+  width: min(clamp(720px, 50vw, 860px), 100% - 64px);
   margin: 10px auto -4px;
   display: flex;
   flex-wrap: wrap;
@@ -1736,15 +1807,46 @@
   margin-bottom: 2px;
 }
 
-/* What routing did, over the review bar: the model behind each role, and what it saved. */
-.routed {
-  margin-block: 10px -6px;
+/* What the thread spent, the most it may, and what one model would have cost: three cells on hairlines over the
+   review bar, with the receipt a link at the end. */
+.receipt {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: stretch;
+  margin-top: 14px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-box);
   font-size: var(--t-sm);
-  color: var(--z7);
 }
 
-.routed .link {
-  margin-left: 10px;
+.receipt > div {
+  display: grid;
+  gap: 2px;
+  padding: 9px 14px 10px;
+  min-width: 0;
+}
+
+.receipt > div + div {
+  border-left: 1px solid var(--hair);
+}
+
+.receipt .k {
+  color: var(--z6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.receipt b {
+  font-size: var(--t-md);
+  font-weight: 500;
+  color: var(--z10);
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt > .link {
+  align-self: center;
+  padding: 0 14px;
   font-size: var(--t-sm);
 }
 
@@ -5145,8 +5247,7 @@ button.rrow:focus-visible {
   outline-offset: -2px;
 }
 
-.tlist .groups li .more svg,
-.tbar .more svg {
+.tlist .groups li .more svg {
   width: 14px;
   height: 14px;
   fill: currentColor;
@@ -5174,10 +5275,14 @@ input.rename {
   color: var(--z10);
 }
 
-.tbar input.rename {
+/* With the sidebar hidden, a thread is renamed in a strip above its conversation. */
+.convo > .renaming {
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.convo > .renaming input.rename {
   max-width: 520px;
-  font-size: var(--t-lg);
-  font-weight: 600;
 }
 
 /* Archived threads, folded away at the foot of the list. */
@@ -5202,62 +5307,6 @@ input.rename {
 .tlist .archived .fold:focus-visible {
   outline: 2px solid var(--z10);
   outline-offset: -2px;
-}
-
-/* The thread's name, which renames it on a click, and the caret that opens its actions. */
-.tbar h1 .name {
-  all: unset;
-  cursor: text;
-  border-radius: 3px;
-  /* A button keeps its text to itself, so the name carries its own ellipsis inside the title's room. */
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-}
-
-.tbar h1 .name:hover {
-  box-shadow: 0 0 0 4px var(--z2);
-  background: var(--z2);
-}
-
-.tbar h1 .name:focus-visible {
-  outline: 2px solid var(--z10);
-  outline-offset: 2px;
-}
-
-.tbar > .more {
-  all: unset;
-  flex: none;
-  margin: 0 auto 0 -18px;
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border-radius: 3px;
-  color: var(--z7);
-  cursor: pointer;
-}
-
-.tbar > .more svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tbar > .more:hover,
-.tbar > .more[aria-expanded="true"] {
-  color: var(--z10);
-  background: var(--z3);
-}
-
-.tbar > .more:focus-visible {
-  outline: 2px solid var(--z10);
-  outline-offset: 1px;
 }
 
 /* A thread with news since the person last looked: a small light dot at the row's edge, and a brighter name. */
@@ -5356,7 +5405,7 @@ input.rename {
 
 /* A past thread loading: its title at once, and quiet bars where its steps will be. */
 .skel {
-  width: min(720px, 100% - 64px);
+  width: min(clamp(720px, 50vw, 860px), 100% - 64px);
   margin: var(--s-6) auto 0;
   display: grid;
   gap: var(--s-3);

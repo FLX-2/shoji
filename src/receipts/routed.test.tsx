@@ -86,11 +86,12 @@ describe("the routing receipt at Accept", () => {
     return fake;
   }
 
-  it("shows what routing did and saved over the review bar, and opens the thread's receipt", async () => {
+  it("shows what the thread spent against one model over the review bar, and opens the thread's receipt", async () => {
     await openThread();
-    const line = document.querySelector(".routed")!;
-    expect(line.textContent).toMatch(
-      /^Haiku read, Opus planned, Sonnet and Opus built, Haiku reviewed · about \$0\.\d+ less than Opus aloneView receipt$/,
+    const line = document.querySelector(".receipt")!;
+    expect(line.textContent).toMatch(/^Spent\$0\.\d+At most\$\d+\.\d+Opus for every stepabout \$0\.\d+View receipt$/);
+    expect(line.querySelector("[title]")?.getAttribute("title")).toBe(
+      "Haiku read, Opus planned, Sonnet and Opus built, Haiku reviewed",
     );
     await act(async () => {
       fireEvent.click(within(line as HTMLElement).getByRole("button", { name: "View receipt" }));
@@ -101,6 +102,6 @@ describe("the routing receipt at Accept", () => {
 
   it("is hidden with Costs off", async () => {
     await openThread({ showCosts: false });
-    expect(document.querySelector(".routed")).toBeNull();
+    expect(document.querySelector(".receipt")).toBeNull();
   });
 });

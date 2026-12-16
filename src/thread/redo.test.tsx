@@ -62,6 +62,8 @@ describe("doing a step again on another model", () => {
     });
     await act(async () => fake.exit(0));
 
+    // The finished turn folds; its steps open from the route line.
+    fireEvent.click(document.querySelector(".amsg .route")!);
     // Reading the code and the plan the work came from can't be done again on their own.
     expect(screen.getAllByRole("button", { name: /Do it again on another model/ })).toHaveLength(2);
     fireEvent.click(redoButton(/^Made the change with Sonnet 5\.5/));
