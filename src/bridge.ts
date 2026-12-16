@@ -1,5 +1,6 @@
 // The app's only way to the Rust side: the keychain, the folder picker and the runtime.
 import { invoke } from "@tauri-apps/api/core";
+import type { Permission } from "../runtime/src/risk";
 import { listen } from "@tauri-apps/api/event";
 import type { CallRecord, RuntimeEvent } from "../runtime/src/events";
 import type { DiffScope, Scopes } from "./code/scope";
@@ -15,6 +16,12 @@ import type { SlashCommand } from "./shell/mention";
 export interface PulledModel {
   name: string;
   size: number;
+}
+
+/** A coding agent installed on this computer, such as Claude Code, and where. */
+export interface FoundAgent {
+  kind: "claude-code" | "codex";
+  path: string;
 }
 
 /** LM Studio or llama.cpp's server, whichever answered on this computer, and the models it has loaded. */
@@ -73,6 +80,8 @@ export interface RunRequest {
   attachments?: string[];
   /** Commands beyond the checks that may run without asking. */
   allowedCommands?: string[];
+  /** How much runs without asking, when it's more than the allowed commands. */
+  permission?: "auto" | "full";
   /** Patterns, as in .gitignore, for files no role may read, change or list. */
   privateFiles?: string[];
   /** The downloaded model list, when there is one, with version 1 as the runtime reads it. */
@@ -157,6 +166,8 @@ export interface Carried {
   devCommandFor?: (repo: string) => string;
   /** Review sees the pages Build looked at and scores the look. */
   lookReview?: boolean;
+  /** How much a thread's runs do without asking. */
+  permission?: Permission;
 }
 
 /** The OpenRouter and Gemini models a stack names, with the prices and billing the app found them at. */
@@ -190,10 +201,11 @@ export function carrying(bridge: Bridge, carried: () => Carried): Bridge {
   return {
     ...bridge,
     startRun: (request) => {
-      const { mcpServers, devCommandFor, lookReview } = carried();
+      const { mcpServers, devCommandFor, lookReview, permission } = carried();
       const devCommand = devCommandFor?.(request.repo);
       return bridge.startRun({
         ...add(request),
+        ...(permission && permission !== "ask" && { permission }),
         ...(mcpServers?.length && { mcpServers: serversJson(mcpServers) }),
         ...(devCommand && { devCommand, ...(lookReview && { lookReview }) }),
       });
@@ -213,6 +225,40 @@ export interface Pushed {
   remote: string;
   /** The page that opens a pull request for it, which Shoji opened; null when the host isn't one Shoji knows. */
   url: string | null;
+  /** The pull request Shoji opened or found for the branch through GitHub's gh, when it's there and signed in. */
+  pull?: Pull | null;
+}
+
+/** A check on a pull request's latest commit. A run GitHub cancelled for a newer one is skipped, not failed. */
+export interface PullCheck {
+  name: string;
+  state: "running" | "passed" | "failed" | "skipped";
+  url: string | null;
+  /** The GitHub Actions job behind it, whose log says what failed. */
+  job: number | null;
+}
+
+/** Something a person wrote on a pull request: a comment, a review, or a note on a line. Bots are left out. */
+export interface PullSaid {
+  id: string;
+  author: string;
+  body: string;
+  path: string | null;
+  line: number | null;
+  url: string | null;
+  /** A review that asked for changes. */
+  changes: boolean;
+}
+
+/** A thread's pull request on GitHub as it stands. */
+export interface Pull {
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed";
+  /** The commit its checks ran on. */
+  head: string;
+  checks: PullCheck[];
+  said: PullSaid[];
 }
 
 export interface StartedRun {
@@ -317,6 +363,8 @@ export const bridge = {
   /** The models pulled into Ollama on this computer that can use tools, largest first. Fails when Ollama
    *  isn't running. */
   ollamaModels: () => invoke<PulledModel[]>("ollama_models"),
+  /** The coding agents installed on this computer that can take a seat on the person's own plan. */
+  agentClis: () => invoke<FoundAgent[]>("agent_clis"),
   /** The local server running on this computer and its loaded models. Fails when none answers. */
   localModels: () => invoke<FoundServer>("local_models"),
   chatgptStatus: () => invoke<ChatGPTStatus>("chatgpt_status"),
@@ -376,8 +424,17 @@ export const bridge = {
   /** Pushes a committed thread's branch to the project's remote and opens the page for a pull request. Only the
    *  person's button calls it. */
   /** `body` fills in the pull request's description, where the host takes one from the link. */
-  pushThread: (repo: string, branch: string, body?: string | null) =>
-    invoke<Pushed>("push_thread", { repo, branch, body: body ?? null }),
+  /** With `title`, opens the pull request through GitHub's gh too, when it's there and signed in. */
+  pushThread: (repo: string, branch: string, body?: string | null, title?: string | null) =>
+    invoke<Pushed>("push_thread", { repo, branch, body: body ?? null, title: title ?? null }),
+  /** The branch's pull request on GitHub as it stands, or null when it has none. Reads only. */
+  pullRequest: (repo: string, branch: string) => invoke<Pull | null>("pull_request", { repo, branch }),
+  /** Where a failed GitHub Actions check failed: the end of its job's log. */
+  checkFailure: (repo: string, job: number) => invoke<string>("check_failure", { repo, job }),
+  /** Opens a pull request's page in the browser. */
+  openPullRequest: (url: string) => invoke<void>("open_pull_request", { url }),
+  /** Merges a pull request. Only the person's button calls it. */
+  mergePullRequest: (repo: string, number: number) => invoke<void>("merge_pull_request", { repo, number }),
   /** Rewinds a thread to the start of its run `fromRun`: the copy's files go back to then, and that run and the
    *  later ones leave the conversation. Only the person's press calls it. */
   rewindThread: (thread: number, fromRun: number) => invoke<void>("rewind_thread", { thread, fromRun }),
@@ -448,6 +505,8 @@ export const bridge = {
     listen<{ terminal: number; data: string }>("terminal-output", (e) => handler(e.payload.terminal, e.payload.data)),
   onTerminalExit: (handler: (terminal: number) => void) =>
     listen<{ terminal: number }>("terminal-exit", (e) => handler(e.payload.terminal)),
+  /** The address that shows a dev server's page through Shoji's own local proxy, which adds the element picker. */
+  previewProxy: (url: string) => invoke<string>("preview_proxy", { url }),
   /** Starts the project's dev server in a folder with the person's command, and returns its number. */
   startServer: (dir: string, command: string) => invoke<number>("start_server", { dir, command }),
   /** Stops a dev server and everything it started. Its end arrives through onServerExit. */

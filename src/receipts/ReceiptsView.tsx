@@ -23,6 +23,8 @@ import {
 import { threadTitle } from "../thread/title";
 import { copyCard, costWords } from "./card";
 import { locale } from "../shell/locale";
+import { TIERS } from "../stack/tier";
+import { outcomeLine, raceOf, type Race } from "../thread/race";
 
 const STEPS: Record<string, string> = {
   scout: "Scout",
@@ -60,7 +62,18 @@ function when(at: number): string {
 
 /** What each month cost, what routing saved against one model, and a receipt for every thread. `onNew` opens the
  *  box for a new task, from the empty state. `open` is a thread whose receipt to show first. */
-export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; onNew?: () => void; open?: number }) {
+export function ReceiptsView({
+  bridge,
+  onNew,
+  open: first,
+  races = [],
+}: {
+  bridge: Bridge;
+  onNew?: () => void;
+  open?: number;
+  /** Tasks raced on several tiers, for a raced thread's receipt to say how its race went. */
+  races?: Race[];
+}) {
   const [threads, setThreads] = useState<LedgerThread[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [month, setMonth] = useState<string | null>(null);
@@ -267,7 +280,7 @@ export function ReceiptsView({ bridge, onNew, open: first }: { bridge: Bridge; o
           </div>
         </div>
 
-        {open && <ReceiptPane thread={open} />}
+        {open && <ReceiptPane thread={open} race={raceOf(races, open.id)} />}
       </div>
     </>
   );
@@ -351,7 +364,7 @@ function DailyChart({ days, month }: { days: number[]; month: string }) {
   );
 }
 
-function ReceiptPane({ thread }: { thread: LedgerThread }) {
+function ReceiptPane({ thread, race }: { thread: LedgerThread; race?: Race }) {
   const r = receipt(thread);
   const [shared, setShared] = useState<string | null>(null);
   useEffect(() => setShared(null), [thread.id]);
@@ -416,6 +429,33 @@ function ReceiptPane({ thread }: { thread: LedgerThread }) {
         {/* The total reads as it does everywhere else; the lines above it keep three places to line up. */}
         <span className="n">{formatCost(r.total)}</span>
       </p>
+      {race?.result && (
+        <>
+          <ul className="lines quiet" aria-label="Race">
+            {race.entrants.map((e) => {
+              const r = race.result!;
+              const how =
+                r.winner === e.tier ? "won" : r.passed.includes(e.tier) ? "passed" : r.stopped.includes(e.tier) ? "stopped" : "didn't pass";
+              return (
+                <li key={e.tier} {...(e.thread === thread.id && { "aria-current": true })}>
+                  <span>
+                    {TIERS[e.tier].label}
+                    <span className="m"> · {how}</span>
+                  </span>
+                  <span className="n">{dollars(r.costs[e.tier] ?? 0, 3)}</span>
+                </li>
+              );
+            })}
+            <li>
+              <span>The race in all</span>
+              <span className="n">
+                {dollars(Object.values(race.result.costs).reduce((sum, c) => sum + (c ?? 0), 0), 3)}
+              </span>
+            </li>
+          </ul>
+          <p className="meta">{outcomeLine(race.result)}</p>
+        </>
+      )}
       <p className="meta">
         {thread.committed ? `Accepted as ${thread.committed} on ${thread.branch}` : outcome(thread)}
         {changes > 0 && ` · ${changes} ${changes === 1 ? "request" : "requests"} for changes`}

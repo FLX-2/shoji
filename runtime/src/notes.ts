@@ -50,7 +50,7 @@ export async function writeNotes(input: NotesInput): Promise<NotesResult> {
   };
   if (fs.existsSync(file)) return finish({ status: "kept", notes: fs.readFileSync(file, "utf8"), cost: 0 });
 
-  const meter = new Meter(input.provider, emit, input.cap);
+  const meter = new Meter(input.provider, emit, input.cap, { cwd: root, privateFiles: input.privateFiles ?? [] });
   const step = "notes";
   try {
     emit({ type: "step", step, role: "scout", model: seat.model, status: "running", at: Date.now() });

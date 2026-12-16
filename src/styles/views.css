@@ -624,6 +624,56 @@
   background: var(--bad);
 }
 
+/* A race's entrants under the thread's title: each is a thread of its own, and the one on show is lifted. */
+.race {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex: none;
+  min-width: 0;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--hair);
+  font-size: var(--t-sm);
+  color: var(--z8);
+}
+
+.race .seg button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.race .rs {
+  color: var(--z7);
+}
+
+.race [data-state="won"] .rs,
+.race [data-state="passed"] .rs {
+  color: var(--good);
+}
+
+.race [data-state="not passed"] .rs {
+  color: var(--bad);
+}
+
+.race [data-state="running"] .rs {
+  color: var(--safe);
+}
+
+.race .n {
+  font-variant-numeric: tabular-nums;
+  color: var(--z7);
+}
+
+.race .rsay {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .convo {
   min-width: 0;
   min-height: 0;
@@ -2148,6 +2198,63 @@
 
 .termbar .btn {
   margin-left: auto;
+}
+
+/* Pick: what to do while picking, then the picked element and what should change about it, along Preview's foot. */
+.pkbar {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-top: 1px solid var(--hair);
+  font-size: var(--t-md);
+  color: var(--z8);
+}
+
+.pkbar p {
+  margin: 0;
+}
+
+.pkbar form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.pkbar .pkwhat {
+  flex: none;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  color: var(--z10);
+}
+
+.pkbar input {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--hair);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: var(--t-md);
+  color: var(--z10);
+  background: var(--z1);
+  user-select: text;
+}
+
+.pkbar input::placeholder {
+  color: var(--z6);
+}
+
+.pkbar input:focus-visible {
+  border-color: rgba(var(--ink-rgb), 0.3);
 }
 
 .pvframe {
@@ -5162,4 +5269,35 @@ input.rename {
   .codeview.scoped {
     grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
+}
+
+/* The working step's context: how much its model reads on each call, against what it can read at once. */
+.st .doing .ctx {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-left: var(--s-2);
+}
+
+.st .doing .cbar {
+  display: flex;
+  width: 32px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(var(--ink-rgb), 0.08);
+  overflow: hidden;
+}
+
+.st .doing .cbar i {
+  background: rgba(var(--ink-rgb), 0.42);
+  transition: width var(--d-travel) var(--e-move);
+}
+
+.st .doing .cn {
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--z6);
 }
