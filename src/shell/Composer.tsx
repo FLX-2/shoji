@@ -208,7 +208,7 @@ export function Composer({
         if (!rests || opened) return;
         // Only the text opens it under the pointer. A choice that takes the focus as it's pressed, as buttons do on
         // Windows and Linux, was already in view, so that press is the person's own pick.
-        if (e.target === box.current) openedAt.current = performance.now();
+        if ((e.target as Element) === box.current) openedAt.current = performance.now();
         setOpened(true);
       }}
       // Opening moves the choices under the pointer, where the text was. The second press of a double click
