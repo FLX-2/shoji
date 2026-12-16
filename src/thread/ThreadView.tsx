@@ -26,6 +26,7 @@ import { CodeView } from "../code/CodeView";
 import { commentsNote, type LineComment } from "../code/comments";
 import { useChanges, useScopes } from "../code/useChanges";
 import { hasScopes, stillThere, UNCOMMITTED, type DiffScope } from "../code/scope";
+import { createPortal } from "react-dom";
 import { ClipIcon } from "../shell/ClipIcon";
 import { ROLE_NAMES } from "../stack/lock";
 import { opensAt, type HandOff, type Route } from "../stack/routes";
@@ -224,9 +225,10 @@ interface ThreadViewProps {
   autoPanel: boolean;
   /** The thread's actions, once it's in the ledger: the same list as its row's menu. */
   menu?: MenuEntry[];
-  /** Set while the person edits the thread's name in the title bar. */
+  /** The title bar's slot for the thread's own controls: its stage, its branch and actions, and the side panel's toggle. */
+  bar?: HTMLElement | null;
+  /** Set while the person edits the thread's name here, which is only when the sidebar, where it's named, is hidden. */
   renaming?: boolean;
-  onStartRename?: () => void;
   onRenamed?: (title: string | null) => void;
 }
 
@@ -276,6 +278,7 @@ const STATUS = {
 
 export function ThreadView({
   bridge,
+  bar,
   swap = false,
   thread,
   onReport,
@@ -335,7 +338,6 @@ export function ThreadView({
   autoPanel,
   menu,
   renaming,
-  onStartRename,
   onRenamed,
 }: ThreadViewProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
@@ -997,79 +999,105 @@ export function ThreadView({
         })}
     >
       <div className="convo">
-        <div className="tbar solid">
-          {renaming && onRenamed ? (
+        <h1 className="sr">{title}</h1>
+        {renaming && onRenamed && (
+          <div className="renaming">
             <RenameField value={title} onDone={onRenamed} />
-          ) : (
-            <h1 title={thread.task}>
-              {onStartRename ? (
+          </div>
+        )}
+        {bar &&
+          createPortal(
+            <>
+              <span
+                className="stage"
+                data-outcome={outcome}
+                data-asking={(running && lastRun.asking !== undefined) || undefined}
+              >
+                {/* The dot and its words change as one. Only a run's own moves fade in, never an outcome. */}
+                <Arriving key={stageKey}>
+                  {(arrived) => (
+                    <span
+                      className={arrived && stageMoves ? "said arrive" : "said"}
+                      data-handoff={(arrived && stageKey.startsWith("step-") && stageKey !== "step-0") || undefined}
+                    >
+                      <span className="dot live" aria-hidden="true" />
+                      <span className="words">{stage}</span>
+                    </span>
+                  )}
+                </Arriving>
+              </span>
+              {menu ? (
                 <button
                   type="button"
-                  className="name"
-                  title="Rename (F2)"
-                  onClick={onStartRename}
+                  className="branch"
+                  aria-label="Thread actions"
+                  aria-haspopup="menu"
+                  aria-expanded={!!menuAt}
+                  title={thread.branch ? `${fileName(thread.repo)}, on ${thread.branch}` : fileName(thread.repo)}
+                  onClick={(e) => setMenuAt(menuAt ? null : under(e.currentTarget))}
                 >
-                  {title}
+                  {thread.branch && (
+                    <>
+                      <BranchIcon />
+                      <span className="bname">{thread.branch}</span>
+                    </>
+                  )}
+                  <svg className="chev" viewBox="0 0 12 12" aria-hidden="true">
+                    <path d="m3 4.5 3 3 3-3" />
+                  </svg>
                 </button>
               ) : (
-                title
+                thread.branch && (
+                  <span className="branch" title={`${fileName(thread.repo)}, on ${thread.branch}`}>
+                    <BranchIcon />
+                    <span className="bname">{thread.branch}</span>
+                  </span>
+                )
               )}
-            </h1>
-          )}
-          {menu && !renaming && (
-            <button
-              type="button"
-              className="more"
-              aria-label="Thread actions"
-              aria-haspopup="menu"
-              aria-expanded={!!menuAt}
-              onClick={(e) => setMenuAt(menuAt ? null : under(e.currentTarget))}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
-              </svg>
-            </button>
-          )}
-          {menu && menuAt && (
-            <Menu
-              at={menuAt}
-              label="Thread actions"
-              items={
-                !running && !thread.committed && !thread.discarded && status === "failed" && thread.branch && fileCount > 0
-                  ? [
-                      ...menu,
-                      SEPARATOR,
-                      {
-                        label: "Commit anyway…",
-                        disabled: committing,
-                        confirm: { ask: "The run failed. Commit what it changed?", yes: "Commit" },
-                        run: commit,
-                      },
-                    ]
-                  : menu
-              }
-              onClose={() => setMenuAt(null)}
-            />
-          )}
-          <span
-            className="stage"
-            data-outcome={outcome}
-            data-asking={(running && lastRun.asking !== undefined) || undefined}
-          >
-            {/* The dot and its words change as one. Only a run's own moves fade in, never an outcome. */}
-            <Arriving key={stageKey}>
-              {(arrived) => (
-                <span
-                  className={arrived && stageMoves ? "said arrive" : "said"}
-                  data-handoff={(arrived && stageKey.startsWith("step-") && stageKey !== "step-0") || undefined}
-                >
-                  <span className="dot live" aria-hidden="true" />
-                  <span className="words">{stage}</span>
-                </span>
+              {menu && menuAt && (
+                <Menu
+                  at={menuAt}
+                  label="Thread actions"
+                  items={
+                    !running && !thread.committed && !thread.discarded && status === "failed" && thread.branch && fileCount > 0
+                      ? [
+                          ...menu,
+                          SEPARATOR,
+                          {
+                            label: "Commit anyway…",
+                            disabled: committing,
+                            confirm: { ask: "The run failed. Commit what it changed?", yes: "Commit" },
+                            run: commit,
+                          },
+                        ]
+                      : menu
+                  }
+                  onClose={() => setMenuAt(null)}
+                />
               )}
-            </Arriving>
-          </span>
-        </div>
+              <button
+                type="button"
+                className="ptoggle"
+                aria-label="Side panel"
+                aria-pressed={panel.open}
+                aria-controls="side-panel"
+                title={
+                  panel.open
+                    ? `Close the side panel (${SHORTCUT}1)`
+                    : panes.length > 3
+                      ? `Open the side panel: Code, Preview, Terminal and Ask (${SHORTCUT}2 to 5)`
+                      : `Open the side panel: Code, Preview and Terminal (${SHORTCUT}2 to 4)`
+                }
+                onClick={() => changePanel((now) => ({ ...now, open: !now.open }))}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <rect x="2" y="3" width="12" height="10" rx="1.5" />
+                  <path d="M10 3v10" />
+                </svg>
+              </button>
+            </>,
+            bar,
+          )}
         {race && (
           <RaceBar race={race} here={thread.id} onOpen={onOpenThread} onDiscardOthers={onDiscardOthers} />
         )}
@@ -1081,6 +1109,7 @@ export function ThreadView({
                   key={i}
                   turn={turn}
                   run={runs[i]}
+                  last={i === thread.turns.length - 1}
                   live={running && i === thread.turns.length - 1}
                   waiting={planned && i === thread.turns.length - 1}
                   {...(i === workAt && redoable && { redo: redoFor, onRedo })}
@@ -1134,26 +1163,31 @@ export function ThreadView({
           <Arriving>
           {(arrived) => (
           <>
-            {showCosts &&
-              routing?.line &&
-              (thread.committed || (thread.branch && fileCount > 0)) && (
-                <p className={arrived && calm ? "routed arrive end i1" : "routed"}>
-                  {dotted([
-                    routing.line,
-                    routing.oneModel - routing.spent >= 0.005 &&
-                      `about ${formatCost(routing.oneModel - routing.spent)} less than ${routing.baseline === "Claude" ? "on Claude" : `${routing.baseline} alone`}`,
-                  ])}
-                  {onViewReceipt && (
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={onViewReceipt}
-                    >
-                      View receipt
-                    </button>
-                  )}
-                </p>
-              )}
+            {showCosts && spent > 0 && (
+              <div className={arrived && calm ? "receipt arrive end i1" : "receipt"}>
+                <div>
+                  <span className="k">{planned ? "Spent so far" : "Spent"}</span>
+                  <b>{formatCost(spent)}</b>
+                </div>
+                <div>
+                  <span className="k">At most</span>
+                  <b>{formatCost(thread.cap)}</b>
+                </div>
+                {routing?.line && (thread.committed || (thread.branch && fileCount > 0)) && (
+                  <div title={routing.line}>
+                    <span className="k">
+                      {routing.baseline === "Claude" ? "All on Claude" : `${routing.baseline} for every step`}
+                    </span>
+                    <b>about {formatCost(routing.oneModel)}</b>
+                  </div>
+                )}
+                {onViewReceipt && (
+                  <button type="button" className="link" onClick={onViewReceipt}>
+                    View receipt
+                  </button>
+                )}
+              </div>
+            )}
             <div className={arrived && calm ? "review arrive end i2" : "review"}>
               {!nextStepsInBox && nextSteps}
               {thread.committed && (
@@ -1201,11 +1235,6 @@ export function ThreadView({
               <span className="sum">
                 {dotted([
                   !thread.committed && checksSummary(lastWork.result?.checks),
-                  showCosts && (
-                    <>
-                      <b>{formatCost(spent)}</b> {planned ? "so far" : "in all"}
-                    </>
-                  ),
                   !thread.committed &&
                     spentOut &&
                     `the ${formatCost(thread.cap)} limit is spent`,
@@ -1446,26 +1475,6 @@ export function ThreadView({
           </Composer>
         )}
       </div>
-      <button
-        type="button"
-        className="ptoggle"
-        aria-label="Side panel"
-        aria-pressed={panel.open}
-        aria-controls="side-panel"
-        title={
-          panel.open
-            ? `Close the side panel (${SHORTCUT}1)`
-            : panes.length > 3
-              ? `Open the side panel: Code, Preview, Terminal and Ask (${SHORTCUT}2 to 5)`
-              : `Open the side panel: Code, Preview and Terminal (${SHORTCUT}2 to 4)`
-        }
-        onClick={() => changePanel((now) => ({ ...now, open: !now.open }))}
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <rect x="2" y="3" width="12" height="10" rx="1.5" />
-          <path d="M10 3v10" />
-        </svg>
-      </button>
       {panel.open && (
         <Arriving>
           {(arrived) => (
@@ -1660,7 +1669,10 @@ function TurnView({
   onCompare,
   onReport,
   onEditFrom,
+  last,
 }: {
+  /** The thread's latest turn. */
+  last: boolean;
   /** Puts this turn's ask in the box to edit; sending it rewinds the thread to before this turn. */
   onEditFrom?: () => void;
   turn: Turn;
@@ -1677,6 +1689,18 @@ function TurnView({
   /** Opens the side panel on Preview, comparing this run's page before and after. */
   onCompare: (page: number) => void;
 }) {
+  // A finished turn folds its steps into one line, the route it took, and keeps what it said in view. The line
+  // opens the steps again.
+  const [unfolded, setUnfolded] = useState(false);
+  // The latest turn stays open when it didn't come out well, so where it failed or what the review asked is in
+  // view; earlier turns always fold.
+  const settled =
+    !live &&
+    !waiting &&
+    run.steps.length > 0 &&
+    (!last || run.result?.status === "ready" || run.result?.status === "answered");
+  const folded = settled && !unfolded;
+  const said = folded ? saidOf(run.steps) : undefined;
   return (
     <>
       <div className="umsg">
@@ -1699,7 +1723,28 @@ function TurnView({
       )}
       <div className="amsg">
         <div className="bd">
-          {run.steps.length > 0 && (
+          {settled && (
+            <button
+              type="button"
+              className="route"
+              aria-expanded={unfolded}
+              title={unfolded ? "Fold the steps" : "Show the steps"}
+              onClick={() => setUnfolded(!unfolded)}
+            >
+              <span className="way">{routeOf(run.steps)}</span>
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <path d={unfolded ? "m3 7.5 3-3 3 3" : "m4.5 3 3 3-3 3"} />
+              </svg>
+            </button>
+          )}
+          {said && <Markdown className="say" text={said} />}
+          {folded && <Edited steps={run.steps} onOpenFile={onOpenFile} />}
+          {folded && run.compare && !run.compare.running && (
+            <ol className="steps">
+              <CompareRow compare={run.compare} live={false} onCompare={onCompare} />
+            </ol>
+          )}
+          {run.steps.length > 0 && !folded && (
             <ol className="steps">
               {run.steps.map((_, i) => (
                 <StepRow
@@ -1738,6 +1783,66 @@ function TurnView({
       </div>
     </>
   );
+}
+
+/** A step's name on a folded turn's route line. */
+const SHORT: Record<string, string> = {
+  scout: "Read",
+  plan: "Plan",
+  build: "Build",
+  changes: "Build",
+  answer: "Answer",
+  lead: "Lead",
+  review: "Review",
+};
+
+/** A finished turn's route in one line: each step and the model that took it, and the checks where they ran. */
+function routeOf(steps: StepView[]): ReactNode[] {
+  const parts: ReactNode[] = [];
+  steps.forEach((step, i) => {
+    parts.push(
+      <span key={`s${i}`}>
+        {SHORT[step.name] ?? "Fix"} <b>{modelName(step.model)}</b>
+      </span>,
+    );
+    if (step.checks?.length)
+      parts.push(
+        <span key={`c${i}`}>
+          Check <b>{checksSummary(step.checks, true)}</b>
+        </span>,
+      );
+  });
+  return dotted(parts);
+}
+
+/** A folded turn's edited files, which open in Code. */
+function Edited({ steps, onOpenFile }: { steps: StepView[]; onOpenFile: (path: string) => void }) {
+  const edits = unique(steps.flatMap((s) => s.tools.filter((t) => EDITS.has(t.tool)).map((t) => t.target)));
+  if (edits.length === 0) return null;
+  return (
+    <div className="work">
+      <Item icon={ICONS.edit} summary={listSummary("Edited", edits)}>
+        <ul className="files">
+          {edits.map((path) => (
+            <li key={path}>
+              <button type="button" className="open" title="Open in Code" onClick={() => onOpenFile(path)}>
+                {path}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Item>
+    </div>
+  );
+}
+
+/** What a finished turn said: its last build's summary or its answer. */
+function saidOf(steps: StepView[]): string | undefined {
+  return steps
+    .filter((s) => s.role === "build" || s.name === "answer")
+    .map((s) => s.output?.trim())
+    .filter(Boolean)
+    .at(-1);
 }
 
 function StepRow({
@@ -2445,13 +2550,13 @@ function checksText(checks: CheckResult[]): string {
   return `${count(checks.length, "check")} passed`;
 }
 
-function checksSummary(checks: CheckResult[] | undefined): ReactNode {
+function checksSummary(checks: CheckResult[] | undefined, short = false): ReactNode {
   if (!checks?.length) return null;
   const failed = checks.some((c) => !c.ok && !c.failedBefore);
   const before = checks.some((c) => c.failedBefore);
   return (
     <span className={failed ? "bad" : before ? undefined : "good"}>
-      {checksText(checks)}
+      {short ? checksText(checks).replace(/ checks?\b/g, "") : checksText(checks)}
     </span>
   );
 }
@@ -2544,3 +2649,9 @@ function RaceBar({
     </div>
   );
 }
+
+const BranchIcon = () => (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+  </svg>
+);

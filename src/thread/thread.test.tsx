@@ -271,7 +271,8 @@ describe("a thread in the app", () => {
     fake.emit(result("ready", 0.12));
     fake.exit(0);
     expect(screen.getByText(/^Ready to accept\. The checks pass/)).toBeTruthy();
-    expect(document.querySelector(".review .sum")?.textContent).toBe("1 check passed · $0.12 in all");
+    expect(document.querySelector(".review .sum")?.textContent).toBe("1 check passed");
+    expect(document.querySelector(".receipt")?.textContent).toMatch(/^Spent\$0\.12At most\$/);
 
     const notes = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(notes, { target: { value: "Make the badge smaller" } });
@@ -353,7 +354,8 @@ describe("a thread in the app", () => {
         thread: 1,
       },
     ]);
-    expect(document.querySelector(".review")?.textContent).toBe("Committed a1b2c3d on shoji/thread$0.12 in all");
+    expect(document.querySelector(".review")?.textContent).toBe("Committed a1b2c3d on shoji/thread");
+    expect(document.querySelector(".receipt b")?.textContent).toBe("$0.12");
     // The next steps sit in the box, which stays open: committed work can still change, in the same thread.
     expect(document.querySelector(".composer .next")?.textContent).toBe("Push and open PRCarry on in a new thread");
     expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();

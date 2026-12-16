@@ -71,6 +71,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: A thread's header moves into the title bar, and a finished turn folds to its route with a receipt under it
+
+Area: layout
+Compared: the locked canvas's thread (no header row; tabs, branch and panel toggle in the title bar; "Worked for" over a folded route; Spent, At most and one model in three cells) against today's header row with the title, actions and stage.
+Chosen: the canvas, with three calls made in building it. The stage (the step and model at work, or how the thread came out) sits in the title bar beside the branch, because the canvas had no place for the words while a run works and the tabs only carry a mark. The branch opens the thread's actions. The latest turn stays unfolded when it failed, stopped or the review asked for fixes, so where it went wrong stays in view; every other finished turn folds. "At most" is the thread's limit.
+Rejected: "Worked for 2m 14s" over the route, since the run's wall time isn't recorded; the receipt's "about $x less than Opus alone" sentence, which the three cells now say; folding a failed latest turn as the canvas drew it, which hid the failed step's cross and the review's notes.
+Evidence: `evidence/proof/revamp-thread/`.
+Follow-up: the steps still to come while a run works (the canvas's hollow stations) need the route's step list in the run's events; not built.
+
 ## 2026-12-16: Home's drawer changes the stack at once; Stack keeps the careful edit
 
 Area: interaction

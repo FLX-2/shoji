@@ -128,7 +128,7 @@ describe("routing from Home", () => {
       );
       fake.exit(0);
     });
-    expect(screen.getByText("Led the work")).toBeTruthy();
+    expect(document.querySelector(".amsg .route")?.textContent).toMatch(/^Lead /);
     expect(screen.getByText("Yes, for an hour.")).toBeTruthy();
   });
 

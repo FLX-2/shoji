@@ -61,10 +61,10 @@ describe("asking about a thread's work", () => {
     await act(async () => fake.exit(0));
 
     expect(screen.getByText("Does the toggle remember its choice?")).toBeTruthy();
-    expect(screen.getByText("Answered")).toBeTruthy();
+    expect([...document.querySelectorAll(".amsg .route")].at(-1)?.textContent).toMatch(/^Answer /);
     expect(screen.getByText("No, it resets on reload.")).toBeTruthy();
     // Still ready to accept, with the same ways on.
-    expect(document.querySelector(".tbar .stage")?.textContent).toBe("Ready to accept");
+    expect(document.querySelector(".tslot .stage")?.textContent).toBe("Ready to accept");
     expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
   });
   it("answers a question sent as changes, rather than planning again", async () => {
