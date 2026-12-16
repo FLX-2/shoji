@@ -36,7 +36,7 @@ const record = (id: number, task: string, status: LedgerThread["runs"][number]["
 
 const go = async (section: string) =>
   act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: section }));
+    fireEvent.click(screen.queryByRole("tab", { name: section }) ?? screen.getByRole("button", { name: section }));
   });
 
 const list = () => screen.getByRole("navigation", { name: "Threads" });
@@ -124,13 +124,11 @@ describe("telling the person a thread needs them", () => {
     await act(async () => {
       render(<App bridge={fake.bridge} />);
     });
-    await go("Threads");
     // What was there at the first look isn't news.
     expect(within(list()).queryByRole("img", { name: "Unread" })).toBeNull();
 
     fake.ledger[1].runs[0].status = "ready";
     await go("Receipts");
-    await go("Threads");
     const row = within(list()).getByRole("button", { name: /^Add a FAQ/ });
     expect(within(row).getByRole("img", { name: "Unread" })).toBeTruthy();
     expect(fake.calls.waiting.at(-1)).toBe(1);
@@ -142,7 +140,6 @@ describe("telling the person a thread needs them", () => {
     expect(fake.calls.waiting.at(-1)).toBe(0);
     // And it stays read once the person moves on.
     await go("Receipts");
-    await go("Threads");
     expect(within(list()).queryByRole("img", { name: "Unread" })).toBeNull();
   });
 });

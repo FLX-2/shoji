@@ -49,7 +49,8 @@ import { trialProgress, useTrial } from "./stack/useTrial";
 import { Broken, Crash, crashReport } from "./shell/Crash";
 import { Mark } from "./shell/Mark";
 import { threadsMentioned, type SlashCommand } from "./shell/mention";
-import { Rail } from "./shell/Rail";
+import { Sidebar } from "./shell/Sidebar";
+import { Tabs, type TabItem } from "./shell/Tabs";
 import { WindowControls } from "./shell/WindowControls";
 import { Search, type SearchItem } from "./shell/Search";
 import { Toast, type Note } from "./shell/Toast";
@@ -497,6 +498,41 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     close();
     setSection("threads");
   };
+  // Each thread the person opens stays open as a tab until they close it.
+  useEffect(() => {
+    const id = thread?.id;
+    if (id === undefined || section !== "threads") return;
+    setPrefs((now) => (now.tabs.includes(id) ? {} : { tabs: [...now.tabs, id] }));
+  }, [thread?.id, section]);
+  // A tab shows its thread as the ledger has it, or, for a run so new the ledger hasn't been read since, as it runs.
+  const tabThreads: TabItem[] = prefs.tabs.flatMap((id) => {
+    const record = pastThreads.find((t) => t.id === id);
+    if (record)
+      return record.archivedAt || record.discardedAt
+        ? []
+        : [{ id, title: threadTitle(record), ...threadState(record, liveIds, askingIds), waiting: askingIds.has(id) }];
+    const held = live.find((t) => t.id === id);
+    return held ? [{ id, title: liveTitle(held), status: "Running", waiting: askingIds.has(id) }] : [];
+  });
+  const openTab = (id: number) => {
+    const record = pastThreads.find((t) => t.id === id);
+    if (record) openRecord(record).catch(() => {});
+    else if (showId(id)) setSection("threads");
+  };
+  // Closing the tab on show moves to the tab beside it, or Home when it was the last.
+  const closeTab = (id: number) => {
+    const at = tabThreads.findIndex((t) => t.id === id);
+    const rest = tabThreads.filter((t) => t.id !== id);
+    setPrefs({ tabs: rest.map((t) => t.id) });
+    const shown = section === "threads" && (opening?.id ?? thread?.id) === id;
+    if (!shown) return;
+    const next = rest[Math.min(at, rest.length - 1)];
+    if (next) openTab(next.id);
+    else {
+      close();
+      setSection("home");
+    }
+  };
   const restored = useRef(false);
   useEffect(() => {
     if (!ledgerRead || restored.current) return;
@@ -720,9 +756,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       setStartProblem(null);
     }
   };
-
-  // The project the status bar names: the thread's, while one is on show in Threads.
-  const place = section === "threads" && thread ? thread.repo : prefs.repo;
 
   // Earlier threads a new task can name with @, and what they planned and heard back, for the task's context.
   const mentionable = useMemo(() => keptThreads.map((t) => ({ id: t.id, title: threadTitle(t) })), [keptThreads]);
@@ -985,7 +1018,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       act("new", "New task", newTask, ["mod", "N"]),
       act("next", "Next thread that needs you", nextNeedingYou, ["mod", "Shift", "A"]),
       ...threadActions,
-      act("list", prefs.listHidden ? "Show the thread list" : "Hide the thread list", () =>
+      act("list", prefs.listHidden ? "Show the sidebar" : "Hide the sidebar", () =>
         setPrefs({ listHidden: !prefs.listHidden }), ["mod", "B"]),
       act(
         "plan",
@@ -1012,21 +1045,39 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       data-opaque={prefs.opaque || undefined}
       data-density={prefs.density}
       data-models={prefs.showModels ? undefined : "hidden"}
-      data-status={prefs.statusBar ? undefined : "hidden"}
       style={lookStyle(prefs, theme)}
     >
       {!prefs.opaque && prefs.field !== "none" && (
         <Field key={`${prefs.field}-${theme}`} id={prefs.field} still={motion !== "full"} />
       )}
       <header className="titlebar solid" data-tauri-drag-region>
-        <div data-tauri-drag-region />
-        <div className="center" data-tauri-drag-region>
-          <span className="lockup" data-tauri-drag-region>
-            <Mark />
-            shoji
-          </span>
-        </div>
+        <span className="lockup" data-tauri-drag-region>
+          <Mark />
+          shoji
+        </span>
+        {!inSetup && (
+          <>
+            <span className="tsep" aria-hidden="true" />
+            <Tabs
+              open={tabThreads}
+              current={section === "threads" ? (opening?.id ?? thread?.id ?? null) : null}
+              home={section === "home"}
+              onHome={() => setSection("home")}
+              onOpen={openTab}
+              onClose={closeTab}
+              onNew={newTask}
+            />
+          </>
+        )}
         <div className="right" data-tauri-drag-region>
+          {!inSetup && section === "threads" && thread?.branch && (
+            <span className="branch" title={`${folderName(thread.repo)}, on ${thread.branch}`}>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+              </svg>
+              {thread.branch}
+            </span>
+          )}
           {!inSetup && (
             <button
               type="button"
@@ -1042,8 +1093,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>
             </button>
           )}
-          <span className="runlight" role="status">
-            <span className="dot live" aria-hidden="true" />
+          {/* Said to screen readers, as the tabs and the sidebar show it to the eye. */}
+          <span className="sr" role="status">
             {waitsOnYou ? "waiting for you" : running ? "running" : "idle"}
           </span>
           {!isMac && <WindowControls />}
@@ -1079,7 +1130,79 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         </div>
       ) : (
         <div className="body">
-          <Rail current={section} onSelect={setSection} />
+          {!prefs.listHidden && (
+            <Sidebar
+              current={section}
+              onSelect={setSection}
+              onNew={newTask}
+              newKey={isMac ? "⌘N" : "Ctrl N"}
+              foot={
+                prefs.showCosts && (
+                  <span className="today" title="Spent today across every thread and trial, against your daily limit">
+                    today <LiveCost dollars={spentToday} known={ledgerRead} settled /> of {formatCost(prefs.dailyLimit)}
+                  </span>
+                )
+              }
+            >
+              {pastThreads.length > 0 || prefs.schedules.length > 0 || prefs.queue.length > 0 ? (
+              <ThreadList
+                raced={raced}
+                schedules={prefs.schedules}
+                queue={prefs.queue}
+                onUnqueue={(id) => setPrefs({ queue: prefs.queue.filter((q) => q.id !== id) })}
+                onPause={(id) =>
+                  setPrefs({
+                    // Times missed while paused stay missed.
+                    schedules: prefs.schedules.map((s) =>
+                      s.id === id ? { ...s, paused: !s.paused, ...(s.paused && { last: Date.now() }) } : s,
+                    ),
+                  })
+                }
+                onRemove={(id) => {
+                  const at = prefs.schedules.findIndex((s) => s.id === id);
+                  const gone = prefs.schedules[at];
+                  if (!gone) return;
+                  setPrefs({ schedules: prefs.schedules.filter((s) => s.id !== id) });
+                  setNote({
+                    text: `Removed "${gone.task.split("\n")[0]}" from the schedule`,
+                    undo: () =>
+                      setPrefs((now) => ({
+                        schedules: [...now.schedules.slice(0, at), gone, ...now.schedules.slice(at)],
+                      })),
+                  });
+                }}
+                threads={pastThreads}
+                running={liveIds}
+                asking={askingIds}
+                spent={spent}
+                unread={unread}
+                current={opening?.id ?? thread?.id}
+                showCosts={prefs.showCosts}
+                onOpen={openRecord}
+                onNew={newTask}
+                menuFor={menuFor}
+                renaming={renaming}
+                onStartRename={actions.rename}
+                onRenamed={renamed}
+                project={prefs.listProject ?? null}
+                onProject={(repo) => setPrefs({ listProject: repo })}
+                folded={prefs.foldedGroups}
+                onFold={(group) =>
+                  setPrefs((now) => ({
+                    foldedGroups: now.foldedGroups.includes(group)
+                      ? now.foldedGroups.filter((g) => g !== group)
+                      : [...now.foldedGroups, group],
+                  }))
+                }
+              />
+              ) : (
+                <div className="tlist none">
+                  <h2 className="k">Threads</h2>
+                  <p>Nothing yet. Describe a change and it starts here.</p>
+                </div>
+              )}
+            </Sidebar>
+          )}
           <main className="main">
             {/* A screen that can't be drawn leaves the rest of the window working, and a move elsewhere clears it. */}
             <Crash
@@ -1151,59 +1274,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               />
             ) : section === "threads" ? (
               <div className="threads">
-                {(pastThreads.length > 0 || prefs.schedules.length > 0 || prefs.queue.length > 0) &&
-                  !prefs.listHidden && (
-                  <ThreadList
-                    raced={raced}
-                    schedules={prefs.schedules}
-                    queue={prefs.queue}
-                    onUnqueue={(id) => setPrefs({ queue: prefs.queue.filter((q) => q.id !== id) })}
-                    onPause={(id) =>
-                      setPrefs({
-                        // Times missed while paused stay missed.
-                        schedules: prefs.schedules.map((s) =>
-                          s.id === id ? { ...s, paused: !s.paused, ...(s.paused && { last: Date.now() }) } : s,
-                        ),
-                      })
-                    }
-                    onRemove={(id) => {
-                      const at = prefs.schedules.findIndex((s) => s.id === id);
-                      const gone = prefs.schedules[at];
-                      if (!gone) return;
-                      setPrefs({ schedules: prefs.schedules.filter((s) => s.id !== id) });
-                      setNote({
-                        text: `Removed "${gone.task.split("\n")[0]}" from the schedule`,
-                        undo: () =>
-                          setPrefs((now) => ({
-                            schedules: [...now.schedules.slice(0, at), gone, ...now.schedules.slice(at)],
-                          })),
-                      });
-                    }}
-                    threads={pastThreads}
-                    running={liveIds}
-                    asking={askingIds}
-                    spent={spent}
-                    unread={unread}
-                    current={opening?.id ?? thread?.id}
-                    showCosts={prefs.showCosts}
-                    onOpen={openRecord}
-                    onNew={newTask}
-                    menuFor={menuFor}
-                    renaming={renaming}
-                    onStartRename={actions.rename}
-                    onRenamed={renamed}
-                    project={prefs.listProject ?? null}
-                    onProject={(repo) => setPrefs({ listProject: repo })}
-                    folded={prefs.foldedGroups}
-                    onFold={(group) =>
-                      setPrefs((now) => ({
-                        foldedGroups: now.foldedGroups.includes(group)
-                          ? now.foldedGroups.filter((g) => g !== group)
-                          : [...now.foldedGroups, group],
-                      }))
-                    }
-                  />
-                )}
                 {opening ? (
                   <section className="thread" aria-busy="true">
                     <div className="convo">
@@ -1443,39 +1513,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         update.note && <Toast note={update.note} onClose={update.close} />
       )}
 
-      {prefs.statusBar && (
-        // In Threads it tells of the thread on show, wherever its project is; elsewhere, of the open project.
-        <footer className="status solid">
-          <span title={place ?? undefined}>{place ? folderName(place) : "No project open"}</span>
-          {/* The branch belongs to the thread on screen, so it shows only where that thread is shown. */}
-          {section === "threads" && thread?.branch && thread.repo === place && (
-            <span className="branch">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
-              </svg>
-              {thread.branch}
-            </span>
-          )}
-          <span className="r">
-            {live.length > 1 && <span>{live.length} threads running</span>}
-            {thread && threadRunning && prefs.showCosts && (
-              <span>
-                this thread <LiveCost dollars={threadCost(thread)} />
-              </span>
-            )}
-            {trials.trial && trialRunning && prefs.showCosts && (
-              <span>
-                this trial <b>{formatCost(trialProgress(trials.trial).spent)}</b>
-              </span>
-            )}
-            {prefs.showCosts && (
-              <span title="Spent today across every thread and trial, against your daily limit">
-                today <LiveCost dollars={spentToday} known={ledgerRead} settled /> of {formatCost(prefs.dailyLimit)}
-              </span>
-            )}
-          </span>
-        </footer>
-      )}
     </div>
   );
   return <ReachContext.Provider value={reaches}>{view}</ReachContext.Provider>;

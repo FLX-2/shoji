@@ -128,13 +128,10 @@ describe("the keyboard", () => {
     await launch(thread(1, "Fix the footer", "needs-work"));
     await press("k", { ctrlKey: true });
     const search = screen.getByRole("combobox");
-    fireEvent.change(search, { target: { value: "hide thread list" } });
-    const option = screen.getByRole("option", { name: /Hide the thread list/ });
-    expect(option.textContent).toBe("Hide the thread listCtrlB");
+    fireEvent.change(search, { target: { value: "hide sidebar" } });
+    const option = screen.getByRole("option", { name: /Hide the sidebar/ });
+    expect(option.textContent).toBe("Hide the sidebarCtrlB");
     await press("Enter", {}, search);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-    });
     expect(screen.queryByRole("navigation", { name: "Threads" })).toBeNull();
 
     await press("k", { ctrlKey: true });

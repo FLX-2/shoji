@@ -95,7 +95,7 @@ describe("the Stack view", () => {
     const history = screen.getByRole("complementary", { name: "History" });
     expect(within(history).getByText("Version 1")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Home" }));
     const task = await screen.findByRole("textbox", { name: "Task" });
     fireEvent.change(task, { target: { value: "Add a toggle" } });
     await act(async () => {

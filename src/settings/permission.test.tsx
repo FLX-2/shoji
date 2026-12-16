@@ -40,7 +40,7 @@ describe("what runs without asking", () => {
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).permission).toBe("auto");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Home" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Home" }));
     });
     await send("Add a footer");
     expect(fake.calls.starts[1].permission).toBe("auto");

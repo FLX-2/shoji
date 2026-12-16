@@ -125,7 +125,6 @@ describe("trials in Stack", () => {
     );
     expect(screen.getByText("Replaying 1 of 2: Add a toggle")).toBeTruthy();
     expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("running");
-    expect(screen.getByText("this trial")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Run trial" })).toBeNull();
 
     const briefing: Briefing = {

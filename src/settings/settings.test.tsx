@@ -73,7 +73,7 @@ describe("Settings", () => {
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).privateFiles).toEqual([".env", "secrets/"]);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Home" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Home" }));
     });
     const task = screen.getByRole("textbox", { name: "Task" });
     fireEvent.change(task, { target: { value: "Add a toggle" } });
@@ -118,7 +118,7 @@ describe("Settings", () => {
     expect(screen.getByText("https://docs.example.com/mcp")).toBeTruthy();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Home" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Home" }));
     });
     const task = await screen.findByRole("textbox", { name: "Task" });
     fireEvent.change(task, { target: { value: "Close issue 7" } });
@@ -160,7 +160,7 @@ describe("Settings", () => {
     };
     const home = async () => {
       await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Home" }));
+        fireEvent.click(screen.getByRole("tab", { name: "Home" }));
       });
     };
     await toTools();
@@ -192,10 +192,10 @@ describe("Settings", () => {
     expect(within(pages).getByRole("button", { current: "page" }).textContent).toBe("Models and keys");
     expect(screen.getByRole("heading", { level: 1, name: "Models and keys" })).toBeTruthy();
     expect(screen.getByPlaceholderText("sk-ant-…")).toBeTruthy();
-    expect(screen.queryByRole("switch", { name: "Status bar" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Tell me when a thread needs me" })).toBeNull();
 
     fireEvent.click(within(pages).getByRole("button", { name: "Interface" }));
-    expect(screen.getByRole("switch", { name: "Status bar" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Tell me when a thread needs me" })).toBeTruthy();
     expect(screen.queryByPlaceholderText("sk-ant-…")).toBeNull();
     expect(within(pages).getByRole("button", { name: "Run setup again" })).toBeTruthy();
   });

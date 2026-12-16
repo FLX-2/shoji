@@ -120,9 +120,6 @@ describe("the thread list", () => {
     await act(async () => {
       render(<App bridge={fake.bridge} />);
     });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-    });
     return fake;
   }
 
@@ -133,11 +130,10 @@ describe("the thread list", () => {
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatch(/^Fix the footerNeeds work\$0\.020\d\d:\d\d$/);
-    // Earlier this week shows the weekday.
-    expect(rows[1]).toMatch(/^Add a FAQCommitted\$0\.030(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/);
-    // With nothing on show, the pane beside the list takes a new task.
-    expect(screen.getByRole("heading", { name: "New thread" })).toBeTruthy();
+    // The name, how it stands, and its branch.
+    expect(rows[0]).toBe("Fix the footerNeeds workshoji/fix-the-footer");
+    expect(rows[1]).toBe("Add a FAQCommittedshoji/add-a-faq");
+    // With nothing on show, Home takes a new task.
     expect(screen.getByRole("textbox", { name: "Task" })).toBeTruthy();
   });
 
@@ -165,37 +161,31 @@ describe("the thread list", () => {
     await act(async () => {
       render(<App bridge={fake.bridge} />);
     });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-    });
     const list = screen.getByRole("navigation", { name: "Threads" });
     const group = (name: string) =>
       within(within(screen.getByRole("navigation", { name: "Threads" })).getByRole("region", { name }))
         .getAllByRole("listitem")
         .map((row) => row.querySelector("b")!.textContent);
-    expect(within(list).queryByRole("region", { name: "Running" })).toBeNull();
+    expect(within(list).queryByRole("region", { name: "Working" })).toBeNull();
     expect(group("Needs you")).toEqual(["Fix the footer"]);
-    expect(group("Earlier")).toEqual(["Tidy the header", "Add a FAQ"]);
+    expect(group("Settled")).toEqual(["Tidy the header", "Add a FAQ"]);
     expect(within(list).getByText("Stopped")).toBeTruthy();
 
     await act(async () => {
-      fireEvent.click(within(list).getByRole("button", { name: "New task" }));
+      fireEvent.click(screen.getByRole("button", { name: "New thread" }));
     });
     await send("Fix the nav");
     fake.ledger.unshift(started(1, "Fix the nav"));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Home" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Home" }));
     });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-    });
-    expect(group("Running")).toEqual(["Fix the nav"]);
+    expect(group("Working")).toEqual(["Fix the nav"]);
   });
 
   it("reopens a thread from its logs, with what the person asked, and carries it on", async () => {
     const fake = await openThreads();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /^Add a FAQ/ }));
+      fireEvent.click(within(screen.getByRole("navigation", { name: "Threads" })).getByRole("button", { name: /^Add a FAQ/ }));
     });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Add a FAQ");
     expect(screen.getByText("Make it blue")).toBeTruthy();
@@ -235,10 +225,7 @@ describe("the thread list", () => {
       render(<App bridge={fake.bridge} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /^Fix the footer/ }));
+      fireEvent.click(within(screen.getByRole("navigation", { name: "Threads" })).getByRole("button", { name: /^Fix the footer/ }));
     });
     return fake;
   }
@@ -314,19 +301,20 @@ describe("the thread list", () => {
     await send("Add a FAQ");
     fake.ledger.unshift(started(1, "Add a FAQ"));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Home" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Home" }));
     });
     // Home takes a second task while the first runs.
     await send("Fix the footer");
     fake.ledger.unshift(started(2, "Fix the footer"));
     expect(fake.calls.starts.map((s) => s.task)).toEqual(["Add a FAQ", "Fix the footer"]);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Fix the footer");
-    expect(screen.getByText("2 threads running")).toBeTruthy();
+    // Each running thread's tab carries the red dot.
+    expect(screen.getAllByRole("img", { name: "Running" })).toHaveLength(2);
 
     // The first thread's run finishes out of sight, and only the one on show is stopped.
     fake.emitTo(1, ...finished("ready", "VERDICT: APPROVE"));
     fake.exitOf(1);
-    expect(screen.queryByText("2 threads running")).toBeNull();
+    expect(screen.getAllByRole("img", { name: "Running" })).toHaveLength(1);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     });
@@ -334,7 +322,7 @@ describe("the thread list", () => {
 
     // The first thread is still held, finished, so it opens without reading its log back.
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /^Add a FAQ/ }));
+      fireEvent.click(screen.getByRole("tab", { name: /Add a FAQ/ }));
     });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Add a FAQ");
     expect(screen.getByText("Changed the footer.")).toBeTruthy();
@@ -346,9 +334,6 @@ describe("the thread list", () => {
     // The committed thread's logs are gone.
     await act(async () => {
       render(<App bridge={fake.bridge} />);
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
     });
     const list = screen.getByRole("navigation", { name: "Threads" });
     await act(async () => {

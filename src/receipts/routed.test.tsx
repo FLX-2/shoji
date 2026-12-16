@@ -80,9 +80,6 @@ describe("the routing receipt at Accept", () => {
       render(<App bridge={fake.bridge} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-    });
-    await act(async () => {
       fireEvent.click(within(screen.getByRole("navigation", { name: "Threads" })).getByRole("button", { name: /^Add a FAQ/ }));
     });
     await screen.findByRole("button", { name: "Accept and commit" });

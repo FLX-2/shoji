@@ -69,9 +69,6 @@ describe("next in line", () => {
       queue: [{ id: "q1", task: "Fix the footer", repo: "/work/pricing-page", tier: "balanced" }],
     });
     expect(fake.calls.starts).toEqual([]);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-    });
     const line = screen.getByRole("region", { name: "Next in line" });
     expect(within(line).getByText(/^Waiting: it could take today past your \$0\.50 limit$/)).toBeTruthy();
     await act(async () => {

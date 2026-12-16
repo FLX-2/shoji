@@ -38,7 +38,7 @@ const planned: RuntimeEvent[] = [
 const list = () => screen.getByRole("navigation", { name: "Threads" });
 const go = async (section: string) =>
   act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: section }));
+    fireEvent.click(screen.queryByRole("tab", { name: section }) ?? screen.getByRole("button", { name: section }));
   });
 
 async function launch(...threads: LedgerThread[]) {
@@ -67,11 +67,10 @@ describe("moving around", () => {
 
   it("starts a new task from Threads without leaving it", async () => {
     const fake = await launch(thread(1, "Fix the footer"));
-    await go("Threads");
     await openRow(/^Fix the footer/);
-    await go("New task");
+    await go("New thread");
     expect(screen.getByRole("heading", { name: "New thread" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Threads" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("tab", { name: "Home" }).getAttribute("aria-selected")).toBe("false");
     const box = screen.getByRole("textbox", { name: "Task" });
     fireEvent.change(box, { target: { value: "Add a FAQ" } });
     await act(async () => {
@@ -87,17 +86,17 @@ describe("moving around", () => {
     await go("Home");
     expect((screen.getByRole("textbox", { name: "Task" }) as HTMLTextAreaElement).value).toBe("Half a thought");
 
-    await go("Threads");
     await openRow(/^Fix the footer/);
     fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Make it blue" } });
     await go("Agents");
-    await go("Threads");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("tab", { name: /Fix the footer/ }));
+    });
     expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Make it blue");
   });
 
   it("swaps a thread in only when the person opens it, and keeps a new run in place when its id arrives", async () => {
     const fake = await launch(thread(1, "Fix the footer"), thread(2, "Add a FAQ"));
-    await go("Threads");
     await openRow(/^Fix the footer/);
     expect(document.querySelector(".tcol")?.classList.contains("swap")).toBe(true);
     await openRow(/^Add a FAQ/);
@@ -110,7 +109,7 @@ describe("moving around", () => {
       new Promise((done) => {
         started = () => done(startRun(request));
       });
-    await go("New task");
+    await go("New thread");
     const box = screen.getByRole("textbox", { name: "Task" });
     fireEvent.change(box, { target: { value: "Add a footer link" } });
     await act(async () => {
@@ -125,12 +124,11 @@ describe("moving around", () => {
 
   it("opens where the person left it", async () => {
     await launch(thread(1, "Fix the footer"), thread(2, "Add a FAQ"));
-    await go("Threads");
     await openRow(/^Add a FAQ/);
     cleanup();
 
     await launch(thread(1, "Fix the footer"), thread(2, "Add a FAQ"));
-    expect(screen.getByRole("button", { name: "Threads" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("tab", { name: /Add a FAQ/ }).getAttribute("aria-selected")).toBe("true");
     expect(within(list()).getByRole("button", { name: /^Add a FAQ/ }).getAttribute("aria-current")).toBe("true");
   });
 
@@ -140,7 +138,6 @@ describe("moving around", () => {
       thread(2, "Write the docs", { repo: "/work/docs" }),
       thread(3, "Add a FAQ", { committed: "abc1234", committedAt: Date.now() }),
     );
-    await go("Threads");
     await go("Show threads of");
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: /^docs/ }));
@@ -153,12 +150,12 @@ describe("moving around", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "All projects" }));
     });
 
-    const earlier = within(list()).getByRole("button", { name: "Earlier" });
+    const earlier = within(list()).getByRole("button", { name: "Settled" });
     await act(async () => {
       fireEvent.click(earlier);
     });
     expect(earlier.getAttribute("aria-expanded")).toBe("false");
-    expect(earlier.textContent).toBe("Earlier1");
+    expect(earlier.textContent).toBe("Settled1");
     expect(within(list()).queryByRole("button", { name: /^Add a FAQ/ })).toBeNull();
 
     await act(async () => {
@@ -178,12 +175,22 @@ describe("moving around", () => {
     expect(screen.getByRole("heading", { name: "New thread" })).toBeTruthy();
   });
 
-  it("names the thread's own project and branch in the status bar", async () => {
-    await launch(thread(1, "Write the docs", { repo: "/work/docs" }));
-    const bar = () => screen.getByRole("contentinfo");
-    expect(bar().textContent).toMatch(/^pricing-page/);
-    await go("Threads");
+  it("names the thread's branch in the title bar, and keeps each opened thread as a tab", async () => {
+    await launch(thread(1, "Write the docs", { repo: "/work/docs" }), thread(2, "Add a FAQ"));
+    const titlebar = () => document.querySelector(".titlebar")!;
+    expect(titlebar().querySelector(".branch")).toBeNull();
     await openRow(/^Write the docs/);
-    expect(bar().textContent).toMatch(/^docsshoji\/thread-1/);
+    expect(titlebar().querySelector(".branch")!.textContent).toBe("shoji/thread-1");
+    await openRow(/^Add a FAQ/);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["", "Write the docs", "Add a FAQ"]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: 'Close "Add a FAQ"' }));
+    });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["", "Write the docs"]);
+    expect(screen.getByRole("tab", { name: /Write the docs/ }).getAttribute("aria-selected")).toBe("true");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: 'Close "Write the docs"' }));
+    });
+    expect(screen.getByRole("tab", { name: "Home" }).getAttribute("aria-selected")).toBe("true");
   });
 });

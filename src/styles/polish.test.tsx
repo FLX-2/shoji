@@ -84,9 +84,6 @@ describe("a thread's small helps", () => {
       fake.bridge.runEvents = () => new Promise((done) => (finish = () => done([])));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-    });
-    await act(async () => {
       fireEvent.click(within(screen.getByRole("navigation", { name: "Threads" })).getByRole("button", { name: /^Add a FAQ/ }));
     });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Add a FAQ");
@@ -102,9 +99,6 @@ describe("a thread's small helps", () => {
       value: { writeText: async (text: string) => void copied.push(text) },
     });
     await launch([record({ committed: "abc1234", committedAt: Date.now() })]);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-    });
     await act(async () => {
       fireEvent.click(within(screen.getByRole("navigation", { name: "Threads" })).getByRole("button", { name: /^Add a FAQ/ }));
     });

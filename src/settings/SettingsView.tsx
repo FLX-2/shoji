@@ -260,12 +260,6 @@ export function SettingsView({
                       on={prefs.notify}
                       onToggle={() => onChange({ notify: !prefs.notify })}
                     />
-                    <SwitchRow
-                      label="Status bar"
-                      description="The project, branch, running cost and today's spend along the bottom of the window."
-                      on={prefs.statusBar}
-                      onToggle={() => onChange({ statusBar: !prefs.statusBar })}
-                    />
                   </>
                 )}
                 {shown.id === "spending" && (

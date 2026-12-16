@@ -99,7 +99,6 @@ describe("projects", () => {
 
   it("changes the quality of a thread's next run from its composer", async () => {
     const fake = await launch({}, thread(1, "Add a FAQ", "/work/pricing-page"));
-    await click(screen.getByRole("button", { name: "Threads" }));
     await click(within(screen.getByRole("navigation", { name: "Threads" })).getByRole("button", { name: /^Add a FAQ/ }));
     const quality = screen.getByRole("radiogroup", { name: "Quality" });
     expect(within(quality).getByRole("radio", { name: "Balanced" }).getAttribute("aria-checked")).toBe("true");

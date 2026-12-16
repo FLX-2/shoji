@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { RuntimeEvent, ThreadResult } from "../../runtime/src/events";
 import App from "../App";
 import type { LedgerThread } from "../bridge";
@@ -135,7 +135,7 @@ describe("a thread that ended early", () => {
     const recent = screen.getByRole("region", { name: "Pick up where you left off" });
     expect(recent.textContent).toContain("Cut off");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Add a FAQ/ }));
+      fireEvent.click(within(recent).getByRole("button", { name: /Add a FAQ/ }));
     });
     expect(screen.getByText("Shoji closed before this run finished. The work it had done is kept.")).toBeTruthy();
     await click("Pick up where it stopped");
