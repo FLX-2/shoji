@@ -46,6 +46,7 @@ Likes:
 - Revamp round 2 (2026-12-16): "Love 2.2" (tabs in the title bar; while a thread runs its steps stand down the page, folded to one line and a small receipt when done). On its Home, the five steps spread across under the box: "hard to get behind the horizontal step distribution look... I don't think we should completely scrap it though, maybe just try different iterations? Maybe try to incorporate the shoji concept into some."
 - Revamp round 3 (2026-12-16), Home's steps: "keep 3.1" (the steps as one sentence, each model a pick). Also wants to keep working on 3.2 (a shoji screen of five panes): drop "the confusing grid lines within the boxes, but maintain the touching grid boxes themselves"; the spacing is fine; add an icon at the top left of each.
 - Revamp, Home's stack picker (2026-12-16): Home must show the stack (preset) choice. Of three places for it with 3.2: "although I love how 3.2b looks" (the stack as a sixth pane), 3.2a (a header row over the panes) "gives room for it to be a bar by default with an expand option that drops down the stack details when clicked."
+- Of three versions of that bar (one that says the route in words, one that shows the steps as small cells, one joined to the message box's lower edge that opens like a drawer): "C all the way", the drawer.
 
 Dislikes:
 
