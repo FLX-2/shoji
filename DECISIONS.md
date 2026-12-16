@@ -44,6 +44,7 @@ Likes:
 - Revamp round 1 (2026-12-16), direction A "Quiet control" (one sidebar grouped by what needs the person, no rail, roomy composer, diff in a side pane): "A's base is solid." The way forward is "A's base, some inspirations from C, and an integration of D's tab feature somehow. But everything should remain pretty close to A." C is "Route and receipt" (the route as a line of steps with their models, a receipt beside the work); D's tab feature is open threads as tabs.
 - "Keep Shoji's logo the same": the two-panel mark does not change in the revamp.
 - Revamp round 2 (2026-12-16): "Love 2.2" (tabs in the title bar; while a thread runs its steps stand down the page, folded to one line and a small receipt when done). On its Home, the five steps spread across under the box: "hard to get behind the horizontal step distribution look... I don't think we should completely scrap it though, maybe just try different iterations? Maybe try to incorporate the shoji concept into some."
+- Revamp round 3 (2026-12-16), Home's steps: "keep 3.1" (the steps as one sentence, each model a pick). Also wants to keep working on 3.2 (a shoji screen of five panes): drop "the confusing grid lines within the boxes, but maintain the touching grid boxes themselves"; the spacing is fine; add an icon at the top left of each.
 
 Dislikes:
 
