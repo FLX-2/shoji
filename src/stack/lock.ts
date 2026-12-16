@@ -1,6 +1,6 @@
-import { seatModelLabel } from "../../runtime/src/agents";
+import { AGENTS, isAgentKind, seatModelLabel, type AgentKind } from "../../runtime/src/agents";
 import { foundModelsIn } from "../../runtime/src/found";
-import { applyFound, MODELS, NAMED } from "../../runtime/src/models";
+import { applyFound, labelOf, NAMED, providerOf } from "../../runtime/src/models";
 import { parseStack, ROLES, STACKS, type Role, type Seat, type Stack, type StackName } from "../../runtime/src/stack";
 
 /** One saved choice of models. */
@@ -69,12 +69,17 @@ const VERBS: Record<Role, string> = { plan: "plans", build: "builds", scout: "sc
 export function describeStack(stack: Stack): string {
   const byModel = new Map<string, Role[]>();
   for (const role of ["plan", "build", "scout", "review"] as Role[]) {
-    const label = MODELS[stack[role].model].label;
+    const label = labelOf(stack[role].model);
     byModel.set(label, [...(byModel.get(label) ?? []), role]);
   }
-  if (byModel.size === 1) return `${[...byModel.keys()][0]} takes every step.`;
+  // A stack wholly inside one of the person's agents says so once, so it's never read as the same models on a key.
+  const kinds = new Set(Object.values(stack).map((seat) => providerOf(seat.model)));
+  const [kind] = kinds;
+  const inside = kinds.size === 1 && isAgentKind(kind) ? ` in ${AGENTS[kind].name}` : "";
+  if (byModel.size === 1) return `${[...byModel.keys()][0]}${inside} takes every step.`;
   const parts = [...byModel].map(([label, roles]) => `${label} ${and(roles.map((r) => VERBS[r]))}`);
-  return `${parts.slice(0, -1).join(", ")}${parts.length > 2 ? "," : ""} and ${parts[parts.length - 1]}.`;
+  const said = `${parts.slice(0, -1).join(", ")}${parts.length > 2 ? "," : ""} and ${parts[parts.length - 1]}`;
+  return inside ? `In ${AGENTS[kind as AgentKind].name}: ${said}.` : `${said}.`;
 }
 
 function and(words: string[]): string {
