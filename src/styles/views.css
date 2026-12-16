@@ -1598,6 +1598,12 @@
   color: var(--z10);
 }
 
+/* A command kept as always allowed can be one long word, such as a script passed to node -e: it breaks
+   anywhere rather than running under the row's button. */
+.srow b code {
+  overflow-wrap: anywhere;
+}
+
 .srow .d {
   display: block;
   margin-top: 1px;
