@@ -5084,3 +5084,34 @@ input.rename {
   justify-content: flex-end;
   gap: 6px;
 }
+
+/* The working step's context: how much its model reads on each call, against what it can read at once. */
+.st .doing .ctx {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-left: var(--s-2);
+}
+
+.st .doing .cbar {
+  display: flex;
+  width: 32px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(var(--ink-rgb), 0.08);
+  overflow: hidden;
+}
+
+.st .doing .cbar i {
+  background: rgba(var(--ink-rgb), 0.42);
+  transition: width var(--d-travel) var(--e-move);
+}
+
+.st .doing .cn {
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--z6);
+}

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import type { Cleared } from "./context";
 import { apiName, MODELS, PROVIDER_NAMES, providerOf, type Effort, type ModelId, type ProviderId } from "./models";
 
 export interface ModelRequest {
@@ -8,14 +9,21 @@ export interface ModelRequest {
   messages: Anthropic.MessageParam[];
   tools?: Anthropic.Tool[];
   maxTokens: number;
+  /** Clear the step's old tool results on the provider's side once the prompt passes `over` tokens, keeping the
+   *  latest `keep`, and only when that takes out at least `atLeast`. Only Anthropic does this; Shoji clears for
+   *  the others itself. */
+  clear?: { over: number; keep: number; atLeast: number };
 }
+
+/** A provider's answer, with what it cleared from the prompt when it did. */
+export type Answer = Anthropic.Message & { cleared?: Cleared };
 
 /**
  * Where model calls go. Shoji's roles speak Anthropic's message format, the format the runtime started in, and
  * a provider with another format translates both ways inside its own send.
  */
 export interface ModelProvider {
-  send(request: ModelRequest): Promise<Anthropic.Message>;
+  send(request: ModelRequest): Promise<Answer>;
 }
 
 export class NotConnectedError extends Error {}
@@ -114,18 +122,47 @@ export class AnthropicProvider implements ModelProvider {
     this.client = new Anthropic({ apiKey, baseURL, maxRetries: 4 });
   }
 
-  async send({ model, effort, system, messages, tools, maxTokens }: ModelRequest) {
+  async send({ model, effort, system, messages, tools, maxTokens, clear }: ModelRequest): Promise<Answer> {
     try {
-      return await this.client.messages.create({
+      if (!clear)
+        return await this.client.messages.create({
+          model: apiName(model),
+          max_tokens: maxTokens,
+          system,
+          messages,
+          tools,
+          output_config: { effort },
+          // Each role keeps one model for a whole step, so its cache stays warm.
+          cache_control: { type: "ephemeral" },
+        });
+      // Cleared on Anthropic's side, the conversation Shoji sends stays as it was, so the step's thinking stays
+      // valid; a prompt Shoji cut itself would lose it.
+      const answer = await this.client.beta.messages.create({
         model: apiName(model),
         max_tokens: maxTokens,
         system,
-        messages,
-        tools,
+        messages: messages as Anthropic.Beta.BetaMessageParam[],
+        tools: tools as Anthropic.Beta.BetaTool[] | undefined,
         output_config: { effort },
-        // Each role keeps one model for a whole step, so its cache stays warm.
         cache_control: { type: "ephemeral" },
+        betas: ["context-management-2025-06-27"],
+        context_management: {
+          edits: [
+            {
+              type: "clear_tool_uses_20250919",
+              trigger: { type: "input_tokens", value: clear.over },
+              keep: { type: "tool_uses", value: clear.keep },
+              clear_at_least: { type: "input_tokens", value: clear.atLeast },
+            },
+          ],
+        },
       });
+      const edit = answer.context_management?.applied_edits.find((e) => e.type === "clear_tool_uses_20250919");
+      const cleared =
+        edit && "cleared_tool_uses" in edit && edit.cleared_tool_uses > 0
+          ? { results: edit.cleared_tool_uses, tokens: edit.cleared_input_tokens }
+          : undefined;
+      return { ...(answer as unknown as Anthropic.Message), ...(cleared && { cleared }) };
     } catch (error) {
       throw plainApiError(error, model);
     }

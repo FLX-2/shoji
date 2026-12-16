@@ -1,5 +1,6 @@
 import type { ComparedPage } from "../../runtime/src/compare";
-import type { CheckResult, RuntimeEvent, ThreadResult } from "../../runtime/src/events";
+import { promptTokens } from "../../runtime/src/context";
+import type { CallRecord, CheckResult, RuntimeEvent, ThreadResult } from "../../runtime/src/events";
 import { labelOf, type ModelId, shortName } from "../../runtime/src/models";
 import type { Role } from "../../runtime/src/stack";
 
@@ -35,6 +36,10 @@ export interface StepView {
   steers?: string[];
   /** While it runs: what it's doing now. */
   doing?: Doing;
+  /** How many tokens its last call's prompt came to, and on which model. */
+  context?: { used: number; model: ModelId };
+  /** Old tool results its last call had cleared from the prompt. */
+  cleared?: NonNullable<CallRecord["cleared"]>;
   cost: number;
 }
 
@@ -163,7 +168,11 @@ export function foldRun(events: RuntimeEvent[]): RunView {
       case "call": {
         cost += event.call.cost;
         const step = last(event.call.step);
-        if (step) step.cost += event.call.cost;
+        if (step) {
+          step.cost += event.call.cost;
+          step.context = { used: promptTokens(event.call), model: event.call.model };
+          if (event.call.cleared) step.cleared = event.call.cleared;
+        }
         break;
       }
       case "result":

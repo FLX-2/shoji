@@ -69,6 +69,7 @@ import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
+import { clearedNote, contextShare, contextTitle, tokensShort } from "./context";
 import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
 import {
   fileName,
@@ -1568,12 +1569,13 @@ function StepRow({
           )}
         </div>
         {/* While the run waits on the person, the ask under the steps says so; the step only rests its mark. */}
-        {now && !asking && step.doing && <DoingLine doing={step.doing} />}
+        {now && !asking && step.doing && <DoingLine doing={step.doing} context={step.context} />}
         {step.escalation && (
           <p className="esc">
             Moved up to {labelOf(step.escalation.to)}. {step.escalation.reason}
           </p>
         )}
+        {step.cleared && <p className="esc">{clearedNote(step.cleared, step.context?.model ?? step.model)}</p>}
         {step.steers?.map((said, i) => (
           <p key={i} className="steered">
             <span className="k">You, while it worked</span>
@@ -1598,7 +1600,7 @@ function Tick() {
 
 /** Under the working step: what it's doing this moment, such as reading a file or waiting on its model, and
  *  for how long once that passes a few seconds, so a slow step reads as working rather than stuck. */
-function DoingLine({ doing }: { doing: Doing }) {
+function DoingLine({ doing, context }: { doing: Doing; context?: StepView["context"] }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!doing.at) return;
@@ -1614,7 +1616,27 @@ function DoingLine({ doing }: { doing: Doing }) {
         {label}
       </span>
       {seconds >= SHOW_AFTER && <span className="for">{clock(seconds)}</span>}
+      {context && <ContextMeter {...context} />}
     </p>
+  );
+}
+
+/** How much the working step's model reads on each call, against what it can read at once. It grows with every
+ *  file read and command run, and each call pays for all of it again. */
+function ContextMeter({ used, model }: { used: number; model: ModelId }) {
+  const share = contextShare(used, model);
+  const title = contextTitle(used, model);
+  return (
+    <span className="ctx" title={title} aria-label={title} role="img">
+      {share !== undefined && (
+        <span className="cbar" aria-hidden="true">
+          <i style={{ width: `${Math.max(3, Math.round(share * 100))}%` }} />
+        </span>
+      )}
+      <span className="cn" aria-hidden="true">
+        {tokensShort(used)}
+      </span>
+    </span>
   );
 }
 

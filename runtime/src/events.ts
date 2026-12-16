@@ -1,4 +1,5 @@
 import type { Comparison } from "./compare";
+import type { Cleared, ClearWhy } from "./context";
 import type { McpEvent } from "./mcp";
 import type { Effort, ModelId, ProviderId } from "./models";
 import type { Role } from "./stack";
@@ -16,6 +17,8 @@ export interface CallRecord {
   cacheReadTokens: number;
   cost: number;
   seconds: number;
+  /** Old tool results cleared from this call's prompt, at the step's clear point, and why the point is there. */
+  cleared?: Cleared & { over: number; why: ClearWhy };
 }
 
 export interface CheckResult {
