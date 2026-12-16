@@ -1,7 +1,7 @@
 import type { ComparedPage } from "../../runtime/src/compare";
 import { promptTokens } from "../../runtime/src/context";
 import type { CallRecord, CheckResult, RuntimeEvent, ThreadResult } from "../../runtime/src/events";
-import { labelOf, type ModelId, shortName } from "../../runtime/src/models";
+import { labelOf, type ModelId, PROVIDER_NAMES, providerOf, shortName } from "../../runtime/src/models";
 import type { Role } from "../../runtime/src/stack";
 
 export interface ToolUse {
@@ -257,7 +257,11 @@ export function doingLabel(doing: Doing): string {
 
 /** A model's short name, as the conversation shows it beside each step. */
 export function modelName(model: ModelId): string {
-  return shortName(labelOf(model));
+  const provider = providerOf(model);
+  // A seat on one of the person's agents names the agent too, so it isn't taken for the same model on a key.
+  return provider === "claude-code" || provider === "codex"
+    ? `${shortName(labelOf(model))} in ${PROVIDER_NAMES[provider]}`
+    : shortName(labelOf(model));
 }
 
 export function approves(review: string | undefined): boolean {

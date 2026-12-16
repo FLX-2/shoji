@@ -1,9 +1,17 @@
+import os from "node:os";
 import type Anthropic from "@anthropic-ai/sdk";
+import { agentPrompt, isAgentKind, type AgentKind } from "./agentCli";
 import { costOf, MODELS, providerOf, tokensCost, worstCaseOutput, type ModelId } from "./models";
 import type { CallRecord, Emit } from "./events";
 import { clearPoint, KEEP, promptTokens, resultsIn, roughTokens, withCleared, type Cleared } from "./context";
-import type { Answer, ModelProvider, ModelRequest } from "./provider";
+import { NotConnectedError, notConnected, type Answer, type ModelProvider, type ModelRequest } from "./provider";
 import type { Role } from "./stack";
+
+/** Where a run's agents work: the thread's copy of the project, and the files kept from models there. */
+export interface Place {
+  cwd: string;
+  privateFiles: string[];
+}
 
 export class BudgetExceeded extends Error {}
 
@@ -27,6 +35,8 @@ export class Meter {
     private emit: Emit,
     /** Hard cap in dollars for this thread. */
     readonly cap: number,
+    /** Where an agent seat works. A run with no project, such as a stack test, gives its agents an empty folder. */
+    private place: Place = { cwd: os.tmpdir(), privateFiles: [] },
   ) {}
 
   /**
@@ -71,7 +81,10 @@ export class Meter {
     const started = Date.now();
     // The step now waits on its model, which can take minutes on a computer's own models, so the thread says so.
     this.emit({ type: "doing", step, what: "thinking", at: started });
-    const response = await this.provider.send(request);
+    const provider = providerOf(request.model);
+    const response: Answer = isAgentKind(provider)
+      ? await this.runAgent(provider, request)
+      : await this.provider.send(request);
     this.record(role, step, request.model, request, response, started, response.cleared ?? fitted.cleared);
     if (response.stop_reason === "refusal") {
       throw new RefusedError(`${request.model} declined the ${step} step.`);
@@ -84,6 +97,42 @@ export class Meter {
       );
     }
     return response;
+  }
+
+  /**
+   * A seat that is one of the person's agents: its program does the whole step in the project and answers once.
+   * Its tokens come back as an ordinary answer's would, so receipts count them the same way.
+   */
+  private async runAgent(kind: AgentKind, request: ModelRequest): Promise<Anthropic.Message> {
+    const agent = this.provider.agent?.(kind);
+    if (!agent) throw new NotConnectedError(notConnected(kind));
+    const outcome = await agent.run(
+      {
+        model: request.model,
+        effort: request.effort,
+        prompt: agentPrompt(request.system, request.messages),
+        cwd: this.place.cwd,
+        write: request.agent?.write ?? false,
+        allowedCommands: request.agent?.allowedCommands ?? [],
+        privateFiles: this.place.privateFiles,
+      },
+      request.agent?.onTool,
+    );
+    return {
+      id: `agent_${Date.now()}`,
+      type: "message",
+      role: "assistant",
+      model: request.model,
+      content: [{ type: "text", text: outcome.text, citations: null }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: {
+        input_tokens: outcome.tokens.input,
+        output_tokens: outcome.tokens.output,
+        cache_creation_input_tokens: outcome.tokens.cacheWrite,
+        cache_read_input_tokens: outcome.tokens.cacheRead,
+      },
+    } as Anthropic.Message;
   }
 
   /**

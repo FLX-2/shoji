@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { ComparedPage, ComparedShot } from "../../runtime/src/compare";
 import { serverRunning, type Server } from "./useServers";
+import { isPicked, pickedName, type Picked } from "./pick";
 
 /** The widths the spec asks for: a phone, a tablet and a laptop. */
 export const WIDTHS = [360, 768, 1280] as const;
@@ -39,6 +40,10 @@ interface PreviewViewProps {
   /** Shows the comparison at a page when it changes to a new time, as when the conversation asks for it. */
   compareAsk?: { page: number; at: number } | null;
   readShot: (path: string) => Promise<string>;
+  /** The address that shows the page through Shoji's proxy, which adds the picker. */
+  proxy: (url: string) => Promise<string>;
+  /** Set while the work can take changes: sends what the person wrote about a picked element to Build. */
+  onPick?: (picked: Picked, note: string) => void;
 }
 
 /** The project's own dev server, at a phone's, a tablet's and a laptop's width. */
@@ -60,6 +65,8 @@ export function PreviewView({
   compare,
   compareAsk,
   readShot,
+  proxy,
+  onPick,
 }: PreviewViewProps) {
   const serving = serverRunning(server);
   const url = serving && server?.url ? server.url : saved;
@@ -84,6 +91,94 @@ export function PreviewView({
   useEffect(() => setTyped(url), [url]);
   useEffect(() => setTypedCommand(command), [command]);
   const output = server?.lines.slice(-SHOWN_LINES).join("\n");
+
+  // Pick: the page loads through Shoji's proxy, which adds the picker, and a click on it describes that element.
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [picking, setPicking] = useState(false);
+  const [proxied, setProxied] = useState<{ url: string; at: string } | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [note, setNote] = useState("");
+  const [pickError, setPickError] = useState<string | null>(null);
+  const through = proxied?.url === url ? proxied.at : null;
+  const canPick = !!onPick && local && !comparing;
+  useEffect(() => {
+    if (canPick) return;
+    setPicking(false);
+    setPicked(null);
+  }, [canPick]);
+  useEffect(() => {
+    setPicking(false);
+    setPicked(null);
+    setPickError(null);
+  }, [url]);
+
+  // `hold` keeps the picked element outlined while the person writes about it.
+  const tellPage = (on: boolean, hold = false) =>
+    frame.current?.contentWindow?.postMessage({ shoji: "pick", on, ...(hold && { hold }) }, "*");
+  const togglePick = async () => {
+    if (picking) {
+      setPicking(false);
+      tellPage(false);
+      return;
+    }
+    setPickError(null);
+    setPicking(true);
+    if (through) {
+      tellPage(true);
+      return;
+    }
+    try {
+      // The page reloads at the proxy's address; it asks to be told once its picker is ready.
+      setProxied({ url, at: await proxy(url) });
+    } catch (e) {
+      setPicking(false);
+      setPickError(String(e));
+    }
+  };
+
+  useEffect(() => {
+    if (!through) return;
+    const origin = new URL(through).origin;
+    const heard = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || e.origin !== origin) return;
+      const kind = (e.data as { shoji?: unknown } | null)?.shoji;
+      if (kind === "pick-ready") tellPage(picking);
+      else if (kind === "pick-off") setPicking(false);
+      else if (isPicked(e.data)) {
+        const { shoji: _, ...element } = e.data;
+        setPicked(element);
+        setNote("");
+        // One element at a time: the page works again while the person writes.
+        setPicking(false);
+        tellPage(false, true);
+      }
+    };
+    window.addEventListener("message", heard);
+    return () => window.removeEventListener("message", heard);
+  }, [through, picking]);
+
+  // Escape stops picking wherever the keyboard is; inside the page, the picker says so itself.
+  useEffect(() => {
+    if (!picking) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setPicking(false);
+      tellPage(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [picking]);
+
+  const unpick = () => {
+    setPicked(null);
+    tellPage(false);
+  };
+  const send = () => {
+    if (!picked || !note.trim() || !onPick) return;
+    onPick(picked, note);
+    unpick();
+    setNote("");
+  };
 
   // A server that isn't running refuses the connection; one that is answers, whatever it says.
   useEffect(() => {
@@ -168,6 +263,21 @@ export function PreviewView({
             )}
           </>
         )}
+        {canPick && (
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={picking}
+            title={picking ? "Stop picking" : "Pick a part of the page to change"}
+            onClick={togglePick}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 5l5 13 2-5 5-2z" />
+              <path d="M13 13l5 5" />
+            </svg>
+            Pick
+          </button>
+        )}
         <div className="seg" role="radiogroup" aria-label="Width">
           {WIDTHS.map((w) => (
             <button key={w} type="button" role="radio" aria-checked={width === w} onClick={() => setWidth(w)}>
@@ -222,9 +332,10 @@ export function PreviewView({
         ) : (
           <div className="pvframe" style={{ width: width * scale }}>
             <iframe
+              ref={frame}
               key={`${reloads}-${freshness}`}
               title={`Preview at ${width} px`}
-              src={url}
+              src={through ?? url}
               sandbox={SANDBOX}
               style={{
                 width,
@@ -235,6 +346,41 @@ export function PreviewView({
           </div>
         )}
       </div>
+      {canPick && (picking || picked || pickError) && (
+        <div className="pkbar solid">
+          {pickError ? (
+            <p role="alert">Couldn't show the page through Shoji's picker: {pickError}</p>
+          ) : picked ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                send();
+              }}
+            >
+              <span className="pkwhat" title={picked.selector}>
+                {pickedName(picked)}
+              </span>
+              <input
+                aria-label="What should change"
+                placeholder="What should change?"
+                autoFocus
+                spellCheck
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && unpick()}
+              />
+              <button type="button" className="btn sm ghost" onClick={unpick}>
+                Cancel
+              </button>
+              <button type="submit" className="btn sm solid" disabled={!note.trim()}>
+                Send to Build
+              </button>
+            </form>
+          ) : (
+            <p>Click a part of the page to change it. Esc stops picking.</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

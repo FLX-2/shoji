@@ -98,7 +98,9 @@ export function savedCap(record: LedgerThread): number | undefined {
  * current limit, or with what it has spent when that is more.
  */
 export async function reopen(bridge: Bridge, record: LedgerThread, cap: number): Promise<Thread> {
-  const runs = record.runs.filter((r): r is typeof r & { kind: Turn["kind"] } => r.kind in ASKED);
+  // Turns the person rewound past left the conversation; what they spent still counts.
+  const runs = record.runs.filter((r): r is typeof r & { kind: Turn["kind"] } => r.kind in ASKED && !r.rewoundAt);
+  const rewoundSpent = record.runs.filter((r) => r.rewoundAt).reduce((sum, run) => sum + runCost(run), 0);
   const turns = await Promise.all(
     runs.map(async (run): Promise<Turn> => {
       const logged = await bridge.runEvents(run.id);
@@ -118,6 +120,7 @@ export async function reopen(bridge: Bridge, record: LedgerThread, cap: number):
           code: run.status === "failed" || run.status === "interrupted" ? 1 : 0,
           error: run.status === "interrupted" && !events.some((e) => e.type === "result") ? CUT_OFF : "",
         },
+        entry: run.id,
         ...(stoppedByYou && { stoppedByYou }),
         ...(cleared && { cleared }),
       };
@@ -136,6 +139,7 @@ export async function reopen(bridge: Bridge, record: LedgerThread, cap: number):
     ...(record.discardedAt && { discarded: true }),
     // Work after the commit waits to be committed again on the same branch.
     ...(record.committed && committedNow(record) && { committed: record.committed }),
+    ...(rewoundSpent > 0 && { rewoundSpent }),
     turns,
   };
 }

@@ -14,6 +14,8 @@ export interface DiagnosticsInput {
   /** Gemini's key status and the tier the person chose. */
   gemini?: string;
   ollama: { status: string; models: number };
+  /** The coding agents found on this computer, such as claude-code. */
+  agents?: string[];
   stack: Stack;
   pricesListed: string;
   threads: Thread[];
@@ -54,6 +56,7 @@ export function diagnostics(d: DiagnosticsInput): string {
     `OpenRouter: ${d.openrouter}`,
     ...(d.gemini ? [`Gemini: ${d.gemini}`] : []),
     `Ollama: ${d.ollama.status}, ${d.ollama.models} models that can use tools`,
+    ...(d.agents ? [`Coding agents: ${d.agents.length ? d.agents.join(", ") : "none"}`] : []),
     `Stack: ${ROLES.map((role) => `${role} ${d.stack[role].model} (${d.stack[role].effort})`).join(", ")}`,
     `Models known: ${Object.keys(MODELS).length}, prices listed ${d.pricesListed}`,
     ...(d.stackTest ? [`Stack test: ${d.stackTest.replace(/\s+/g, " ").slice(0, 400)}`] : []),
