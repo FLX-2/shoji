@@ -62,6 +62,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: Race for price runs every tier from Draft up to the one chosen, and stops entrants that can't win
+
+Area: interaction
+Compared: three ways to pick what a race runs: (1) a fixed pair, Draft against Balanced; (2) the person picks two or three stacks from a list; (3) every tier from Draft up to the one chosen in Home's Quality switch.
+Chosen: (3). The tier the person already picks becomes the ceiling, so the race needs one chip and no new picker: at Balanced it races Draft and Balanced, at Max all three, and at Draft there's nothing cheaper to race, so no chip. Entrants run the full route without pausing after the plan, so they finish on equal terms. A race is decided once an entrant passes and every one still running has already spent more; Shoji stops those, since they can't win. The result is kept in the person's settings, with each tier's cost, so Receipts and the next race's hint read it.
+Rejected: (1) ignores the switch the person already uses to say what a task is worth. (2) adds a picker for a choice the tiers already make, and a stack list Home doesn't have.
+Evidence: evidence/proof/race/ (Home with Race on, running, decided, the winner, its receipt, both themes); `src/thread/race.test.tsx`.
+Follow-up: the result lives in the app's settings, not the ledger, so it isn't in the CSV export and doesn't move to another computer. "Learns from it" is a hint on the chip for now; picking the tier automatically from past races is left for later.
+
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 
 Area: scope

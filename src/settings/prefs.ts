@@ -6,6 +6,7 @@ import type { FieldId } from "../look/fields";
 import { motionFrom, type MotionId } from "../look/motion";
 import type { ThemeId } from "../look/theme";
 import type { Queued, Schedule } from "../schedule/schedule";
+import type { Race } from "../thread/race";
 import type { SectionId } from "../shell/sections";
 
 export interface Prefs {
@@ -81,6 +82,8 @@ export interface Prefs {
   schedules: Schedule[];
   /** Tasks waiting their turn, first in line first. */
   queue: Queued[];
+  /** Tasks raced on two or three tiers, newest last, with how each was decided. */
+  races: Race[];
   /** Tell the person through the system when a thread asks for them or ends, and count waiting threads on the
    *  app's icon. */
   notify: boolean;
@@ -143,6 +146,7 @@ export const DEFAULT_PREFS: Prefs = {
   lookReview: true,
   schedules: [],
   queue: [],
+  races: [],
   notify: true,
   listHidden: false,
   foldedGroups: [],

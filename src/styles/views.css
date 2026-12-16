@@ -593,6 +593,56 @@
   background: var(--bad);
 }
 
+/* A race's entrants under the thread's title: each is a thread of its own, and the one on show is lifted. */
+.race {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex: none;
+  min-width: 0;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--hair);
+  font-size: var(--t-sm);
+  color: var(--z8);
+}
+
+.race .seg button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.race .rs {
+  color: var(--z7);
+}
+
+.race [data-state="won"] .rs,
+.race [data-state="passed"] .rs {
+  color: var(--good);
+}
+
+.race [data-state="not passed"] .rs {
+  color: var(--bad);
+}
+
+.race [data-state="running"] .rs {
+  color: var(--safe);
+}
+
+.race .n {
+  font-variant-numeric: tabular-nums;
+  color: var(--z7);
+}
+
+.race .rsay {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .convo {
   min-width: 0;
   min-height: 0;
