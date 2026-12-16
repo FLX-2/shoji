@@ -16,7 +16,11 @@ export class Workspace {
   private readonly rules: Rule[];
 
   /** `privateFiles` are patterns, as in .gitignore, for files no role may read, change or list. */
-  constructor(root: string, privateFiles: string[] = []) {
+  constructor(
+    root: string,
+    /** The patterns as given, for an agent that reads the project itself. */
+    readonly privateFiles: string[] = [],
+  ) {
     this.root = fs.realpathSync(root);
     this.rules = privateFiles.map(rule).filter((r): r is Rule => r !== null);
   }

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { RuntimeEvent } from "../src/events";
 import type { ModelRequest } from "../src/provider";
 import { runThread } from "../src/pipeline";
+import type { Permission } from "../src/risk";
 import { STACKS } from "../src/stack";
 import { Workspace } from "../src/workspace";
 import { CHECK, reply, roleOf, ScriptedProvider, team, tempRepo } from "./helpers";
@@ -13,20 +14,25 @@ import { CHECK, reply, roleOf, ScriptedProvider, team, tempRepo } from "./helper
 const SETUP = `node -e "require('fs').writeFileSync('ran.txt', 'yes')"`;
 
 /** The usual team, except the builder runs SETUP twice, then writes the greeting. */
-function teamThatRuns() {
+function teamThatRuns(command = SETUP) {
   const scripted = team(() => true);
   const results = (r: ModelRequest) => r.messages.filter((m) => m.role === "user" && Array.isArray(m.content)).length;
   return new ScriptedProvider((request, index) => {
     if (roleOf(request) !== "builder") return scripted.answer(request, index);
     const done = results(request);
-    if (done < 2) return reply([{ tool: "run_command", input: { command: SETUP } }]);
+    if (done < 2) return reply([{ tool: "run_command", input: { command } }]);
     if (done === 2) return reply([{ tool: "write_file", input: { path: "src/hello.js", content: "export default 'hello, shoji';\n" } }]);
     return reply([{ text: "Changed the greeting." }]);
   });
 }
 
-async function run(options: { ask?: (command: string) => Promise<boolean>; allowed?: string[] }) {
-  const provider = teamThatRuns();
+async function run(options: {
+  ask?: (command: string) => Promise<boolean>;
+  allowed?: string[];
+  permission?: Permission;
+  command?: string;
+}) {
+  const provider = teamThatRuns(options.command);
   const root = tempRepo({ "src/hello.js": "export default 'hello';\n" });
   const events: RuntimeEvent[] = [];
   const result = await runThread({
@@ -37,7 +43,9 @@ async function run(options: { ask?: (command: string) => Promise<boolean>; allow
     checks: [CHECK],
     cap: 1,
     emit: (e) => events.push(e),
-    ...options,
+    ...(options.ask && { ask: options.ask }),
+    ...(options.allowed && { allowed: options.allowed }),
+    ...(options.permission && { permission: options.permission }),
   });
   const toolResults = provider.requests
     .filter((r) => roleOf(r) === "builder")
@@ -85,5 +93,32 @@ describe("commands beyond the checks", () => {
     const { ran, toolResults } = await run({});
     expect(ran).toBe(false);
     expect(toolResults[0]).toMatch(/^Error: only these commands can run/);
+  });
+});
+
+describe("the thread's permission", () => {
+  it("Auto runs a command that stays in the project without asking, and says so", async () => {
+    const asked: string[] = [];
+    const { ran, events } = await run({ permission: "auto", ask: async (command) => (asked.push(command), false) });
+    expect(asked).toEqual([]);
+    expect(ran).toBe(true);
+    expect(events.filter((e) => e.type === "ask" || e.type === "answer")).toEqual([
+      { type: "answer", step: "build", command: SETUP, allowed: true, by: "auto" },
+    ]);
+  });
+
+  it("Auto still asks before a command that can't be undone", async () => {
+    const risky = `${SETUP} && git push`;
+    const asked: string[] = [];
+    const { ran } = await run({ permission: "auto", command: risky, ask: async (command) => (asked.push(command), false) });
+    expect(asked).toEqual([risky]);
+    expect(ran).toBe(false);
+  });
+
+  it("Full access runs everything, even with nobody to ask", async () => {
+    const risky = `${SETUP} && git push --dry-run 2>/dev/null; exit 0`;
+    const { ran, events } = await run({ permission: "full", command: risky });
+    expect(ran).toBe(true);
+    expect(events.some((e) => e.type === "ask")).toBe(false);
   });
 });

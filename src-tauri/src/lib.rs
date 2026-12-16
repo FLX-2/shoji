@@ -1,5 +1,7 @@
+mod agents;
 mod found;
 mod chatgpt;
+mod checkpoint;
 mod keys;
 mod ledger;
 mod old;
@@ -8,6 +10,8 @@ mod ollama;
 mod gemini;
 mod openrouter;
 mod practice;
+mod pr;
+mod proxy;
 mod push;
 mod report;
 mod updates;
@@ -254,6 +258,17 @@ async fn ollama_models() -> Result<Vec<ollama::Pulled>, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// The coding agents installed on this computer, such as Claude Code, that can take a seat on the
+/// person's own plan.
+#[tauri::command]
+async fn agent_clis(app: AppHandle) -> Result<Vec<agents::Found>, String> {
+    let path = std::env::var("PATH").ok();
+    let home = app.path().home_dir().ok();
+    tauri::async_runtime::spawn_blocking(move || agents::found(path.as_deref(), home.as_deref()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// LM Studio or llama.cpp's server on this computer, and the models it has loaded.
 #[tauri::command]
 async fn local_models() -> Result<local::Found, String> {
@@ -345,6 +360,8 @@ struct RunRequest {
     /// Commands beyond the checks that the person allowed in this project.
     #[serde(default)]
     allowed_commands: Vec<String>,
+    /// How much runs without asking: "auto" or "full". None asks about every command beyond the allowed ones.
+    permission: Option<String>,
     /// Patterns for files no role may read, change or list. None keeps the runtime's own.
     private_files: Option<Vec<String>>,
     /// The downloaded model list, as the runtime's --models-json takes it. None keeps the built-in one.
@@ -393,6 +410,8 @@ struct Started {
     /// The thread's own copy of the project, where its work happens. None for an older thread
     /// that works in the project itself.
     workdir: Option<String>,
+    /// The run's id in the ledger, which rewinding names.
+    entry: i64,
 }
 
 #[derive(Deserialize)]
@@ -526,6 +545,9 @@ fn start_run(
     }
     args.extend(request.attachments.iter().map(|file| format!("--attach={file}")));
     args.extend(request.allowed_commands.iter().map(|command| format!("--allow={command}")));
+    args.extend(
+        request.permission.iter().filter(|p| matches!(p.as_str(), "auto" | "full")).map(|p| format!("--permission={p}")),
+    );
     args.extend(private_args(&request.private_files));
     args.extend(models_args(&request.models));
     args.extend(mcp_args(&request.mcp_servers));
@@ -571,6 +593,15 @@ fn start_run(
             ledger.note_ask(entry, ask)?;
         }
         ledger.note_cap(entry, cap)?;
+        // The thread's own copy as it is before this run, so the thread can be rewound to here. A run in the
+        // project itself, from before threads had copies, isn't checkpointed: rewinding would touch the person's
+        // own files.
+        if workdir.is_some() {
+            match checkpoint::take(&dir, entry) {
+                Ok(sha) => ledger.note_checkpoint(entry, &sha)?,
+                Err(e) => eprintln!("no checkpoint for run {entry}: {e}"),
+            }
+        }
         Ok((thread, entry))
     })
     .map_err(|e| e.to_string());
@@ -602,7 +633,7 @@ fn start_run(
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
     run.live.lock().unwrap().insert(id, Live { child, entry, thread });
     watch(app, events, id, entry);
-    Ok(Started { run: id, thread, branch, workdir })
+    Ok(Started { run: id, thread, branch, workdir, entry })
 }
 
 /// Passes a run's events to the app and the ledger until the runtime exits.
@@ -1025,13 +1056,90 @@ async fn commit_thread(
 /// and opens the page where they open a pull request for it, with the receipt as its description unless they
 /// turned that off. Shoji never pushes on its own.
 #[tauri::command]
-async fn push_thread(app: AppHandle, repo: String, branch: String, body: Option<String>) -> Result<push::Pushed, String> {
-    let pushed = push::push(&repo, &branch, body.as_deref())?;
-    if let Some(url) = pushed.url.as_deref() {
+async fn push_thread(
+    app: AppHandle,
+    repo: String,
+    branch: String,
+    body: Option<String>,
+    title: Option<String>,
+) -> Result<push::Pushed, String> {
+    let mut pushed = push::push(&repo, &branch, body.as_deref())?;
+    // With GitHub's gh signed in, the pull request is opened here, so Shoji can follow its checks and comments,
+    // and its page opens only when it's new. Without gh, the person opens it on the page as before.
+    let mut show = true;
+    if let Some(title) = title.as_deref() {
+        if let Ok((pull, new)) = pr::open(&repo, &branch, title, body.as_deref().unwrap_or_default()) {
+            pushed.url = Some(pull.url.clone());
+            pushed.pull = Some(pull);
+            show = new;
+        }
+    }
+    if let Some(url) = pushed.url.as_deref().filter(|_| show) {
         #[allow(deprecated)]
         let _ = tauri_plugin_shell::ShellExt::shell(&app).open(url, None);
     }
     Ok(pushed)
+}
+
+/// The address to show the project's dev server at with Pick on: the same page, through Shoji's proxy, which adds
+/// the picker to its pages. Only a dev server on this computer.
+#[tauri::command]
+async fn preview_proxy(proxies: State<'_, proxy::Proxies>, url: String) -> Result<String, String> {
+    let port = proxy::start(&proxies, &url).await?;
+    let parsed = url::Url::parse(&url).map_err(|e| e.to_string())?;
+    let rest = &parsed[url::Position::BeforePath..];
+    Ok(format!("http://127.0.0.1:{port}{rest}"))
+}
+
+/// Rewinds a thread to the start of one of its runs: its copy's files go back to the checkpoint taken then, and
+/// that run and every later one leave the conversation. Their costs stay. Only the person's press does this, and
+/// never past a commit, which is history the branch already holds.
+#[tauri::command]
+async fn rewind_thread(run: State<'_, Run>, ledger: State<'_, Ledger>, thread: i64, from_run: i64) -> Result<(), String> {
+    if run.live.lock().unwrap().values().any(|live| live.thread == thread) {
+        return Err("Stop the thread's run before rewinding it.".into());
+    }
+    let (owner, checkpoint, started, committed) = ledger
+        .checkpoint_of(from_run)
+        .map_err(|e| e.to_string())?
+        .ok_or("That turn isn't in the ledger.")?;
+    if owner != thread {
+        return Err("That turn belongs to another thread.".into());
+    }
+    if committed.is_some_and(|at| at > started) {
+        return Err("This work was committed after that turn, so it can't be rewound past the commit.".into());
+    }
+    let checkpoint = checkpoint.ok_or("That turn ran before Shoji kept checkpoints, so it can't be rewound to.")?;
+    let dir = ledger.workdir_of(thread).map_err(|e| e.to_string())?.ok_or("This thread has no copy of its own.")?;
+    checkpoint::restore(&dir, &checkpoint)?;
+    ledger.rewind(thread, from_run, now_ms()).map_err(|e| e.to_string())
+}
+
+/// The pull request for a thread's branch as it stands now: its checks and what people wrote on it.
+#[tauri::command]
+async fn pull_request(repo: String, branch: String) -> Result<Option<pr::Pull>, String> {
+    pr::state(&repo, &branch)
+}
+
+/// Where a failed GitHub Actions check failed, from the end of its job's log.
+#[tauri::command]
+async fn check_failure(repo: String, job: u64) -> Result<String, String> {
+    pr::failure(&repo, job)
+}
+
+/// Opens a thread's pull request on GitHub. Only a pull request's own page: nothing else goes to the browser this way.
+#[tauri::command]
+fn open_pull_request(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") || !url.contains("/pull/") {
+        return Err("That isn't a pull request's page.".into());
+    }
+    open_in_browser(&url)
+}
+
+/// Merges a thread's pull request. Only the person's button does.
+#[tauri::command]
+async fn merge_pull_request(repo: String, number: u64) -> Result<(), String> {
+    pr::merge(&repo, number)
 }
 
 /// Names a thread. An empty name gives it back the title Scout gave it, or its task.
@@ -1482,6 +1590,7 @@ pub fn run() {
         .manage(Run::default())
         .manage(Servers::default())
         .manage(Terminals::default())
+        .manage(proxy::Proxies::default())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             fs::create_dir_all(&data)?;
@@ -1508,6 +1617,7 @@ pub fn run() {
             forget_key,
             report_problem,
             ollama_models,
+            agent_clis,
             local_models,
             chatgpt_status,
             chatgpt_sign_in,
@@ -1533,6 +1643,12 @@ pub fn run() {
             project_files,
             slash::project_commands,
             push_thread,
+            preview_proxy,
+            rewind_thread,
+            pull_request,
+            check_failure,
+            merge_pull_request,
+            open_pull_request,
             accept_file,
             revert_file,
             commit_thread,

@@ -23,6 +23,7 @@ import type { SlashCommand } from "../shell/mention";
 import { costSoFar, fileName } from "../thread/useThread";
 import { TIERS, type Tier } from "../stack/tier";
 import { priceLine, priceSays, type PriceGuess } from "../stack/price";
+import { raceLabel, raceTiers } from "../thread/race";
 import { formatCost } from "../thread/fold";
 import { threadTitle } from "../thread/title";
 
@@ -68,6 +69,11 @@ interface HomeViewProps {
     from?: string,
     route?: Route,
   ) => void | boolean | Promise<void | boolean>;
+  /** Runs the task on each tier from Draft up to the one chosen, each in its own thread. Resolves to false
+   *  when it didn't start. */
+  onRace?: (task: string, attachments: string[], from?: string) => void | boolean | Promise<void | boolean>;
+  /** What earlier races in this project say, shown beside the race chip once it's on. */
+  raceHint?: string | null;
   /** Shoji picks the route from the words. Off, a task takes the full route unless the person picks another. */
   routeForMe?: boolean;
   /** The stack a new thread runs on at this tier, which the route names its lead seat's model from. */
@@ -116,6 +122,8 @@ export function HomeView({
   onPickAttachments,
   onSavePasted,
   onStart,
+  onRace,
+  raceHint,
   routeForMe = true,
   stack,
   onSchedule,
@@ -173,6 +181,10 @@ export function HomeView({
   // What the task in the box is likely to cost; undefined when there's nothing to price.
   const priced = !!price && !repeat && typed.trim() !== "" && ["task", "quick", "led"].includes(route.kind);
   const guessed = priced ? price.of(typed, route.kind === "quick") : undefined;
+  // A race runs the task on every tier up to the one chosen, so there's one only above Draft, for a full task.
+  const [racing, setRacing] = useState(false);
+  const racers = raceTiers(tier);
+  const race = racing && !!onRace && !repeat && route.kind === "task" && racers.length > 0;
 
   return (
     <div className="home">
@@ -208,7 +220,7 @@ export function HomeView({
             const route = "route" in said ? said.route : { kind: "task" as const };
             const text = "route" in said ? said.text : task;
             setPicked(null);
-            const started = await onStart(text, attached, from?.branch, route);
+            const started = race ? await onRace!(text, attached, from?.branch) : await onStart(text, attached, from?.branch, route);
             if (started !== false) {
               setAttached([]);
               setFrom(undefined);
@@ -216,7 +228,7 @@ export function HomeView({
             return started;
           }}
           onPasteImages={(images) => attach(Promise.all(images.map(onSavePasted)))}
-          sendLabel={repeat === "next" ? "Put it in line" : repeat ? "Save to the schedule" : "Start now"}
+          sendLabel={repeat === "next" ? "Put it in line" : repeat ? "Save to the schedule" : race ? "Start the race" : "Start now"}
           sendAlso={
             <button
               type="button"
@@ -378,7 +390,21 @@ export function HomeView({
                 )}
               </>
             )}
-            {!repeat && route.kind === "task" && (
+            {!repeat && route.kind === "task" && onRace && racers.length > 0 && (
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={race}
+                onClick={() => setRacing(!racing)}
+                title="Run this task on each tier at once. The cheapest that passes its checks and review wins, and the others stop once they can't."
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 21V4M6 4h11l-2.5 4L17 12H6" />
+                </svg>
+                {raceLabel(racers)}
+              </button>
+            )}
+            {!repeat && route.kind === "task" && !race && (
               <button
                 type="button"
                 className="chip"
@@ -407,8 +433,10 @@ export function HomeView({
               </button>
             ))}
           </div>
-          {/* The price shows once there's a task in the box, for the routes that change the work. */}
-          {guessed !== undefined && (
+          {/* A race says what it would run; otherwise the price shows once there's a task in the box, for the
+              routes that change the work. */}
+          {race && raceHint && <span className="est">{raceHint}</span>}
+          {!race && guessed !== undefined && (
             <span className="est" title={priceSays(guessed, price!.most)}>
               {priceLine(guessed, price!.most)}
             </span>
@@ -436,11 +464,15 @@ export function HomeView({
           </p>
         ) : !hasKey ? (
           <p className="hint">
-            {unconnected === "chatgpt" || unconnected === "openrouter" || unconnected === "gemini"
-              ? `Your stack uses ${PROVIDER_NAMES[unconnected]}'s models.`
-              : `Shoji needs your ${PROVIDER_NAMES[unconnected ?? "anthropic"]} API key to run.`}{" "}
+            {unconnected === "claude-code" || unconnected === "codex"
+              ? `Your stack runs steps in ${PROVIDER_NAMES[unconnected]}, which Shoji can't find on this computer.`
+              : unconnected === "chatgpt" || unconnected === "openrouter" || unconnected === "gemini"
+                ? `Your stack uses ${PROVIDER_NAMES[unconnected]}'s models.`
+                : `Shoji needs your ${PROVIDER_NAMES[unconnected ?? "anthropic"]} API key to run.`}{" "}
             <button type="button" className="link" onClick={onOpenSettings}>
-              {unconnected === "chatgpt"
+              {unconnected === "claude-code" || unconnected === "codex"
+                ? "Look again in Settings"
+                : unconnected === "chatgpt"
                 ? "Sign in with ChatGPT in Settings"
                 : unconnected === "openrouter"
                   ? "Connect OpenRouter in Settings"

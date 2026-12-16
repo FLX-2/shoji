@@ -105,6 +105,37 @@
   margin-bottom: 10px;
 }
 
+/* Under the person's message, shown on hover or focus: edit it and rewind the thread to before it. */
+/* It takes no room: the 36px gap it adds to the column is taken back above and below it, so the conversation
+   doesn't move when it shows. */
+.rewind.link {
+  align-self: flex-end;
+  height: 20px;
+  margin: -30px 0 -26px;
+  padding: 0;
+  line-height: 20px;
+  font-size: var(--t-sm);
+  color: var(--z7);
+  opacity: 0;
+  transition: opacity var(--d-feedback) linear;
+}
+
+.umsg:hover + .rewind.link,
+.rewind.link:hover,
+.rewind.link:focus-visible {
+  opacity: 1;
+}
+
+/* Above the box while an earlier message is being edited. */
+.editing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: var(--t-sm);
+  color: var(--z8);
+}
+
 .umsg .attached {
   margin-top: 10px;
   white-space: normal;
@@ -591,6 +622,56 @@
 
 .tbar .stage[data-outcome="failed"] .dot {
   background: var(--bad);
+}
+
+/* A race's entrants under the thread's title: each is a thread of its own, and the one on show is lifted. */
+.race {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex: none;
+  min-width: 0;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--hair);
+  font-size: var(--t-sm);
+  color: var(--z8);
+}
+
+.race .seg button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.race .rs {
+  color: var(--z7);
+}
+
+.race [data-state="won"] .rs,
+.race [data-state="passed"] .rs {
+  color: var(--good);
+}
+
+.race [data-state="not passed"] .rs {
+  color: var(--bad);
+}
+
+.race [data-state="running"] .rs {
+  color: var(--safe);
+}
+
+.race .n {
+  font-variant-numeric: tabular-nums;
+  color: var(--z7);
+}
+
+.race .rsay {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .convo {
@@ -2117,6 +2198,63 @@
 
 .termbar .btn {
   margin-left: auto;
+}
+
+/* Pick: what to do while picking, then the picked element and what should change about it, along Preview's foot. */
+.pkbar {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-top: 1px solid var(--hair);
+  font-size: var(--t-md);
+  color: var(--z8);
+}
+
+.pkbar p {
+  margin: 0;
+}
+
+.pkbar form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.pkbar .pkwhat {
+  flex: none;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  color: var(--z10);
+}
+
+.pkbar input {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--hair);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: var(--t-md);
+  color: var(--z10);
+  background: var(--z1);
+  user-select: text;
+}
+
+.pkbar input::placeholder {
+  color: var(--z6);
+}
+
+.pkbar input:focus-visible {
+  border-color: rgba(var(--ink-rgb), 0.3);
 }
 
 .pvframe {
