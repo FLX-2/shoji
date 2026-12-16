@@ -79,7 +79,7 @@ describe("Gemini", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /^Save as version/ }));
     });
-    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Home" }));
     const task = screen.getByRole("textbox", { name: "Task" });
     fireEvent.change(task, { target: { value: "Add a FAQ" } });
     await act(async () => {

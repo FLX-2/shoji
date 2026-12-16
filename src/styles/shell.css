@@ -29,13 +29,9 @@ button {
 .app {
   height: 100%;
   display: grid;
-  grid-template-rows: 42px minmax(0, 1fr) 28px;
+  grid-template-rows: 44px minmax(0, 1fr);
   position: relative;
   isolation: isolate;
-}
-
-.app[data-status="hidden"] {
-  grid-template-rows: 42px minmax(0, 1fr);
 }
 
 /* The background field sits under everything. The chrome is solid, so it shows only through the main stage. */
@@ -51,6 +47,16 @@ button {
 .app > :not(.field) {
   position: relative;
   z-index: 1;
+}
+
+/* Read by screen readers, not drawn. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .solid {
@@ -72,16 +78,221 @@ button {
 }
 
 /* Title bar. On macOS the window's own buttons sit in the left gap. */
+/* Title bar: the lockup, then Home and the open threads as tabs, then the branch and Search. */
 .titlebar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  padding: 0 14px;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 12px 0 16px;
   border-bottom: 1px solid var(--hair);
 }
 
+.titlebar .lockup {
+  margin-right: 12px;
+}
+
+.titlebar .tsep {
+  width: 1px;
+  height: 18px;
+  background: rgba(var(--ink-rgb), 0.12);
+  margin-right: 8px;
+  flex: none;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.tabs button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.tabs button:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: -2px;
+  border-radius: var(--r-ctl);
+}
+
+.tabs .tab {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 220px;
+  border-radius: var(--r-ctl);
+  color: var(--z6);
+  font-size: var(--t-md);
+  flex: 0 1 auto;
+  transition:
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
+}
+
+.tabs .tab:hover {
+  color: var(--z9);
+}
+
+.tabs .tab[data-on],
+.tabs .tab.home[aria-selected="true"] {
+  color: var(--z10);
+  background: var(--z0);
+  box-shadow: 0 0 0 1px var(--hair);
+}
+
+.tabs .tab.home {
+  width: 34px;
+  justify-content: center;
+}
+
+.tab.home svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.tab > button:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 10px;
+}
+
+.tab .tt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A tab's close shows on the tab on show, and on hover. */
+.tab .x {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-tile);
+  color: var(--z6);
+  visibility: hidden;
+}
+
+.tab[data-on] .x,
+.tab:hover .x,
+.tab .x:focus-visible {
+  visibility: visible;
+}
+
+.tab .x:hover {
+  color: var(--z10);
+  background: rgba(var(--ink-rgb), 0.06);
+}
+
+.tab .x svg,
+.tabs .add svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.tabs .add {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-ctl);
+  color: var(--z6);
+  flex: none;
+}
+
+.tabs .add:hover {
+  color: var(--z10);
+  background: rgba(var(--ink-rgb), 0.05);
+}
+
+/* Where a tab's thread stands: red only while it runs. */
+.tm {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+svg.tm {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tm.good {
+  color: var(--good);
+}
+
+.tm.bad {
+  color: var(--bad);
+}
+
+.tm.run,
+.tm.ring {
+  width: 7px;
+  height: 7px;
+  margin: 0 2.5px;
+  border-radius: 50%;
+}
+
+.tm.run {
+  background: var(--safe);
+}
+
+.tm.ring {
+  box-shadow: inset 0 0 0 1.5px var(--z7);
+}
+
+.titlebar .branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  height: 28px;
+  padding: 0 10px;
+  margin-right: 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-ctl);
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  color: var(--z7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.titlebar .branch svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
 .app[data-platform="mac"] .titlebar {
-  padding-left: 78px;
+  padding-left: 84px;
 }
 
 /* Elsewhere Shoji draws the window buttons, flush with the right edge. */
@@ -143,13 +354,9 @@ button {
   shape-rendering: geometricPrecision;
 }
 
-.titlebar .center {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
 .titlebar .right {
+  margin-left: auto;
+  flex: none;
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -218,82 +425,68 @@ button {
   color: var(--z6);
 }
 
-.runlight {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-width: 62px;
-  padding: 4px 2px 4px 6px;
-  font-size: var(--t-sm);
-  color: var(--z7);
-}
-
-.app[data-state="running"] .runlight {
-  color: var(--z9);
-}
-
-/* Body */
+/* Body: the sidebar, and the main stage. The sidebar grows a little in big windows, to a cap. */
 .body {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: clamp(252px, 11.5vw, 296px) minmax(0, 1fr);
   min-height: 0;
 }
 
-.rail {
-  background: var(--solid);
+.body > :only-child {
+  grid-column: 1 / -1;
+}
+
+.side {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 0 12px;
+  min-height: 0;
   border-right: 1px solid var(--hair);
 }
 
-.rail button {
+.side .places {
+  display: grid;
+  gap: 2px;
+  padding: 10px 8px 4px;
+}
+
+.side .places button,
+.side .foot .gear {
   all: unset;
   cursor: pointer;
-  width: 44px;
-  height: 44px;
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 3px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: var(--r-ctl);
   color: var(--z7);
-  position: relative;
+  font-size: var(--t-md);
   transition:
     color var(--d-feedback) linear,
     background-color var(--d-feedback) linear;
 }
 
-.rail button:hover {
+.side .places button:hover,
+.side .foot .gear:hover {
   color: var(--z10);
-  background: rgba(var(--ink-rgb), 0.05);
+  background: rgba(var(--ink-rgb), 0.04);
 }
 
-.rail button[aria-current="page"] {
+.side .places button[aria-current="page"],
+.side .foot .gear[aria-current="page"] {
   color: var(--z10);
   background: var(--z3);
 }
 
-.rail button[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  left: -6px;
-  top: 12px;
-  bottom: 12px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--z10);
-}
-
-.rail button:focus-visible {
+.side .places button:focus-visible,
+.side .foot .gear:focus-visible {
   outline: 2px solid var(--z10);
+  outline-offset: -2px;
 }
 
-.rail svg {
-  width: 18px;
-  height: 18px;
+.side svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -301,22 +494,37 @@ button {
   stroke-linejoin: round;
 }
 
-.rail button span {
-  font-size: var(--t-micro);
-  line-height: 1;
-  letter-spacing: 0.01em;
+.side .places kbd {
+  margin-left: auto;
+  font-family: var(--sans);
+  font-size: var(--t-xs);
+  color: var(--z6);
 }
 
-.rail .rsep {
-  width: 22px;
-  height: 1px;
-  background: var(--hair);
-  margin: 6px 0;
-  flex: none;
+.side .foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  border-top: 1px solid var(--hair);
+  font-size: var(--t-sm);
+  color: var(--z6);
 }
 
-.rail .sp {
-  flex: 1;
+.side .foot .gear {
+  padding: 6px;
+}
+
+.side .foot .today {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.side .foot b {
+  font-weight: 500;
+  color: var(--z9);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Main stage: the one window onto the background, behind glass whose frost is a setting. */
@@ -391,41 +599,3 @@ button {
   margin-top: var(--s-1);
 }
 
-/* Status bar */
-.status {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 0 14px;
-  border-top: 1px solid var(--hair);
-  font-size: var(--t-sm);
-  color: var(--z6);
-}
-
-.status .branch {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.status .branch svg {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.2;
-  stroke-linecap: round;
-}
-
-.status b {
-  font-weight: 500;
-  color: var(--z9);
-  font-variant-numeric: tabular-nums;
-}
-
-.status .r {
-  margin-left: auto;
-  display: flex;
-  gap: 18px;
-  align-items: center;
-}

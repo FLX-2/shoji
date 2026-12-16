@@ -33,8 +33,10 @@ export interface Prefs {
   /** Interface motion: Full, Reduced (short fades only), Off (nothing moves, the background holds still), or
    *  whatever the system's reduce-motion setting asks for. */
   motion: MotionId;
-  /** The background behind the main stage. */
+  /** The background behind the main stage. None by default: the ground is flat. */
   field: FieldId;
+  /** Which look the prefs were last read under, so a change of look is carried over once. */
+  look?: number;
   /** How frosted the main stage's glass is, 0 to 100. */
   frost: number;
   /** Every surface solid, with no background and no blur. */
@@ -42,8 +44,6 @@ export interface Prefs {
   /** The color for running and spending. */
   accent: AccentId;
   density: "comfortable" | "compact";
-  /** The bar along the bottom of the window. */
-  statusBar: boolean;
   /** Commits and pull requests say what the thread cost. Off by default: the cost is for the app, and a
    *  project's history is for the people who read it. (It replaced `receiptInPR`, which was on by default.) */
   costInGit: boolean;
@@ -95,7 +95,9 @@ export interface Prefs {
   seen?: Record<number, string>;
   /** Where the person was when Shoji closed, to open there again: the section, and the thread on show. */
   place?: { section: SectionId; thread?: number };
-  /** The thread list is hidden, for more room, with Ctrl+B or ⌘B. */
+  /** The threads open as tabs in the title bar, by ledger id, in the order they were opened. */
+  tabs: number[];
+  /** The sidebar is hidden, for more room, with Ctrl+B or ⌘B. */
   listHidden: boolean;
   /** The project whose threads alone the list shows, or null for every project. */
   listProject?: string | null;
@@ -125,12 +127,11 @@ export const DEFAULT_PREFS: Prefs = {
   nextStepsInBox: true,
   theme: "dark",
   motion: "system",
-  field: "code",
+  field: "none",
   frost: 23,
   opaque: false,
   accent: "safelight",
   density: "comfortable",
-  statusBar: true,
   showCosts: true,
   costInGit: false,
   showModels: true,
@@ -152,6 +153,7 @@ export const DEFAULT_PREFS: Prefs = {
   permission: "ask",
   races: [],
   notify: true,
+  tabs: [],
   listHidden: false,
   foldedGroups: [],
   geminiTier: "free",
@@ -164,7 +166,10 @@ const STORE = "shoji.prefs";
 
 function load(): Prefs {
   try {
-    const saved = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(STORE) ?? "{}") };
+    const stored = JSON.parse(localStorage.getItem(STORE) ?? "{}");
+    const saved = { ...DEFAULT_PREFS, ...stored };
+    // The 2026-12 look has a flat ground: a field chosen before it goes, once. The person can pick one again.
+    if (stored.look !== 2) Object.assign(saved, { field: "none", look: 2 });
     return { ...saved, motion: motionFrom(saved.motion) };
   } catch {
     return DEFAULT_PREFS;

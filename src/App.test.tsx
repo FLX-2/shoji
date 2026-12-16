@@ -6,21 +6,24 @@ import { fakeBridge } from "./test/fakeBridge";
 afterEach(cleanup);
 
 describe("app shell", () => {
-  it("opens on Home with the rail's five sections", () => {
+  it("opens on Home, with the places in the sidebar and Home as the first tab", () => {
     render(<App bridge={fakeBridge().bridge} />);
-    const rail = screen.getByRole("navigation", { name: "App sections" });
-    const labels = Array.from(rail.querySelectorAll("button")).map((b) => b.textContent);
-    expect(labels).toEqual(["Home", "Threads", "Agents", "Receipts", "Stack", "Settings"]);
-    expect(screen.getByRole("button", { name: "Home" }).getAttribute("aria-current")).toBe("page");
+    const places = screen.getByRole("navigation", { name: "App sections" });
+    const labels = Array.from(places.querySelectorAll("button")).map((b) => b.textContent);
+    expect(labels).toEqual(["New threadCtrl N", "Receipts", "Stack", "Agents"]);
+    expect(screen.getByRole("tab", { name: "Home" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "The right model for every step." })).toBeTruthy();
   });
 
-  it("switches section from the rail", () => {
+  it("switches place from the sidebar", () => {
     render(<App bridge={fakeBridge().bridge} />);
     fireEvent.click(screen.getByRole("button", { name: "Receipts" }));
     expect(screen.getByRole("button", { name: "Receipts" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("button", { name: "Home" }).getAttribute("aria-current")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Home" }).getAttribute("aria-selected")).toBe("false");
     expect(screen.getByRole("heading", { level: 1, name: "Receipts" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Home" }));
+    expect(screen.getByRole("heading", { level: 1, name: "The right model for every step." })).toBeTruthy();
   });
 
   it("starts idle, so nothing is lit red", () => {
@@ -35,6 +38,6 @@ describe("app shell", () => {
     const buttons = Array.from(titlebar.querySelectorAll("button")).map(
       (b) => b.getAttribute("aria-label") ?? b.textContent,
     );
-    expect(buttons).toEqual(["SearchCtrl K", "Minimize", "Maximize", "Close"]);
+    expect(buttons).toEqual(["Home", "New tab", "SearchCtrl K", "Minimize", "Maximize", "Close"]);
   });
 });

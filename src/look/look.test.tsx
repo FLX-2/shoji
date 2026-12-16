@@ -21,16 +21,32 @@ describe("the Zone look", () => {
     fireEvent.click(screen.getByRole("button", { name: "Look" }));
   }
 
-  it("draws Code current behind frosted glass by default", async () => {
+  it("has a flat ground by default, and draws Code current behind frosted glass when it's picked", async () => {
+    await settings();
+    expect(field()).toBeNull();
+    const background = screen.getByRole("radiogroup", { name: "Background" });
+    expect(within(background).getByRole("radio", { name: "None" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(background).getByRole("radio", { name: "Code current" }));
+    expect(field()).toBeTruthy();
+    expect(app().style.getPropertyValue("--bm")).toBe("4.2px");
+  });
+
+  it("takes away a field chosen before the flat ground, once", async () => {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ field: "code" }));
+    await settings();
+    expect(field()).toBeNull();
+    expect(prefs().look).toBe(2);
+    cleanup();
+    localStorage.setItem("shoji.prefs", JSON.stringify({ field: "code", look: 2 }));
     await settings();
     expect(field()).toBeTruthy();
-    const background = screen.getByRole("radiogroup", { name: "Background" });
-    expect(within(background).getByRole("radio", { name: "Code current" }).getAttribute("aria-checked")).toBe("true");
-    expect(app().style.getPropertyValue("--bm")).toBe("4.2px");
   });
 
   it("can draw nothing at all", async () => {
     await settings();
+    fireEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Background" })).getByRole("radio", { name: "Code current" }),
+    );
     fireEvent.click(
       within(screen.getByRole("radiogroup", { name: "Background" })).getByRole("radio", { name: "None" }),
     );
@@ -153,15 +169,13 @@ describe("what the app shows", () => {
     expect(app().style.getPropertyValue("--safe-rgb")).toBe("255,176,46");
   });
 
-  it("can be compact, and hide the status bar and model names", async () => {
+  it("can be compact, and hide model names", async () => {
     await settings();
     fireEvent.click(
       within(screen.getByRole("radiogroup", { name: "Density" })).getByRole("radio", { name: "Compact" }),
     );
     expect(app().getAttribute("data-density")).toBe("compact");
     fireEvent.click(screen.getByRole("button", { name: "Interface" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Status bar" }));
-    expect(document.querySelector("footer.status")).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Model names" }));
     expect(app().getAttribute("data-models")).toBe("hidden");
   });

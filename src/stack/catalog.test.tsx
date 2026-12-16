@@ -46,7 +46,7 @@ describe("keeping models current", () => {
 
   async function open(section: string) {
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: section }));
+      fireEvent.click(screen.queryByRole("tab", { name: section }) ?? screen.getByRole("button", { name: section }));
     });
   }
 

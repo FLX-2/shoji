@@ -3,8 +3,6 @@ import type { LedgerThread } from "../bridge";
 import { folderName } from "../home/HomeView";
 import { describeRepeat, describeWhen, nextDue, type Queued, type Schedule } from "../schedule/schedule";
 import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
-import { formatCost } from "./fold";
-import { costSoFar } from "./useThread";
 import { threadTitle } from "./title";
 import { locale } from "../shell/locale";
 
@@ -54,8 +52,16 @@ export function when(at: number, now: Date): string {
 
 /** Where a thread stands: what's working, what's waiting for the person, and the rest. */
 export type ThreadGroup = "Running" | "Needs you" | "Earlier";
-/** The list's groups: pinned threads first, whatever their state, then by state. */
-const GROUPS = ["Pinned", "Running", "Needs you", "Earlier"] as const;
+/** The list's groups: pinned threads first, whatever their state, then what waits on the person, what's
+ *  working, and the rest. */
+const GROUPS = ["Pinned", "Needs you", "Running", "Earlier"] as const;
+/** What each group is called in the list. */
+const LABEL: Record<(typeof GROUPS)[number], string> = {
+  Pinned: "Pinned",
+  "Needs you": "Needs you",
+  Running: "Working",
+  Earlier: "Settled",
+};
 
 function groupOf(status: string): ThreadGroup {
   if (status === "Running") return "Running";
@@ -114,9 +120,11 @@ interface ThreadListProps {
   current?: number;
   /** The ledger ids of threads that moved on since the person last looked at them. */
   unread?: Set<number>;
-  showCosts: boolean;
+  /** No longer shown in the list: a thread's cost is in the thread and in Receipts. */
+  showCosts?: boolean;
   onOpen: (thread: LedgerThread) => void;
-  onNew: () => void;
+  /** No longer drawn: a new thread starts from the sidebar. Kept so callers needn't change. */
+  onNew?: () => void;
   /** Tasks Shoji starts by itself, which their own runs list below once they've run. */
   schedules?: Schedule[];
   /** Tasks waiting their turn, first in line first. */
@@ -172,12 +180,9 @@ export function ThreadList({
   raced,
   running,
   asking,
-  spent,
   current,
   unread,
-  showCosts,
   onOpen,
-  onNew,
   schedules = [],
   queue = [],
   onUnqueue,
@@ -211,7 +216,6 @@ export function ThreadList({
   const menuThread = menu && threads.find((t) => t.id === menu.id);
 
   const row = ({ thread: t, status }: (typeof listed)[number]) => {
-    const cost = costSoFar(t, spent);
     const title = threadTitle(t);
     return (
       <li
@@ -242,23 +246,33 @@ export function ThreadList({
             }}
           >
             <b>{title}</b>
-            <span className="meta">
+            {/* Above the name: where it is, and how it stands or when it started. Under it: its branch. */}
+            <span className="meta where">
               {projects > 1 && <span>{folderName(t.repo)}</span>}
               {raced?.has(t.id) && <span>{raced.get(t.id)}</span>}
-              {/* Under the Running heading a running row doesn't say so again; one that waits on the person, filed
-                  under Needs you, says what it waits for. */}
+            </span>
+            <span className="meta state">
               {asking?.has(t.id) ? (
                 <span className="waits">Waiting for you</span>
+              ) : status === "Running" ? (
+                <span className="run">
+                  <i aria-hidden="true" />
+                  Running
+                </span>
               ) : (
-                status !== "Running" && (
-                  <span className={status === "Committed" ? "good" : status === "Failed" ? "bad" : undefined}>
-                    {status}
-                  </span>
-                )
+                <span className={status === "Committed" ? "good" : status === "Failed" ? "bad" : undefined}>
+                  {status}
+                </span>
               )}
-              {showCosts && cost > 0 && <span>{formatCost(cost)}</span>}
-              <span>{when(t.startedAt, now)}</span>
             </span>
+            {t.branch && !t.discardedAt && (
+              <span className="meta br">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+                </svg>
+                {t.branch}
+              </span>
+            )}
             {unread?.has(t.id) && <i className="unread" role="img" aria-label="Unread" />}
           </button>
         )}
@@ -315,11 +329,6 @@ export function ThreadList({
             </svg>
           </button>
         )}
-        <button type="button" className="add" aria-label="New task" title="New task" onClick={onNew}>
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 3.5v9M3.5 8h9" />
-          </svg>
-        </button>
       </div>
       {queue.length > 0 && (
         <section className="sched queue" aria-labelledby="queue-h">
@@ -405,10 +414,10 @@ export function ThreadList({
           if (!shown.length) return null;
           const open = !folded.includes(group);
           return (
-            <section key={group} aria-label={group}>
+            <section key={group} aria-label={LABEL[group]}>
               <h2 className="k">
                 <button type="button" className="fold" aria-expanded={open} onClick={() => onFold?.(group)}>
-                  {group}
+                  {LABEL[group]}
                   {!open && <span>{shown.length}</span>}
                 </button>
               </h2>

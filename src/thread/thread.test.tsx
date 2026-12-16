@@ -337,7 +337,7 @@ describe("a thread in the app", () => {
     fake.emit(running("review", "review", HAIKU), done("review", "review", HAIKU, "VERDICT: APPROVE"));
     fake.emit(result("ready", 0.12, { diff: fake.project.diff }));
     await act(async () => fake.exit(0));
-    expect(document.querySelector(".status .branch")?.textContent).toBe("shoji/thread");
+    expect(document.querySelector(".titlebar .branch")?.textContent).toBe("shoji/thread");
 
     fake.ledger.push(acceptedRecord());
     await act(async () => {
@@ -799,7 +799,7 @@ describe("a thread in the app", () => {
     expect(document.querySelector(".stage[data-asking]")).toBeTruthy();
     // The window says the same: nothing runs while every live thread waits on the person.
     expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("waiting");
-    expect(document.querySelector(".runlight")?.textContent).toContain("waiting for you");
+    expect(screen.getByRole("status").textContent).toContain("waiting for you");
     fake.emit({ type: "answer", step: "build", command: "npm install", allowed: true });
     expect(document.querySelector(".st.now .working.rest")).toBeNull();
     expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("running");

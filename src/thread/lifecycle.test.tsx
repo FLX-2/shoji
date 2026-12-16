@@ -34,9 +34,6 @@ async function openThreads(...threads: LedgerThread[]) {
   await act(async () => {
     render(<App bridge={fake.bridge} />);
   });
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Threads" }));
-  });
   return fake;
 }
 

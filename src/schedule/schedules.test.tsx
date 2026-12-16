@@ -94,7 +94,6 @@ describe("scheduled tasks", () => {
     });
     expect(fake.calls.starts).toEqual([]);
     expect(prefs().schedules[0].skipped).toBe("it could have taken the day past your $0.40 limit");
-    fireEvent.click(screen.getByRole("button", { name: "Threads" }));
     expect(screen.getByText("Skipped last time: it could have taken the day past your $0.40 limit")).toBeTruthy();
   });
 });
