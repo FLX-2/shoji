@@ -137,9 +137,14 @@ describe("the person's agents as seats", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shoji-path-"));
     fs.writeFileSync(path.join(dir, "claude"), "");
     fs.writeFileSync(path.join(dir, "codex.cmd"), "");
-    expect(findOnPath("claude", { PATH: `/nowhere:${dir}` }, "linux")).toBe(path.join(dir, "claude"));
+    // PATH is read the way this computer writes it: a Windows folder has a colon after its drive letter.
+    const here = process.platform === "win32" ? "win32" : "linux";
+    const nowhere = path.join(os.tmpdir(), "shoji-nowhere");
+    expect(findOnPath("claude", { PATH: [nowhere, dir].join(here === "win32" ? ";" : ":") }, here)).toBe(
+      path.join(dir, "claude"),
+    );
     expect(findOnPath("codex", { Path: `C:\\nowhere;${dir}` }, "win32")).toBe(path.join(dir, "codex.cmd"));
-    expect(findOnPath("gemini", { PATH: dir }, "linux")).toBeNull();
+    expect(findOnPath("gemini", { PATH: dir }, here)).toBeNull();
   });
 
   it("runs the program in the project with the step on its input, and tells each tool as it's used", async () => {
