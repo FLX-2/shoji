@@ -1,4 +1,5 @@
 import type { Comparison } from "./compare";
+import type { Cleared, ClearWhy } from "./context";
 import type { McpEvent } from "./mcp";
 import type { Effort, ModelId, ProviderId } from "./models";
 import type { Role } from "./stack";
@@ -16,6 +17,8 @@ export interface CallRecord {
   cacheReadTokens: number;
   cost: number;
   seconds: number;
+  /** Old tool results cleared from this call's prompt, at the step's clear point, and why the point is there. */
+  cleared?: Cleared & { over: number; why: ClearWhy };
 }
 
 export interface CheckResult {
@@ -48,7 +51,8 @@ export type RuntimeEvent =
   /** A step wants a command that isn't a check and that the person hasn't allowed, or with `tool`, an MCP tool
    *  that may change something, named as "server: tool". It waits for an answer. */
   | { type: "ask"; step: string; command: string; tool?: true }
-  | { type: "answer"; step: string; command: string; allowed: boolean }
+  /** `by`: allowed by the thread's permission, without asking the person. */
+  | { type: "answer"; step: string; command: string; allowed: boolean; by?: "auto" | "full" }
   | { type: "escalate"; step: string; from: ModelId; to: ModelId; reason: string }
   /** The step took in what the person wrote to the run while it worked. */
   | { type: "steered"; step: string; said: string }

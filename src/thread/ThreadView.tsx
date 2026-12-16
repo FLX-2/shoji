@@ -20,13 +20,15 @@ import {
   type ProviderId,
 } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
-import type { Bridge, Pushed } from "../bridge";
+import type { Bridge, Pull, Pushed } from "../bridge";
+import { mergeable, pullLine, pullNews, type PullNews } from "./pull";
 import { CodeView } from "../code/CodeView";
 import { commentsNote, type LineComment } from "../code/comments";
-import { useChanges } from "../code/useChanges";
+import { useChanges, useScopes } from "../code/useChanges";
+import { hasScopes, stillThere, UNCOMMITTED, type DiffScope } from "../code/scope";
 import { ClipIcon } from "../shell/ClipIcon";
 import { ROLE_NAMES } from "../stack/lock";
-import { opensAt, type Route } from "../stack/routes";
+import { opensAt, type HandOff, type Route } from "../stack/routes";
 import { modelGroups } from "../stack/ModelPick";
 import { useReaches } from "../stack/reach";
 import { TIERS, type Tier } from "../stack/tier";
@@ -66,10 +68,15 @@ import { PanelResizer, panelColumns, usePanelWidth } from "./PanelResizer";
 import { Markdown, type Noting } from "./Markdown";
 import { withNotes, type PlanNote } from "./planNotes";
 import { PreviewView } from "./PreviewView";
+import { pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
+import { clearedNote, contextShare, contextTitle, tokensShort } from "./context";
+import { priceLine, priceSays, type PriceGuess } from "../stack/price";
+import { riskOf, type Permission } from "../../runtime/src/risk";
+import { outcomeLine, type RaceResult, type Standing } from "./race";
 import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
 import {
   fileName,
@@ -89,6 +96,12 @@ const TerminalView = lazy(() =>
 
 interface ThreadViewProps {
   bridge: Bridge;
+  /** The race this thread is an entrant in: how each entrant stands, and the result once it's decided. */
+  race?: { entrants: Standing[]; result?: RaceResult };
+  /** Opens another thread, as an entrant of the same race. */
+  onOpenThread?: (thread: number) => void;
+  /** Set on a race's winner: throws away the other entrants' work. */
+  onDiscardOthers?: () => void;
   /** The person opened this thread in place of another, so it swaps in with a short fade. */
   swap?: boolean;
   thread: Thread;
@@ -144,6 +157,13 @@ interface ThreadViewProps {
   tier?: Tier | null;
   /** Moves the thread's next runs to another tier. */
   onTier?: (tier: Tier) => void;
+  /** Where the thread can be handed from its next run: the person's own stack and the presets their connections
+   *  allow. Left out when there's nowhere else to go. */
+  handOffs?: HandOff[];
+  /** Who runs the thread now, as the person knows them. */
+  runsOn?: string;
+  /** Hands the thread's next runs to another stack. */
+  onHandOff?: (to: HandOff) => void;
   /** What routing did for the thread, from the ledger: which model took each role, and what the same calls would
    *  have cost on the stack's Plan model alone. */
   routing?: { line: string; spent: number; oneModel: number; baseline: string };
@@ -165,12 +185,28 @@ interface ThreadViewProps {
     once?: Stack,
   ) => void | boolean | Promise<void | boolean>;
   onCommit: () => Promise<void>;
+  /** Rewinds the thread to the start of a turn: its files and the conversation go back to then. */
+  onRewind?: (index: number) => Promise<void>;
   /** Pushes the committed branch and opens the page for a pull request. Only the person's button does. */
   onPush: () => Promise<Pushed>;
+  /** The thread's pull request on GitHub, once Push opened it or Shoji found one, and what the person has dealt
+   *  with on it. */
+  pull?: Pull | null;
+  pullSeen?: readonly string[];
+  /** Makes the changes the pull request came back with. Only the person's button does. */
+  onFixPull?: (news: PullNews) => void;
+  /** Merges the pull request. Only the person's button does. */
+  onMerge?: () => Promise<void>;
+  onOpenPull?: () => void;
   /** The person's answer about a command the run wants; `always` allows it in this project from now on. */
   onAnswer: (command: string, allow: boolean, always: boolean) => Promise<void>;
   /** What the thread has cost, on the review bar. Off in Settings hides it. */
   showCosts: boolean;
+  /** What a message on a route is likely to cost on this thread's stack, from the person's own receipts. Missing
+   *  when costs are hidden. */
+  priceOf?: (route: RouteKind) => PriceGuess | null;
+  /** How much runs without asking, from Settings, which says why a command still asks. */
+  permission?: Permission;
   /** Where the project's dev server answers, for Preview. */
   previewUrl: string;
   /** The dev server Shoji started in this thread's copy, if it did. */
@@ -244,6 +280,9 @@ export function ThreadView({
   thread,
   onReport,
   onStop,
+  race,
+  onOpenThread,
+  onDiscardOthers,
   onRequestChanges,
   onReviewAgain,
   onSteer,
@@ -255,6 +294,7 @@ export function ThreadView({
   onKeepGoing,
   onFix,
   more,
+  priceOf,
   onRetry,
   onEditTask,
   onResume,
@@ -264,6 +304,9 @@ export function ThreadView({
   onBuild,
   tier,
   onTier,
+  handOffs,
+  runsOn,
+  onHandOff,
   routing,
   onViewReceipt,
   onReplan,
@@ -271,9 +314,16 @@ export function ThreadView({
   onQuestion,
   onAside,
   onCommit,
+  onRewind,
   onPush,
+  pull,
+  pullSeen = [],
+  onFixPull,
+  onMerge,
+  onOpenPull,
   onAnswer,
   showCosts,
+  permission,
   previewUrl,
   onPreviewUrl,
   server,
@@ -455,6 +505,13 @@ export function ThreadView({
     `${ended}-${liveEdits.length}-${codeOpen}-${thread.committed}`,
   );
   const fileCount = changes?.files.length ?? 0;
+  // Code can also show the last turn, the whole branch or one commit, for a thread with a copy of its own.
+  const [scope, setScope] = useState<DiffScope>(UNCOMMITTED);
+  useEffect(() => setScope(UNCOMMITTED), [thread.id]);
+  const changeVersion = `${ended}-${liveEdits.length}-${codeOpen}-${thread.committed}`;
+  const scopes = useScopes(bridge, thread.workdir && codeOpen && thread.id !== undefined ? thread.id : null, changeVersion);
+  const shownScope = stillThere(scope, scopes) ? scope : UNCOMMITTED;
+  const scoped = useChanges(bridge, null, changeVersion, shownScope, thread.id);
   // Settles once the project has been read, so what waits on it shows as it is when the thread opens.
   const settled = useSettled(changes !== null || error !== null);
   // Comments on lines of the diff, kept across views until they go to Build.
@@ -534,6 +591,44 @@ export function ThreadView({
     );
   };
 
+  // Editing from an earlier turn: sending rewinds the files and the conversation to its start, then sends.
+  const [editing, setEditing] = useState<{ index: number; ask: string } | null>(null);
+  const [rewindError, setRewindError] = useState<string | null>(null);
+  const [resend, setResend] = useState<{ index: number; text: string } | null>(null);
+  useEffect(() => setEditing(null), [thread.id]);
+  const rewindable =
+    !!onRewind && !running && !thread.committed && !thread.discarded && !!thread.workdir;
+
+  // The pull request, and what came back on it that the person hasn't dealt with.
+  const openPull = pull?.state === "open" ? pull : null;
+  const news = pullNews(pull, pullSeen);
+  const pullNeeds = news.failed.length + news.said.length > 0;
+  // A commit made since the pull request's last push: its checks ran on older work, so it waits to be pushed.
+  const unpushed = !!openPull && !!thread.committed && !openPull.head.startsWith(thread.committed);
+  const [merging, setMerging] = useState<"merging" | string | null>(null);
+  const mergePull = () => {
+    if (!onMerge) return;
+    setMerging("merging");
+    onMerge().then(
+      () => setMerging(null),
+      (e) => setMerging(String(e)),
+    );
+  };
+  // After a fix, accepting the work also pushes it, since the pull request is waiting for it.
+  const commitAndPush = () => {
+    setCommitting(true);
+    setCommitError(null);
+    onCommit()
+      .then(() => {
+        setCommitting(false);
+        pushBranch();
+      })
+      .catch((e) => {
+        setCommitError(String(e));
+        setCommitting(false);
+      });
+  };
+
   const now = lastRun.steps.findLast((s) => s.running);
 
   // Notes the person leaves on lines of the plan that waits. They go to the planner with Plan again, and a new
@@ -601,6 +696,7 @@ export function ThreadView({
   const [typed, setTyped] = useState("");
   const [picked, setPicked] = useState<RouteKind | null>(null);
   const [routeAt, setRouteAt] = useState<{ x: number; y: number } | null>(null);
+  const [handAt, setHandAt] = useState<{ x: number; y: number; right?: boolean } | null>(null);
   useEffect(() => {
     if (typed === "") setPicked(null);
   }, [typed]);
@@ -663,6 +759,13 @@ export function ThreadView({
         return onRequestChanges(said.text, once);
     }
   };
+  // Once the rewound conversation shows, the edited message goes on as any other would.
+  useEffect(() => {
+    if (!resend || thread.turns.length !== resend.index) return;
+    setResend(null);
+    say(resend.text, picked ?? undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resend, thread.turns.length]);
   // The seats, as typing @ first in the box offers them, with the model each runs on in this thread.
   const seats = SEAT_NAMES.map((name) => ({
     name,
@@ -699,9 +802,30 @@ export function ThreadView({
   const nextSteps: ReactNode[] =
     running || thread.discarded
       ? []
+      : thread.committed && openPull
+        ? [
+            ...(unpushed
+              ? [
+                  nextStep(push && "pushing" in push ? "Pushing…" : `Push to #${openPull.number}`, pushBranch, {
+                    disabled: !!push && "pushing" in push,
+                    lead: true,
+                  }),
+                ]
+              : pullNeeds && onFixPull
+                ? [nextStep("Fix it", () => onFixPull(news), { lead: true })]
+                : mergeable(openPull, news) && onMerge
+                  ? [
+                      nextStep(merging === "merging" ? "Merging…" : "Merge", mergePull, {
+                        disabled: merging === "merging",
+                        lead: true,
+                      }),
+                    ]
+                  : []),
+            nextStep("Carry on in a new thread", onContinue),
+          ]
       : thread.committed
         ? [
-            ...(thread.branch
+            ...(thread.branch && pull?.state !== "merged"
               ? [
                   nextStep(
                     push && "pushing" in push ? "Pushing…" : "Push and open PR",
@@ -780,7 +904,7 @@ export function ThreadView({
               // thread's menu.
               ...(thread.branch && fileCount > 0 && status !== "failed"
                 ? [
-                    nextStep("Accept and commit", commit, {
+                    nextStep(openPull ? `Commit and push to #${openPull.number}` : "Accept and commit", openPull ? commitAndPush : commit, {
                       disabled: committing,
                       // One lead per state: when the run can go on, going on leads and accepting waits beside it.
                       lead: !(stopped || fixable || limited || retryable || resumable),
@@ -946,6 +1070,9 @@ export function ThreadView({
             </Arriving>
           </span>
         </div>
+        {race && (
+          <RaceBar race={race} here={thread.id} onOpen={onOpenThread} onDiscardOthers={onDiscardOthers} />
+        )}
         <div className="scroll" ref={scroller.ref}>
           <div className={swapped ? "tcol swap" : "tcol"}>
             <PlanNoting.Provider value={planNoting}>
@@ -960,6 +1087,14 @@ export function ThreadView({
                   onOpenFile={openFile}
                   onCompare={(page) => openCompare(i, page)}
                   onReport={onReport}
+                  {...(rewindable &&
+                    i > 0 &&
+                    turn.entry !== undefined && {
+                      onEditFrom: () => {
+                        setRewindError(null);
+                        setEditing({ index: i, ask: turn.ask });
+                      },
+                    })}
                 />
               ))}
             </PlanNoting.Provider>
@@ -981,6 +1116,7 @@ export function ThreadView({
             tool={!!lastRun.askingTool}
             step={now ? ROLE_NAMES[now.role].label : undefined}
             project={fileName(thread.repo)}
+            {...(permission && { permission })}
             onAnswer={(allow, always) =>
               onAnswer(lastRun.asking!, allow, always)
             }
@@ -1022,7 +1158,20 @@ export function ThreadView({
               {!nextStepsInBox && nextSteps}
               {thread.committed && (
                 <span className="done">
-                  {push && "done" in push ? (
+                  {pull ? (
+                    <>
+                      <button type="button" className="link" onClick={onOpenPull}>
+                        Pull request #{pull.number}
+                      </button>
+                      {" · "}
+                      {pullLine(pull, news).map((part, i) => (
+                        <Fragment key={part.text}>
+                          {i > 0 && ", "}
+                          <span className={part.mark}>{part.text}</span>
+                        </Fragment>
+                      ))}
+                    </>
+                  ) : push && "done" in push ? (
                     <>
                       Pushed {thread.branch} to {push.done.remote}
                       {!push.done.url &&
@@ -1047,6 +1196,7 @@ export function ThreadView({
               {push && "error" in push && (
                 <span className="err">{push.error}</span>
               )}
+              {merging && merging !== "merging" && <span className="err">{merging}</span>}
               {commitError && <span className="err">{commitError}</span>}
               <span className="sum">
                 {dotted([
@@ -1098,7 +1248,8 @@ export function ThreadView({
 
         {talking && (
           <Composer
-            key={thread.id ?? "new"}
+            key={`${thread.id ?? "new"}${editing ? `-from-${editing.index}` : ""}`}
+            {...(editing && { initial: editing.ask })}
             label="Message"
             placeholder={
               running
@@ -1113,12 +1264,26 @@ export function ThreadView({
               !running && {
                 sendLabel: `Send, up to ${formatCost(more)} more`,
               })}
-            onSend={(text) => say(text, picked ?? undefined)}
+            onSend={(text) => {
+              if (!editing || !onRewind) return say(text, picked ?? undefined);
+              const { index } = editing;
+              return onRewind(index).then(
+                () => {
+                  setEditing(null);
+                  setResend({ index, text });
+                  return true;
+                },
+                (e) => {
+                  setRewindError(String(e));
+                  return false;
+                },
+              );
+            }}
             onText={setTyped}
             files={files}
             commands={commands}
             seats={seats}
-            {...(thread.id !== undefined && { draft: `thread:${thread.id}` })}
+            {...(thread.id !== undefined && !editing && { draft: `thread:${thread.id}` })}
             {...(running && {
               onStop,
               stopping: last.stoppedByYou,
@@ -1127,7 +1292,18 @@ export function ThreadView({
               queueFirst,
             })}
             above={
-              nextStepsInBox && !running && nextSteps.length > 0 ? (
+              editing ? (
+                <div className="editing">
+                  <span>
+                    Editing from “{editing.ask.length > 60 ? `${editing.ask.slice(0, 59)}…` : editing.ask}”. Sending
+                    puts the files and the conversation back to before it.
+                  </span>
+                  <button type="button" className="link" onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                  {rewindError && <span className="err">{rewindError}</span>}
+                </div>
+              ) : nextStepsInBox && !running && nextSteps.length > 0 ? (
                 <Arriving>
                   {(arrived) => (
                     <div className={arrived && calm ? "next arrive end i3" : "next"}>{nextSteps}</div>
@@ -1191,6 +1367,41 @@ export function ThreadView({
                   />
                 )}
                 {!thread.committed &&
+                  onHandOff &&
+                  !!handOffs?.length &&
+                  ("move" in reading
+                    ? reading.move !== "commit" && reading.move !== "push"
+                    : reading.route.kind !== "answer") && (
+                    <>
+                      <button
+                        type="button"
+                        className="chip handoff"
+                        aria-haspopup="menu"
+                        aria-expanded={!!handAt}
+                        aria-label={`Runs on ${runsOn}. Hand the thread to another stack`}
+                        title="Who runs this thread, from the next run"
+                        onClick={(e) => setHandAt(handAt ? null : under(e.currentTarget))}
+                      >
+                        {runsOn}
+                        <svg className="dn" viewBox="0 0 12 12" aria-hidden="true">
+                          <path d="M3 4.5l3 3 3-3" />
+                        </svg>
+                      </button>
+                      {handAt && (
+                        <Menu
+                          at={handAt}
+                          label="Hand this thread to"
+                          items={handOffs.map((to) => ({
+                            label: to.name,
+                            hint: to.current ? "✓" : to.who,
+                            run: () => onHandOff(to),
+                          }))}
+                          onClose={() => setHandAt(null)}
+                        />
+                      )}
+                    </>
+                  )}
+                {!thread.committed &&
                   onTier &&
                   ("move" in reading
                     ? reading.move !== "commit" && reading.move !== "push"
@@ -1214,8 +1425,21 @@ export function ThreadView({
                       ))}
                     </div>
                   )}
-                {spentOut && (
+                {spentOut ? (
                   <span className="est">Up to {formatCost(more)} more</span>
+                ) : (
+                  priceOf &&
+                  !running &&
+                  !thread.committed &&
+                  typed.trim() !== "" &&
+                  "route" in reading && (
+                    <span
+                      className="est"
+                      title={priceSays(priceOf(reading.route.kind), Math.max(0, thread.cap - spent), "run", "messages like this")}
+                    >
+                      {priceLine(priceOf(reading.route.kind), Math.max(0, thread.cap - spent))}
+                    </span>
+                  )
                 )}
               </>
             )}
@@ -1275,8 +1499,10 @@ export function ThreadView({
               >
                 {tab === "code" && (
                   <CodeView
-                    changes={changes}
-                    error={error}
+                    changes={shownScope.kind === "uncommitted" ? changes : scoped.changes}
+                    error={shownScope.kind === "uncommitted" ? error : scoped.error}
+                    scope={shownScope}
+                    {...(hasScopes(scopes) && { scopes, onScope: setScope })}
                     running={running}
                     chosen={chosenFile}
                     onChoose={setChosenFile}
@@ -1321,6 +1547,10 @@ export function ThreadView({
                     compare={compare}
                     compareAsk={compareAsk}
                     readShot={bridge.readShot}
+                    proxy={bridge.previewProxy}
+                    {...(canChange && {
+                      onPick: (picked: Picked, note: string) => onRequestChanges(pickNote(picked, note)),
+                    })}
                   />
                 )}
                 {tab === "ask" && onAside && (
@@ -1342,9 +1572,12 @@ function CommandAsk({
   tool,
   step,
   project,
+  permission = "ask",
   onAnswer,
 }: {
   command: string;
+  /** The permission in Settings, which says why this one still asks. */
+  permission?: Permission;
   /** It's an MCP tool that may change something, rather than a command. */
   tool: boolean;
   step?: string;
@@ -1352,6 +1585,11 @@ function CommandAsk({
   onAnswer: (allow: boolean, always: boolean) => Promise<void>;
 }) {
   const [sent, setSent] = useState(false);
+  // Under Auto, only a command that looks risky asks, so the card says what about it.
+  const risk = permission === "auto" ? riskOf(command) : null;
+  const why = risk
+    ? `Auto runs commands on its own, but this one ${risk}, so it waits for you.`
+    : "Checks run on their own; anything else waits for you.";
   // An ask that came while the person watched rises in; one already waiting when the thread opens is just there.
   const arrived = useArrived();
   const answer = (allow: boolean, always = false) => {
@@ -1373,15 +1611,13 @@ function CommandAsk({
       ) : command.includes("\n") || command.length > 80 ? (
         <>
           <p>
-            {step ?? "Shoji"} wants to run this command. Checks run on their
-            own; anything else waits for you.
+            {step ?? "Shoji"} wants to run this command. {why}
           </p>
           <pre className="cmd">{command}</pre>
         </>
       ) : (
         <p>
-          {step ?? "Shoji"} wants to run <code>{command}</code>. Checks run on
-          their own; anything else waits for you.
+          {step ?? "Shoji"} wants to run <code>{command}</code>. {why}
         </p>
       )}
       <button
@@ -1423,7 +1659,10 @@ function TurnView({
   onOpenFile,
   onCompare,
   onReport,
+  onEditFrom,
 }: {
+  /** Puts this turn's ask in the box to edit; sending it rewinds the thread to before this turn. */
+  onEditFrom?: () => void;
   turn: Turn;
   run: RunView;
   live: boolean;
@@ -1453,6 +1692,11 @@ function TurnView({
           </div>
         )}
       </div>
+      {onEditFrom && (
+        <button type="button" className="link rewind" onClick={onEditFrom}>
+          Edit from here
+        </button>
+      )}
       <div className="amsg">
         <div className="bd">
           {run.steps.length > 0 && (
@@ -1584,12 +1828,13 @@ function StepRow({
           )}
         </div>
         {/* While the run waits on the person, the ask under the steps says so; the step only rests its mark. */}
-        {now && !asking && step.doing && <DoingLine doing={step.doing} />}
+        {now && !asking && step.doing && <DoingLine doing={step.doing} context={step.context} />}
         {step.escalation && (
           <p className="esc">
             Moved up to {labelOf(step.escalation.to)}. {step.escalation.reason}
           </p>
         )}
+        {step.cleared && <p className="esc">{clearedNote(step.cleared, step.context?.model ?? step.model)}</p>}
         {step.steers?.map((said, i) => (
           <p key={i} className="steered">
             <span className="k">You, while it worked</span>
@@ -1614,7 +1859,7 @@ function Tick() {
 
 /** Under the working step: what it's doing this moment, such as reading a file or waiting on its model, and
  *  for how long once that passes a few seconds, so a slow step reads as working rather than stuck. */
-function DoingLine({ doing }: { doing: Doing }) {
+function DoingLine({ doing, context }: { doing: Doing; context?: StepView["context"] }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!doing.at) return;
@@ -1630,7 +1875,27 @@ function DoingLine({ doing }: { doing: Doing }) {
         {label}
       </span>
       {seconds >= SHOW_AFTER && <span className="for">{clock(seconds)}</span>}
+      {context && <ContextMeter {...context} />}
     </p>
+  );
+}
+
+/** How much the working step's model reads on each call, against what it can read at once. It grows with every
+ *  file read and command run, and each call pays for all of it again. */
+function ContextMeter({ used, model }: { used: number; model: ModelId }) {
+  const share = contextShare(used, model);
+  const title = contextTitle(used, model);
+  return (
+    <span className="ctx" title={title} aria-label={title} role="img">
+      {share !== undefined && (
+        <span className="cbar" aria-hidden="true">
+          <i style={{ width: `${Math.max(3, Math.round(share * 100))}%` }} />
+        </span>
+      )}
+      <span className="cn" aria-hidden="true">
+        {tokensShort(used)}
+      </span>
+    </span>
   );
 }
 
@@ -2026,7 +2291,9 @@ function Outcome({
   let text: string;
   if (turn.error) text = turn.error;
   else if (!result)
-    text = turn.stoppedByYou
+    text = turn.stoppedWhy
+      ? turn.stoppedWhy
+      : turn.stoppedByYou
       ? "You stopped this thread."
       : turn.exit?.error || "The runtime quit before it finished.";
   else if (result.status === "ready")
@@ -2225,3 +2492,55 @@ const ICONS = {
   note: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3",
   compare: "M4 5h16v14H4zM12 3v18",
 };
+
+const RACE_STATE: Record<Standing["state"], string> = {
+  running: "running",
+  passed: "passed",
+  "not passed": "didn't pass",
+  stopped: "stopped",
+};
+
+/** The race's entrants, each a thread of its own, with how each stands and, once decided, who won. */
+function RaceBar({
+  race,
+  here,
+  onOpen,
+  onDiscardOthers,
+}: {
+  race: { entrants: Standing[]; result?: RaceResult };
+  here?: number;
+  onOpen?: (thread: number) => void;
+  onDiscardOthers?: () => void;
+}) {
+  return (
+    <div className="race">
+      <div className="seg" role="radiogroup" aria-label="Race">
+        {race.entrants.map((e) => {
+          const won = race.result?.winner === e.tier;
+          return (
+            <button
+              key={e.tier}
+              type="button"
+              role="radio"
+              aria-checked={e.thread === here}
+              disabled={e.thread === undefined}
+              data-state={won ? "won" : e.state}
+              aria-label={`${TIERS[e.tier].label}, ${won ? "won" : RACE_STATE[e.state]}, ${formatCost(e.cost)}`}
+              onClick={() => e.thread !== undefined && e.thread !== here && onOpen?.(e.thread)}
+            >
+              {TIERS[e.tier].label}
+              <span className="rs">{won ? "won" : RACE_STATE[e.state]}</span>
+              <span className="n">{formatCost(e.cost)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="rsay">{race.result ? outcomeLine(race.result) : "The cheapest to pass its checks and review wins."}</span>
+      {onDiscardOthers && (
+        <button type="button" className="btn sm ghost" onClick={onDiscardOthers}>
+          Discard the others
+        </button>
+      )}
+    </div>
+  );
+}

@@ -17,10 +17,14 @@ export interface Turn {
   /** Set when the run couldn't start. */
   error?: string;
   stoppedByYou?: boolean;
+  /** Why Shoji stopped the run itself, as when a race was decided without it. */
+  stoppedWhy?: string;
   /** A past run whose steps were cleared with old data: its calls and how it ended are read from the ledger. */
   cleared?: boolean;
   /** What the person wrote to the run while it worked, in order. The run's steered events say which it took in. */
   steers?: string[];
+  /** The run's id in the ledger, which rewinding names. Missing before it starts. */
+  entry?: number;
 }
 
 /** A question asked on the side: it reads the work, can go while the work runs, and never joins the conversation. */
@@ -63,6 +67,9 @@ export interface Thread {
   context?: string;
   /** Messages the person wrote while a run worked, to send once it ends. */
   queued?: string[];
+  /** What turns the person rewound past had spent. They left the conversation, but their cost still counts
+   *  against the thread's limit. */
+  rewoundSpent?: number;
   turns: Turn[];
   /** Questions asked on the side, in order. */
   asides?: Aside[];
@@ -102,7 +109,10 @@ export function costSoFar(thread: LedgerThread, spent?: Map<number, number>): nu
 
 /** What a thread has spent: its turns, and the questions asked on its side. */
 export function threadCost(thread: Thread): number {
-  return [...thread.turns, ...(thread.asides ?? [])].reduce((sum, turn) => sum + foldRun(turn.events).cost, 0);
+  return [...thread.turns, ...(thread.asides ?? [])].reduce(
+    (sum, turn) => sum + foldRun(turn.events).cost,
+    thread.rewoundSpent ?? 0,
+  );
 }
 
 /** The commit's message: the task, then which models did the work, and with `withCost`, what it cost. */
@@ -228,9 +238,12 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           branch: started.branch,
           ...(started.workdir && { workdir: started.workdir }),
         }));
+        if (started.entry !== undefined) updateLast(key, (t) => ({ ...t, entry: started.entry }));
         if (caught) updateLast(key, (t) => ({ ...t, events: [...t.events, ...caught.events], exit: caught.exit }));
+        return started.thread;
       } catch (error) {
         updateLast(key, (t) => ({ ...t, error: String(error) }));
+        return undefined;
       } finally {
         if (--starting.current === 0) early.current.clear();
       }
@@ -368,6 +381,12 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   /** Runs the checks and Review on the work again, as the person asked in `ask`. */
   const reviewAgain = useCallback(
     (ask: string, extra = 0, once?: Stack) => carryOn(ask, ask, "review", extra, once),
+    [carryOn],
+  );
+
+  /** Makes the changes a pull request came back with: `ask` is what the thread shows, `notes` what Build reads. */
+  const fixPull = useCallback(
+    (ask: string, notes: string, extra = 0) => carryOn(ask, notes, "changes", extra),
     [carryOn],
   );
 
@@ -530,11 +549,11 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   const elsewhere = useMemo(
     () => ({
       holds: (id: number) => !!byId(id),
-      stop: async (id: number) => {
+      stop: async (id: number, why?: string) => {
         const h = byId(id);
         const live = h && liveRunOf(h.key);
         if (!h || live === undefined) return;
-        updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true }));
+        updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true, ...(why && { stoppedWhy: why }) }));
         await bridge.stopRun(live);
       },
       answer: async (id: number, allow: boolean) => {
@@ -546,6 +565,21 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     }),
     [bridge, byId, liveRunOf, updateLast, carryOnHeld],
   );
+
+  /** Rewinds the thread on show to the start of its turn `index`: the copy's files go back to then, and that turn
+   *  and the later ones leave the conversation, their cost kept against the limit. */
+  const rewind = useCallback(async (index: number) => {
+    if (!shown || shown.thread.id === undefined) return;
+    const { key, thread } = shown;
+    const entry = thread.turns[index]?.entry;
+    if (entry === undefined) throw new Error("That turn can't be rewound to.");
+    await bridge.rewindThread(thread.id!, entry);
+    update(key, (t) => ({
+      ...t,
+      turns: t.turns.slice(0, index),
+      rewoundSpent: t.turns.slice(index).reduce((sum, turn) => sum + foldRun(turn.events).cost, t.rewoundSpent ?? 0),
+    }));
+  }, [bridge, shown, update]);
 
   /** Accepts all of the thread's work as one commit on its branch. */
   const commit = useCallback(async (withCost = false) => {
@@ -600,6 +634,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     keepGoing,
     carryOnWith,
     fix,
+    fixPull,
     resume,
     build,
     replan,
@@ -609,6 +644,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     stop,
     answer,
     commit,
+    rewind,
     open,
     showId,
     patch,

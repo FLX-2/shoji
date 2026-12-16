@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { seatModelLabel } from "../../runtime/src/agents";
 import { labelOf, type ModelId, MODELS, PROVIDER_NAMES, providerOf } from "../../runtime/src/models";
 import { useReaches } from "./reach";
 
@@ -36,7 +37,11 @@ export const priceLine = (id: ModelId) =>
   MODELS[id].billing === "local"
     ? "Free, on this computer"
     : MODELS[id].billing === "plan"
-      ? "Using your ChatGPT plan"
+      ? providerOf(id) === "claude-code"
+        ? "Runs in Claude Code, on your Claude plan"
+        : providerOf(id) === "codex"
+          ? "Runs in Codex, on your ChatGPT plan"
+          : "Using your ChatGPT plan"
       : MODELS[id].billing === "free"
         ? "On Gemini's free tier"
         : MODELS[id].input === 0 && MODELS[id].output === 0
@@ -175,7 +180,7 @@ export function ModelPick({
           }
         }}
       >
-        <span className="tile">{MODELS[value]?.label ?? value}</span>
+        <span className="tile">{MODELS[value] ? seatModelLabel(value) : value}</span>
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M3 4.5l3 3 3-3" />
         </svg>

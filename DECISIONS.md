@@ -70,6 +70,95 @@ Chosen: an Ask tab beside Code, Preview and Terminal. Scout's model answers with
 Rejected: a drawer, which covers the conversation the person is watching. A turn in the conversation, which is what Answer already does and which the next run would read back.
 Evidence: evidence/proof/side-chat/.
 Follow-up: while a run works, an aside spends beside it, so a thread can end up to one aside past its limit. The daily limit counts it once the ledger has it.
+## 2026-12-16: A thread can be handed to another stack at any time, from a chip beside its tier
+
+Area: interaction
+Compared: (1) as before: a thread moved to another provider only when a free tier or plan ran out, or one message at a time with "@build on …"; (2) a model picker per seat in the box, as rivals have one model picker; (3) one chip that names who runs the thread and hands it to the person's own stack or a preset their connections allow.
+Chosen: (3). Shoji runs a stack, not one model, so the choice is between stacks, named as the presets already are in Stack and in the limit's "Carry on with". The chip shows only when there's somewhere else to go, so a person with only Anthropic sees the box as before. The tier stays beside it and brings the thread back to the person's own stack. The pick is kept in the ledger, so a reopened thread keeps it, which the tier choice didn't do before either.
+Rejected: (1) leaves the person stuck on a provider until it fails. (2) puts four pickers in a box that already holds a route chip and a tier, and a single seat is already covered by "@seat on model" and "Do this step again on".
+Evidence: evidence/proof/handoff/ (before, menu, after, both themes); `src/thread/handoff.test.tsx`.
+Follow-up: the plan seats from #127 (Claude Code, Codex) will show here as presets once both are merged.
+## 2026-12-16: A long step clears its old tool results, on the provider's side where it can, rather than being summarised
+
+Area: architecture
+Compared: four ways to keep a long step's context in check: (1) nothing, as before, so each call pays for every file read so far and a local model's step fails once it outgrows its window; (2) Shoji trimming old tool results in the conversation it sends; (3) Anthropic's context editing (`clear_tool_uses_20250919`), which clears old tool results on Anthropic's side; (4) compaction, which has a model summarise the conversation.
+Chosen: (3) for Anthropic and (2) for every other provider, in a copy it sends, with the cleared part only ever growing so the prompt stays cached. Anthropic's current models check that a conversation sent back is unchanged before reading their earlier thinking; a prompt Shoji trimmed itself would fail that check, and one cleared on Anthropic's side doesn't. The point is set for money first: under Haiku 5.5's higher price past 100K tokens, and otherwise at three quarters of the model's window, where clearing is about fitting, not price, since every clearing makes the cache be written again. The latest three results stay whole.
+Rejected: (1), because it is how a step on Ollama hit "This step outgrew" and how a long Haiku step crossed into the dearer price. (4), because it spends a model call to save tokens and loses detail; Shoji's threads already start each run from the plan and notes, not the transcript, so the long part is always one step's tool loop.
+Evidence: evidence/proof/context/ (a working step with its context and a clearing line, both themes); `runtime/test/context.test.ts`; `src/thread/context.test.tsx`; one live Haiku 5.5 call with a low trigger cleared 4 of 5 results, 5,304 tokens, and the model said it could read them again.
+Follow-up: Ollama's point uses the 64K Shoji gives a model, not a smaller window a model reports. Other providers' windows aren't listed, so their steps aren't cleared.
+## 2026-12-16: The price before Send is a range from the person's own runs, plus the most the limit allows
+
+Area: content
+Compared: three things to show beside Send: (1) the one number Home already showed, the median of recent tasks; (2) a range, the middle half of the person's past tasks most like this one by their words, falling back to recent ones; (3) a model's guess at the task's size.
+Chosen: (2), followed by the most the thread's limit allows, which is always known and needs no history. A single number reads as a promise the next task won't keep; the middle half says how much tasks vary. Alike tasks are picked by shared words, at no cost; a quick change is read from quick changes, once there are enough. In a thread, a request for changes, a new plan, a review or a question is priced from past runs of that kind, up to what's left of the limit.
+Rejected: (1), for the reason above. (3) would spend money to say what something costs.
+Evidence: evidence/proof/price/ (Home and a thread, both themes); `src/stack/price.test.tsx`; `src/stack/tier.test.tsx`.
+Follow-up: matching by words is rough; a task worded unlike the past falls back to recent ones, and the tooltip says which was used.
+## 2026-12-16: Permission is three modes in Settings, Ask, Auto and Full access, and Auto asks before risky commands
+
+Area: interaction
+Compared: the rivals' four modes (supervised, auto-edits, auto, full), against what Shoji's threads can actually do. Every thread already works in its own copy of the project, so file edits never needed asking, which makes "supervised" and "auto-edits" the same thing here.
+Chosen: three modes. Ask, the default and what Shoji did before. Auto: commands run, except ones a fixed list of patterns marks as reaching past the copy or hard to undo (sudo, deleting folders, git push or history rewrites, publishing, deploying, piping a download into a shell, ssh, system folders, reading secrets, scheduling), and MCP tools that change things still ask. Full access: nothing asks. One setting in Settings, under Tools and commands, carried on every run; the ask card says why Auto still asked.
+Rejected: a per-edit "supervised" mode, which would ask about changes the person already reviews in Code before accepting. A per-thread picker in the composer, which would add a fifth control to Home's box for a choice most people make once. A model that judges each command, which would cost a call per command and could be talked round by the code it reads.
+Evidence: evidence/proof/permissions/ (Settings at Auto and Full access, an Auto ask for git push, both themes); `runtime/test/risk.test.ts`, `runtime/test/ask.test.ts`, `src/settings/permission.test.tsx`.
+Follow-up: the risky list is patterns on the command's words, so a command can slip past it (a script that pushes, an alias). The Settings text says Full access can reach past the copy; Auto's list should grow from what people report.
+## 2026-12-16: Race for price runs every tier from Draft up to the one chosen, and stops entrants that can't win
+
+Area: interaction
+Compared: three ways to pick what a race runs: (1) a fixed pair, Draft against Balanced; (2) the person picks two or three stacks from a list; (3) every tier from Draft up to the one chosen in Home's Quality switch.
+Chosen: (3). The tier the person already picks becomes the ceiling, so the race needs one chip and no new picker: at Balanced it races Draft and Balanced, at Max all three, and at Draft there's nothing cheaper to race, so no chip. Entrants run the full route without pausing after the plan, so they finish on equal terms. A race is decided once an entrant passes and every one still running has already spent more; Shoji stops those, since they can't win. The result is kept in the person's settings, with each tier's cost, so Receipts and the next race's hint read it.
+Rejected: (1) ignores the switch the person already uses to say what a task is worth. (2) adds a picker for a choice the tiers already make, and a stack list Home doesn't have.
+Evidence: evidence/proof/race/ (Home with Race on, running, decided, the winner, its receipt, both themes); `src/thread/race.test.tsx`.
+Follow-up: the result lives in the app's settings, not the ledger, so it isn't in the CSV export and doesn't move to another computer. "Learns from it" is a hint on the chip for now; picking the tier automatically from past races is left for later.
+## 2026-12-16: Design mode picks elements through a local proxy, not a second webview
+
+Area: architecture
+Compared: three ways to let a click on the previewed page reach Shoji, tried against a real Vite dev server: (1) script the iframe from Shoji's window, (2) show the page in a Tauri child webview with an injected script, (3) a proxy on 127.0.0.1 that adds a small picker script to the dev server's HTML and passes everything else through, websockets included.
+Chosen: (3). The page stays in the iframe Preview already has, at every width, and the picker talks to Shoji with `postMessage`. The live test picked a button in Shoji's own rail, named the React component that drew it, and Vite's hot reload kept working through the proxy. The proxy only fronts `http://localhost` or `127.0.0.1`, binds 127.0.0.1 only, and runs only once the person presses Pick.
+Rejected: (1) the dev server is another origin, so the browser forbids it. (2) child webviews are still marked unstable in Tauri 2, cover the app's own UI, and don't follow Preview's widths or scale.
+Evidence: evidence/proof/design/ (Pick, picking, picked and sent, both themes); `src/thread/design.test.tsx`; proxy tests in `src-tauri/src/proxy.rs`.
+Follow-up: a crop of the picked element isn't sent yet, and Preview has no tabs; both were in the 0.7 item's text and are left for later. HTTPS dev servers aren't proxied, so Pick is off for them.
+## 2026-12-16: Rewind is "Edit from here" on a message, backed by a git checkpoint at each turn
+
+Area: interaction
+Compared: where rewinding lives and what it keeps. (1) A list of checkpoints in the thread's menu, as Claude Code's /rewind does. (2) "Edit from here" on each of the person's messages, as T3 Code and Claude's apps do, which undoes nothing until the edit is sent. (3) Copying the whole project at each turn, against a git commit of its tracked and new files.
+Chosen: (2) with git commits. The person edits what they said where they said it, and Cancel leaves everything as it was. A checkpoint is a commit under `refs/shoji/checkpoints/`, written through an index of its own, so the branch, the history and the person's staged files don't move. Rewound turns leave the conversation but their calls stay in the ledger, so Receipts and the thread's limit still count what they spent.
+Rejected: (1), a second place to look for the same thing. (3), slow on large projects and heavy on disk. Rewinding past a commit, which would rewrite the branch's history.
+Evidence: `src-tauri/src/checkpoint.rs`'s test puts back a changed, a deleted and a new file and leaves ignored packages alone; screens in `evidence/proof/rewind/`.
+Follow-up: there's no undo of a rewind itself. The first message (the task) can't be edited from here.
+
+## 2026-12-16: Code shows four views of a thread's changes, and only the uncommitted one can be changed
+
+Area: interaction
+Compared: (1) one view, what isn't committed, as before; (2) a choice in Code between what isn't committed, the last turn, the whole branch and one commit, as rivals offer; (3) the same choice with each view able to keep and revert files.
+Chosen: (2). The last turn is read from the checkpoint Rewind takes when a run starts, so this stacks on Rewind; the branch is read from where git says it was made, so later work on the project's own branch doesn't show; a commit is picked from a menu of the branch's commits. Keep, Revert and Edit only appear on what isn't committed, which is the only work they act on. The choice only shows once a thread has a turn with a checkpoint or a commit, so a first run's Code looks as before. Once the copy is put away after a commit, the branch and its commits are still read from the project.
+Rejected: (1), because after a few turns or a commit the person can't see what one turn did. (3), because keeping or reverting a file in a past commit isn't a change to the work in front of them and would read as one.
+Evidence: evidence/proof/diffs/ (each view, both themes); `src/code/scopes.test.tsx`; `src-tauri/src/scopes.rs` and ledger tests.
+Follow-up: "Last turn" means the last turn that built (a task, changes or a build), so a question in between doesn't empty it.
+## 2026-12-16: After Push, Shoji follows the pull request, and a fix or a merge waits for the person's press
+
+Area: interaction
+Compared: three ways to act on a failed check or a reviewer's comment: (1) fix it at once and push, as Claude's own desktop app and Orca do; (2) fix it at once and wait for the person to push; (3) say so in the thread and with a notification, and fix it when the person presses Fix it. Two ways to reach GitHub: a token Shoji keeps, or the person's own `gh`.
+Chosen: (3), through `gh`. `CLAUDE.md` rules out anything that spends while the person is away, and a fix spends, so the thread follows the pull request (reads only) and the person starts each fix. Commit and push sends the fix to the same pull request in one press, and Merge waits for passing checks. `gh` keeps Shoji free of another secret and reads the same project the person's git does.
+Rejected: (1) and (2), which spend unattended. A Shoji-held GitHub token, which is one more secret to keep for something `gh` already does.
+Evidence: `src-tauri/src/pr.rs` read the real PR #127 live (its checks, Vercel's bot comment left out) and a real failed job's log; screens in `evidence/proof/watch-pr/`.
+Follow-up: the comments themselves aren't shown in the thread yet, only counted; the pull request's page opens from its number. GitLab and Bitbucket aren't followed.
+## 2026-12-16: A step can run on the person's own Claude Code or Codex, on the plan they already pay for
+
+Area: architecture
+Compared: three ways to put a subscription to work, checked against each provider's terms on 2026-12-16. (1) Shoji signs in to the subscription itself. (2) Shoji runs the person's own, unmodified Claude Code or Codex, signed in by them, and reads its output. (3) The same for Gemini CLI.
+Chosen: (2), as Stack seats named "Claude Code" and "Codex", with presets "On my Claude plan" and "On my ChatGPT plan with Codex". Anthropic's legal page allows "an end user signing in to the unmodified Claude Code binary with their own Claude subscription" where another product runs it, so long as the product never pays for or passes on the usage and doesn't use the Claude Code name as its own feature's name. OpenAI allows Codex on a ChatGPT sign-in on the person's computer. This replaces, for these two programs only, the rejection in the 2026-11-10 entry: Shoji still never signs in to a Claude or Gemini subscription itself.
+Rejected: (1), which both providers' terms forbid in third-party apps. (3), because Google says other software using Gemini CLI's sign-in breaks its terms; Gemini stays on an API key.
+Evidence: the rival sweep doc (https://claude.ai/artifact/ESLF2iZdMdwbkoQ23oAbvA); code.claude.com/docs/en/legal-and-compliance; the real Claude Code 2.1.348 and Codex 0.178.0 run signed out with Shoji's flags; a whole task run end to end against a stand-in Claude Code (#127).
+Follow-up: the first real signed-in run is on the owner's Max plan. Watch Anthropic's page for changes to this allowance.
+
+## 2026-12-15: Shoji 0.7 is Wave 1 of the rival sweep, all eleven items
+
+Area: scope
+Compared: three scopes for 0.7 from the rival sweep (https://claude.ai/artifact/ESLF2iZdMdwbkoQ23oAbvA): A, all of Wave 1; B, the money items first; C, the phone view first.
+Chosen: A, on a decision card: plans as seats, watch the PR after Push, rewind, a browser pane with Design mode, race for price, permission modes, price before you send, a context bar with compaction, diff scopes, switching model mid-thread, and a side chat. One pull request each, nothing merged without the owner's word.
+Rejected: B and C, which ship less of what the rivals have. The phone view, a `shoji` command, an MCP server and the rest are Wave 2 (0.8). Cloud agents, share links and image generation are skipped.
+Evidence: the sweep doc's 46-row gap matrix.
 
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 

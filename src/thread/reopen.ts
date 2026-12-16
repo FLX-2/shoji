@@ -119,19 +119,22 @@ export async function reopen(bridge: Bridge, record: LedgerThread, cap: number):
       ...(cleared && { cleared }),
     };
   };
-  const runs = record.runs.filter((r): r is typeof r & { kind: Turn["kind"] } => r.kind in ASKED);
+  // Turns the person rewound past left the conversation; what they spent still counts.
+  const runs = record.runs.filter((r): r is typeof r & { kind: Turn["kind"] } => r.kind in ASKED && !r.rewoundAt);
+  const rewoundSpent = record.runs.filter((r) => r.rewoundAt).reduce((sum, run) => sum + runCost(run), 0);
   const turns = await Promise.all(
     runs.map(
       async (run): Promise<Turn> => ({
         ask: run.ask ?? (run.kind === "task" ? record.task : ASKED[run.kind]),
         kind: run.kind,
         ...(await read(run)),
+        entry: run.id,
       }),
     ),
   );
   const asides = await Promise.all(
     record.runs
-      .filter((run) => run.kind === "aside")
+      .filter((run) => run.kind === "aside" && !run.rewoundAt)
       .map(async (run): Promise<Aside> => {
         const { events, exit } = await read(run);
         return { ask: run.ask ?? "Question", events, exit };
@@ -150,6 +153,7 @@ export async function reopen(bridge: Bridge, record: LedgerThread, cap: number):
     ...(record.discardedAt && { discarded: true }),
     // Work after the commit waits to be committed again on the same branch.
     ...(record.committed && committedNow(record) && { committed: record.committed }),
+    ...(rewoundSpent > 0 && { rewoundSpent }),
     turns,
     ...(asides.length && { asides }),
   };

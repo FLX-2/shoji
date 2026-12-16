@@ -31,12 +31,15 @@ import { useChatGPT } from "./stack/chatgpt";
 import { runnable, useOpenRouter } from "./stack/openrouter";
 import { useGemini } from "./stack/gemini";
 import { providerPresets } from "./stack/presets";
-import { carryOnRoutes } from "./stack/routes";
+import { carryOnRoutes, handOffs, whoRuns } from "./stack/routes";
 import { ReachContext } from "./stack/reach";
 import { useOllama } from "./stack/ollama";
+import { useAgents } from "./stack/agents";
 import { useLocalServer } from "./stack/local";
 import { StackView } from "./stack/StackView";
-import { estimateCost, tierOf, tierStack, TIERS, type Tier } from "./stack/tier";
+import { tierOf, tierStack, TIERS, type Tier } from "./stack/tier";
+import { routePrice, taskPrice } from "./stack/price";
+import type { RouteKind } from "./thread/route";
 import { stackFor } from "./thread/route";
 import { keyLabel } from "./settings/shortcuts";
 import { SEPARATOR, type MenuEntry } from "./shell/Menu";
@@ -56,6 +59,8 @@ import { diagnostics } from "./settings/diagnostics";
 import { reportFields } from "./settings/report";
 import { threadMenu, type ThreadActions } from "./thread/actions";
 import { liveTitle, threadTitle } from "./thread/title";
+import { fixAsk, fixNotes, type PullNews } from "./thread/pull";
+import { usePullRequests } from "./thread/usePullRequests";
 import { SECTIONS, type SectionId } from "./shell/sections";
 import { foldRun, formatCost, formatLiveCost, reviewNotes } from "./thread/fold";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
@@ -68,6 +73,7 @@ import { projectsFrom } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
 import { ThreadView } from "./thread/ThreadView";
 import { isRunning, threadCost, useThreads } from "./thread/useThread";
+import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
 import { guessCommand, useServers } from "./thread/useServers";
 import { useTerminals } from "./thread/useTerminals";
 
@@ -94,6 +100,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("look");
   const catalog = useModelCatalog(prefs.updateModels);
   const ollama = useOllama(given);
+  const codingAgents = useAgents(given);
   const local = useLocalServer(given);
   const chatgpt = useChatGPT(given);
   const openrouter = useOpenRouter(given);
@@ -115,6 +122,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     models: catalog ?? undefined,
     mcpServers: readMcpServers(prefs.mcpServers).servers,
     ...(prefs.lookAtPages && { devCommandFor: devCommandIn, lookReview: prefs.lookReview }),
+    permission: prefs.permission,
   };
   const bridge = useMemo(() => carrying(given, () => carried.current), [given]);
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null);
@@ -136,6 +144,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     keepGoing,
     carryOnWith,
     fix,
+    fixPull,
     resume,
     build,
     replan,
@@ -144,6 +153,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     aside,
     stop,
     answer,
+    rewind,
     commit,
     open,
     showId,
@@ -231,6 +241,12 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // The thread the person is looking at, which has no news for them and needs no notification.
   const viewing = section === "threads" ? thread?.id : undefined;
   useNotify(bridge, threads, viewing, prefs.notify);
+  const pulls = usePullRequests(bridge, prefs.notify);
+  // A committed thread may have a pull request opened outside Shoji: it's looked for once when the thread shows.
+  const lookForPull = pulls.lookFor;
+  useEffect(() => {
+    if (thread?.id !== undefined && thread.committed && thread.branch) lookForPull(thread.id, thread.repo, thread.branch);
+  }, [thread?.id, thread?.committed, thread?.branch, thread?.repo, lookForPull]);
   // A thread whose runs moved on since the person last looked at it is marked unread in the list. At the first
   // read of the ledger every thread counts as seen, so only what happens from then on is news.
   useEffect(() => {
@@ -291,10 +307,12 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   const spentToday = useMemo(() => spentOn(ledger, new Date()), [ledger]);
   const [tier, setTier] = useState<Tier>("balanced");
-  const estimate = useMemo(
-    () => (prefs.showCosts ? estimateCost(ledger, tierStack(stack.stack, tier)) : null),
-    [ledger, stack.stack, tier, prefs.showCosts],
-  );
+  // What a task in Home's box is likely to cost at the picked tier, and the most a thread may spend.
+  const price = useMemo(() => {
+    if (!prefs.showCosts) return undefined;
+    const on = tierStack(stack.stack, tier);
+    return { of: (task: string, quick: boolean) => taskPrice(ledger, on, task, quick), most: prefs.cap };
+  }, [ledger, stack.stack, tier, prefs.showCosts, prefs.cap]);
 
   // A thread's whole limit counts against the day when it starts, so its later changes stay inside what
   // was allowed then. Past the daily limit, Shoji asks first.
@@ -343,7 +361,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             ? openrouter.status === "disconnected"
             : provider === "gemini"
               ? gemini.status === "disconnected"
-              : false,
+              : provider === "claude-code" || provider === "codex"
+                ? codingAgents.status !== "looking" && !codingAgents.kinds.includes(provider)
+                : false,
   );
   // Lists offer Anthropic's models always, as Setup asks for its key, and others once their provider is connected.
   const reaches = useCallback(
@@ -354,9 +374,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       if (provider === "openrouter") return openrouter.status === "connected" && runnable(model);
       if (provider === "gemini") return gemini.status === "connected" && gemini.models.includes(model);
       if (provider === "local") return local.models.includes(model);
+      if (provider === "claude-code" || provider === "codex") return codingAgents.kinds.includes(provider);
       return true;
     },
-    [openaiConnected, chatgpt.status, openrouter.status, gemini.status, gemini.models, local.models],
+    [openaiConnected, chatgpt.status, openrouter.status, gemini.status, gemini.models, local.models, codingAgents.kinds],
   );
   // The one-tap stacks the person's connections allow, beside Anthropic's.
   const presets = providerPresets({
@@ -364,6 +385,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     openai: openaiConnected,
     chatgpt,
     ollama,
+    agents: codingAgents,
     local,
     openrouterFree: openrouter.free,
     gemini: prefs.geminiTier === "free" ? { free: gemini.models } : { paid: gemini.models },
@@ -377,6 +399,16 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       [...presets, { name: "Your stack", stack: stack.stack }],
       (model) => (providerOf(model) === "anthropic" ? anthropicKey : reaches(model)),
       (provider) => (provider === "local" && local.name ? local.name : PROVIDER_NAMES[provider]),
+    );
+  const nameOf = (provider: ProviderId) => (provider === "local" && local.name ? local.name : PROVIDER_NAMES[provider]);
+  /** Where a thread can be handed at any time: the person's own stack at the thread's tier, or a preset. */
+  const handOffsFor = (stackNow: Stack) =>
+    handOffs(
+      stackNow,
+      tierStack(stack.stack, tierOf(stackNow, stack.stack) ?? "balanced"),
+      presets,
+      (model) => (providerOf(model) === "anthropic" ? anthropicKey : reaches(model)),
+      nameOf,
     );
   const hasKey = !unconnected;
   // Scheduled tasks start by themselves, never past the daily limit, since nobody may be here to say yes.
@@ -518,6 +550,12 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const [note, setNote] = useState<Note | null>(null);
   const closeNote = useCallback(() => setNote(null), []);
   const lastShown = useRef<string | null>(null);
+  /** Moves a thread's next runs to another stack, and keeps it in the ledger so a reopened thread runs on it too. */
+  const keepStack = (id: number | undefined, next: Stack) => {
+    if (id === undefined) return;
+    patch(id, { stack: next });
+    bridge.setThreadStack(id, next).then(reread, failed);
+  };
   const failed = (error: unknown) => {
     lastShown.current = String(error).replace(/^Error: /, "");
     setNote({ text: lastShown.current, problem: true });
@@ -538,6 +576,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       openrouter: openrouter.status,
       gemini: `${gemini.status}, ${prefs.geminiTier === "free" ? "free tier" : "paid"}`,
       ollama: { status: ollama.status, models: ollama.models.length },
+      agents: codingAgents.kinds,
       stack: using,
       pricesListed: pricesListed(),
       threads,
@@ -724,7 +763,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     onTogglePlanFirst: () => setPrefs({ planFirst: !prefs.planFirst }),
     tier,
     onTier: setTier,
-    estimate,
+    price,
     onPickAttachments: () => bridge.pickAttachments(),
     onSavePasted: async (image) =>
       bridge.saveAttachment(image.name || "pasted.png", Array.from(new Uint8Array(await image.arrayBuffer()))),
@@ -763,9 +802,84 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         });
       });
     },
+    onRace: async (task, attachments, from) => {
+      const repo = prefs.repo;
+      if (!repo) return false;
+      const problem = await folderProblem(bridge, repo);
+      setStartProblem(problem);
+      if (problem) return false;
+      const context = await mentionedContext(task);
+      const tiers = raceTiers(tier);
+      // Each entrant may spend up to the per-thread limit, so the day is asked about for all of them at once.
+      return withinDay("This race", prefs.cap * tiers.length, () => {
+        setSection("threads");
+        setHomeDraft(null);
+        const id = crypto.randomUUID();
+        const entrant = (at: number, change: (e: Race["entrants"][number]) => Race["entrants"][number] | null) =>
+          setPrefs((now) => ({
+            races: now.races.map((r) =>
+              r.id === id
+                ? { ...r, entrants: r.entrants.flatMap((e, i) => (i === at ? (change(e) ?? []) : [e])) }
+                : r,
+            ),
+          }));
+        setPrefs((now) => ({
+          races: [...now.races, { id, repo, task, at: Date.now(), entrants: tiers.map((t) => ({ tier: t })) }],
+        }));
+        tiers.forEach((t, i) =>
+          // The tier the person chose is on show; the cheaper ones run beside it. Every entrant takes the full
+          // route without pausing after the plan, so they finish on equal terms.
+          start(task, repo, tierStack(stack.stack, t), prefs.cap, false, attachments, t !== tier, from, context).then(
+            // One that couldn't start leaves the race, and is said in its own thread.
+            (thread) => entrant(i, (e) => (thread === undefined ? null : { ...e, thread })),
+          ),
+        );
+      });
+    },
+    raceHint: raceHint(prefs.races, prefs.repo),
     routeForMe: prefs.routeForMe,
     stack: tierStack(stack.stack, tier),
   };
+
+  const raced = useMemo(
+    () => new Map(prefs.races.flatMap((r) => r.entrants.flatMap((e) => (e.thread === undefined ? [] : [[e.thread, TIERS[e.tier].label] as const])))),
+    [prefs.races],
+  );
+  // The race the thread on show is in, and once it's decided, the other entrants whose work is still there.
+  const raceHere = raceOf(prefs.races, thread?.id);
+  const raceLosers = raceHere?.result
+    ? pastThreads.filter(
+        (t) =>
+          t.id !== thread?.id &&
+          raceHere.entrants.some((e) => e.thread === t.id) &&
+          !t.committed &&
+          !t.discardedAt &&
+          !liveIds.has(t.id),
+      )
+    : [];
+
+  // A race is decided once an entrant passes and none still running can come in cheaper. Those are stopped, as
+  // they can't win, and the result is kept as it was then.
+  const spentKey = [...spent].join();
+  useEffect(() => {
+    for (const race of prefs.races) {
+      if (race.result || race.entrants.some((e) => e.thread === undefined)) continue;
+      const decided = decide(standings(race, ledger, spent));
+      if (!decided) continue;
+      setPrefs((now) => ({
+        races: now.races.map((r) => (r.id === race.id ? { ...r, result: decided.result } : r)),
+      }));
+      const winner = decided.result.winner;
+      decided.stop.forEach((id) =>
+        elsewhere.stop(
+          id,
+          `Shoji stopped this thread: ${winner ? TIERS[winner].label : "Another tier"} passed for less than this one had already spent, so it couldn't win the race.`,
+        ),
+      );
+    }
+    // `spent` is new each render; its key says when it changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.races, ledger, spentKey, elsewhere]);
 
   useEffect(() => {
     bridge.setZoom(prefs.textSize).catch(() => {});
@@ -943,6 +1057,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             keyStatus={keyStatus}
             onKeyChanged={refreshKey}
             ollama={ollama}
+            agents={codingAgents}
             local={local}
             chatgpt={chatgpt}
             openrouter={openrouter}
@@ -1012,6 +1127,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 key={receiptFor ?? "all"}
                 bridge={bridge}
                 onNew={newTask}
+                races={prefs.races}
                 {...(receiptFor !== null && { open: receiptFor })}
               />
             ) : section === "stack" ? (
@@ -1038,6 +1154,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 {(pastThreads.length > 0 || prefs.schedules.length > 0 || prefs.queue.length > 0) &&
                   !prefs.listHidden && (
                   <ThreadList
+                    raced={raced}
                     schedules={prefs.schedules}
                     queue={prefs.queue}
                     onUnqueue={(id) => setPrefs({ queue: prefs.queue.filter((q) => q.id !== id) })}
@@ -1106,6 +1223,18 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     swap={swapNext}
                     bridge={bridge}
                     thread={thread}
+                    {...(raceHere && {
+                      race: { entrants: standings(raceHere, ledger, spent), result: raceHere.result },
+                      onOpenThread: (id: number) => {
+                        const record = pastThreads.find((t) => t.id === id);
+                        if (record) openRecord(record).catch(() => {});
+                      },
+                    })}
+                    {...(raceHere?.result?.winner &&
+                      raceHere.entrants.find((e) => e.tier === raceHere.result!.winner)?.thread === thread.id &&
+                      raceLosers.length > 0 && {
+                        onDiscardOthers: () => raceLosers.forEach((t) => actions.discard(t)),
+                      })}
                     onReport={reportProblem}
                     onStop={stop}
                     onRequestChanges={sending(requestChanges)}
@@ -1166,7 +1295,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                       },
                       onViewReceipt: () => viewReceipt(shownRecord.id),
                     })}
-                    onTier={(t) => thread.id !== undefined && patch(thread.id, { stack: tierStack(stack.stack, t) })}
+                    onTier={(t) => keepStack(thread.id, tierStack(stack.stack, t))}
+                    handOffs={handOffsFor(thread.stack)}
+                    runsOn={whoRuns(thread.stack, nameOf)}
+                    onHandOff={(to) => keepStack(thread.id, to.stack)}
                     onReplan={sending(replan)}
                     onRedo={(role, model) =>
                       withinDay("Doing this step again", prefs.cap, () => redo(role, model, prefs.cap))
@@ -1174,13 +1306,42 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     onQuestion={sending(question)}
                     onAside={sending(aside)}
                     onCommit={() => commit(prefs.costInGit)}
-                    onPush={() =>
-                      bridge.pushThread(
+                    onRewind={rewind}
+                    onPush={async () => {
+                      const pushed = await bridge.pushThread(
                         thread.repo,
                         thread.branch!,
                         prBody(thread, shownRecord ?? null, prefs.costInGit),
-                      )
-                    }
+                        threadTitle(thread),
+                      );
+                      if (thread.id !== undefined && pushed.pull)
+                        pulls.watch(thread.id, thread.repo, thread.branch!, pushed.pull);
+                      return pushed;
+                    }}
+                    pull={thread.id !== undefined ? pulls.pulls[thread.id] : undefined}
+                    pullSeen={thread.id !== undefined ? pulls.seenOf(thread.id) : undefined}
+                    onFixPull={(news: PullNews) => {
+                      const id = thread.id!;
+                      const go = (extra: number) => {
+                        pulls.markSeen(id);
+                        const failedJobs = news.failed.filter((c) => c.job !== null);
+                        Promise.all(
+                          failedJobs.map((c) =>
+                            bridge.checkFailure(thread.repo, c.job!).then(
+                              (log) => [c.name, log] as const,
+                              () => [c.name, ""] as const,
+                            ),
+                          ),
+                        ).then((logs) => fixPull(fixAsk(news), fixNotes(news, Object.fromEntries(logs)), extra));
+                      };
+                      if (!spentOut) go(0);
+                      else withinDay("Fixing what the pull request found", prefs.cap, () => go(prefs.cap));
+                    }}
+                    onMerge={() => pulls.merge(thread.id!)}
+                    onOpenPull={() => {
+                      const url = thread.id !== undefined && pulls.pulls[thread.id]?.url;
+                      if (url) bridge.openPullRequest(url).catch(() => {});
+                    }}
                     onAnswer={(command, allow, always) => {
                       if (always) {
                         const now = prefs.allowedCommands[thread.repo] ?? [];
@@ -1189,6 +1350,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                       return answer(allow);
                     }}
                     showCosts={prefs.showCosts}
+                    {...(prefs.showCosts && {
+                      priceOf: (route: RouteKind) => routePrice(ledger, thread.stack, route),
+                    })}
+                    permission={prefs.permission}
                     previewUrl={prefs.previewUrls[thread.repo] ?? DEFAULT_PREVIEW}
                     onPreviewUrl={(url) => setPrefs({ previewUrls: { ...prefs.previewUrls, [thread.repo]: url } })}
                     server={servers.servers[thread.committed || !thread.workdir ? thread.repo : thread.workdir]}
@@ -1237,6 +1402,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onOpenStack={() => setSection("stack")}
                 keyStatus={keyStatus}
                 ollama={ollama}
+                agents={codingAgents}
                 local={local}
                 chatgpt={chatgpt}
                 openaiKey={openaiKey}

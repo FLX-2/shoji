@@ -1,4 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
+import type { AgentCli, AgentKind, AgentTool } from "./agentCli";
+import type { Cleared } from "./context";
 import { apiName, MODELS, PROVIDER_NAMES, providerOf, type Effort, type ModelId, type ProviderId } from "./models";
 
 export interface ModelRequest {
@@ -8,14 +10,25 @@ export interface ModelRequest {
   messages: Anthropic.MessageParam[];
   tools?: Anthropic.Tool[];
   maxTokens: number;
+  /** For a seat that is one of the person's agents: what it may do in the project, and where to tell its tools. */
+  agent?: { write: boolean; allowedCommands: string[]; onTool?: (tool: AgentTool) => void };
+  /** Clear the step's old tool results on the provider's side once the prompt passes `over` tokens, keeping the
+   *  latest `keep`, and only when that takes out at least `atLeast`. Only Anthropic does this; Shoji clears for
+   *  the others itself. */
+  clear?: { over: number; keep: number; atLeast: number };
 }
+
+/** A provider's answer, with what it cleared from the prompt when it did. */
+export type Answer = Anthropic.Message & { cleared?: Cleared };
 
 /**
  * Where model calls go. Shoji's roles speak Anthropic's message format, the format the runtime started in, and
  * a provider with another format translates both ways inside its own send.
  */
 export interface ModelProvider {
-  send(request: ModelRequest): Promise<Anthropic.Message>;
+  send(request: ModelRequest): Promise<Answer>;
+  /** One of the person's agents, such as Claude Code, when it's on this computer. */
+  agent?(kind: AgentKind): AgentCli | undefined;
 }
 
 export class NotConnectedError extends Error {}
@@ -57,15 +70,26 @@ export const perMinuteWait = (ms: number, backoff: number | undefined) =>
 
 /** The message for a model whose provider isn't connected. */
 export const notConnected = (provider: ProviderId) =>
-  `Shoji isn't connected to ${PROVIDER_NAMES[provider]}. Connect it in Settings, or pick another model in Stack.`;
+  provider === "claude-code" || provider === "codex"
+    ? `Shoji can't find ${PROVIDER_NAMES[provider]} on this computer. Install it, or pick another model in Stack.`
+    : `Shoji isn't connected to ${PROVIDER_NAMES[provider]}. Connect it in Settings, or pick another model in Stack.`;
 
 /** Every provider the person has connected. Each call goes to the provider of the model it names. */
 export class Providers implements ModelProvider {
-  constructor(private connected: Partial<Record<ProviderId, ModelProvider>>) {}
+  constructor(
+    private connected: Partial<Record<ProviderId, ModelProvider>>,
+    private agents: Partial<Record<AgentKind, AgentCli>> = {},
+  ) {}
 
-  /** Whether a model's provider is connected, so a run can stop before it starts instead of partway. */
+  /** Whether a model's provider is connected, or its agent is on this computer, so a run can stop before it starts
+   *  instead of partway. */
   reaches(model: ModelId): boolean {
-    return this.connected[providerOf(model)] !== undefined;
+    const provider = providerOf(model);
+    return this.connected[provider] !== undefined || this.agents[provider as AgentKind] !== undefined;
+  }
+
+  agent(kind: AgentKind) {
+    return this.agents[kind];
   }
 
   send(request: ModelRequest) {
@@ -114,18 +138,47 @@ export class AnthropicProvider implements ModelProvider {
     this.client = new Anthropic({ apiKey, baseURL, maxRetries: 4 });
   }
 
-  async send({ model, effort, system, messages, tools, maxTokens }: ModelRequest) {
+  async send({ model, effort, system, messages, tools, maxTokens, clear }: ModelRequest): Promise<Answer> {
     try {
-      return await this.client.messages.create({
+      if (!clear)
+        return await this.client.messages.create({
+          model: apiName(model),
+          max_tokens: maxTokens,
+          system,
+          messages,
+          tools,
+          output_config: { effort },
+          // Each role keeps one model for a whole step, so its cache stays warm.
+          cache_control: { type: "ephemeral" },
+        });
+      // Cleared on Anthropic's side, the conversation Shoji sends stays as it was, so the step's thinking stays
+      // valid; a prompt Shoji cut itself would lose it.
+      const answer = await this.client.beta.messages.create({
         model: apiName(model),
         max_tokens: maxTokens,
         system,
-        messages,
-        tools,
+        messages: messages as Anthropic.Beta.BetaMessageParam[],
+        tools: tools as Anthropic.Beta.BetaTool[] | undefined,
         output_config: { effort },
-        // Each role keeps one model for a whole step, so its cache stays warm.
         cache_control: { type: "ephemeral" },
+        betas: ["context-management-2025-06-27"],
+        context_management: {
+          edits: [
+            {
+              type: "clear_tool_uses_20250919",
+              trigger: { type: "input_tokens", value: clear.over },
+              keep: { type: "tool_uses", value: clear.keep },
+              clear_at_least: { type: "input_tokens", value: clear.atLeast },
+            },
+          ],
+        },
       });
+      const edit = answer.context_management?.applied_edits.find((e) => e.type === "clear_tool_uses_20250919");
+      const cleared =
+        edit && "cleared_tool_uses" in edit && edit.cleared_tool_uses > 0
+          ? { results: edit.cleared_tool_uses, tokens: edit.cleared_input_tokens }
+          : undefined;
+      return { ...(answer as unknown as Anthropic.Message), ...(cleared && { cleared }) };
     } catch (error) {
       throw plainApiError(error, model);
     }

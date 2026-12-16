@@ -1,6 +1,7 @@
 import type { ComparedPage } from "../../runtime/src/compare";
-import type { CheckResult, RuntimeEvent, ThreadResult } from "../../runtime/src/events";
-import { labelOf, type ModelId, shortName } from "../../runtime/src/models";
+import { promptTokens } from "../../runtime/src/context";
+import type { CallRecord, CheckResult, RuntimeEvent, ThreadResult } from "../../runtime/src/events";
+import { labelOf, type ModelId, PROVIDER_NAMES, providerOf, shortName } from "../../runtime/src/models";
 import type { Role } from "../../runtime/src/stack";
 
 export interface ToolUse {
@@ -35,6 +36,10 @@ export interface StepView {
   steers?: string[];
   /** While it runs: what it's doing now. */
   doing?: Doing;
+  /** How many tokens its last call's prompt came to, and on which model. */
+  context?: { used: number; model: ModelId };
+  /** Old tool results its last call had cleared from the prompt. */
+  cleared?: NonNullable<CallRecord["cleared"]>;
   cost: number;
 }
 
@@ -163,7 +168,11 @@ export function foldRun(events: RuntimeEvent[]): RunView {
       case "call": {
         cost += event.call.cost;
         const step = last(event.call.step);
-        if (step) step.cost += event.call.cost;
+        if (step) {
+          step.cost += event.call.cost;
+          step.context = { used: promptTokens(event.call), model: event.call.model };
+          if (event.call.cleared) step.cleared = event.call.cleared;
+        }
         break;
       }
       case "result":
@@ -248,7 +257,11 @@ export function doingLabel(doing: Doing): string {
 
 /** A model's short name, as the conversation shows it beside each step. */
 export function modelName(model: ModelId): string {
-  return shortName(labelOf(model));
+  const provider = providerOf(model);
+  // A seat on one of the person's agents names the agent too, so it isn't taken for the same model on a key.
+  return provider === "claude-code" || provider === "codex"
+    ? `${shortName(labelOf(model))} in ${PROVIDER_NAMES[provider]}`
+    : shortName(labelOf(model));
 }
 
 export function approves(review: string | undefined): boolean {
