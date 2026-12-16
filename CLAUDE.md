@@ -33,7 +33,7 @@ Keep this file short. It holds commands and standing conventions. The reasons be
 
 ## Design
 
-- The visual reference is the [Shoji board](https://claude.ai/artifact/QmS9N3LtJjXorvwgz7LE6D), drawn with the [Zone design system](https://claude.ai/artifact/SLqCMkNxsJ3gPiBLvZ2rSx). The old prototype is retired. A UI change starts on the board, or updates it in the same PR. A change to the tokens or a shared component updates Zone too.
+- The visual reference is the [Shoji board](https://claude.ai/artifact/QmS9N3LtJjXorvwgz7LE6D), drawn with the [Zone design system](https://claude.ai/artifact/SLqCMkNxsJ3gPiBLvZ2rSx). The old prototype is retired. Until every screen carries the 2026-12 revamp, the [revamp canvas](https://claude.ai/artifact/CdFr3HRPaMXwdgZGuAR8pv) shows the locked look (`DIRECTION.md`), and the board catches up slice by slice. A UI change starts on the board, or updates it in the same PR. A change to the tokens or a shared component updates Zone too.
 - The Zone tokens live in `src/styles/tokens.css`. Use those variables and don't add new colours.
 - Zone has two themes, Dark (the darkroom) and Light (paper), set on `<html data-theme>`. Every colour must come from a token so both turn over: draw faint lines and fills in `rgba(var(--ink-rgb), a)`, never in literal white or black.
 - Red (`--safe`) only means running or spending. Inside the app the mark is drawn without its red seal.

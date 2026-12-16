@@ -40,6 +40,14 @@ Likes:
 - Customization: every effect, motion and accent can be turned off.
 - The workspace window on the identity page: solid title bar, small centred lockup, a running dot on the right.
 - Motion that is slow and smooth. The owner liked the motion after the 2026-12-10 council on the Mac build.
+- For the 2026-12 revamp, T3 Code's UI is the owner's favourite reference.
+- Revamp round 1 (2026-12-16), direction A "Quiet control" (one sidebar grouped by what needs the person, no rail, roomy composer, diff in a side pane): "A's base is solid." The way forward is "A's base, some inspirations from C, and an integration of D's tab feature somehow. But everything should remain pretty close to A." C is "Route and receipt" (the route as a line of steps with their models, a receipt beside the work); D's tab feature is open threads as tabs.
+- "Keep Shoji's logo the same": the two-panel mark does not change in the revamp.
+- Revamp round 2 (2026-12-16): "Love 2.2" (tabs in the title bar; while a thread runs its steps stand down the page, folded to one line and a small receipt when done). On its Home, the five steps spread across under the box: "hard to get behind the horizontal step distribution look... I don't think we should completely scrap it though, maybe just try different iterations? Maybe try to incorporate the shoji concept into some."
+- Revamp round 3 (2026-12-16), Home's steps: "keep 3.1" (the steps as one sentence, each model a pick). Also wants to keep working on 3.2 (a shoji screen of five panes): drop "the confusing grid lines within the boxes, but maintain the touching grid boxes themselves"; the spacing is fine; add an icon at the top left of each.
+- Revamp, Home's stack picker (2026-12-16): Home must show the stack (preset) choice. Of three places for it with 3.2: "although I love how 3.2b looks" (the stack as a sixth pane), 3.2a (a header row over the panes) "gives room for it to be a bar by default with an expand option that drops down the stack details when clicked."
+- Of three versions of that bar (one that says the route in words, one that shows the steps as small cells, one joined to the message box's lower edge that opens like a drawer): "C all the way", the drawer.
+- Revamp lock, scale (2026-12-16): seen at real size on a 2560x1440 screen beside Claude's own app, the lock's text size is right ("Perfect"); the boards only looked large because they show a 1280x800 window. "If anything, Shoji looks a bit narrow": the column, the Home box, the sidebar and the side pane should grow in big windows.
 
 Dislikes:
 
@@ -57,10 +65,20 @@ Dislikes:
 - Much rounding.
 - The word "simplify" for this work, because it suggests cutting features.
 - Stray numbers, filler, and anything placed only to look good.
+- Revamp round 1, direction B "Sliding screens" (threads as panels sliding on one track, with vertical title spines): "not intuitive".
 
 ---
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
+
+## 2026-12-16: Shoji's look is "quiet control": one sidebar, threads as tabs, the route as stations, and Home's steps in a drawer of shoji panes
+
+Area: brand
+Compared: four revamp rounds on the [revamp canvas](https://claude.ai/artifact/CdFr3HRPaMXwdgZGuAR8pv). Round 1 had four directions (A Quiet control, B Sliding screens, C Route and receipt, D Workbench), shown next to the rivals' screens and Shoji as it was. Round 2 had two versions of A with C and D (2.1, 2.2). Round 3 had five Home takes (3.1 sentence, 3.2 shoji screen, 3.3 sliding doors, 3.4 panel behind the box, 3.5 beside the box), then 3.2 again, then three places for the stack choice and three versions of its bar. Round 4 was the lock: tokens in both themes, components, the mark, and contrast, larger text and phone checks, then the scale at real size.
+Chosen: A's base, close to A, with C's route and D's tabs as 2.2. Home is the 3.1 sentence in a bar joined to the box, which opens as a drawer of touching panes (3.2 without lattice, with icons): "C all the way". Neutral blacks, Geist, Light fixed for contrast, and widths that grow in big windows. Text size stays as drawn, matched to Claude desktop at 100%. The owner said "yes. lock it in".
+Rejected: B, "don't like B's sliding screens - not intuitive". 2.1, which put tabs over the main area. Home's row of five steps: "hard to get behind the horizontal step distribution look". The lattice inside 3.2's panes: "the confusing grid lines within the boxes". 3.3, 3.4 and 3.5 were not kept. Of the stack choice: 3.2b as a sixth pane ("although I love how 3.2b looks"), 3.2c as a chip in the box, and the bar versions that say the route in words or show the steps as cells. One step smaller (90%) lost to keeping the size.
+Evidence: `evidence/options/revamp-2026-12/round-1` to `round-4`, with the scale comparison in `round-4/scale-*`. The tokens before and after in the app are in `evidence/proof/revamp-tokens/`. Contrast was measured from the tokens: every text pair is 4.5:1 or more in both themes, and the red on paper is 4.0:1 at the least, for marks.
+Follow-up: carry the look into every screen as slices with proof (shell and sidebar, tabs, Home drawer, thread stations and receipt, side pane, the rest). Update Zone and the board. Not checked: a real screen reader, Windows text scaling in the app, and T3 Code's own motion (its video could not be opened from the cloud).
 
 ## 2026-12-16: Side chat is an Ask tab in the side panel, answered by Scout, and kept out of the run
 

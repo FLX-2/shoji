@@ -52,7 +52,7 @@ function drawCode(c: CanvasRenderingContext2D, w: number, h: number, f: Frame, s
   if (!st.glyphs || st.glyphs.length !== cols * rows) {
     st.glyphs = Array.from({ length: cols * rows }, () => (Math.random() * GLYPHS.length) | 0);
   }
-  c.font = "500 10px 'DM Mono', ui-monospace, monospace";
+  c.font = "500 10px 'Geist Mono', ui-monospace, monospace";
   c.textAlign = "center";
   c.textBaseline = "middle";
   const change = 0.005;
