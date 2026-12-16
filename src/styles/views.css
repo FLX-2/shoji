@@ -4421,23 +4421,9 @@ button.rrow:focus-visible {
   margin-top: 4px;
 }
 
-.app[data-opaque] .rpane {
-  background: var(--solid);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-/* Setup sits on the stage's glass too. */
+/* Setup sits on the flat ground too. */
 .setup {
-  background: rgba(var(--matte-rgb), var(--tm));
-  backdrop-filter: blur(var(--bm));
-  -webkit-backdrop-filter: blur(var(--bm));
-}
-
-.app[data-opaque] .setup {
   background: var(--matte);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 .range {
@@ -4500,6 +4486,196 @@ button.rrow:focus-visible {
 }
 
 /* Accent swatches */
+/* Look's theme picker: each theme as a small drawing of the layout in its own colours. The drawing is the choice;
+   the pick holds a ring around it, the label under it brightens. */
+.srow.stack {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-3);
+}
+
+.themes {
+  display: flex;
+  gap: var(--s-4);
+}
+
+.themes > button {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--t-sm);
+  color: var(--z7);
+  cursor: pointer;
+}
+
+.themes > button[aria-checked="true"] {
+  color: var(--z10);
+}
+
+.themes .pic {
+  position: relative;
+  display: block;
+  width: 148px;
+  height: 92px;
+  border-radius: var(--r-ctl);
+  box-shadow: 0 0 0 1px var(--hair);
+  overflow: hidden;
+  transition: box-shadow var(--d-feedback) var(--e-out);
+}
+
+.themes > button:hover .pic {
+  box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.3);
+}
+
+.themes > button[aria-checked="true"] .pic {
+  box-shadow:
+    0 0 0 2px var(--matte),
+    0 0 0 3.5px var(--z9);
+}
+
+.themes > button:focus-visible {
+  outline: none;
+}
+
+.themes > button:focus-visible .pic {
+  box-shadow:
+    0 0 0 2px var(--matte),
+    0 0 0 3.5px var(--z10);
+}
+
+/* Match system draws both: the dark one, and the light one over it from the far corner. */
+.themes .pic .mini + .mini {
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.mini {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--matte);
+}
+
+.mini i {
+  position: absolute;
+  display: block;
+}
+
+.mini .mt {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 12px;
+  background: var(--solid);
+  border-bottom: 1px solid var(--hair);
+}
+
+.mini .mt .ml {
+  top: 4px;
+  left: 5px;
+  width: 6px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--z5);
+}
+
+.mini .mt .tab {
+  top: 3px;
+  left: 16px;
+  width: 20px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: rgba(var(--ink-rgb), 0.1);
+}
+
+.mini .mt .tab.on {
+  background: var(--lifted);
+  box-shadow: var(--lifted-edge);
+}
+
+.mini .mt .tab + .tab {
+  left: 39px;
+}
+
+.mini .ms {
+  position: absolute;
+  top: 12px;
+  bottom: 0;
+  left: 0;
+  width: 36px;
+  background: var(--solid);
+  border-right: 1px solid var(--hair);
+}
+
+.mini .ms i {
+  left: 4px;
+  width: 26px;
+  height: 3px;
+  border-radius: 1px;
+  background: rgba(var(--ink-rgb), 0.16);
+}
+
+.mini .ms i:nth-child(1) {
+  top: 6px;
+  left: 3px;
+  width: 29px;
+  height: 6px;
+  background: var(--z3);
+}
+
+.mini .ms i:nth-child(2) {
+  top: 17px;
+}
+
+.mini .ms i:nth-child(3) {
+  top: 24px;
+}
+
+.mini .ms i.short {
+  top: 31px;
+  width: 17px;
+}
+
+.mini .mm {
+  position: absolute;
+  top: 12px;
+  bottom: 0;
+  left: 36px;
+  right: 0;
+}
+
+.mini .mm .hello {
+  top: 18px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  border-radius: 1px;
+  background: var(--z8);
+}
+
+.mini .mm .box {
+  top: 28px;
+  left: 50%;
+  width: 70px;
+  height: 22px;
+  margin-left: -35px;
+  border: 1px solid rgba(var(--ink-rgb), 0.14);
+  border-radius: 3px 3px 0 0;
+  background: rgba(var(--z2-rgb), 0.82);
+}
+
+.mini .mm .drawer {
+  top: 49px;
+  left: 50%;
+  width: 70px;
+  height: 7px;
+  margin-left: -35px;
+  border: 1px solid rgba(var(--ink-rgb), 0.14);
+  border-radius: 0 0 3px 3px;
+  background: rgba(var(--z1-rgb), 0.9);
+}
+
 .swatches {
   display: flex;
   gap: 2px;

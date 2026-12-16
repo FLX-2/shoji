@@ -71,6 +71,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: Settings › Look picks a theme from small pictures of the app, and the field, frost and transparency settings go
+
+Area: look
+Compared: the owner asked for Look to match the revamp, and for the theme picker as plain pictures of the layout in each theme's colours, which he found more premium than a row of words. Today's Look had a three-word tray for Theme, then Background (Code current, Dot tide, None), Main area frost and Reduce transparency.
+Chosen: three square pictures (Dark, Light, Match system split corner to corner), each the new layout in miniature: title bar with a lifted tab, sidebar, and Home's line, box and drawer, drawn in that theme's own tokens by setting `data-theme` on the picture. The pick gets a ring. Background, Main area frost and Reduce transparency go, with the field code and the saved settings, because the locked look has a flat ground (DIRECTION.md refuses "a moving field behind glass"), so none of the three changed anything a person could see. That removal was the builder's call under the lock, not the owner's pick, and can be put back.
+Rejected: keeping the three rows with nothing behind them; pictures of the whole window, which turn to noise at thumbnail size.
+Evidence: `evidence/proof/revamp-look/`.
+
 ## 2026-12-16: Home's Projects column goes; the box's project chip switches, adds and removes projects
 
 Area: layout

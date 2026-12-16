@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import { TEXT_SIZES, type Prefs } from "../settings/prefs";
 import { ACCENTS, type AccentId } from "./accent";
-import { FIELD_NAMES, type FieldId } from "./fields";
 import { MOTION_NAMES, type MotionId } from "./motion";
 import { THEME_NAMES, type ThemeId } from "./theme";
 
@@ -10,14 +9,39 @@ interface RowProps {
   onChange: (change: Partial<Prefs>) => void;
 }
 
+/** A small drawing of Shoji's layout in one theme's own colours: the title bar with its tabs, the sidebar, and
+ *  Home's line over the box and its drawer. */
+function Mini({ theme }: { theme: "dark" | "light" }) {
+  return (
+    <span className="mini" data-theme={theme}>
+      <span className="mt">
+        <i className="ml" />
+        <i className="tab on" />
+        <i className="tab" />
+      </span>
+      <span className="ms">
+        <i className="on" />
+        <i />
+        <i />
+        <i className="short" />
+      </span>
+      <span className="mm">
+        <i className="hello" />
+        <i className="box" />
+        <i className="drawer" />
+      </span>
+    </span>
+  );
+}
+
 export function ThemeRow({ prefs, onChange }: RowProps) {
   return (
-    <div className="srow">
+    <div className="srow stack">
       <div>
         <b>Theme</b>
         <span className="d">Dark is the darkroom. Light is paper, like the screens Shoji is named for.</span>
       </div>
-      <div className="seg" role="radiogroup" aria-label="Theme">
+      <div className="themes" role="radiogroup" aria-label="Theme">
         {(Object.keys(THEME_NAMES) as ThemeId[]).map((id) => (
           <button
             key={id}
@@ -26,31 +50,17 @@ export function ThemeRow({ prefs, onChange }: RowProps) {
             aria-checked={prefs.theme === id}
             onClick={() => onChange({ theme: id })}
           >
+            <span className="pic" aria-hidden="true">
+              {id === "system" ? (
+                <>
+                  <Mini theme="dark" />
+                  <Mini theme="light" />
+                </>
+              ) : (
+                <Mini theme={id} />
+              )}
+            </span>
             {THEME_NAMES[id]}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function BackgroundRow({ prefs, onChange }: RowProps) {
-  return (
-    <div className="srow">
-      <div>
-        <b>Background</b>
-        <span className="d">Moves slowly behind the glass, and never asks for attention.</span>
-      </div>
-      <div className="seg" role="radiogroup" aria-label="Background">
-        {(Object.keys(FIELD_NAMES) as FieldId[]).map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={prefs.field === id}
-            onClick={() => onChange({ field: id })}
-          >
-            {FIELD_NAMES[id]}
           </button>
         ))}
       </div>
@@ -64,8 +74,7 @@ export function MotionRow({ prefs, onChange }: RowProps) {
       <div>
         <b>Interface motion</b>
         <span className="d">
-          Full lets things rise and hand over as they change. Reduced keeps short fades. Off holds everything still,
-          the background too.
+          Full lets things rise and hand over as they change. Reduced keeps short fades. Off holds everything still.
         </span>
       </div>
       <div className="seg" role="radiogroup" aria-label="Interface motion">
@@ -81,50 +90,6 @@ export function MotionRow({ prefs, onChange }: RowProps) {
           </button>
         ))}
       </div>
-    </div>
-  );
-}
-
-export function FrostRow({ prefs, onChange }: RowProps) {
-  return (
-    <div className="srow">
-      <label htmlFor="s-frost">
-        <b>Main area frost</b>
-        <span className="d">
-          The bars and side panes are always solid. This only changes the glass over the center.
-        </span>
-      </label>
-      <div className="range">
-        <input
-          id="s-frost"
-          type="range"
-          min={0}
-          max={100}
-          value={prefs.frost}
-          disabled={prefs.opaque}
-          onChange={(e) => onChange({ frost: Number(e.target.value) })}
-        />
-        <span className="val">{prefs.frost}</span>
-      </div>
-    </div>
-  );
-}
-
-export function OpaqueRow({ prefs, onChange }: RowProps) {
-  return (
-    <div className="srow">
-      <div>
-        <b>Reduce transparency</b>
-        <span className="d">Makes every surface solid and turns off the background and all blur.</span>
-      </div>
-      <button
-        type="button"
-        className="sw"
-        role="switch"
-        aria-checked={prefs.opaque}
-        aria-label="Reduce transparency"
-        onClick={() => onChange({ opaque: !prefs.opaque })}
-      />
     </div>
   );
 }
@@ -232,14 +197,11 @@ export function SwitchRow({
 /** Mono on paper: the darkest ink, z10 there. */
 const MONO_ON_PAPER = [18, 17, 15] as const;
 
-/** The frost setting as the CSS the main stage reads: how much blur, and how much of the matte shows. */
+/** The accent as the CSS the app reads. */
 export function lookStyle(prefs: Prefs, theme: "dark" | "light" = "dark") {
-  const f = prefs.frost / 100;
   // Mono is the lightest ink on the darkroom, so on paper it takes the darkest.
   const rgb = (prefs.accent === "mono" && theme === "light" ? MONO_ON_PAPER : ACCENTS[prefs.accent].rgb).join(",");
   return {
-    "--bm": `${(1 + f * 14).toFixed(1)}px`,
-    "--tm": (0.12 + f * 0.7).toFixed(3),
     "--safe": `rgb(${rgb})`,
     "--safe-rgb": rgb,
   } as CSSProperties;

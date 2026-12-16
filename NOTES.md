@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: The revamp's Settings › Look
+
+Repeated: nothing.
+Generic: nothing came out generic; the pictures are drawn from the tokens, so they turn over with the theme rather than being images.
+Missed: the lock and the shell slice took the field away but left its three settings in Look; nothing flagged settings that no longer change anything.
+Too much: nothing.
+Asked for: the owner had to point out that Look no longer fit, and asked for the theme pictures.
+
 ## 2026-12-16: The revamp's Home: projects in the project chip
 
 Repeated: nothing.

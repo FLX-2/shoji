@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { DEFAULT_PRIVATE } from "../../runtime/src/private";
 import type { StackName } from "../../runtime/src/stack";
 import type { AccentId } from "../look/accent";
-import type { FieldId } from "../look/fields";
 import { motionFrom, type MotionId } from "../look/motion";
 import type { ThemeId } from "../look/theme";
 import type { Queued, Schedule } from "../schedule/schedule";
@@ -33,14 +32,6 @@ export interface Prefs {
   /** Interface motion: Full, Reduced (short fades only), Off (nothing moves, the background holds still), or
    *  whatever the system's reduce-motion setting asks for. */
   motion: MotionId;
-  /** The background behind the main stage. None by default: the ground is flat. */
-  field: FieldId;
-  /** Which look the prefs were last read under, so a change of look is carried over once. */
-  look?: number;
-  /** How frosted the main stage's glass is, 0 to 100. */
-  frost: number;
-  /** Every surface solid, with no background and no blur. */
-  opaque: boolean;
   /** The color for running and spending. */
   accent: AccentId;
   density: "comfortable" | "compact";
@@ -129,9 +120,6 @@ export const DEFAULT_PREFS: Prefs = {
   nextStepsInBox: true,
   theme: "dark",
   motion: "system",
-  field: "none",
-  frost: 23,
-  opaque: false,
   accent: "safelight",
   density: "comfortable",
   showCosts: true,
@@ -171,8 +159,10 @@ function load(): Prefs {
   try {
     const stored = JSON.parse(localStorage.getItem(STORE) ?? "{}");
     const saved = { ...DEFAULT_PREFS, ...stored };
-    // The 2026-12 look has a flat ground: a field chosen before it goes, once. The person can pick one again.
-    if (stored.look !== 2) Object.assign(saved, { field: "none", look: 2 });
+    // The 2026-12 look has a flat ground, with no field behind glass: the settings for them go.
+    delete saved.field;
+    delete saved.frost;
+    delete saved.opaque;
     return { ...saved, motion: motionFrom(saved.motion) };
   } catch {
     return DEFAULT_PREFS;
