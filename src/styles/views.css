@@ -952,14 +952,14 @@
   background: var(--z9);
 }
 
-/* The panel's tabs, level with the thread's title. */
+/* The panel's tabs. Nothing sits over their right end since the thread's header row went, so no room is kept there. */
 .tph {
   display: flex;
   align-items: center;
   height: 46px;
   flex: none;
   box-sizing: border-box;
-  padding: 0 56px 0 12px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--hair);
 }
 
@@ -4055,7 +4055,7 @@ button.rrow:focus-visible {
   }
 }
 
-/* Setup: one window of steps over the stage, with the rail put away until it's done. */
+/* Setup: one window of steps over the stage, with the sidebar put away until it's done. */
 .setup {
   grid-column: 1 / -1;
   min-height: 0;

@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: The revamp's tidy: the rail's leftovers go
+
+Repeated: nothing.
+Generic: nothing.
+Missed: the shell slice stopped rendering the rail but left its component, its order list, its motion rules, the tray code that only the rail used, and the room the pane's tabs kept for a button that sat over them; typecheck and tests can't see dead CSS or an unused file.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-16: The revamp's Settings › Look
 
 Repeated: nothing.

@@ -1,24 +1,12 @@
 import { useEffect } from "react";
 
-/** The containers whose pick is one lifted tile: the choice trays, the side panel's tabs, and the rail. */
-const TRAYS = ".seg, .rail";
+/** The containers whose pick is one lifted tile: the choice trays and the side panel's tabs. */
+const TRAYS = ".seg";
 const PICKS = ["aria-checked", "aria-selected", "aria-current"];
 const isPick = (el: Element) =>
   el.getAttribute("aria-checked") === "true" ||
   el.getAttribute("aria-selected") === "true" ||
   el.getAttribute("aria-current") === "page";
-
-/** Whether the tile would cross more than a neighbour, or a divider, to reach its new pick. It then fades in at
- *  the new place rather than sweeping past everything between. */
-function far(tray: HTMLElement, from: Element | undefined, to: Element): boolean {
-  if (!from || from === to || !tray.classList.contains("rail")) return false;
-  const kids = [...tray.children];
-  const [a, b] = [kids.indexOf(from), kids.indexOf(to)].sort((x, y) => x - y);
-  if (a < 0) return false;
-  return b - a > 1;
-}
-
-const last = new WeakMap<HTMLElement, Element>();
 
 /** Puts a tray's tile under its pick, by the pick's place in the tray. Under Full motion the tile then moves to a
  *  new pick instead of jumping (motion.css); a tray that isn't laid out, or has no pick, keeps its still look. */
@@ -26,16 +14,8 @@ function place(tray: HTMLElement) {
   const pick = [...tray.children].find(isPick) as HTMLElement | undefined;
   if (!pick || pick.offsetWidth === 0) {
     delete tray.dataset.pick;
-    last.delete(tray);
     return;
   }
-  const before = last.get(tray);
-  if (before !== pick && tray.dataset.pick !== undefined) {
-    // A long jump fades in at the new place. Two names, so a second long jump restarts the fade.
-    if (far(tray, before, pick)) tray.dataset.far = tray.dataset.far === "a" ? "b" : "a";
-    else delete tray.dataset.far;
-  }
-  last.set(tray, pick);
   const s = tray.style;
   s.setProperty("--pick-x", `${pick.offsetLeft}px`);
   s.setProperty("--pick-y", `${pick.offsetTop}px`);
