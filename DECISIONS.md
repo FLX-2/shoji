@@ -40,6 +40,9 @@ Likes:
 - Customization: every effect, motion and accent can be turned off.
 - The workspace window on the identity page: solid title bar, small centred lockup, a running dot on the right.
 - Motion that is slow and smooth. The owner liked the motion after the 2026-12-10 council on the Mac build.
+- For the 2026-12 revamp, T3 Code's UI is the owner's favourite reference.
+- Revamp round 1 (2026-12-16), direction A "Quiet control" (one sidebar grouped by what needs the person, no rail, roomy composer, diff in a side pane): "A's base is solid." The way forward is "A's base, some inspirations from C, and an integration of D's tab feature somehow. But everything should remain pretty close to A." C is "Route and receipt" (the route as a line of steps with their models, a receipt beside the work); D's tab feature is open threads as tabs.
+- "Keep Shoji's logo the same": the two-panel mark does not change in the revamp.
 
 Dislikes:
 
@@ -57,6 +60,7 @@ Dislikes:
 - Much rounding.
 - The word "simplify" for this work, because it suggests cutting features.
 - Stray numbers, filler, and anything placed only to look good.
+- Revamp round 1, direction B "Sliding screens" (threads as panels sliding on one track, with vertical title spines): "not intuitive".
 
 ---
 
