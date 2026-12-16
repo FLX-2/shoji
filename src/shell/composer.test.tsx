@@ -63,6 +63,15 @@ describe("a composer that rests", () => {
     expect(picked).toHaveBeenCalledTimes(1);
   });
 
+  it("takes the first press on a choice that takes the focus as it's pressed, as buttons do on Windows and Linux", () => {
+    const { form, picked } = composer();
+    const choice = screen.getByRole("button", { name: "Ask a question" });
+    fireEvent.focus(choice);
+    expect(form.className).toBe("composer");
+    fireEvent.click(choice, { detail: 1 });
+    expect(picked).toHaveBeenCalledTimes(1);
+  });
+
   it("picks a choice from the keyboard straight after opening", () => {
     const { box, picked } = composer();
     fireEvent.focus(box);
