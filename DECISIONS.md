@@ -71,6 +71,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: Home's drawer changes the stack at once; Stack keeps the careful edit
+
+Area: interaction
+Compared: a model picked in Home's drawer saving straight away as a new stack.lock version, against it waiting for a "Save as version" press like Stack.
+Chosen: saving at once. The drawer is the quick way to change one step before a thread starts, the stack menu's presets already save on a pick, and every change is a version Stack's history can go back to. Effort stays on Stack, so the drawer holds only the model. The bar names a preset when the stack is one, else "Your stack", and "Your stack" goes back to the last version that was no preset.
+Rejected: a save button inside the drawer, which would put a second confirm on Home for a change that can be undone from History.
+Evidence: `evidence/proof/revamp-home/`, `src/home/drawer.test.tsx`.
+
 ## 2026-12-16: The status bar goes; today's spend sits at the sidebar's foot and the branch in the title bar
 
 Area: layout

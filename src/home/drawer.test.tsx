@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import App from "../App";
+import { fakeBridge } from "../test/fakeBridge";
+import { STACKS } from "../../runtime/src/stack";
+import { describeStack, parseLock } from "../stack/lock";
+
+describe("Home's stack drawer", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  async function home() {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", setupDone: true }));
+    const fake = fakeBridge();
+    await act(async () => {
+      render(<App bridge={fake.bridge} />);
+    });
+    await screen.findByRole("textbox", { name: "Task" });
+    return fake;
+  }
+
+  it("rests as a bar that names the stack and says its route in a sentence", async () => {
+    await home();
+    expect(screen.getByRole("button", { name: "Stack: Your stack" })).toBeTruthy();
+    expect(screen.getByText(describeStack(STACKS.balanced))).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "Show steps" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("list", { name: "Steps" })).toBeNull();
+  });
+
+  it("opens onto the five steps, and remembers it is open", async () => {
+    await home();
+    fireEvent.click(screen.getByRole("button", { name: "Show steps" }));
+    const steps = screen.getByRole("list", { name: "Steps" });
+    expect(within(steps).getAllByRole("listitem").map((li) => li.querySelector(".step")!.textContent)).toEqual([
+      "Read",
+      "Plan",
+      "Build",
+      "Check",
+      "Review",
+    ]);
+    expect(within(steps).getByText("Your tests")).toBeTruthy();
+    expect(screen.getByText("Runs on Anthropic")).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("shoji.prefs")!).stepsOpen).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Hide steps" }));
+    expect(screen.queryByRole("list", { name: "Steps" })).toBeNull();
+  });
+
+  it("saves a step's new model to stack.lock, and the bar says the new route", async () => {
+    const fake = await home();
+    fireEvent.click(screen.getByRole("button", { name: "Show steps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review model" }));
+    const models = screen.getByRole("listbox", { name: "Review model" });
+    await act(async () => {
+      fireEvent.click(within(models).getByRole("option", { name: /Sonnet 5\.5/ }));
+    });
+    const saved = parseLock(fake.files.stackLock!).versions.at(-1)!.stack;
+    expect(saved.review.model).toBe("claude-sonnet-5-5");
+    expect(screen.getByRole("button", { name: "Review model" }).textContent).toBe("Sonnet 5.5");
+    fireEvent.click(screen.getByRole("button", { name: "Hide steps" }));
+    expect(screen.getByText(describeStack(saved))).toBeTruthy();
+  });
+
+  it("opens Stack from the stack's menu", async () => {
+    await home();
+    fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
+    expect(await screen.findByRole("radio", { name: "Balanced" })).toBeTruthy();
+  });
+});

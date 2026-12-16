@@ -474,3 +474,32 @@
     transform: translate(-50%, calc(var(--arrive-rise) / 2));
   }
 }
+
+/* Home's drawer opens like a shoji panel on its track: the panes slide down from under the bar, one after another. */
+.drawer[data-open] .panes > li {
+  animation: drawerPane var(--d-arrive) var(--e-out) both;
+  animation-delay: calc(var(--arrive-stagger) * var(--i, 0) * 0.66);
+}
+
+.drawer[data-open] .panes > li:nth-child(2) {
+  --i: 1;
+}
+
+.drawer[data-open] .panes > li:nth-child(3) {
+  --i: 2;
+}
+
+.drawer[data-open] .panes > li:nth-child(4) {
+  --i: 3;
+}
+
+.drawer[data-open] .panes > li:nth-child(5) {
+  --i: 4;
+}
+
+@keyframes drawerPane {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--arrive-rise) * -1.5));
+  }
+}

@@ -95,6 +95,8 @@ export interface Prefs {
   seen?: Record<number, string>;
   /** Where the person was when Shoji closed, to open there again: the section, and the thread on show. */
   place?: { section: SectionId; thread?: number };
+  /** Home's stack drawer shows the five steps. */
+  stepsOpen: boolean;
   /** The threads open as tabs in the title bar, by ledger id, in the order they were opened. */
   tabs: number[];
   /** The sidebar is hidden, for more room, with Ctrl+B or ⌘B. */
@@ -154,6 +156,7 @@ export const DEFAULT_PREFS: Prefs = {
   races: [],
   notify: true,
   tabs: [],
+  stepsOpen: false,
   listHidden: false,
   foldedGroups: [],
   geminiTier: "free",
