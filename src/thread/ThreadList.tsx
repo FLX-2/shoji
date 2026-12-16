@@ -18,9 +18,11 @@ const STATUS: Record<Exclude<LedgerThread["runs"][number]["status"], "answered" 
 };
 
 /** Where a thread got to: committed, or how its latest run ended. A question leaves the work as it was. */
-export function threadStatus(thread: LedgerThread): string {
-  if (thread.discardedAt) return "Discarded";
-  if (committedNow(thread)) return "Committed";
+export function threadStatus(record: LedgerThread): string {
+  if (record.discardedAt) return "Discarded";
+  if (committedNow(record)) return "Committed";
+  // A question asked on the side leaves the thread where its work stands.
+  const thread = { ...record, runs: record.runs.filter((run) => run.kind !== "aside") };
   if (thread.runs.at(-1)?.status === null) return "Running";
   // A thread that has only been asked questions so far stands where its last answer left it.
   const asked = thread.runs.at(-1)?.status;

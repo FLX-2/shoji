@@ -14,6 +14,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Ask on the side (0.7, item 11)
+
+Repeated: nothing.
+Generic: nothing. The side chat went in the side panel as a fourth tab, where Shoji already keeps what sits beside the conversation, rather than in a new surface.
+Missed: the plan a question reads came only from finished runs, so a question during a run saw no plan. The new test caught it; an aside now reads the plan Plan has just written.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-15: Move Shoji onto the Product Kit
 
 Repeated: nothing in this thread.

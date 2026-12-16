@@ -141,6 +141,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     replan,
     redo,
     question,
+    aside,
     stop,
     answer,
     commit,
@@ -1171,6 +1172,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                       withinDay("Doing this step again", prefs.cap, () => redo(role, model, prefs.cap))
                     }
                     onQuestion={sending(question)}
+                    onAside={sending(aside)}
                     onCommit={() => commit(prefs.costInGit)}
                     onPush={() =>
                       bridge.pushThread(

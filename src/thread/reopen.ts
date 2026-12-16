@@ -3,7 +3,7 @@ import type { CallRecord, RuntimeEvent, ThreadResult } from "../../runtime/src/e
 import { parseStack, type Stack, STACKS, type StackName } from "../../runtime/src/stack";
 import type { Bridge, LedgerThread } from "../bridge";
 import { isWork } from "../receipts/receipts";
-import type { Thread, Turn } from "./useThread";
+import type { Aside, Thread, Turn } from "./useThread";
 
 /** The person's own threads, newest first: trials, project notes and stack tests aren't threads they work in. */
 export const workThreads = (ledger: LedgerThread[]) => ledger.filter(isWork);
@@ -87,7 +87,8 @@ const runCost = (run: LedgerThread["runs"][number]) => run.calls.reduce((sum, ca
  * Undefined for a thread from before each run's allowance was kept.
  */
 export function savedCap(record: LedgerThread): number | undefined {
-  const last = record.runs.findLastIndex((run) => typeof run.cap === "number");
+  // An aside is held to a small part of what's left, so the limit is read from the work's runs.
+  const last = record.runs.findLastIndex((run) => typeof run.cap === "number" && run.kind !== "aside");
   if (last < 0) return undefined;
   return record.runs.slice(0, last).reduce((sum, run) => sum + runCost(run), 0) + record.runs[last].cap!;
 }
@@ -98,30 +99,43 @@ export function savedCap(record: LedgerThread): number | undefined {
  * current limit, or with what it has spent when that is more.
  */
 export async function reopen(bridge: Bridge, record: LedgerThread, cap: number): Promise<Thread> {
+  const read = async (run: LedgerThread["runs"][number]) => {
+    const logged = await bridge.runEvents(run.id);
+    // A run that made calls, or ended with a result, wrote a log. With the log gone, the ledger still says what
+    // it cost and how it ended. One that failed or was stopped before its first call never had steps to show.
+    const cleared = logged.length === 0 && (run.calls.length > 0 || WITH_RESULT.includes(run.status ?? ""));
+    const events = cleared ? fromLedger(run) : run.status === "interrupted" ? cutOff(logged) : logged;
+    // A run the person stopped ended without a result; one stopped at its limit says so in its result.
+    const stoppedByYou = run.status === "stopped" && !events.some((e) => e.type === "result");
+    return {
+      events,
+      // The run number only matters while a run is live; a past one has ended either way.
+      exit: {
+        run: 0,
+        code: run.status === "failed" || run.status === "interrupted" ? 1 : 0,
+        error: run.status === "interrupted" && !events.some((e) => e.type === "result") ? CUT_OFF : "",
+      },
+      ...(stoppedByYou && { stoppedByYou }),
+      ...(cleared && { cleared }),
+    };
+  };
   const runs = record.runs.filter((r): r is typeof r & { kind: Turn["kind"] } => r.kind in ASKED);
   const turns = await Promise.all(
-    runs.map(async (run): Promise<Turn> => {
-      const logged = await bridge.runEvents(run.id);
-      // A run that made calls, or ended with a result, wrote a log. With the log gone, the ledger still says what
-      // it cost and how it ended. One that failed or was stopped before its first call never had steps to show.
-      const cleared = logged.length === 0 && (run.calls.length > 0 || WITH_RESULT.includes(run.status ?? ""));
-      const events = cleared ? fromLedger(run) : run.status === "interrupted" ? cutOff(logged) : logged;
-      // A run the person stopped ended without a result; one stopped at its limit says so in its result.
-      const stoppedByYou = run.status === "stopped" && !events.some((e) => e.type === "result");
-      return {
+    runs.map(
+      async (run): Promise<Turn> => ({
         ask: run.ask ?? (run.kind === "task" ? record.task : ASKED[run.kind]),
         kind: run.kind,
-        events,
-        // The run number only matters while a run is live; a past one has ended either way.
-        exit: {
-          run: 0,
-          code: run.status === "failed" || run.status === "interrupted" ? 1 : 0,
-          error: run.status === "interrupted" && !events.some((e) => e.type === "result") ? CUT_OFF : "",
-        },
-        ...(stoppedByYou && { stoppedByYou }),
-        ...(cleared && { cleared }),
-      };
-    }),
+        ...(await read(run)),
+      }),
+    ),
+  );
+  const asides = await Promise.all(
+    record.runs
+      .filter((run) => run.kind === "aside")
+      .map(async (run): Promise<Aside> => {
+        const { events, exit } = await read(run);
+        return { ask: run.ask ?? "Question", events, exit };
+      }),
   );
   const spent = record.runs.reduce((sum, run) => sum + runCost(run), 0);
   return {
@@ -137,5 +151,6 @@ export async function reopen(bridge: Bridge, record: LedgerThread, cap: number):
     // Work after the commit waits to be committed again on the same branch.
     ...(record.committed && committedNow(record) && { committed: record.committed }),
     turns,
+    ...(asides.length && { asides }),
   };
 }

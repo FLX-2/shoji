@@ -45,6 +45,8 @@ struct Live {
     child: CommandChild,
     entry: i64,
     thread: i64,
+    /// A question asked beside the thread's work, which can go while the work runs and never touches it.
+    aside: bool,
 }
 
 /// Every runtime process that's going, by run number. Threads work in their own copies of the
@@ -75,11 +77,19 @@ impl Run {
     /// Takes a thread for a new run, or refuses when it has one going or starting. Starting a run makes or
     /// restores the project's copy and reads the keychain, which can take seconds, so the list of live runs
     /// isn't held meanwhile: Stop, an answer to an ask and the other threads' events all need it.
-    fn reserve(&self, thread: Option<i64>) -> Result<Starting<'_>, String> {
+    ///
+    /// An aside only reads, so it goes beside the thread's work: it is refused only when another aside is going.
+    fn reserve(&self, thread: Option<i64>, aside: bool) -> Result<Starting<'_>, String> {
         let live = self.live.lock().unwrap();
+        if aside {
+            if live.values().any(|l| Some(l.thread) == thread && l.aside) {
+                return Err("This thread is already answering a question on the side.".into());
+            }
+            return Ok(Starting { run: self, thread: None });
+        }
         let mut starting = self.starting.lock().unwrap();
         if let Some(thread) = thread {
-            if live.values().any(|l| l.thread == thread) || !starting.insert(thread) {
+            if live.values().any(|l| l.thread == thread && !l.aside) || !starting.insert(thread) {
                 return Err("This thread is already running.".into());
             }
         }
@@ -406,7 +416,8 @@ struct Changes {
     branch: String,
     /// "changes" to the work (the default), "build" for an approved plan, "rebuild" to build it again
     /// from the start, "review" to check and review the work again, "replan" for notes on the plan,
-    /// or "question" for a question about the work, which changes nothing.
+    /// "question" for a question about the work, which changes nothing, or "aside" for a question asked on the
+    /// side, which can go while the work runs and never joins the conversation.
     #[serde(default)]
     kind: Option<String>,
     /// Checks that failed before the thread's first build, which these changes leave alone.
@@ -428,6 +439,7 @@ impl Changes {
             Some("review") => "review",
             Some("replan") => "replan",
             Some("question") => "question",
+            Some("aside") => "aside",
             _ => "changes",
         }
     }
@@ -462,7 +474,8 @@ fn start_run(
 ) -> Result<Started, String> {
     let ask = request.ask.clone();
     let cap = request.cap;
-    let _starting = run.reserve(request.changes.as_ref().map(|c| c.thread))?;
+    let aside = request.changes.as_ref().is_some_and(|c| c.kind() == "aside");
+    let _starting = run.reserve(request.changes.as_ref().map(|c| c.thread), aside)?;
     let keys = run_keys(&app, &request.stack)?;
 
     // Every event is kept on disk, so receipts have each call's tokens and cost.
@@ -553,6 +566,8 @@ fn start_run(
             "rebuild" => args.extend(["--build".into(), "--fresh".into()]),
             "review" if changes.notes.is_empty() => args.push("--review".into()),
             "review" => args.extend(["--review".into(), "--review-notes".into(), changes.notes]),
+            // The runtime answers it as any question: the ledger is what keeps it apart.
+            "aside" => args.extend(["--question".into(), changes.notes]),
             kind => args.extend([format!("--{kind}"), changes.notes]),
         }
     }
@@ -600,7 +615,7 @@ fn start_run(
         }
     };
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
-    run.live.lock().unwrap().insert(id, Live { child, entry, thread });
+    run.live.lock().unwrap().insert(id, Live { child, entry, thread, aside });
     watch(app, events, id, entry);
     Ok(Started { run: id, thread, branch, workdir })
 }
@@ -713,7 +728,7 @@ fn start_trial(
             e.to_string()
         })?;
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
-    run.live.lock().unwrap().insert(id, Live { child, entry, thread });
+    run.live.lock().unwrap().insert(id, Live { child, entry, thread, aside: false });
     watch(app, events, id, entry);
     Ok(id)
 }
@@ -786,7 +801,7 @@ fn start_notes(
             e.to_string()
         })?;
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
-    run.live.lock().unwrap().insert(id, Live { child, entry, thread });
+    run.live.lock().unwrap().insert(id, Live { child, entry, thread, aside: false });
     watch(app, events, id, entry);
     Ok(Some(id))
 }
@@ -849,7 +864,7 @@ fn start_test(
             e.to_string()
         })?;
     let id = run.count.fetch_add(1, Ordering::Relaxed) + 1;
-    run.live.lock().unwrap().insert(id, Live { child, entry, thread });
+    run.live.lock().unwrap().insert(id, Live { child, entry, thread, aside: false });
     watch(app, events, id, entry);
     Ok(id)
 }
@@ -1618,7 +1633,7 @@ mod tests {
         wait_for(&|| sleeping("3143") == 4);
         assert_eq!(sleeping("3143"), 4);
 
-        end(Live { child, entry: 0, thread: 0 }).unwrap();
+        end(Live { child, entry: 0, thread: 0, aside: false }).unwrap();
         wait_for(&|| sleeping("3143") == 0);
         assert_eq!(sleeping("3143"), 0, "something the runtime started outlived the run");
     }
@@ -1626,16 +1641,46 @@ mod tests {
     #[test]
     fn a_thread_starts_one_run_at_a_time_and_is_free_again_when_the_start_ends() {
         let run = Run::default();
-        let first = run.reserve(Some(7)).unwrap();
-        assert_eq!(run.reserve(Some(7)).err().as_deref(), Some("This thread is already running."));
+        let first = run.reserve(Some(7), false).unwrap();
+        assert_eq!(run.reserve(Some(7), false).err().as_deref(), Some("This thread is already running."));
         // Another thread, and a new task that has no thread yet, start alongside it.
-        let other = run.reserve(Some(8)).unwrap();
-        let new_task = run.reserve(None).unwrap();
+        let other = run.reserve(Some(8), false).unwrap();
+        let new_task = run.reserve(None, false).unwrap();
         drop((other, new_task));
         // Live or failed, the start is over, and the thread can run again.
         drop(first);
-        assert!(run.reserve(Some(7)).is_ok());
+        assert!(run.reserve(Some(7), false).is_ok());
         assert!(run.starting.lock().unwrap().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_aside_goes_beside_the_work_but_one_at_a_time() {
+        let app = tauri::test::mock_builder()
+            .plugin(tauri_plugin_shell::init())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        let live = |aside: bool| {
+            let (_events, child) = app.shell().command("sleep").args(["3144"]).spawn().unwrap();
+            Live { child, entry: 0, thread: 7, aside }
+        };
+        let run = Run::default();
+        run.live.lock().unwrap().insert(1, live(false));
+        // The work is going: another run is refused, a question on the side is not, and it holds nothing.
+        assert_eq!(run.reserve(Some(7), false).err().as_deref(), Some("This thread is already running."));
+        drop(run.reserve(Some(7), true).unwrap());
+        assert!(run.starting.lock().unwrap().is_empty());
+
+        run.live.lock().unwrap().insert(2, live(true));
+        assert_eq!(
+            run.reserve(Some(7), true).err().as_deref(),
+            Some("This thread is already answering a question on the side.")
+        );
+        // With only the aside going, the work can carry on.
+        let work = run.live.lock().unwrap().remove(&1).unwrap();
+        end(work).unwrap();
+        assert!(run.reserve(Some(7), false).is_ok());
+        end(run.live.lock().unwrap().remove(&2).unwrap()).unwrap();
     }
 
     /// A throwaway repository with two committed files.

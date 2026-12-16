@@ -62,6 +62,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-16: Side chat is an Ask tab in the side panel, answered by Scout, and kept out of the run
+
+Area: interaction
+Compared: three places for a question that never touches the run: a fourth side panel tab, a drawer over the conversation, and a marked turn inside the conversation. Not built side by side; reasoned from what each would show.
+Chosen: an Ask tab beside Code, Preview and Terminal. Scout's model answers with the tools that only look, the same path as a question in the conversation, but the run is kept in the ledger as an aside: it can go while the work runs, it never joins the conversation, the thread's status or its limit, and the run never reads it. One aside at a time per thread, each allowed up to $0.25 of what's left of the thread's limit.
+Rejected: a drawer, which covers the conversation the person is watching. A turn in the conversation, which is what Answer already does and which the next run would read back.
+Evidence: evidence/proof/side-chat/.
+Follow-up: while a run works, an aside spends beside it, so a thread can end up to one aside past its limit. The daily limit counts it once the ledger has it.
+
 ## 2026-12-15: Shoji is to be the all-in-one harness, with every feature its rivals have, at a lower price
 
 Area: scope
