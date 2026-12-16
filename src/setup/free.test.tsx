@@ -25,7 +25,7 @@ describe("Starting free", () => {
     const fake = fakeBridge({ saved: false, fromEnv: false });
     render(<App bridge={fake.bridge} />);
     await screen.findByRole("region", { name: "Setup" });
-    expect(screen.getByText(/You can start free: ChatGPT runs on your Plus or Pro plan/)).toBeTruthy();
+    expect(screen.getByText(/You can start without a key: Claude Code and Codex run on the plan you already have/)).toBeTruthy();
     expect((screen.getByLabelText(/Daily limit/) as HTMLInputElement).value).toBe("1");
     expect(screen.getByRole("button", { name: "Start using Shoji" })).toHaveProperty("disabled", true);
   });

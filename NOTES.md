@@ -14,6 +14,19 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-16: Plans as seats (Claude Code and Codex in the Stack)
+
+Repeated: nothing in this thread.
+Generic: nothing.
+Missed:
+- Every unit test passed while the app could not start: the front end imported a runtime file that pulls in Node's process module. Only rendering the screens caught it. A test now keeps that file out of `src/`.
+- A seat on Claude Code read "Haiku 5.5", the same as Haiku on a key. Only the screenshot of the Stack showed it. Seats now name the agent.
+- An outside article put a "$20/$100/$200 Agent SDK credit" on the plans; the providers' own pages said otherwise. Terms are checked at the source now.
+Too much: nothing.
+Asked for: nothing.
+
+---
+
 ## 2026-12-15: Move Shoji onto the Product Kit
 
 Repeated: nothing in this thread.

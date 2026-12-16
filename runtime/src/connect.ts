@@ -3,6 +3,7 @@ import { OllamaProvider, ollamaUrl } from "./ollama";
 import { OpenAIError, OpenAIProvider } from "./openai";
 import { ChatProvider, GEMINI_API } from "./chat";
 import { LocalProvider, localServers } from "./local";
+import { AGENT_KINDS, AGENTS, AgentCli, type AgentKind, findOnPath } from "./agentCli";
 
 /** OpenRouter's API, which takes OpenAI's Responses format for every model it routes to. */
 export const OPENROUTER_API = "https://openrouter.ai/api/v1";
@@ -45,7 +46,8 @@ export function planToken(token: string, expires: number, options: Connections) 
   };
 }
 
-/** The providers this run can reach, from the keys in its environment, and Ollama where OLLAMA_HOST says. */
+/** The providers this run can reach, from the keys in its environment, Ollama where OLLAMA_HOST says, and the
+ *  person's agents on its PATH. */
 export function connect(env: NodeJS.ProcessEnv, options: Connections = {}): Providers {
   const connected: Partial<Record<ProviderId, ModelProvider>> = {};
   const anthropic = keyOf(env, "anthropic");
@@ -73,7 +75,13 @@ export function connect(env: NodeJS.ProcessEnv, options: Connections = {}): Prov
   connected.ollama = new OllamaProvider(ollamaUrl(env.OLLAMA_HOST));
   // So are LM Studio and llama.cpp's server, which are looked for when a step first calls one of their models.
   connected.local = new LocalProvider(localServers(env.SHOJI_LOCAL_URL));
-  return new Providers(connected);
+  // The person's own agents, wherever they installed them. Each signs in on its own; Shoji never sees how.
+  const agents: Partial<Record<AgentKind, AgentCli>> = {};
+  for (const kind of AGENT_KINDS) {
+    const program = findOnPath(AGENTS[kind].bin, env);
+    if (program) agents[kind] = new AgentCli(kind, program);
+  }
+  return new Providers(connected, agents);
 }
 
 /** Why a run can't use these models, or null when every one's provider is connected. */

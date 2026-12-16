@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <sub>macOS · Windows · Linux &nbsp;|&nbsp; Anthropic, OpenAI, ChatGPT, Gemini, OpenRouter, Ollama or LM Studio &nbsp;|&nbsp; MIT license</sub>
+  <sub>macOS · Windows · Linux &nbsp;|&nbsp; Anthropic, OpenAI, ChatGPT, Gemini, OpenRouter, Ollama or LM Studio, and Claude Code or Codex on your plan &nbsp;|&nbsp; MIT license</sub>
 </p>
 
 <br>
@@ -163,7 +163,7 @@ scoop install shoji/shoji
 
 The Homebrew cask clears the Mac's check for Shoji when it installs.
 
-Shoji is free. You pay for the models your tasks use, with your own API key from Anthropic, OpenAI, Google or OpenRouter. You can also start without paying: sign in with ChatGPT Plus or Pro and run OpenAI's models on your plan, run models on your computer with [Ollama](https://ollama.com), LM Studio or llama.cpp, or use Gemini's free tier or OpenRouter's free models, which have daily limits. When one runs out partway, the thread offers to carry on with another provider you've connected. The first time Shoji opens, one Welcome page connects a provider, picks a starting stack and opens a project, or a practice project if you'd rather try it first. A project must be a git repo with at least one commit.
+Shoji is free. You pay for the models your tasks use, with your own API key from Anthropic, OpenAI, Google or OpenRouter. You can also start without paying: if you have Claude Code on a Claude plan or Codex on a ChatGPT plan, Shoji runs them as seats in your stack, on that plan. Or sign in with ChatGPT Plus or Pro and run OpenAI's models on your plan, run models on your computer with [Ollama](https://ollama.com), LM Studio or llama.cpp, or use Gemini's free tier or OpenRouter's free models, which have daily limits. When one runs out partway, the thread offers to carry on with another provider you've connected. The first time Shoji opens, one Welcome page connects a provider, picks a starting stack and opens a project, or a practice project if you'd rather try it first. A project must be a git repo with at least one commit.
 
 ## Build from source
 

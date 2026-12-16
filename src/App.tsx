@@ -34,6 +34,7 @@ import { providerPresets } from "./stack/presets";
 import { carryOnRoutes } from "./stack/routes";
 import { ReachContext } from "./stack/reach";
 import { useOllama } from "./stack/ollama";
+import { useAgents } from "./stack/agents";
 import { useLocalServer } from "./stack/local";
 import { StackView } from "./stack/StackView";
 import { estimateCost, tierOf, tierStack, TIERS, type Tier } from "./stack/tier";
@@ -94,6 +95,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("look");
   const catalog = useModelCatalog(prefs.updateModels);
   const ollama = useOllama(given);
+  const codingAgents = useAgents(given);
   const local = useLocalServer(given);
   const chatgpt = useChatGPT(given);
   const openrouter = useOpenRouter(given);
@@ -342,7 +344,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             ? openrouter.status === "disconnected"
             : provider === "gemini"
               ? gemini.status === "disconnected"
-              : false,
+              : provider === "claude-code" || provider === "codex"
+                ? codingAgents.status !== "looking" && !codingAgents.kinds.includes(provider)
+                : false,
   );
   // Lists offer Anthropic's models always, as Setup asks for its key, and others once their provider is connected.
   const reaches = useCallback(
@@ -353,9 +357,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       if (provider === "openrouter") return openrouter.status === "connected" && runnable(model);
       if (provider === "gemini") return gemini.status === "connected" && gemini.models.includes(model);
       if (provider === "local") return local.models.includes(model);
+      if (provider === "claude-code" || provider === "codex") return codingAgents.kinds.includes(provider);
       return true;
     },
-    [openaiConnected, chatgpt.status, openrouter.status, gemini.status, gemini.models, local.models],
+    [openaiConnected, chatgpt.status, openrouter.status, gemini.status, gemini.models, local.models, codingAgents.kinds],
   );
   // The one-tap stacks the person's connections allow, beside Anthropic's.
   const presets = providerPresets({
@@ -363,6 +368,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     openai: openaiConnected,
     chatgpt,
     ollama,
+    agents: codingAgents,
     local,
     openrouterFree: openrouter.free,
     gemini: prefs.geminiTier === "free" ? { free: gemini.models } : { paid: gemini.models },
@@ -537,6 +543,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       openrouter: openrouter.status,
       gemini: `${gemini.status}, ${prefs.geminiTier === "free" ? "free tier" : "paid"}`,
       ollama: { status: ollama.status, models: ollama.models.length },
+      agents: codingAgents.kinds,
       stack: using,
       pricesListed: pricesListed(),
       threads,
@@ -942,6 +949,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             keyStatus={keyStatus}
             onKeyChanged={refreshKey}
             ollama={ollama}
+            agents={codingAgents}
             local={local}
             chatgpt={chatgpt}
             openrouter={openrouter}
@@ -1235,6 +1243,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onOpenStack={() => setSection("stack")}
                 keyStatus={keyStatus}
                 ollama={ollama}
+                agents={codingAgents}
                 local={local}
                 chatgpt={chatgpt}
                 openaiKey={openaiKey}
