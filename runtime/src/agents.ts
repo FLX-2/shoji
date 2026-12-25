@@ -28,7 +28,10 @@ export const isAgentModel = (model: ModelId) => isAgentKind(providerOf(model));
 
 /** A model's name with the agent it runs in, such as "Haiku 5.5 in Claude Code", so a seat on the person's plan is
  *  never taken for the same model on a key. Any other model keeps its own name. */
-export const seatModelLabel = (model: ModelId) => {
+export const seatModelLabel = (model: ModelId) => [labelOf(model), seatAgentLabel(model)].filter(Boolean).join(" ");
+
+/** The agent's part of that name, such as "in Claude Code", or nothing for a model Shoji calls itself. */
+export const seatAgentLabel = (model: ModelId) => {
   const provider = providerOf(model);
-  return isAgentKind(provider) ? `${labelOf(model)} in ${AGENTS[provider].name}` : labelOf(model);
+  return isAgentKind(provider) ? `in ${AGENTS[provider].name}` : "";
 };

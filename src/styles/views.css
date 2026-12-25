@@ -538,6 +538,8 @@
 
 .drawer .panes > li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   justify-items: start;
   gap: 6px;
   min-width: 0;
@@ -567,7 +569,8 @@
   line-height: 24px;
 }
 
-/* A step's model reads as plain words with a chevron, not a framed control. */
+/* A step's model reads as plain words with a chevron, not a framed control. A name too long for its pane
+   takes another line and is never cut, since two free models can differ only at the end of their names. */
 .drawer .modelpick {
   width: 100%;
 }
@@ -577,18 +580,32 @@
   padding: 0;
   border: 0;
   background: none;
+  align-items: flex-start;
   justify-content: space-between;
+}
+
+.drawer .mbtn svg {
+  flex: none;
+  margin-top: 6px;
 }
 
 .drawer .mbtn .tile {
   min-width: 0;
-  height: 24px;
-  padding: 0;
+  height: auto;
+  min-height: 24px;
+  padding: 2px 0;
   background: none;
   font-size: var(--t-md);
+  line-height: 20px;
   color: var(--z9);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The agent a model runs in moves to the next line whole, so "in" never ends a line. */
+.drawer .mbtn .agent {
+  display: inline-block;
+  color: var(--z7);
 }
 
 .drawer .mbtn:hover .tile {
@@ -3563,8 +3580,16 @@ button.rrow:focus-visible {
   overflow-y: auto;
   padding: 32px 32px 40px;
   display: grid;
+  /* Never wider than the screen gives it, however many presets and however long the models' names. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 40px;
+  container-type: inline-size;
+}
+
+.crewh .seg,
+.srow.role .seg {
+  flex-wrap: wrap;
 }
 
 .smain section {
@@ -3804,7 +3829,6 @@ button.rrow:focus-visible {
 }
 
 .mlist [role="option"] span {
-  margin-left: auto;
   font-size: var(--t-sm);
   color: var(--z7);
   font-variant-numeric: tabular-nums;
@@ -3843,7 +3867,7 @@ button.rrow:focus-visible {
   color: var(--z6);
 }
 
-@media (max-width: 1220px) {
+@container (max-width: 700px) {
   .srow.role {
     grid-template-columns: auto minmax(0, 1fr);
     justify-items: start;
@@ -3851,6 +3875,34 @@ button.rrow:focus-visible {
 
   .srow.role > div:first-child {
     grid-column: 1 / -1;
+  }
+
+  .srow.role .mlist {
+    left: 0;
+    right: auto;
+  }
+}
+
+/* In the smallest window the effort goes under the model, and a long name takes another line. */
+@container (max-width: 560px) {
+  .srow.role {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .srow.role .modelpick {
+    max-width: 100%;
+  }
+
+  .srow.role .mbtn svg {
+    flex: none;
+  }
+
+  .srow.role .mbtn .tile {
+    height: auto;
+    min-height: 24px;
+    padding-block: 2px;
+    line-height: 20px;
+    white-space: normal;
   }
 }
 
@@ -3959,6 +4011,12 @@ button.rrow:focus-visible {
 .prow .n {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Each part keeps its own height: the file scrolls sideways, so a grid row left to itself would squeeze it flat
+   to make room for a long history. */
+.spane {
+  grid-auto-rows: max-content;
 }
 
 .spane .lockfile {

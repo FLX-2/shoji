@@ -73,6 +73,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-25: A model's name takes another line rather than being cut
+
+Area: layout
+Compared: on Home's step panes, a long name ending in an ellipsis against one that takes another line. Reasoned from the names, not built side by side.
+Chosen: another line. "in Claude Code" moves down whole and a little quieter, so the model still leads. On Stack the presets and efforts wrap inside their trays, and in the smallest window the effort goes under the model. This was a repair the owner didn't pick, and can be changed.
+Rejected: the ellipsis. At 1280 px it would cut the part that says a step runs on the person's own plan, and two OpenRouter models can differ only at the end of their names.
+Evidence: `evidence/proof/long-names/`, `src/home/drawer.test.tsx`.
+
 ## 2026-12-25: Review opens the app itself, and says when it couldn't see the change
 
 Area: interaction
