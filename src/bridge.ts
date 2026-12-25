@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Permission } from "../runtime/src/risk";
 import { listen } from "@tauri-apps/api/event";
+import type { Earlier } from "../runtime/src/earlier";
 import type { CallRecord, RuntimeEvent } from "../runtime/src/events";
 import type { DiffScope, Scopes } from "./code/scope";
 import type { McpServer } from "../runtime/src/mcpConfig";
@@ -115,6 +116,8 @@ export interface ChangesRequest {
   /** Changes to the work (the default), building an approved plan, or planning again from notes on it. An aside
    *  is a question asked on the side: it can go while the work runs, and it never joins the conversation. */
   kind?: CarryOn | "aside";
+  /** The conversation before this message and how the checks last came out, for what "that" and "the error" mean. */
+  earlier?: Earlier;
   /** Checks that failed before the thread's first build, which these changes leave alone. */
   failingBefore?: string[];
   /** The failures those checks named then, so a new one inside them still counts. */

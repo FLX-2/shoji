@@ -4,6 +4,7 @@ import { labelOf, type ModelId } from "../../runtime/src/models";
 import type { Permission } from "../../runtime/src/risk";
 import type { Stack } from "../../runtime/src/stack";
 import type { Bridge, CarryOn, ChangesRequest, LedgerThread, RunExit } from "../bridge";
+import { earlierIn } from "./earlier";
 import { foldRun, reviewNotes } from "./fold";
 
 /** One ask and the run that answered it: the task itself, or a request for changes. */
@@ -355,6 +356,8 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           ...results.flatMap((r) => r?.failingTestsBefore ?? []),
         ]),
       ];
+      // Only a run that reads the person's words needs what they may point back to.
+      const earlier = ["changes", "question", "replan"].includes(kind) ? earlierIn(thread.turns) : undefined;
       // Work after a commit carries on on the same branch, and waits to be committed again.
       const after = CHANGING.includes(kind) ? { committed: undefined } : {};
       run(
@@ -367,6 +370,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           plan,
           branch: thread.branch ?? "",
           ...(kind !== "changes" && { kind }),
+          ...(earlier && { earlier }),
           ...(failingBefore.length && { failingBefore }),
           ...(failingTestsBefore.length && { failingTestsBefore }),
           ...(baselines.length && { checkedBefore: true }),
@@ -488,6 +492,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
             return run.result?.plan || run.steps.findLast((s) => s.role === "plan" && !s.running)?.output;
           })
           .findLast(Boolean) ?? "";
+      const earlier = earlierIn(thread.turns);
       update(key, (t) => ({ ...t, cap: thread.cap, asides: [...(t.asides ?? []), { ask: text, events: [] }] }));
       starting.current++;
       try {
@@ -496,7 +501,14 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           task: thread.task,
           stack: thread.stack,
           cap: Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread))),
-          changes: { thread: thread.id!, notes: text, plan, branch: thread.branch ?? "", kind: "aside" },
+          changes: {
+            thread: thread.id!,
+            notes: text,
+            plan,
+            branch: thread.branch ?? "",
+            kind: "aside",
+            ...(earlier && { earlier }),
+          },
           ask: text,
           ...(thread.attachments?.length && { attachments: thread.attachments }),
         });

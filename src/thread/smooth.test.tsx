@@ -205,3 +205,47 @@ describe("running a task", () => {
     expect(document.querySelector(".review .sum")?.textContent).toContain("1 check passed, 1 couldn't be compared");
   });
 });
+
+describe("a follow-up", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+  const say = async (text: string) => {
+    const box = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: text } });
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+  };
+  type Sent = { changes?: { earlier?: { said: { from: string; text: string }[]; checks: { command: string; output: string }[] } } };
+
+  it("carries what was said before it and what the checks last printed", async () => {
+    const fake = await startThread();
+    const failed = { command: "npm run test", ok: false, output: "TypeError: badge is not a function" };
+    await fake.emit(build, built("Added the badge."), { type: "checks", step: "check", results: [failed] } as RuntimeEvent, result("needs-work"));
+    await fake.exit(1);
+    expect((fake.calls.starts[0] as Sent).changes).toBeUndefined();
+
+    await say("how else could the badge look?");
+    // The task itself goes with every run, so only the answer to it is passed on.
+    expect((fake.calls.starts[1] as Sent).changes?.earlier).toEqual({
+      said: [{ from: "shoji", text: "Added the badge." }],
+      checks: [failed],
+    });
+    const answer = (status: "running" | "done") =>
+      ({ type: "step", step: "answer", role: "scout", model: HAIKU, status, ...(status === "done" && { output: "Two ways: smaller, or an icon." }) }) as RuntimeEvent;
+    await fake.emit(answer("running"), answer("done"), result("answered"));
+    await fake.exit(0);
+
+    await say("make it the second one");
+    expect((fake.calls.starts[2] as Sent).changes?.earlier).toEqual({
+      said: [
+        { from: "shoji", text: "Added the badge." },
+        { from: "person", text: "how else could the badge look?" },
+        { from: "shoji", text: "Two ways: smaller, or an icon." },
+      ],
+      checks: [failed],
+    });
+  });
+});
