@@ -55,7 +55,6 @@ describe("a model worth a trial", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Try it on Build" }));
     expect(screen.getByText("Build becomes Sonnet 6, medium.")).toBeTruthy();
-    expect(screen.getByText("Trial: Build on Sonnet 6, medium")).toBeTruthy();
     // On screen in the stack, it needs no mark.
     expect(screen.queryByText("Worth a trial")).toBeNull();
     expect(fake.calls.trials).toEqual([]);

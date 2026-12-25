@@ -233,8 +233,8 @@ export function SettingsView({
         </div>
       </aside>
 
-      <div className="spage">
-        <div className="mh">
+      <div className="spage settings-page">
+        <div className="mh page">
           <span className="in">Settings</span>
           <h1>{shown.label}</h1>
           {"note" in shown && <span className="note">{shown.note}</span>}

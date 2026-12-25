@@ -25,7 +25,9 @@ describe("Starting free", () => {
     const fake = fakeBridge({ saved: false, fromEnv: false });
     render(<App bridge={fake.bridge} />);
     await screen.findByRole("region", { name: "Setup" });
-    expect(screen.getByText(/You can start without a key: Claude Code and Codex run on the plan you already have/)).toBeTruthy();
+    const free = within(screen.getByRole("group", { name: "For free" }));
+    for (const name of ["Ollama", "OpenRouter", "Gemini API key"]) expect(free.getByText(name)).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "On a plan you have" })).getByText("Your coding agents")).toBeTruthy();
     expect((screen.getByLabelText(/Daily limit/) as HTMLInputElement).value).toBe("1");
     expect(screen.getByRole("button", { name: "Start using Shoji" })).toHaveProperty("disabled", true);
   });
@@ -37,7 +39,7 @@ describe("Starting free", () => {
     await click("Connect OpenRouter");
     expect(stacks().getAllByRole("radio").map((r) => r.textContent)).toEqual(["Free on OpenRouter"]);
     expect(stacks().getByRole("radio", { name: "Free on OpenRouter" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("OpenRouter is connected")).toBeTruthy();
+    expect(screen.getByText("OpenRouter is connected. Next, open a project")).toBeTruthy();
     await click("Start using Shoji");
     expect(parseLock(fake.files.stackLock!).versions.at(-1)!.stack).toEqual(
       freeStack(["openrouter/vendor/small:free"]),

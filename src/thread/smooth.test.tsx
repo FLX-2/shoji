@@ -91,6 +91,16 @@ describe("running a task", () => {
     expect(shown()).toBe("Code");
   });
 
+  it("goes back to what changed once the run ends, unless the person picked the tab", async () => {
+    const fake = await startThread();
+    await fake.emit(build, { type: "tool", step: "build", tool: "write_file", target: "src/Card.tsx" }, starts("npm test"));
+    await aMoment();
+    expect(shown()).toBe("Terminal");
+    await fake.emit(ends("npm test"), result("ready"));
+    await act(async () => fake.exit(0));
+    expect(shown()).toBe("Code");
+  });
+
   it("leaves the panel shut for a command that's over at once, and when that's switched off", async () => {
     const fake = await startThread();
     await fake.emit(build, starts("ls"), prints("a.ts\n"), ends("ls"));

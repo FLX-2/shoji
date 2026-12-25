@@ -82,7 +82,7 @@ const LABEL: Record<(typeof GROUPS)[number], string> = {
   Earlier: "Settled",
 };
 
-function groupOf(status: string): ThreadGroup {
+export function groupOf(status: string): ThreadGroup {
   if (status === "Running") return "Running";
   // A run cut off by Shoji closing waits to be picked up.
   if (status === "Ready to accept" || status === "Plan ready" || status === "Needs work" || status === "Cut off")
@@ -286,7 +286,7 @@ export function ThreadList({
   ];
   const stop = threads.some((t) => t.id === current) ? current : inOrder[0]?.thread.id;
 
-  const row = ({ thread: t, status }: (typeof listed)[number]) => {
+  const row = ({ thread: t, status, group }: (typeof listed)[number]) => {
     const title = threadTitle(t);
     // What the row is cut short of, and when it was last at work.
     const last = Math.max(t.startedAt, t.committedAt ?? 0, ...t.runs.map((run) => run.startedAt));
@@ -343,7 +343,7 @@ export function ThreadList({
                   Running
                 </span>
               ) : (
-                <span className={status === "Committed" ? "good" : status === "Failed" ? "bad" : undefined}>
+                <span className={group === "Needs you" ? "waits" : status === "Failed" ? "bad" : undefined}>
                   {status}
                 </span>
               )}

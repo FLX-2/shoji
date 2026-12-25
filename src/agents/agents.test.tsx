@@ -107,6 +107,8 @@ describe("Agents", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Agents" }));
     });
+    // One filled button on the board: the first that moves work on from here.
+    expect([...document.querySelectorAll(".agents .solid")].map((b) => b.textContent)).toEqual(["Allow"]);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: 'Allow "pnpm add marked" for "Add a FAQ"' }));
     });

@@ -137,7 +137,9 @@ describe("a thread that ended early", () => {
     await act(async () => {
       fireEvent.click(within(recent).getByRole("button", { name: /Add a FAQ/ }));
     });
-    expect(screen.getByText("Shoji closed before this run finished. The work it had done is kept.")).toBeTruthy();
+    expect(document.querySelector(".outcome")?.textContent).toMatch(
+      /^Shoji closed before this run finished\. The work it had done is kept\./,
+    );
     await click("Pick up where it stopped");
     expect(fake.calls.starts[0]).toMatchObject({
       ask: "Pick up where it stopped",

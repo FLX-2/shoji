@@ -94,7 +94,9 @@ describe("a thread whose plan ran out", () => {
 
   it("says so, and carries on with Ollama on the person's tap, keeping the work", async () => {
     const fake = await stopOnPlan(["gemma4:31b", "qwen3:4b"]);
-    expect(screen.getByText(/^Your ChatGPT plan has reached its limit for Shoji for now\. The work so far is kept\.$/)).toBeTruthy();
+    expect(document.querySelector(".outcome")?.textContent).toBe(
+      "Your ChatGPT plan has reached its limit for Shoji for now. The work so far is kept.",
+    );
     // A plan running out is no reason to offer more money.
     expect(screen.queryByRole("button", { name: /^Keep going/ })).toBeNull();
     const carry = screen.getByRole("button", { name: "Carry on with Ollama" });

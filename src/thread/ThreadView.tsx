@@ -648,6 +648,14 @@ export function ThreadView({
     showLive();
     if (autoPanel) setPanel({ open: true, tab: "preview" });
   });
+  // A run that changed files ends on them: a panel that had moved on to Terminal by itself goes back to Code.
+  const wasRunning = useRef(running);
+  useEffect(() => {
+    const ended = wasRunning.current && !running;
+    wasRunning.current = running;
+    if (!ended || !lastRun.steps.some((s) => s.tools.some((t) => EDITS.has(t.tool)))) return;
+    setPanel((now) => (now.open && now.follows && now.tab === "terminal" ? { ...now, tab: "code" } : now));
+  }, [running]);
   // Read the project again whenever a run ends or edits a file, or Code opens.
   const ended = thread.turns.filter((t) => t.exit || t.error).length;
   const codeOpen = panel.open && panel.tab === "code";
@@ -957,7 +965,9 @@ export function ThreadView({
     detail: `on ${labelOf(thread.stack[name].model)}`,
   }));
 
-  // The ways the work moves on from here, as buttons under the receipt.
+  // The ways the work moves on from here, as buttons under the receipt. Once something is written, sending it is
+  // the next move, so only Send is filled.
+  const writing = typed.trim() !== "";
   const nextStep = (
     label: string,
     run: () => void,
@@ -966,13 +976,19 @@ export function ThreadView({
       <button
         key={also.key ?? label}
         type="button"
-        className={also.lead ? "btn solid" : "btn"}
+        className={also.lead && !writing ? "btn solid" : "btn"}
         onClick={run}
         disabled={also.disabled}
       >
         {label}
       </button>
     );
+  // The way from the conversation to what changed, for as long as the panel isn't showing it.
+  const canSee =
+    !running && !thread.discarded && !codeOpen && (thread.committed ? !!thread.workdir && !!thread.branch : fileCount > 0);
+  const see = canSee && nextStep(thread.committed ? "See changes" : "Review changes", () => changePanel({ open: true, tab: "code" }));
+  // Work that isn't ready is read before it's accepted, so there the changes come first.
+  const unready = stopped || fixable || limited || retryable || resumable;
   const nextSteps: ReactNode[] =
     running || thread.discarded
       ? []
@@ -1074,6 +1090,7 @@ export function ThreadView({
                     }),
                   ]
                 : []),
+              unready && see,
               // A failed run's one move is picking it up; committing what it left is a deliberate step in the
               // thread's menu.
               ...(thread.branch && fileCount > 0 && status !== "failed"
@@ -1081,15 +1098,11 @@ export function ThreadView({
                     nextStep(openPull ? `Commit and push to #${openPull.number}` : "Accept and commit", openPull ? commitAndPush : commit, {
                       disabled: committing,
                       // One lead per state: when the run can go on, going on leads and accepting waits beside it.
-                      lead: !(stopped || fixable || limited || retryable || resumable),
+                      lead: !unready,
                     }),
                   ]
                 : []),
             ];
-
-  // The way from the conversation to what changed, for as long as the panel isn't showing it.
-  const canSee =
-    !running && !thread.discarded && !codeOpen && (thread.committed ? !!thread.workdir && !!thread.branch : fileCount > 0);
 
   // What the person wrote to the running step that no step has read yet, and what waits for the run to end.
   const steers = last?.steers ?? [];
@@ -1196,7 +1209,7 @@ export function ThreadView({
             <>
               <span
                 className="stage"
-                data-outcome={outcome}
+                data-outcome={thread.committed && !running ? "committed" : outcome}
                 data-asking={(running && lastRun.asking !== undefined) || undefined}
               >
                 {/* The dot and its words change as one. Only a run's own moves fade in, never an outcome. */}
@@ -1333,6 +1346,7 @@ export function ThreadView({
             key={lastRun.asking}
             command={lastRun.asking}
             tool={!!lastRun.askingTool}
+            quiet={writing}
             step={now ? ROLE_NAMES[now.role].label : undefined}
             project={fileName(thread.repo)}
             {...(permission && { permission })}
@@ -1381,7 +1395,7 @@ export function ThreadView({
             )}
             <div className={arrived && calm ? "review arrive end i2" : "review"}>
               {nextSteps}
-              {canSee && nextStep(thread.committed ? "See changes" : "Review changes", () => changePanel({ open: true, tab: "code" }))}
+              {(thread.committed || planned || !unready) && see}
               {thread.committed && (
                 <span className="done">
                   {pull ? (
@@ -1427,7 +1441,8 @@ export function ThreadView({
               {commitError && <span className="err">{commitError}</span>}
               <span className="sum">
                 {dotted([
-                  !thread.committed && checksSummary(lastChecks),
+                  // The outcome says when they passed or failed. What it can't say is which failures aren't new.
+                  !thread.committed && lastChecks?.some((c) => c.failedBefore) && checksSummary(lastChecks),
                   !thread.committed &&
                     spentOut &&
                     `the ${formatCost(thread.cap)} limit is spent`,
@@ -1774,6 +1789,7 @@ function CommandAsk({
   step,
   project,
   permission = "ask",
+  quiet,
   onAnswer,
   onStopAsking,
 }: {
@@ -1784,6 +1800,8 @@ function CommandAsk({
   tool: boolean;
   step?: string;
   project: string;
+  /** A message is being written, so sending it is the filled button. */
+  quiet?: boolean;
   onAnswer: (allow: boolean, always: boolean) => Promise<void>;
   /** Has commands run on their own from now on, except the risky ones. */
   onStopAsking?: () => Promise<void>;
@@ -1827,7 +1845,7 @@ function CommandAsk({
       )}
       <button
         type="button"
-        className="btn solid"
+        className={quiet ? "btn" : "btn solid"}
         onClick={() => answer(true)}
         disabled={sent}
       >
@@ -2014,7 +2032,7 @@ function TurnView({
               without it. {u.error}
             </p>
           ))}
-          <Outcome turn={turn} run={run} live={live} open={open} onReport={onReport} />
+          <Outcome turn={turn} run={run} live={live} open={open} waiting={waiting} onReport={onReport} />
         </div>
       </div>
     </>
@@ -2645,8 +2663,11 @@ function Outcome({
   run,
   live,
   open,
+  waiting,
   onReport,
 }: {
+  /** The plan still waits to be built, so it says so. */
+  waiting: boolean;
   /** The work still waits to be accepted, so it says so. */
   open: boolean;
   turn: Turn;
@@ -2665,6 +2686,8 @@ function Outcome({
   if (run.result?.status === "answered")
     return run.checked && run.result.reason ? <p className="outcome">{run.result.reason}</p> : null;
   const result = run.result;
+  // Once the plan has gone on to a build, what to do with it is behind the person.
+  if (result?.status === "planned" && !turn.error && !waiting) return null;
   let text: string;
   if (turn.error) text = turn.error;
   else if (!result)
@@ -2697,6 +2720,10 @@ function Outcome({
     text =
       "Shoji stopped before the next step could take this thread past its limit. Keep going gives it more to spend, or you can accept the work as it is.";
   else text = result.reason ?? STATUS[result.status];
+  // How it ended is its first sentence, so that one stands out from the steps above it. A long one, as an error can
+  // be, stays plain.
+  const first = /^[^\n]{1,90}?[.!?](?=\s|$)/.exec(text)?.[0];
+  const lead = (open || result?.status !== "ready") && first ? first : "";
   // Approved from the code alone: said right under Ready, so nobody takes it for seen and working.
   const unwatched = !turn.error && result?.status === "ready" ? result.unseen : undefined;
   // A run that failed, as against one the person stopped, a limit that held or a review that sent it back, may
@@ -2714,7 +2741,8 @@ function Outcome({
               arrived && (result?.status === "ready" || result?.status === "planned") ? " arrive end" : ""
             }`}
           >
-            {text}
+            {lead && <b>{lead}</b>}
+            {text.slice(lead.length)}
             {broke && onReport && (
               <button type="button" className="link" onClick={() => onReport(text)}>
                 Report this

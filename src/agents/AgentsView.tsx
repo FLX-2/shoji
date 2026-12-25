@@ -50,12 +50,11 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
   const asks = (a: Agent) => !!a.live && foldRun(a.live.turns.at(-1)?.events ?? []).asking !== undefined;
   const waiting = agents.filter((a) => a.status !== "Running" || asks(a)).length;
   const projects = new Set(agents.map((a) => a.record.repo)).size;
-  const firstWaiting = agents.findIndex(
-    (a) => a.status !== "Running" || (!!onAnswer && asks(a)),
-  );
+  // The one filled button is the first that moves work on from here; opening a thread to read it stays outlined.
+  const lead = agents.find((a) => (asks(a) ? onAnswer : a.status === "Plan ready" && onBuild));
   return (
     <>
-      <div className="mh">
+      <div className="mh page">
         <h1>Agents</h1>
         {waiting > 0 && <span className="note">{waiting === 1 ? "1 needs you" : `${waiting} need you`}</span>}
       </div>
@@ -72,10 +71,10 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
       ) : (
         <div className="agents">
           <ul>
-            {agents.map(({ record, status, live }, i) => {
+            {agents.map((agent) => {
+              const { record, status, live } = agent;
               const running = status === "Running";
-              // One lead on the board: only the first card that waits for the person fills its button.
-              const lead = i === firstWaiting ? " solid" : "";
+              const solid = agent === lead ? "btn sm solid" : "btn sm";
               const now = running && live ? doing(live) : null;
               const asking = running && live ? foldRun(live.turns.at(-1)?.events ?? []) : null;
               const name = threadTitle(record);
@@ -109,7 +108,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                         <>
                           <button
                             type="button"
-                            className={`btn sm${lead}`}
+                            className={solid}
                             aria-label={`Allow "${asking.asking}" for "${name}"`}
                             onClick={() => onAnswer(record, true)}
                           >
@@ -127,7 +126,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                       ) : status === "Plan ready" && onBuild ? (
                         <button
                           type="button"
-                          className={`btn sm${lead}`}
+                          className={solid}
                           aria-label={`Build the plan of "${name}"`}
                           onClick={() => onBuild(record)}
                         >
@@ -136,7 +135,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                       ) : null}
                       <button
                         type="button"
-                        className={running || (status === "Plan ready" && onBuild) ? "btn sm" : `btn sm${lead}`}
+                        className="btn sm"
                         onClick={() => (reviews ? onReview(record) : onOpen(record))}
                       >
                         {running ? "Follow along" : status === "Plan ready" ? "Check the plan" : reviews ? "Review changes" : "Open the thread"}

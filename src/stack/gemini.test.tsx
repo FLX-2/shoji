@@ -22,6 +22,10 @@ const saveKey = async () => {
   });
 };
 
+/** The models on the four rows, from the first step to the last. */
+const crew = () =>
+  ["Scout", "Plan", "Build", "Review"].map((role) => screen.getByRole("button", { name: `${role} model` }).textContent);
+
 describe("Gemini", () => {
   afterEach(() => {
     cleanup();
@@ -48,7 +52,7 @@ describe("Gemini", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stack" }));
     const presets = within(screen.getByRole("radiogroup", { name: "Preset" }));
     fireEvent.click(presets.getByRole("radio", { name: "Gemini free tier" }));
-    expect(screen.getByText("Gemini 3.5 Flash plans and builds and Gemini 3.1 Flash-Lite scouts and reviews.")).toBeTruthy();
+    expect(crew()).toEqual(["Gemini 3.1 Flash-Lite", "Gemini 3.5 Flash", "Gemini 3.5 Flash", "Gemini 3.1 Flash-Lite"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Build model" }));
     const list = within(screen.getByRole("listbox"));
@@ -67,7 +71,7 @@ describe("Gemini", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Stack" }));
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Preset" })).getByRole("radio", { name: "Gemini" }));
-    expect(screen.getByText("Gemini 3.1 Pro Preview plans and builds and Gemini 3.1 Flash-Lite scouts and reviews.")).toBeTruthy();
+    expect(crew()).toEqual(["Gemini 3.1 Flash-Lite", "Gemini 3.1 Pro Preview", "Gemini 3.1 Pro Preview", "Gemini 3.1 Flash-Lite"]);
   });
 
   it("hands a run its Gemini models as free, so the runtime charges nothing for them", async () => {

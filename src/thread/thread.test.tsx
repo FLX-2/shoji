@@ -270,8 +270,9 @@ describe("a thread in the app", () => {
     fake.emit(running("review", "review", HAIKU), done("review", "review", HAIKU, "VERDICT: APPROVE"));
     fake.emit(result("ready", 0.12));
     fake.exit(0);
-    expect(screen.getByText(/^Ready to accept\. The checks pass/)).toBeTruthy();
-    expect(document.querySelector(".review .sum")?.textContent).toBe("1 check passed");
+    expect(document.querySelector(".outcome")?.textContent).toMatch(/^Ready to accept\. The checks pass/);
+    // The outcome has said so, and it isn't said again beside the buttons.
+    expect(document.querySelector(".review .sum")?.textContent).toBe("");
     expect(document.querySelector(".receipt")?.textContent).toMatch(/^Spent\$0\.12At most\$/);
 
     const notes = screen.getByRole("textbox", { name: "Message" });
@@ -538,6 +539,20 @@ describe("a thread in the app", () => {
     expect(fake.calls.commits[0].message).toMatch(/\nShoji-Cost: \$0\.1200$/);
     expect(fake.calls.pushes).toHaveLength(1);
     expect(fake.calls.pushes[0].body).toMatch(/^<sub>\$.+ · Made with \[Shoji\]\(https:\/\/shoji-app\.vercel\.app\/\)<\/sub>$/);
+  });
+
+  it("fills one button at a time, and offers the changes before accepting work that isn't ready", async () => {
+    const fake = await startThread();
+    fake.project.diff = "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n";
+    fake.emit(result("needs-work", 0.01));
+    await act(async () => fake.exit(0));
+    await screen.findByRole("button", { name: "Accept and commit" });
+    const ways = () => [...document.querySelectorAll<HTMLElement>(".review > .btn")];
+    expect(ways().map((b) => b.textContent!.replace(/,.*/, ""))).toEqual(["Fix it", "Review changes", "Accept and commit"]);
+    expect(ways().map((b) => b.classList.contains("solid"))).toEqual([true, false, false]);
+    // Once something is written, sending it is the next move.
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Make it blue" } });
+    expect(ways().some((b) => b.classList.contains("solid"))).toBe(false);
   });
 
   it("says why a commit failed and lets it be tried again", async () => {

@@ -88,9 +88,29 @@ export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, o
 
   return (
     <section className="trial" aria-labelledby="trial-h">
-      <div>
-        <h2 id="trial-h">Trial</h2>
-        <p className="d">{intro}</p>
+      <div className="crewh">
+        <div>
+          <h2 id="trial-h">Trial</h2>
+          <p className="d">{intro}</p>
+        </div>
+        {repo && tasks.length > 0 && !progress?.running && (
+          <button
+            type="button"
+            className="btn"
+            disabled={!(limit > 0)}
+            onClick={() =>
+              onStart({
+                repo,
+                label: trialLabel(saved, candidate),
+                stack: candidate,
+                cap: limit,
+                tasks: tasks.slice(0, chosen),
+              })
+            }
+          >
+            Run trial
+          </button>
+        )}
       </div>
 
       {repo && tasks.length > 0 && !progress?.running && (
@@ -124,25 +144,6 @@ export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, o
                 onChange={(e) => setCap(e.target.value)}
               />
             </div>
-          </div>
-          <div className="srow">
-            <span className="d">{trialLabel(saved, candidate)}</span>
-            <button
-              type="button"
-              className="btn sm solid"
-              disabled={!(limit > 0)}
-              onClick={() =>
-                onStart({
-                  repo,
-                  label: trialLabel(saved, candidate),
-                  stack: candidate,
-                  cap: limit,
-                  tasks: tasks.slice(0, chosen),
-                })
-              }
-            >
-              Run trial
-            </button>
           </div>
         </div>
       )}

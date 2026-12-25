@@ -108,7 +108,10 @@ describe("receipts", () => {
     expect(s.spent).toBeCloseTo(4 * spentPerRun);
     expect(s.saved).toBeCloseTo(4 * (0.07 - spentPerRun));
     expect(s.perAccepted).toBeCloseTo((4 * spentPerRun) / 2);
-    expect(s.firstTry).toBeCloseTo(1 / 3);
+    // The third still waits for the person, so it hasn't come out either way.
+    expect([s.firstTries, s.settled, s.firstTry]).toEqual([1, 2, 0.5]);
+    const thrown = summarize([...threads, { ...threads[2], id: 5, discardedAt: OCT }], monthOf(OCT));
+    expect([thrown.firstTries, thrown.settled]).toEqual([1, 3]);
     expect(firstTry(threads[1])).toBe(false);
   });
 
@@ -256,6 +259,7 @@ describe("the Receipts view", () => {
     expect(screen.getByText("Saved against one model")).toBeTruthy();
     expect(screen.getByText("An estimate, if every step ran on Opus 5.5")).toBeTruthy();
     expect(screen.getByText("50%")).toBeTruthy();
+    expect(screen.getByText("1 of 2 settled threads, with no request for changes")).toBeTruthy();
 
     const pane = screen.getByRole("complementary", { name: "Receipt" });
     expect(within(pane).getByText("Escape closes the box")).toBeTruthy();

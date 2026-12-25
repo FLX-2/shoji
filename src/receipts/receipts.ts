@@ -127,7 +127,11 @@ export interface MonthSummary {
   accepted: number;
   /** Spend over accepted threads; rejected and abandoned threads still count as spend. */
   perAccepted: number | null;
-  /** Share of the month's threads accepted without a request for changes. Trials don't count. */
+  /** Threads the sidebar calls settled: committed, failed, stopped, discarded or archived. One that still waits for
+   *  the person hasn't come out either way. Trials don't count. */
+  settled: number;
+  /** How many of those were accepted without a request for changes, and their share. */
+  firstTries: number;
   firstTry: number | null;
   trials: number;
   /** Projects Scout read for their notes. */
@@ -136,6 +140,9 @@ export interface MonthSummary {
   tests: number;
 }
 
+/** How a thread that waits for nothing more came out. */
+const SETTLED = new Set(["Committed", "Failed", "Stopped", "Not accepted"]);
+
 export function summarize(threads: LedgerThread[], month: string): MonthSummary {
   const inMonth = threads.filter((t) => monthOf(t.startedAt) === month);
   const spent = inMonth.reduce((sum, t) => sum + threadSpend(t), 0);
@@ -143,14 +150,17 @@ export function summarize(threads: LedgerThread[], month: string): MonthSummary 
   const compared = inMonth.filter((t) => !isTest(t));
   const saved = compared.reduce((sum, t) => sum + oneModelCost(t) - threadSpend(t), 0);
   const acceptedCount = inMonth.filter(accepted).length;
-  const work = inMonth.filter(isWork);
+  const settled = inMonth.filter((t) => isWork(t) && (t.discardedAt || t.archivedAt || SETTLED.has(outcome(t))));
+  const firstTries = settled.filter(firstTry).length;
   return {
     threads: inMonth,
     spent,
     saved,
     accepted: acceptedCount,
     perAccepted: acceptedCount ? spent / acceptedCount : null,
-    firstTry: work.length ? work.filter(firstTry).length / work.length : null,
+    settled: settled.length,
+    firstTries,
+    firstTry: settled.length ? firstTries / settled.length : null,
     trials: inMonth.filter(isTrial).length,
     notes: inMonth.filter(isNotes).length,
     tests: inMonth.filter(isTest).length,
@@ -244,6 +254,8 @@ export function outcome(thread: LedgerThread): string {
       return "Cut off";
     case "planned":
       return "Plan ready";
+    case "answered":
+      return "Answered";
     default:
       return "Failed";
   }

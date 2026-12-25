@@ -60,9 +60,9 @@ describe("Sign in with ChatGPT", () => {
     const fake = fakeBridge({ saved: false, fromEnv: false });
     render(<App bridge={fake.bridge} />);
     await screen.findByRole("region", { name: "Setup" });
-    expect(screen.getByText("Connect a provider to start")).toBeTruthy();
+    expect(screen.getByText("Connect one to start")).toBeTruthy();
     await click("Continue with ChatGPT");
-    expect(screen.getByText("ChatGPT is connected")).toBeTruthy();
+    expect(screen.getByText("ChatGPT is connected. Next, open a project")).toBeTruthy();
 
     const stacks = within(screen.getByRole("radiogroup", { name: "Starting stack" }));
     expect(stacks.getAllByRole("radio").map((r) => r.textContent)).toEqual(["On my ChatGPT plan"]);

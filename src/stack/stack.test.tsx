@@ -7,6 +7,10 @@ import { describeStack, parseLock, serializeLock, stackOf, stackSummary } from "
 
 const REVIEW_ON_SONNET: Stack = { ...STACKS.balanced, review: { model: "claude-sonnet-5-5", effort: "medium" } };
 
+/** The models on the four rows, from the first step to the last. */
+const crew = () =>
+  ["Scout", "Plan", "Build", "Review"].map((role) => screen.getByRole("button", { name: `${role} model` }).textContent);
+
 describe("stack.lock", () => {
   it("reads back what it writes", () => {
     const lock = {
@@ -58,13 +62,13 @@ describe("the Stack view", () => {
 
   it("shows each role's model and effort, starting from Balanced", async () => {
     await openStack();
-    expect(screen.getByText(describeStack(STACKS.balanced))).toBeTruthy();
     expect(screen.getByRole("button", { name: "Plan model" }).textContent).toBe("Opus 5.5");
     expect(screen.getByRole("button", { name: "Build model" }).textContent).toBe("Sonnet 5.5");
     const scout = screen.getByRole("radiogroup", { name: "Scout effort" });
     expect(within(scout).getByRole("radio", { name: "Low" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("radio", { name: "Balanced" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText(/Nothing saved yet/)).toBeTruthy();
+    // Nothing is saved yet, so there's no history beside it.
+    expect(screen.queryByRole("complementary", { name: "History" })).toBeNull();
   });
 
   it("saves a change to stack.lock only when asked, and the next thread uses it", async () => {
@@ -107,9 +111,9 @@ describe("the Stack view", () => {
   it("discards an unsaved change", async () => {
     const fake = await openStack();
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Preset" })).getByRole("radio", { name: "Haiku" }));
-    expect(screen.getByText("Haiku 5.5 takes every step.")).toBeTruthy();
+    expect(crew()).toEqual(["Haiku 5.5", "Haiku 5.5", "Haiku 5.5", "Haiku 5.5"]);
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
-    expect(screen.getByText(describeStack(STACKS.balanced))).toBeTruthy();
+    expect(crew()).toEqual(["Haiku 5.5", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]);
     expect(fake.calls.lockWrites).toEqual([]);
   });
 

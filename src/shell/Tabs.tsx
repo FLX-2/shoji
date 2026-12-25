@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Name, endings } from "./Name";
 import { Menu, below, type MenuAt } from "./Menu";
+import { groupOf } from "../thread/ThreadList";
 
 /** An open thread, as its tab shows it. */
 export interface TabItem {
@@ -27,16 +28,28 @@ interface TabsProps {
 /** What a tab's thread is, in words: where it stands, or that it waits. */
 const says = ({ status, waiting }: TabItem) => (waiting ? "Waiting for you" : status);
 
-/** How a tab says where its thread stands: a red dot while it runs, a ring while it waits for the person's word, a
- *  tick when it's ready or committed, a cross when it failed, and a small square when it was stopped. */
+/** It waits for the person: to answer, to say the plan is right, to accept, or to send it back. */
+const needsYou = ({ status, waiting }: TabItem) => waiting || groupOf(status) === "Needs you";
+
+/** How a tab says where its thread stands. What waits for the person is bright: a full dot for an answer, a ring for
+ *  a plan or a run cut off, a dash for work the review sent back, and a green tick for work ready to accept. The
+ *  rest is quiet: a red dot while it runs, a grey tick once it's committed, a cross when it failed, and a small
+ *  square when it was stopped. */
 function Mark({ tab }: { tab: TabItem }) {
   const { status, waiting } = tab;
-  if (waiting || status === "Plan ready" || status === "Needs work")
+  if (waiting) return <span className="tm full" role="img" aria-label={says(tab)} />;
+  if (status === "Plan ready" || status === "Cut off")
     return <span className="tm ring" role="img" aria-label={says(tab)} />;
+  if (status === "Needs work")
+    return (
+      <svg className="tm" viewBox="0 0 16 16" role="img" aria-label={status}>
+        <path d="M8 3v6M8 12.6v.1" />
+      </svg>
+    );
   if (status === "Running") return <span className="tm run" role="img" aria-label="Running" />;
   if (status === "Ready to accept" || status === "Committed")
     return (
-      <svg className="tm good" viewBox="0 0 16 16" role="img" aria-label={status}>
+      <svg className={status === "Committed" ? "tm done" : "tm good"} viewBox="0 0 16 16" role="img" aria-label={status}>
         <path d="m3.5 8.5 3 3 6-7" />
       </svg>
     );
@@ -139,7 +152,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
             const { id, title } = tab;
             const on = id === current;
             return (
-              <div key={id} className="tab" role="presentation" data-on={on || undefined}>
+              <div key={id} className="tab" role="presentation" data-on={on || undefined} data-needs={needsYou(tab) || undefined}>
                 <button
                   type="button"
                   role="tab"

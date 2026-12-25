@@ -25,7 +25,7 @@ describe("LM Studio and llama.cpp", () => {
         "qwen3-coder-30b, gemma-3-12b on LM Studio. Free, and your code stays on this computer. Load models with a context of 32K or more.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText("LM Studio is connected")).toBeTruthy();
+    expect(screen.getByText("LM Studio is connected. Next, open a project")).toBeTruthy();
     const stacks = within(screen.getByRole("radiogroup", { name: "Starting stack" }));
     expect(stacks.getAllByRole("radio").map((r) => r.textContent)).toEqual(["On my local server"]);
     await act(async () => {
