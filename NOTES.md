@@ -15,6 +15,22 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-25: Review sees the running app, or says it didn't
+
+Repeated: nothing in this thread.
+Generic: nothing.
+Missed:
+- Review only saw a page if Build had chosen to open one, so a visual change could be approved from the code with nobody told.
+- A Review step on Claude Code or Codex was told "the screenshots above show the pages" while the pictures were dropped on the way. Found by reading how a seat's message is built. Claude Code now gets them; Codex says it has none.
+- The first wording put the warning at the end of a five-sentence paragraph, where it read as detail. Only the picture showed it. It's now a line of its own.
+- A browser asks for a favicon by itself, once and at no fixed moment, so a project without one showed a "new" error after a change that had none. A test of two real servers caught it.
+- A thread that began with a question and then changed something led with Try again, which throws the work away, ahead of Accept and commit. The screen counted work only when a plan came first. Every test started from a task; walking the whole stack in the real app caught it. Carrying on with another provider had the same fault.
+- "Pick up where it stopped" never told Build which request had stopped. In a thread that began with a question, Build answered that question again. Naming the request got the work done in 1 of 4 runs on Haiku, and telling Build to go by the last request rather than the task got it done in 11 of 11. Pressing the button in the real app caught it.
+- Review sent back a follow-up that took something out again, because the diff covers the whole thread and never showed the removal. That was 3 of 5 runs on Haiku before Review was told so and 1 of 6 after, and it still sent back 4 of 4 where the removal hadn't been done. It isn't told so once the thread has committed, when the diff does show a removal.
+- The green Evil mode, cut down to a small project, was sent back by the review before this change too, three times out of three. So this change isn't proof that Review now catches that mistake in a project as large as the owner's.
+Too much: nothing.
+Asked for: the owner had to ask for Review to look at the running app at all.
+
 ## 2026-12-25: Declutter: scroll bars, Settings and the message box
 
 Repeated: the owner had asked for calm, with every element earning its place, since October. The message box still grew by a chip with nearly every 0.7 feature.

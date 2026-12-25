@@ -49,6 +49,7 @@ import {
   lookScore,
   reviewNotes,
   stepLabel,
+  unseen,
   type Doing,
   type RunView,
   type StepView,
@@ -412,7 +413,10 @@ export function ThreadView({
   );
   // The composer stays under the conversation in every state: each message goes where its words send it, and
   // while a run works it reaches the step that's working, or waits for the run's end.
-  const hasPlan = runs.some((run) => run.result?.plan);
+  // A change asked for after a question is work too, though no plan came before it.
+  const hasWork = runs.some(
+    (run) => run.result?.plan || run.result?.status === "ready" || run.result?.status === "needs-work",
+  );
   // The box is open in every state of a thread, until its work is thrown away.
   const talking = !thread.discarded;
   // The project's files and commands, for @ and / in the composer.
@@ -588,9 +592,8 @@ export function ThreadView({
     !lastWork.result.checks.some((c) => c.missing);
   // The limit is spent. The thread isn't closed by that: what's sent next allows `more`, and says so.
   const spentOut = spent >= thread.cap;
-  // The work can take changes: it has a plan and isn't committed.
-  const canChange =
-    !running && !thread.committed && runs.some((run) => run.result?.plan);
+  // The work can take changes: there is some, and it isn't committed.
+  const canChange = !running && !thread.committed && hasWork;
   const outcome = running
     ? undefined
     : lastWork.result
@@ -599,20 +602,20 @@ export function ThreadView({
         ? "stopped"
         : "failed";
 
-  // Ended before there was a plan, so there's nothing to carry on: the task can only start again.
+  // Ended before there was a plan or any work, so there's nothing to carry on: the task can only start again.
   const retryable =
     !running &&
     !thread.committed &&
     !thread.discarded &&
-    !hasPlan &&
+    !hasWork &&
     !stopped &&
     outcome !== "answered";
-  // Broke off or was stopped after the plan: the work so far can be picked up.
+  // Broke off or was stopped after the plan, or after earlier work: the work so far can be picked up.
   const resumable =
     !running &&
     !thread.committed &&
     !thread.discarded &&
-    hasPlan &&
+    hasWork &&
     !planned &&
     !stopped &&
     !fixable &&
@@ -735,7 +738,7 @@ export function ThreadView({
   };
 
   // Where the thread stands decides the routes a message can take.
-  const where: Place = planned ? "planned" : hasPlan ? "work" : "fresh";
+  const where: Place = planned ? "planned" : hasWork ? "work" : "fresh";
   const reaches = useReaches();
   // What the person has written, and the route they picked for it, if they did. The pick lasts until it's sent.
   const [typed, setTyped] = useState("");
@@ -906,7 +909,7 @@ export function ThreadView({
                 ? routes.map((route, i) =>
                     nextStep(
                       `Carry on with ${route.name}`,
-                      () => onCarryOnWith(route, !hasPlan),
+                      () => onCarryOnWith(route, !hasWork),
                       {
                         key: route.name,
                         lead: i === 0,
@@ -2379,8 +2382,9 @@ function Work({
   );
 }
 
-/** The look score, for the review's summary line, when it judged the pages. */
+/** For the review's summary line: the look score when it judged the pages, or that it didn't see the change. */
 function lookSaid(review: string): string {
+  if (unseen(review)) return " · it didn't see the change running";
   const score = lookScore(review);
   return score === undefined ? "" : ` · the look scored ${score} of 10`;
 }
@@ -2496,6 +2500,8 @@ function Outcome({
     text =
       "Shoji stopped before the next step could take this thread past its limit. Keep going gives it more to spend, or you can accept the work as it is.";
   else text = result.reason ?? STATUS[result.status];
+  // Approved from the code alone: said right under Ready, so nobody takes it for seen and working.
+  const unwatched = !turn.error && result?.status === "ready" ? result.unseen : undefined;
   // A run that failed, as against one the person stopped, a limit that held or a review that sent it back, may
   // be Shoji's own fault, so it can be reported from where it happened.
   const broke =
@@ -2505,18 +2511,25 @@ function Outcome({
       {(arrived) => (
         // Ready arrives in reading order: this line, then the receipt line, then the next move. Warnings never
         // move: they're there at once.
-        <p
-          className={`${result?.status === "ready" ? "outcome" : "outcome warn"}${
-            arrived && (result?.status === "ready" || result?.status === "planned") ? " arrive end" : ""
-          }`}
-        >
-          {text}
-          {broke && onReport && (
-            <button type="button" className="link" onClick={() => onReport(text)}>
-              Report this
-            </button>
+        <>
+          <p
+            className={`${result?.status === "ready" ? "outcome" : "outcome warn"}${
+              arrived && (result?.status === "ready" || result?.status === "planned") ? " arrive end" : ""
+            }`}
+          >
+            {text}
+            {broke && onReport && (
+              <button type="button" className="link" onClick={() => onReport(text)}>
+                Report this
+              </button>
+            )}
+          </p>
+          {unwatched && (
+            <p className="outcome unwatched">
+              <b>Review didn't see it running.</b> {unwatched} Try it yourself before you accept.
+            </p>
           )}
-        </p>
+        </>
       )}
     </Arriving>
   );

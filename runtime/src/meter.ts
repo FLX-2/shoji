@@ -1,6 +1,6 @@
 import os from "node:os";
 import type Anthropic from "@anthropic-ai/sdk";
-import { agentPrompt, isAgentKind, type AgentKind } from "./agentCli";
+import { agentPictures, agentPrompt, isAgentKind, type AgentKind } from "./agentCli";
 import { costOf, MODELS, providerOf, tokensCost, worstCaseOutput, type ModelId } from "./models";
 import type { CallRecord, Emit } from "./events";
 import { clearPoint, KEEP, promptTokens, resultsIn, roughTokens, withCleared, type Cleared } from "./context";
@@ -106,8 +106,10 @@ export class Meter {
   private async runAgent(kind: AgentKind, request: ModelRequest): Promise<Anthropic.Message> {
     const agent = this.provider.agent?.(kind);
     if (!agent) throw new NotConnectedError(notConnected(kind));
+    const pictured = kind === "claude-code" ? agentPictures(request.system, request.messages) : undefined;
     const outcome = await agent.run(
       {
+        ...(pictured && { pictured }),
         model: request.model,
         effort: request.effort,
         prompt: agentPrompt(request.system, request.messages),

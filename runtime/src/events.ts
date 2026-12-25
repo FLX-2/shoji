@@ -47,8 +47,9 @@ export type RuntimeEvent =
   | { type: "step"; step: string; role: Role; model: ModelId; status: "done"; output: string }
   /** A tool call. `target` is the file, folder, pattern or command it was used on, and `at` when it started. */
   | { type: "tool"; step: string; tool: string; target: string; at?: number }
-  /** What the step is doing from `at` until its next event: waiting on its model's answer, or running the checks. */
-  | { type: "doing"; step: string; what: "thinking" | "checks"; at: number }
+  /** What the step is doing from `at` until its next event: waiting on its model's answer, running the checks,
+   *  or opening the project's pages for Review to see. */
+  | { type: "doing"; step: string; what: "thinking" | "checks" | "opening"; at: number }
   /** A check or a command starts, and later ends. With `before`, it looks at the project as it was before the
    *  thread's work, so a failure isn't the thread's. */
   | { type: "command"; step: string; command: string; status: "running"; at: number; before?: true }
@@ -87,6 +88,8 @@ export interface ThreadResult {
   plan: string;
   diff: string;
   review: string;
+  /** Why the last review didn't see the change in the running app, in plain words, when it should have. */
+  unseen?: string;
   checks: CheckResult[];
   /** Checks that failed before the thread's first build, which later runs leave alone too. */
   failingBefore?: string[];

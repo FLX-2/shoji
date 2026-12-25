@@ -73,6 +73,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-25: Review opens the app itself, and says when it couldn't see the change
+
+Area: interaction
+Compared: three sizes for 0.7, as options without pictures: (1) Review opens the app on a visual change and says when it couldn't see it; (2) that, and Review clicks and types in web apps; (3) that, and Review opens real desktop apps.
+Chosen: (1), the owner's pick and the recommendation. Review had scored a look 8 out of 10 from a "Loading apps 0%" screen and approved a feature it never saw. Now it says whether it can see the change before it may score the look, and pages that come out exactly as they were count as not seen whatever it says. An approval without seeing it is still Ready to accept, with "Review didn't see it running", the reason, and "Try it yourself before you accept" on the next line.
+Rejected: (2) and (3) for 0.7, as features that need testing of their own. Sending unseen work back to Build, which would spend fix rounds on something Build can't fix.
+Evidence: `evidence/proof/review-sees/`; `runtime/test/look.test.ts`, `runtime/test/compare.test.ts`, `src/thread/compare.test.tsx`.
+Follow-up: (2) and (3) come after 0.7. The owner's aim is that Review looks at the running app and confirms whether a change works. On Windows, a Tauri window is WebView2, which can be driven over the same protocol as the browser Shoji uses; not tried yet.
+
 ## 2026-12-25: The message box has one menu, and what's next sits under the receipt
 
 Area: interaction

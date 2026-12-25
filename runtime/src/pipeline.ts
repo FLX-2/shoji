@@ -9,14 +9,16 @@ import { runCommand } from "./commands";
 import { removeCopy, scratchCopy } from "./copy";
 import type { CheckResult, Emit, ThreadResult } from "./events";
 import type { Comparison } from "./compare";
-import { diffOf, discardWork } from "./git";
+import { diffOf, discardWork, nothingCommitted } from "./git";
 import { projectInstructions, projectNotes } from "./instructions";
 import { type Earlier, lastChecks, saidBefore } from "./earlier";
-import { holdToLook, lookBlocks } from "./look";
+import { holdToSeen, lookBlocks, LOOKED_THE_SAME, sentence, type Shown, unseenIn } from "./look";
 import { BudgetExceeded, Meter, RefusedError } from "./meter";
 import * as prompts from "./prompts";
 import { type Mcp, NO_MCP } from "./mcp";
+import { desktopApp, pagesFor } from "./pages";
 import { NO_PREVIEW, OPEN_PREVIEW, type Preview } from "./preview";
+import { providerOf } from "./models";
 import { RouteLimitError, type ModelProvider } from "./provider";
 import { findSkills } from "./skills";
 import { expandCommand } from "./slash";
@@ -90,9 +92,9 @@ export interface ThreadInput {
   preview?: Preview;
   /** The app can start the dev server for the person and show it, which Build can ask for. */
   canServe?: boolean;
-  /** The pages Build looked at, before the thread's work and as they are now. With it, Review sees them and
-   *  scores the look too. Calls no model. */
-  look?: () => Promise<Comparison>;
+  /** The pages Build looked at, before the thread's work and as they are now, or `pages` when it looked at none.
+   *  With it, Review sees them and scores the look too. Calls no model. */
+  look?: (pages: string[]) => Promise<Comparison>;
 }
 
 export interface FolderCheck {
@@ -119,7 +121,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     privateFiles: workspace.privateFiles,
   });
   // `report` is what Build last replied, which for a task that asks for a report is the work itself.
-  const state = { plan: "", review: "", report: "", checks: [] as CheckResult[], escalated: false };
+  const state = { plan: "", review: "", unseen: undefined as string | undefined, report: "", checks: [] as CheckResult[], escalated: false };
   // The project's AGENTS.md and CLAUDE.md, which Plan, Build and Review all follow.
   const guide = projectInstructions(workspace);
   const mcp = input.mcp ?? NO_MCP;
@@ -319,38 +321,69 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     step("review", "review", stack.review, async () => {
       if (recheck) await check("review");
       const diff = diffOf(workspace.root, (file) => workspace.isPrivate(file));
+      // Once the thread has committed, the diff starts from that commit, and taking committed work out does show.
+      const undone = changes && nothingCommitted(workspace.root) ? `\n\n${prompts.WHOLE_DIFF}` : "";
       const prompt = withAttachments(
-        reviewPrompt(task + asked + toldBefore("review") + guide, diff, state.checks, state.report),
+        reviewPrompt(task + asked + undone + toldBefore("review") + guide, diff, state.checks, state.report),
         input.attachments,
       );
-      const shots = await pagesToJudge(diff);
-      const content: string | Anthropic.ContentBlockParam[] = shots.length
-        ? [
-            ...shots,
-            ...(typeof prompt === "string" ? [{ type: "text" as const, text: prompt }] : prompt),
-            { type: "text", text: "The screenshots above show the pages Build looked at, before the change and after it." },
-          ]
-        : prompt;
-      const said = whole(
-        await meter.send("review", "review", {
-          model: stack.review.model,
-          effort: stack.review.effort,
-          system: prompts.REVIEW,
-          messages: [{ role: "user", content }],
-          maxTokens: MAX_TOKENS,
-        }),
-        "review",
-      );
-      return shots.length ? holdToLook(said) : said;
+      const ask = async (content: string | Anthropic.ContentBlockParam[]) =>
+        whole(
+          await meter.send("review", "review", {
+            model: stack.review.model,
+            effort: stack.review.effort,
+            system: prompts.REVIEW,
+            messages: [{ role: "user", content }],
+            maxTokens: MAX_TOKENS,
+          }),
+          "review",
+        );
+      const { blocks, same, problem } = await pagesToJudge(diff, providerOf(stack.review.model) !== "codex");
+      let unseen = problem;
+      let said: string;
+      if (blocks.length) {
+        const app = desktopApp(workspace.root);
+        const seen = [
+          ...blocks,
+          ...(typeof prompt === "string" ? [{ type: "text" as const, text: prompt }] : prompt),
+          {
+            type: "text" as const,
+            text: `The screenshots above show the running app, before the change and after it.${
+              app
+                ? ` This is a desktop app built with ${app}, and they show its page in a plain browser, without what the app itself gives it. A page that only waits or fails for that reason isn't the change's fault: say SEEN: no.`
+                : ""
+            }`,
+          },
+        ];
+        try {
+          said = await ask(seen);
+          unseen = unseenIn(said) ?? (same ? LOOKED_THE_SAME : undefined);
+          if (unseen && app) unseen = "This is a desktop app, and Shoji can only open its page in a browser for now.";
+        } catch (error) {
+          if (!cantSee(error)) throw error;
+          unseen = "The model on the Review step couldn't read the pictures.";
+          said = await ask(prompt);
+        }
+      } else said = await ask(prompt);
+      state.unseen = unseen;
+      return holdToSeen(said, unseen);
     });
-  /** The pages before and after, when the work changed something and Build looked at a page. */
-  const pagesToJudge = async (diff: string) => {
-    if (!input.look || !diff.trim() || !preview.looked().length) return [];
+  /** The pages before and after, when the work changed something: the ones Build looked at, or the ones the change
+   *  touches. With `problem`, they should have been shown and couldn't be. */
+  const pagesToJudge = async (diff: string, sees: boolean): Promise<Shown & { problem?: string }> => {
+    const none = { blocks: [], same: false };
+    if (!input.look || !diff.trim()) return none;
+    const pages = pagesFor(workspace.root, diff);
+    if (!pages.length && !preview.looked().length) return none;
+    if (!sees) return { ...none, problem: "Shoji can't show pictures to a Review step that runs in Codex yet." };
+    emit({ type: "doing", step: "review", what: "opening", at: Date.now() });
     try {
-      return lookBlocks(await input.look());
-    } catch {
-      // The review can judge the diff without them.
-      return [];
+      const compared = await input.look(pages);
+      const shown = lookBlocks(compared);
+      return shown.blocks.length || !compared.problem ? shown : { ...none, problem: sentence(compared.problem) };
+    } catch (error) {
+      // The review can judge the diff without them, and says it did.
+      return { ...none, problem: sentence(`Couldn't open the app: ${error instanceof Error ? error.message : String(error)}`) };
     }
   };
 
@@ -406,7 +439,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       "build",
       stack.build,
       prompts.BUILD,
-      mayAnswer ? `${buildPrompt}\n\n${prompts.ONLY_ASKED}` : buildPrompt,
+      mayAnswer ? `${buildPrompt}\n\n${changes ? prompts.ONLY_ASKED_SINCE : prompts.ONLY_ASKED}` : buildPrompt,
       builderTools,
     );
     // Neither did one that only asked to see the app, which leaves nothing to check.
@@ -702,6 +735,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       plan: state.plan,
       diff: diffOf(workspace.root),
       review: state.review,
+      ...(state.unseen && { unseen: state.unseen }),
       checks: state.checks,
       ...(failingBefore.size && { failingBefore: [...failingBefore] }),
       ...(testsBefore.size && { failingTestsBefore: [...testsBefore] }),
@@ -751,6 +785,12 @@ function whyMissing({ command, program }: CheckResult): string {
     ? `Shoji couldn't run ${command}: ${program ?? "its program"} isn't on this computer.`
     : `${command} couldn't start ${program}: the project's packages may not be installed.`;
 }
+
+/** Whether a call failed because its model takes no pictures, as many local and free ones don't. */
+const cantSee = (error: unknown) =>
+  error instanceof Error &&
+  !(error instanceof BudgetExceeded || error instanceof RefusedError || error instanceof RouteLimitError) &&
+  /\b(images?|image_url|vision|multi-?modal)\b/i.test(error.message);
 
 /** The plan a quick change builds from, since it skips Scout and Plan. */
 export const QUICK_PLAN =

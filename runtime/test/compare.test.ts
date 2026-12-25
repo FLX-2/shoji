@@ -91,7 +91,50 @@ describe.skipIf(!browser)("comparing a thread's pages before and after", () => {
   }, 90_000);
 });
 
+describe.skipIf(!browser)("pages Build never opened", () => {
+  it("opens the ones it's given, keeps them for the next comparison, and names only errors that are new", async () => {
+    const project = tempRepo({ "server.js": SERVER, "page.html": `${page("#ffffff")}<script>console.error("old")</script>`, ".gitignore": ".env\n" });
+    fs.writeFileSync(path.join(project, ".env"), "PLAN=team\n");
+    fs.writeFileSync(path.join(project, "page.html"), `${page("#000000")}<script>console.error("old");evil()</script>`);
+    const launch = () => Browser.launch(browser!);
+    const after = previewFor(project, "node server.js", launch);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shoji-shots-"));
+    try {
+      const pages = comparer({ root: project, devCommand: "node server.js", after, launch, dir });
+      expect(pages.opened()).toEqual([]);
+      const first = await pages.take(["/"]);
+      expect(first.problem).toBeUndefined();
+      expect(first.pages[0].shots.every((s) => s.before && s.after)).toBe(true);
+      expect(first.pages[0].errors).toEqual([expect.stringContaining("evil is not defined")]);
+      expect(pages.opened()).toEqual(["/"]);
+      expect((await pages.take()).pages.map((p) => p.path)).toEqual(["/"]);
+    } finally {
+      await after.close();
+    }
+  }, 90_000);
+});
+
 describe("a comparison that can't show one side", () => {
+  it("doesn't try the before, or the page again, when nobody opened it and it won't open now", async () => {
+    let shots = 0;
+    const after: Preview = {
+      ...NO_PREVIEW,
+      shoot: async () => {
+        shots++;
+        throw new Error("npm run dev ended (exit code 1).");
+      },
+    };
+    const launch = async (): Promise<Browser> => {
+      throw new Error("the before was tried");
+    };
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shoji-shots-"));
+    const pages = comparer({ root: tempRepo({ "a.txt": "a" }), devCommand: "node -v", after, launch, dir });
+    expect(await pages.take(["/"])).toEqual({ pages: [], problem: "Couldn't show the pages as they are now: npm run dev ended (exit code 1)." });
+    expect(pages.opened()).toEqual([]);
+    expect(await pages.take()).toEqual({ pages: [] });
+    expect(shots).toBe(1);
+  });
+
   it("keeps the side it could show and says why the other is missing", async () => {
     const work = tempRepo({ "page.html": page("#ffffff") });
     const after: Preview = {

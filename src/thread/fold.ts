@@ -12,7 +12,7 @@ export interface ToolUse {
 
 /** What a running step is doing right now, and since when, when the runtime said. */
 export interface Doing {
-  what: "thinking" | "checks" | "tool";
+  what: "thinking" | "checks" | "opening" | "tool";
   /** For a tool: which one, and what it was used on. */
   tool?: string;
   target?: string;
@@ -290,6 +290,7 @@ export function stepLabel(steps: StepView[], index: number): string {
 export function doingLabel(doing: Doing): string {
   if (doing.what === "thinking") return "Thinking";
   if (doing.what === "checks") return "Running the checks";
+  if (doing.what === "opening") return "Opening the app to see the change";
   const target = doing.target ?? "";
   switch (doing.tool) {
     case "read_file":
@@ -330,11 +331,11 @@ export function approves(review: string | undefined): boolean {
   return /^\s*VERDICT:\s*APPROVE/i.test(review ?? "");
 }
 
-/** The review without its verdict and look lines. */
+/** The review without its verdict, seen and look lines. */
 export function reviewNotes(review: string): string {
   return review
     .replace(/^\s*VERDICT:\s*\w+\s*/i, "")
-    .replace(/^\s*LOOK:.*(?:\r?\n|$)/im, "")
+    .replace(/^[ \t*]*(?:LOOK|SEEN):.*(?:\r?\n|$)/gim, "")
     .trim();
 }
 
@@ -343,6 +344,11 @@ export function lookScore(review: string | undefined): number | undefined {
   const found = (review ?? "").match(/^\s*LOOK:\s*(\d+(?:\.\d+)?)\s*(?:\/|out of|of)\s*10\b/im);
   const score = found ? Number(found[1]) : NaN;
   return score >= 0 && score <= 10 ? score : undefined;
+}
+
+/** Why the review didn't see the change in the running app, from its "SEEN: no, …" line. */
+export function unseen(review: string | undefined): string | undefined {
+  return (review ?? "").match(/^[ \t*]*SEEN:[ \t*]*no\b[ \t*]*[,.:;–—-]*[ \t]*(.+)$/im)?.[1].trim();
 }
 
 export function formatCost(dollars: number, like = dollars): string {

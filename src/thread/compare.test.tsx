@@ -4,7 +4,7 @@ import type { ComparedPage } from "../../runtime/src/compare";
 import type { RuntimeEvent } from "../../runtime/src/events";
 import App from "../App";
 import { fakeBridge } from "../test/fakeBridge";
-import { foldRun, lookScore, reviewNotes } from "./fold";
+import { foldRun, lookScore, reviewNotes, unseen } from "./fold";
 
 const SONNET = "claude-sonnet-5-5";
 const build: RuntimeEvent = { type: "step", step: "build", role: "build", model: SONNET, status: "running" };
@@ -118,6 +118,27 @@ describe("a run's pages before and after", () => {
     await fake.emit(build, look, built, ...review("VERDICT: FIX\nLOOK: 6/10\n1. The price wraps at 360px."));
     expect(screen.getByText("The review asked for fixes · the look scored 6 of 10")).toBeTruthy();
     expect(screen.queryByText(/LOOK:/)).toBeNull();
+  });
+
+  it("says beside Ready that Review never saw the change running, and why", async () => {
+    const said = "VERDICT: APPROVE\nSEEN: no, The page never got past its loading screen.\nThe code is right.";
+    expect(reviewNotes(said)).toBe("The code is right.");
+    expect(unseen(said)).toBe("The page never got past its loading screen.");
+    expect(unseen("VERDICT: APPROVE\nSEEN: yes\nLOOK: 9/10")).toBeUndefined();
+
+    const fake = await startThread();
+    await fake.emit(build, built, { type: "step", step: "review", role: "review", model: "claude-haiku-5-5", status: "running" });
+    await fake.emit({ type: "doing", step: "review", what: "opening", at: Date.now() });
+    expect(screen.getAllByText(/Opening the app to see the change/).length).toBeGreaterThan(0);
+    await fake.emit({ type: "step", step: "review", role: "review", model: "claude-haiku-5-5", status: "done", output: said });
+    expect(screen.getByText("The review approved it · it didn't see the change running")).toBeTruthy();
+    if (ready.type !== "result") throw new Error("not a result");
+    await fake.emit({ type: "result", result: { ...ready.result, review: said, unseen: unseen(said) } });
+    await fake.exit(0);
+    expect(screen.getByText(/^Ready to accept/, { selector: ".outcome" })).toBeTruthy();
+    expect(document.querySelector(".outcome.unwatched")?.textContent).toBe(
+      "Review didn't see it running. The page never got past its loading screen. Try it yourself before you accept.",
+    );
   });
 
   it("opens from the conversation at the page asked for", async () => {

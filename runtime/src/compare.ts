@@ -10,6 +10,8 @@ const PORT_TAKEN = /EADDRINUSE|(address|port)\b.{0,40}\b(already )?(in use|being
 
 /** Most pages compared after a run: the last ones Build looked at. */
 const MOST_PAGES = 3;
+/** Most new errors kept for one page. */
+const MOST_ERRORS = 5;
 
 /** One width of a page: its screenshot before the thread's work and after it, as PNG files. */
 export interface ComparedShot {
@@ -22,6 +24,8 @@ export interface ComparedPage {
   /** The page's path on the dev server, such as /pricing. */
   path: string;
   shots: ComparedShot[];
+  /** Errors the page reports as it is now and didn't before the work. */
+  errors?: string[];
 }
 
 export interface Comparison {
@@ -46,8 +50,11 @@ interface CompareOptions {
 /** Compares the pages Build looked at, again and again as the work changes. */
 export interface Comparer {
   /** The pages as they are now, beside how they were. Each page's before is shot once and kept, since the start
-   *  doesn't change; the after is shot fresh each time. */
-  take(): Promise<Comparison>;
+   *  doesn't change; the after is shot fresh each time. `pages` are opened when Build looked at none itself, and
+   *  again by later comparisons. */
+  take(pages?: string[]): Promise<Comparison>;
+  /** The pages the last comparison showed: what Build looked at, or the ones it was given. */
+  opened(): string[];
 }
 
 /**
@@ -61,14 +68,22 @@ export function comparer({ root, devCommand, after, launch, dir, base = "HEAD" }
   /** Why the before couldn't be shown, once it couldn't: the start doesn't change, so it isn't tried again. */
   let beforeProblem: string | undefined;
   let round = 0;
+  /** Pages to open when Build looked at none, and the errors each page had before the work. */
+  let given: string[] = [];
+  const errorsBefore = new Map<string, Set<string>>();
+  const shown = () => (after.looked().length ? after.looked() : given).slice(-MOST_PAGES);
   return {
-    async take() {
-      const paths = after.looked().slice(-MOST_PAGES);
+    opened: shown,
+    async take(asked = given) {
+      given = asked;
+      const paths = shown();
       const pages: ComparedPage[] = paths.map((p) => ({ path: p, shots: WIDTHS.map((width) => ({ width })) }));
       if (!pages.length) return { pages };
       fs.mkdirSync(dir, { recursive: true });
       round++;
       const problems: string[] = [];
+      /** What each page reports now, by the words that stay the same from one server to the next. */
+      const now = new Map<string, Map<string, string>>();
 
       // Each round's after has a file of its own, so a figure already shown keeps showing what it showed.
       const prefix = round === 1 ? "after" : `after${round}`;
@@ -79,10 +94,17 @@ export function comparer({ root, devCommand, after, launch, dir, base = "HEAD" }
             const file = path.join(dir, `${prefix}-${i + 1}-${shot.width}.png`);
             fs.writeFileSync(file, Buffer.from(look.png, "base64"));
             shot.after = file;
+            for (const p of look.problems) note(now, page.path, p);
           }
         }
       } catch (error) {
-        problems.push(`Couldn't show the pages as they are now: ${message(error)}`);
+        const problem = `Couldn't show the pages as they are now: ${message(error)}`;
+        problems.push(problem);
+        // Nothing of the work to compare: pages nobody asked to see aren't tried again, nor their before.
+        if (!after.looked().length && !pages.some((p) => p.shots.some((s) => s.after))) {
+          given = [];
+          return { pages: [], problem };
+        }
       }
 
       const key = (page: string, width: number) => `${width} ${page}`;
@@ -113,6 +135,9 @@ export function comparer({ root, devCommand, after, launch, dir, base = "HEAD" }
             const file = path.join(dir, `before-${befores.size + 1}-${s.width}.png`);
             fs.writeFileSync(file, Buffer.from(look.png, "base64"));
             befores.set(key(page.path, s.width), file);
+            const known = errorsBefore.get(page.path) ?? new Set();
+            for (const p of look.problems) known.add(plain(p));
+            errorsBefore.set(page.path, known);
           }
         } catch (error) {
           beforeProblem = `Couldn't show the pages as they were before: ${message(error)}`;
@@ -127,6 +152,10 @@ export function comparer({ root, devCommand, after, launch, dir, base = "HEAD" }
           const file = befores.get(key(page.path, shot.width));
           if (file) shot.before = file;
         }
+        // Only against a before that was seen: otherwise an old error would read as the work's.
+        const known = errorsBefore.get(page.path);
+        const fresh = known ? [...(now.get(page.path) ?? [])].filter(([p]) => !known.has(p)).map(([, said]) => said) : [];
+        if (fresh.length) page.errors = fresh.slice(0, MOST_ERRORS);
       }
 
       return { pages, ...(problems.length && { problem: problems.join(" ") }) };
@@ -145,6 +174,20 @@ function bringEnvFiles(root: string, copy: string) {
     if (!/^\.env/.test(name) || fs.existsSync(path.join(copy, name))) continue;
     if (fs.statSync(path.join(root, name)).isFile()) fs.copyFileSync(path.join(root, name), path.join(copy, name));
   }
+}
+
+/** An error without the parts that differ between two servers of the same project: the port and a cache stamp. */
+const plain = (problem: string) =>
+  problem.replace(/(localhost|127\.0\.0\.1):\d+/g, "$1").replace(/\?[tv]=[\w.]+/g, "");
+
+/** A browser asks for this by itself, once and whenever it likes, so a project without one isn't at fault. */
+const FAVICON = /\/favicon\.ico\)?$/;
+
+function note(now: Map<string, Map<string, string>>, page: string, problem: string) {
+  if (FAVICON.test(problem)) return;
+  const known = now.get(page) ?? new Map<string, string>();
+  known.set(plain(problem), problem);
+  now.set(page, known);
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));

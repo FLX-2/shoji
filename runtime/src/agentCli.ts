@@ -14,6 +14,8 @@ export interface AgentJob {
   effort: Effort;
   /** The step's instructions and its task, as one message: every agent takes it on its input, never in a flag. */
   prompt: string;
+  /** The same message with its pictures in place, when it has any. Only Claude Code takes pictures on its input. */
+  pictured?: Anthropic.ContentBlockParam[];
   /** The thread's copy of the project, where the agent works. */
   cwd: string;
   /** Build may change files; every other step only reads. */
@@ -58,6 +60,7 @@ export function argsFor(kind: AgentKind, job: AgentJob): string[] {
         "-p",
         "--output-format",
         "stream-json",
+        ...(job.pictured ? ["--input-format", "stream-json"] : []),
         "--verbose",
         "--model",
         model,
@@ -313,7 +316,7 @@ export class AgentCli {
     try {
       ran = await this.start(this.program, argsFor(this.kind, job), {
         cwd: job.cwd,
-        input: job.prompt,
+        input: inputFor(this.kind, job),
         signal,
         onLine: (line) => stream.feed(line).forEach((tool) => onTool?.(tool)),
       });
@@ -327,6 +330,25 @@ export class AgentCli {
     if (outcome.error) throw agentError(this.kind, `${outcome.error}\n${ran.stderr}`);
     return outcome;
   }
+}
+
+/** What the agent reads on its input: the message as plain text, or with pictures, as the one line of JSON Claude
+ *  Code takes them in. */
+export function inputFor(kind: AgentKind, job: AgentJob): string {
+  if (kind !== "claude-code" || !job.pictured) return job.prompt;
+  return `${JSON.stringify({ type: "user", message: { role: "user", content: job.pictured } })}\n`;
+}
+
+/** The step's instructions and its first message with the pictures where they stood, or nothing when it has none. */
+export function agentPictures(system: string, messages: Anthropic.MessageParam[]): Anthropic.ContentBlockParam[] | undefined {
+  const [first, ...later] = messages;
+  if (!first || typeof first.content === "string" || !first.content.some((b) => b.type === "image")) return undefined;
+  const rest = later.length ? agentPrompt("", later) : "";
+  return [
+    { type: "text", text: system.trim() },
+    ...first.content.filter((b) => b.type === "image" || (b.type === "text" && b.text.trim())),
+    ...(rest ? [{ type: "text" as const, text: rest }] : []),
+  ];
 }
 
 /** The step's instructions and its conversation so far, as the one message an agent reads. */
