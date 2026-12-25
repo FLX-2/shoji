@@ -79,7 +79,16 @@ Area: layout
 Compared: on Home's step panes, a long name ending in an ellipsis against one that takes another line. Reasoned from the names, not built side by side.
 Chosen: another line. "in Claude Code" moves down whole and a little quieter, so the model still leads. On Stack the presets and efforts wrap inside their trays, and in the smallest window the effort goes under the model. This was a repair the owner didn't pick, and can be changed.
 Rejected: the ellipsis. At 1280 px it would cut the part that says a step runs on the person's own plan, and two OpenRouter models can differ only at the end of their names.
-Evidence: `evidence/proof/long-names/`, `src/home/drawer.test.tsx`.
+A finished run's summary stays one line, as the locked look has it, so there the agent is named once, "all in Claude Code", when every step ran in it. Where only some did, each says so, and the line can still end in an ellipsis in a small window; it opens onto the steps.
+Evidence: `evidence/proof/long-names/`, `src/home/drawer.test.tsx`, `src/thread/redo.test.tsx`.
+
+## 2026-12-25: A stack that charges no API key says "No API charge", not an amount
+
+Area: content
+Compared: for a task whose steps all run on a plan, a free tier or this computer, beside Send: "about $0.00 · at most $0.50", "On your Claude plan", and "No API charge". The second was drawn on Home, the first only reasoned.
+Chosen: "No API charge". It answers what the figure there answers, and is true of every such stack. Where some steps are on a key, the range counts only those. This was a repair the owner didn't pick, and can be changed.
+Rejected: the zero range, since a limit nothing can reach says nothing. "On your Claude plan", which sat right above the drawer's own "On my Claude plan" and said it twice.
+Evidence: `evidence/proof/long-names/home-price-plan-light.jpg`, `src/stack/price.test.tsx`.
 
 ## 2026-12-25: Review opens the app itself, and says when it couldn't see the change
 

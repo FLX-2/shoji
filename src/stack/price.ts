@@ -1,7 +1,7 @@
-import { MODELS } from "../../runtime/src/models";
-import type { Stack } from "../../runtime/src/stack";
+import { MODELS, type ModelId } from "../../runtime/src/models";
+import { ROLES, type Stack } from "../../runtime/src/stack";
 import type { LedgerCall, LedgerRun, LedgerThread } from "../bridge";
-import { isWork, priceAs } from "../receipts/receipts";
+import { chargesNothing, isWork, priceAs } from "../receipts/receipts";
 import { formatCost } from "../thread/fold";
 import type { RouteKind } from "../thread/route";
 
@@ -56,10 +56,17 @@ export function alike(a: string, b: string): number {
   return shared / (x.size + y.size - shared);
 }
 
+/** What a call would charge on this model: nothing on a plan or this computer, whose list prices only serve
+ *  Receipts' comparisons. */
+const charged = (model: ModelId, call: LedgerCall) => (chargesNothing(model) ? 0 : priceAs(model, call));
+
 /** A run's calls priced on the models this stack gives their roles, since the next run uses this stack. */
 function pricedOn(stack: Stack, calls: LedgerCall[]): number {
-  return calls.reduce((sum, c) => sum + (c.model in MODELS ? priceAs(stack[c.role].model, c) : c.cost), 0);
+  return calls.reduce((sum, c) => sum + (c.model in MODELS ? charged(stack[c.role].model, c) : c.cost), 0);
 }
+
+/** Whether no step of a stack charges an API key: each runs on the person's plan, their computer or a free tier. */
+export const noCharge = (stack: Stack): boolean => ROLES.every((role) => chargesNothing(stack[role].model));
 
 const guess = (costs: number[], like: boolean): PriceGuess | null => {
   if (costs.length < LEAST) return null;
@@ -129,8 +136,10 @@ export function routePrice(threads: LedgerThread[], stack: Stack, route: RouteKi
 /** Dollars as the box shows them: two significant figures, as Home's estimate always has. */
 const shown = (dollars: number) => formatCost(Number(dollars.toPrecision(2)));
 
-/** The price in the box before Send: the range the person's runs like it cost, then the most the limit allows. */
-export function priceLine(price: PriceGuess | null, most: number): string {
+/** The price in the box before Send: the range the person's runs like it cost, then the most the limit allows. Where
+ *  nothing is charged (`free`, from noCharge) it says so instead of naming amounts that would never be spent. */
+export function priceLine(price: PriceGuess | null, most: number, free = false): string {
+  if (free) return "No API charge";
   const limit = `at most ${shown(most)}`;
   if (!price) return limit;
   const low = shown(price.low);
@@ -139,7 +148,12 @@ export function priceLine(price: PriceGuess | null, most: number): string {
 }
 
 /** Where the range comes from, and why the most is what it is, for the price's tooltip. */
-export function priceSays(price: PriceGuess | null, most: number, what = "thread", runs = "tasks"): string {
+export function priceSays(
+  price: PriceGuess | null,
+  most: number,
+  { what = "thread", runs = "tasks", free = false }: { what?: string; runs?: string; free?: boolean } = {},
+): string {
+  if (free) return "Every step runs on your plan, on this computer or free, so none of it is charged to an API key.";
   const stop = `Shoji stops the ${what} before any call that could take it past ${shown(most)}.`;
   if (!price) return `${stop} Once you've finished a few, the range your own runs like this one cost shows here too.`;
   const from = price.like

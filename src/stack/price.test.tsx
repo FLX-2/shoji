@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { STACKS } from "../../runtime/src/stack";
+import { STACKS, type Stack } from "../../runtime/src/stack";
+import { agentModels } from "../../runtime/src/found";
+import { applyFound } from "../../runtime/src/models";
+import { CLAUDE_PLAN_STACK } from "./agents";
 import App from "../App";
 import type { LedgerCall, LedgerRun, LedgerThread } from "../bridge";
 import { fakeBridge } from "../test/fakeBridge";
-import { alike, priceLine, priceSays, quantile, routePrice, taskPrice } from "./price";
+import { alike, noCharge, priceLine, priceSays, quantile, routePrice, taskPrice } from "./price";
 
 const SONNET = "claude-sonnet-5-5";
 const OPUS = "claude-opus-5-5";
@@ -121,6 +124,40 @@ describe("the price before Send", () => {
     expect(priceSays(p, 0.5)).toBe(
       "The middle half of what 6 of your tasks most like this one cost, priced on the models this would run on. Shoji stops the thread before any call that could take it past $0.50.",
     );
+  });
+});
+
+describe("the price of steps on a plan", () => {
+  beforeEach(() => applyFound("agents", agentModels(["claude-code"])));
+  afterEach(() => {
+    applyFound("agents", {});
+    cleanup();
+    localStorage.clear();
+  });
+
+  const history = [thread(1, "a", 10_000), thread(2, "b", 12_000), thread(3, "c", 14_000)];
+
+  it("charges nothing for them, whatever the same tokens list at on a key", () => {
+    expect(taskPrice(history, CLAUDE_PLAN_STACK, "x")).toMatchObject({ low: 0, high: 0, from: 3 });
+    // Only Build is on a key here, and only Build is priced.
+    const mixed: Stack = { ...CLAUDE_PLAN_STACK, build: STACKS.balanced.build };
+    expect(taskPrice(history, mixed, "x")!.low).toBeCloseTo(0.11);
+    expect(noCharge(CLAUDE_PLAN_STACK)).toBe(true);
+    expect(noCharge(mixed)).toBe(false);
+  });
+
+  it("says so beside Send instead of an amount", async () => {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", planFirst: false }));
+    const fake = fakeBridge();
+    fake.agents.found = ["claude-code"];
+    fake.ledger.push(...history);
+    render(<App bridge={fake.bridge} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Stack: Your stack" }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("menuitem", { name: /On my Claude plan/ }));
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Task" }), { target: { value: "Add an annual toggle" } });
+    expect(document.querySelector(".composer .est")?.textContent).toBe("No API charge");
   });
 });
 

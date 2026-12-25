@@ -1133,6 +1133,8 @@
 
 .amsg .bd {
   display: grid;
+  /* One column no wider than the conversation, so a long route ends in an ellipsis instead of running past it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-5);
   min-width: 0;
 }
