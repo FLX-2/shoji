@@ -15,6 +15,19 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-25: Three audits until every auditor gives 8: navigation, hierarchy, one whole task
+
+Repeated: the owner had to say that a merge doesn't need asking about once its checks pass.
+Generic: nothing.
+Missed:
+- No earlier proof did a whole task by keyboard, so nobody had seen that the next button was five presses back from the box, or that a queued key could press a button that wasn't there yet.
+- Accepting said nothing about whether it can be undone, and there was no way back. It took five rounds for an auditor to weigh that above everything else.
+- Several names meant two things (Balanced was a quality and a stack), and several things had two names (Accepted and Committed, Read and Scout). Each screen looked right alone.
+- Three faults the auditors reported were the recording's, not the app's. A rig that stands in for the runtime has to be checked as closely as the app.
+- At 200% in Settings, a row's words are squeezed into one narrow column. That was so before, and still is.
+Too much: twenty-two rounds. The kit stops at three, and most of the gain came in the first three of each audit. The same version was given 7.5, 6.5 and 8.5 by different auditors of one role, so the last half point is within what chance does.
+Asked for: the audits themselves.
+
 ## 2026-12-25: 0.7.0 on a plan: long names fit, and nothing is priced that isn't charged
 
 Repeated: nothing.
