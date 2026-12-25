@@ -44,14 +44,24 @@ function doing(thread: Thread): { stage: string; target?: string } {
   };
 }
 
+/** The way into a thread from its card, named for what the person does there. */
+const WAY: Record<string, string> = {
+  Running: "Follow along",
+  "Plan ready": "Check the plan",
+  "Ready to accept": "Review and accept",
+  "Needs work": "See what to fix",
+};
+
 /** Every thread that's running or needs the person, side by side, to follow several at once. */
 export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen, onNew, onStop, onAnswer, onBuild }: AgentsViewProps) {
   // One that asks to run a command waits for the person too, though its run hasn't ended.
   const asks = (a: Agent) => !!a.live && foldRun(a.live.turns.at(-1)?.events ?? []).asking !== undefined;
   const waiting = agents.filter((a) => a.status !== "Running" || asks(a)).length;
   const projects = new Set(agents.map((a) => a.record.repo)).size;
-  // The one filled button is the first that moves work on from here; opening a thread to read it stays outlined.
-  const lead = agents.find((a) => (asks(a) ? onAnswer : a.status === "Plan ready" && onBuild));
+  // The ones that wait for the person come first, as in the sidebar, and the first of them has the filled button.
+  const waits = (a: Agent) => a.status !== "Running" || asks(a);
+  const inOrder = [...agents.filter(asks), ...agents.filter((a) => waits(a) && !asks(a)), ...agents.filter((a) => !waits(a))];
+  const lead = inOrder.find(waits);
   return (
     <>
       <div className="mh page">
@@ -71,7 +81,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
       ) : (
         <div className="agents">
           <ul>
-            {agents.map((agent) => {
+            {inOrder.map((agent) => {
               const { record, status, live } = agent;
               const running = status === "Running";
               const solid = agent === lead ? "btn sm solid" : "btn sm";
@@ -123,23 +133,25 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                             Don't allow
                           </button>
                         </>
-                      ) : status === "Plan ready" && onBuild ? (
+                      ) : null}
+                      {/* A plan or a change is read before it's built or accepted, so reading it comes first. */}
+                      <button
+                        type="button"
+                        className={asking?.asking !== undefined ? "btn sm" : solid}
+                        onClick={() => (reviews ? onReview(record) : onOpen(record))}
+                      >
+                        {WAY[status] ?? "Open the thread"}
+                      </button>
+                      {status === "Plan ready" && onBuild && (
                         <button
                           type="button"
-                          className={solid}
+                          className="btn sm"
                           aria-label={`Build the plan of "${name}"`}
                           onClick={() => onBuild(record)}
                         >
                           Build it
                         </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="btn sm"
-                        onClick={() => (reviews ? onReview(record) : onOpen(record))}
-                      >
-                        {running ? "Follow along" : status === "Plan ready" ? "Check the plan" : reviews ? "Review changes" : "Open the thread"}
-                      </button>
+                      )}
                       {running && live && onStop && (
                         <button
                           type="button"

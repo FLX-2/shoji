@@ -217,6 +217,8 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
                 label: tab.title,
                 end: menuEnds.get(tab.title),
                 note: says(tab),
+                needs: needsYou(tab),
+                mark: <Mark tab={tab} />,
                 checked: tab.id === current,
                 run: () => tab.id !== current && onOpen(tab.id),
               })),

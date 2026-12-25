@@ -270,7 +270,7 @@ describe("a thread in the app", () => {
     fake.emit(running("review", "review", HAIKU), done("review", "review", HAIKU, "VERDICT: APPROVE"));
     fake.emit(result("ready", 0.12));
     fake.exit(0);
-    expect(document.querySelector(".outcome")?.textContent).toMatch(/^Ready to accept\. The checks pass/);
+    expect(document.querySelector(".outcome")?.textContent).toMatch(/^Ready to accept\. The review approved the change/);
     // The outcome has said so, and it isn't said again beside the buttons.
     expect(document.querySelector(".review .sum")?.textContent).toBe("");
     expect(document.querySelector(".receipt")?.textContent).toMatch(/^Spent\$0\.12At most\$/);
@@ -356,7 +356,7 @@ describe("a thread in the app", () => {
         thread: 1,
       },
     ]);
-    expect(document.querySelector(".review .done")?.textContent).toBe("Committed a1b2c3d on shoji/thread");
+    expect(document.querySelector(".review .done")?.textContent).toBe("a1b2c3d on shoji/thread");
     // The title bar says it too, as the sidebar does.
     expect(document.querySelector(".titlebar .stage")?.textContent).toBe("Committed");
     expect(document.querySelector(".receipt b")?.textContent).toBe("$0.12");
@@ -406,7 +406,7 @@ describe("a thread in the app", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Accept and commit" }));
     });
-    expect(document.querySelector(".review")?.textContent).toContain("Committed a1b2c3d");
+    expect(document.querySelector(".review")?.textContent).toContain("a1b2c3d on");
 
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "Make the badge smaller" } });

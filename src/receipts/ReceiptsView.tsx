@@ -490,7 +490,7 @@ function DailyChart({
       <figcaption>
         {pointed === null ? (
           <>
-            Each day <span className="n">most {formatCost(most)}</span>
+            Each day <span className="n">most {formatCost(most)} on {dayName(days.indexOf(most))}</span>
           </>
         ) : (
           <>

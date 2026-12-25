@@ -1314,6 +1314,7 @@ export function ThreadView({
                   live={running && i === thread.turns.length - 1}
                   waiting={planned && i === thread.turns.length - 1}
                   open={i === workAt && !thread.committed}
+                  committed={i === workAt && !!thread.committed}
                   {...(i === workAt && redoable && { redo: redoFor, onRedo })}
                   onOpenFile={openFile}
                   onCompare={(page) => openCompare(i, page)}
@@ -1419,7 +1420,6 @@ export function ThreadView({
                     </>
                   ) : (
                     <>
-                      Committed{" "}
                       <Copy text={thread.committed} what="the commit id">
                         <b>{thread.committed}</b>
                       </Copy>{" "}
@@ -1894,6 +1894,7 @@ function TurnView({
   run,
   live,
   waiting,
+  committed,
   redo,
   onRedo,
   onOpenFile,
@@ -1913,6 +1914,8 @@ function TurnView({
   run: RunView;
   live: boolean;
   waiting: boolean;
+  /** The work this turn left has been accepted. */
+  committed: boolean;
   /** Opens a bug report with what a failed run said filled in. */
   onReport?: (problem: string) => void;
   /** Which role a step can be done again as, on another model, if it can. */
@@ -2032,7 +2035,7 @@ function TurnView({
               without it. {u.error}
             </p>
           ))}
-          <Outcome turn={turn} run={run} live={live} open={open} waiting={waiting} onReport={onReport} />
+          <Outcome turn={turn} run={run} live={live} open={open} waiting={waiting} committed={committed} onReport={onReport} />
         </div>
       </div>
     </>
@@ -2664,8 +2667,11 @@ function Outcome({
   live,
   open,
   waiting,
+  committed,
   onReport,
 }: {
+  /** The work this turn left has been accepted. */
+  committed: boolean;
   /** The plan still waits to be built, so it says so. */
   waiting: boolean;
   /** The work still waits to be accepted, so it says so. */
@@ -2690,6 +2696,15 @@ function Outcome({
   if (result?.status === "planned" && !turn.error && !waiting) return null;
   let text: string;
   if (turn.error) text = turn.error;
+  // Accepted: what there was to do about how it ended is behind the person.
+  else if (committed)
+    text = `Committed. ${
+      result?.status === "ready"
+        ? result.reason || "The review approved the change."
+        : result?.status === "needs-work"
+          ? "The review had found problems, and you accepted the work as it is."
+          : "You accepted the work as it was when Shoji stopped."
+    }`;
   else if (!result)
     text = turn.stoppedWhy
       ? turn.stoppedWhy
@@ -2701,7 +2716,8 @@ function Outcome({
       (open ? "Ready to accept. " : "") +
       (result.reason ||
         (result.checks.length
-          ? "The checks pass and the review approved the change."
+          ? // The steps above say how the checks came out.
+            "The review approved the change."
           : "The review approved the change. This project has no checks to run."));
   else if (result.status === "needs-work")
     text =
@@ -2723,7 +2739,7 @@ function Outcome({
   // How it ended is its first sentence, so that one stands out from the steps above it. A long one, as an error can
   // be, stays plain.
   const first = /^[^\n]{1,90}?[.!?](?=\s|$)/.exec(text)?.[0];
-  const lead = (open || result?.status !== "ready") && first ? first : "";
+  const lead = (open || committed || result?.status !== "ready") && first ? first : "";
   // Approved from the code alone: said right under Ready, so nobody takes it for seen and working.
   const unwatched = !turn.error && result?.status === "ready" ? result.unseen : undefined;
   // A run that failed, as against one the person stopped, a limit that held or a review that sent it back, may

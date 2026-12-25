@@ -805,7 +805,8 @@ svg.tm {
 
 /* A page's own header: its title stands on the left edge of what's under it. */
 .mh.page {
-  padding-inline: var(--page);
+  /* On the right, clear of the scroll bar's room as well. */
+  padding-inline: var(--page) calc(var(--page) + 12px);
 }
 
 .mh h1,

@@ -104,6 +104,8 @@ interface HomeViewProps {
   threads?: { id: number; title: string }[];
   /** Every project's threads that are running or wait for the person, as Agents lists them. */
   recent?: { thread: LedgerThread; status: string }[];
+  /** The sidebar lists those threads beside this page, so it doesn't list them again. */
+  listed?: boolean;
   /** What the threads open in this window have cost so far, by ledger id. */
   spent?: Map<number, number>;
   /** No thread has run yet, so Home says how Shoji works. */
@@ -149,6 +151,7 @@ export function HomeView({
   commands,
   threads,
   recent = [],
+  listed = false,
   spent,
   firstRun = false,
   onOpenThread = () => {},
@@ -543,7 +546,7 @@ export function HomeView({
             )}
           </section>
         )}
-        {recent.length > 0 && (
+        {!listed && recent.length > 0 && (
           <section className="recent" aria-labelledby="recent-h">
             <h2 id="recent-h" className="k">
               Pick up where you left off

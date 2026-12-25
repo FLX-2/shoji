@@ -1304,7 +1304,7 @@
   height: 7px;
   border-radius: 50%;
   box-sizing: border-box;
-  border: 1px solid var(--z5);
+  border: 1px solid var(--z7);
   background: var(--matte);
 }
 
@@ -1939,17 +1939,12 @@
   min-height: 0;
   overflow-y: auto;
   /* Room for the scroll bar on every page, so the column holds still from one to the next. */
-  scrollbar-gutter: stable both-edges;
-}
-
-/* Settings' cards are centred, and the page's name stands on their left edge. */
-.settings-page .mh.page {
-  padding-inline: max(var(--page), (100% - 760px) / 2);
+  scrollbar-gutter: stable;
 }
 
 .swrap {
-  width: min(760px, 100% - 64px);
-  margin: 0 auto;
+  width: min(760px, 100% - 2 * var(--page));
+  margin: 0 var(--page);
   padding: 24px 0 48px;
   display: grid;
   gap: var(--s-5);
@@ -2283,7 +2278,7 @@
 
 .srow.mcp textarea::placeholder,
 .keyform input::placeholder {
-  color: var(--z7);
+  color: var(--z6);
 }
 
 .srow.mcp textarea:focus-visible {
@@ -2928,6 +2923,13 @@
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
+/* A side panel with nothing in it yet says so quietly: the thread beside it is what's going on. */
+.codeview > .empty h2 {
+  font-size: var(--t-lg);
+  letter-spacing: 0;
+  color: var(--z8);
+}
+
 .codeview > .empty {
   grid-column: 1 / -1;
 }
@@ -2973,7 +2975,7 @@
 }
 
 .fl[aria-current="true"] {
-  background: rgba(var(--ink-rgb), 0.05);
+  background: var(--here);
   box-shadow: inset 2px 0 0 var(--z9);
 }
 
@@ -3156,7 +3158,7 @@
 }
 
 .diff .ln {
-  color: var(--z5);
+  color: var(--z6);
   text-align: right;
   padding-right: 12px;
   user-select: none;
@@ -3271,7 +3273,7 @@
 }
 
 .diff .l.del .tx {
-  color: var(--z5);
+  color: var(--z7);
   text-decoration: line-through;
   text-decoration-color: rgba(var(--bad-rgb), 0.45);
   box-shadow: inset 2px 0 0 rgba(var(--bad-rgb), 0.55);
@@ -3419,11 +3421,11 @@
   display: flex;
   gap: var(--s-2);
   font-size: var(--t-sm);
-  color: var(--z7);
+  color: var(--z9);
 }
 
 .daily figcaption .n {
-  color: var(--z9);
+  color: var(--z7);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3461,7 +3463,7 @@
 }
 
 /* The day picked keeps its bar; the others step back. */
-.daily li[data-off] span {
+.daily li[data-off] :is(span, button span) {
   opacity: 0.45;
 }
 
@@ -3472,8 +3474,15 @@
   background: var(--z5);
 }
 
+/* A step under today's, and still 3 to 1 against the page. */
 .daily li button span {
   background: var(--z6);
+  opacity: 0.8;
+}
+
+.daily li[data-today] button span,
+.daily li:hover button span {
+  opacity: 1;
 }
 
 .daily li[data-today] :is(span, button span) {
@@ -3756,6 +3765,11 @@ button.rrow:focus-visible {
   flex-wrap: wrap;
 }
 
+/* No wider than a step's name and its model read as one line. */
+.smain > * {
+  max-width: 1040px;
+}
+
 .smain section {
   display: grid;
   gap: 14px;
@@ -3794,14 +3808,6 @@ button.rrow:focus-visible {
   box-shadow: var(--lifted-edge);
 }
 
-.srow.role .seg {
-  background: none;
-}
-
-.srow.role .seg button[aria-checked="true"] {
-  background: rgba(var(--ink-rgb), 0.07);
-  box-shadow: none;
-}
 
 .srow.role {
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -5399,7 +5405,8 @@ button.rrow:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 3px 8px;
-  padding: 8px 8px 9px;
+  /* Their names stand under the group's. */
+  padding: 8px 8px 9px 10px;
   border-radius: var(--r-ctl);
 }
 
@@ -5600,6 +5607,11 @@ button.rrow:focus-visible {
 }
 
 /* Agents: each thread that runs or needs the person, as a card, side by side */
+.smain,
+.agents {
+  scrollbar-gutter: stable;
+}
+
 .agents {
   flex: 1;
   min-height: 0;
@@ -5614,7 +5626,7 @@ button.rrow:focus-visible {
      by one, so a short last row ends cleanly. */
   padding: 0 1px 1px 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
 
 .agents li {
@@ -5780,6 +5792,10 @@ button.rrow:focus-visible {
   font-size: var(--t-sm);
   color: var(--z6);
   white-space: nowrap;
+}
+
+.menu [data-needs] .note {
+  color: var(--z10);
 }
 
 .menu .note + kbd {

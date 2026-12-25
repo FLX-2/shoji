@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFocusBack } from "./focus";
 import { Name } from "./Name";
@@ -11,6 +11,10 @@ export interface MenuItem {
   hint?: string;
   /** Shown dimmer on the right in words, such as how a project stands. */
   note?: string;
+  /** Its note matters more than the others': the place it leads to waits for the person. */
+  needs?: boolean;
+  /** A small mark before its name. */
+  mark?: ReactNode;
   /** Something that's on or off, which is ticked while it's on. In a group, one is on at a time. */
   checked?: boolean;
   run: () => void;
@@ -121,8 +125,10 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
       role={item.checked === undefined ? "menuitem" : oneOf ? "menuitemradio" : "menuitemcheckbox"}
       aria-checked={item.checked}
       disabled={item.disabled}
+      data-needs={item.needs || undefined}
       onClick={() => pick(item)}
     >
+      {item.mark}
       {places ? <span className="name"><Name text={item.label} end={item.end} /></span> : item.label}
       {item.confirm && "…"}
       {item.note && <span className="note">{item.note}</span>}

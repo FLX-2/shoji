@@ -119,7 +119,9 @@ describe("a thread that ended early", () => {
     expect(fake.calls.starts[1]).toMatchObject({ task: "Style the FAQ", from: "shoji/thread" });
   });
 
-  it("offers a run Shoji closed during on Home, and picks it up from its plan", async () => {
+  it("offers a run Shoji closed during on Home when the sidebar is hidden, and picks it up from its plan", async () => {
+    const prefs = JSON.parse(localStorage.getItem("shoji.prefs") ?? "{}");
+    localStorage.setItem("shoji.prefs", JSON.stringify({ ...prefs, listHidden: true }));
     const fake = fakeBridge();
     const cut = record(7, "Add a FAQ");
     cut.runs[0].status = "interrupted";

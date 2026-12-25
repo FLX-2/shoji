@@ -141,7 +141,7 @@ describe("going from place to place", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Fix the footer" })).toBeTruthy();
     expect(screen.queryByRole("complementary", { name: "Side panel" })).toBeNull();
     await click(button("Agents"));
-    await click(button("Review changes"));
+    await click(button("See what to fix"));
     expect(screen.getByRole("navigation", { name: "Changed files" })).toBeTruthy();
   });
 

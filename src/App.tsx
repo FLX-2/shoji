@@ -1510,6 +1510,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                   {...taskProps}
                   key={homeDraft?.n ?? 0}
                   recent={recent}
+                  listed={!prefs.listHidden && !prefs.listProject && !prefs.foldedGroups.includes("Needs you")}
                   spent={spent}
                   firstRun={pastThreads.length === 0 && threads.length === 0}
                   onOpenThread={openRecord}
