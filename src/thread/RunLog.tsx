@@ -11,7 +11,7 @@ const took = (seconds: number) => (seconds < 10 ? `${seconds.toFixed(1)}s` : clo
 
 /** What Shoji ran in a turn, live: each check, test and command with what it prints as it prints it. It only shows;
  *  the person's own shell is beside it. */
-export function RunLog({ commands }: { commands: CommandView[] }) {
+export function RunLog({ commands, failedBefore = [] }: { commands: CommandView[]; /** Checks that failed before the thread's work. */ failedBefore?: string[] }) {
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   // Which rows the person opened or folded themselves; the rest follow what's going.
@@ -41,6 +41,8 @@ export function RunLog({ commands }: { commands: CommandView[] }) {
         const latest = i === commands.length - 1;
         // The one going, the last one and any that failed in the work stay open; the rest fold to their line.
         const open = chosen[i] ?? (latest || ran.running || (ran.ok === false && !ran.before));
+        // It fails after the work as it did before, which isn't news by itself.
+        const again = ran.ok === false && !ran.before && failedBefore.includes(ran.command);
         const output = ran.output.replace(/^\n+|\s+$/g, "");
         return (
           <div key={i} className="ran" data-now={ran.running || undefined}>
@@ -54,7 +56,7 @@ export function RunLog({ commands }: { commands: CommandView[] }) {
               <span className="rc" title={ran.command}>
                 {ran.command}
               </span>
-              {ran.before && <span className="rb">before the change</span>}
+              {(ran.before || again) && <span className="rb">{again ? "failed before too" : "before the change"}</span>}
               {ran.running ? <Going since={ran.at} /> : ran.seconds !== undefined && <span className="rt">{took(ran.seconds)}</span>}
             </button>
             {open && (

@@ -479,6 +479,7 @@ export function ThreadView({
   // What Shoji ran in the latest turn that ran anything, for Terminal to show beside the person's own shell.
   const ranAt = runs.findLastIndex((run) => run.commands.length > 0);
   const ran = ranAt < 0 ? [] : runs[ranAt].commands;
+  const oldFailures = thread.turns.flatMap((t) => t.events.flatMap((e) => (e.type === "baseline" ? e.failingBefore : [])));
   const going = running && lastRun.commands.at(-1)?.running ? lastRun.commands.length : 0;
   const [termOf, setTermOf] = useState<"shoji" | "you">("you");
   useEffect(() => setTermOf("you"), [thread.id]);
@@ -1600,7 +1601,7 @@ export function ThreadView({
                     </div>
                   </div>
                 )}
-                {tab === "terminal" && ran.length > 0 && termOf === "shoji" && <RunLog commands={ran} />}
+                {tab === "terminal" && ran.length > 0 && termOf === "shoji" && <RunLog commands={ran} failedBefore={oldFailures} />}
                 {tab === "terminal" && !(ran.length > 0 && termOf === "shoji") && (
                   <Suspense fallback={<div className="terminal" />}>
                     <TerminalView

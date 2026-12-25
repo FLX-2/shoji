@@ -462,7 +462,9 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
         status,
         `${old.join(" and ")} ${was} before Shoji changed anything, so it left ${old.length === 1 ? "that failure" : "those failures"} alone. ${
           status === "ready"
-            ? "Everything else passes and the review approved the change."
+            ? old.length < state.checks.length
+              ? "Everything else passes and the review approved the change."
+              : "The review approved the change."
             : "The review's notes above say what's left."
         }`,
       );
