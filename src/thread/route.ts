@@ -20,7 +20,7 @@ import { readsAsQuestion, withoutOpeners } from "./asks";
 export type RouteKind = "task" | "quick" | "answer" | "change" | "replan" | "review" | "checks" | "led";
 
 /** A next step said in words, which does what its button does and calls no model by itself. */
-export type Move = "commit" | "push" | "build" | "retry" | "resume" | "keep-going" | "fix";
+export type Move = "preview" | "commit" | "push" | "build" | "retry" | "resume" | "keep-going" | "fix";
 
 /** Where a thread stands, which decides the routes it offers. */
 export type Place = "home" | "planned" | "work" | "fresh";
@@ -91,6 +91,10 @@ const MOVES: [Move, RegExp][] = [
   ["fix", /^(fix (it|that|this|what the review (found|said))|fix the review notes)( please)?$/i],
 ];
 
+/** Words that only ask for the app to be run, which starts the project's dev server in Preview, where it stays up. */
+const RUN_APP =
+  /^((please|can you|could you|would you|now|just|let'?s)\s+)*(run|re-?run|start|re-?start|launch|open|spin up|boot( up)?|fire up|bring up|show( me)?)\s+((up|the|my|our|this|a|local|dev|app'?s?|web|vite|project'?s?)\s+)*(server|dev|app|site|website|web ?page|preview|local ?host(:\d+)?|project)(\s+(up|again|now|please|for me|locally|here|in (the )?preview|on (local ?host|port)( ?:?\d+)?|so (that )?i can (see|look at|test|try|check)( it| that| this| the changes?)?( out)?))*[?\s]*$/i;
+
 /** Words that ask for the plan to be written again. */
 const RETHINK = /\b(rethink|re-?plan|plan (it |this )?again|(a )?different approach|another approach|new plan|start the plan over)\b/i;
 
@@ -107,7 +111,9 @@ const SMALL = /^(rename|bump|fix (a |the )?typo|typo|change the (text|label|copy
 /** The move a short message asks for, if it's one this place can do. */
 function moveIn(text: string, can: (move: Move) => boolean): Move | null {
   const said = text.trim().replace(/[.!]+$/, "");
-  if (said.length > 60 || said.includes("\n")) return null;
+  if (said.length > 100 || said.includes("\n")) return null;
+  if (RUN_APP.test(withoutOpeners(said)) && can("preview")) return "preview";
+  if (said.length > 60) return null;
   return MOVES.find(([move, words]) => words.test(said) && can(move))?.[0] ?? null;
 }
 

@@ -38,7 +38,7 @@ interface PreviewViewProps {
   /** The pages the work changed, before it and after it, once a run has compared them. */
   compare?: { pages: ComparedPage[]; problem?: string };
   /** Shows the comparison at a page when it changes to a new time, as when the conversation asks for it. */
-  compareAsk?: { page: number; at: number } | null;
+  compareAsk?: { page: number | "live"; at: number } | null;
   readShot: (path: string) => Promise<string>;
   /** The address that shows the page through Shoji's proxy, which adds the picker. */
   proxy: (url: string) => Promise<string>;
@@ -79,11 +79,12 @@ export function PreviewView({
   const stage = useRef<HTMLDivElement>(null);
   const local = isLocal(url);
   // Live is the dev server; Before and after is the comparison a run made, while there is one.
-  const [mode, setMode] = useState<"live" | "compare">(compareAsk ? "compare" : "live");
-  const [page, setPage] = useState(compareAsk?.page ?? 0);
+  const [mode, setMode] = useState<"live" | "compare">(compareAsk && compareAsk.page !== "live" ? "compare" : "live");
+  const [page, setPage] = useState(typeof compareAsk?.page === "number" ? compareAsk.page : 0);
   const comparing = mode === "compare" && !!compare;
   useEffect(() => {
     if (!compareAsk) return;
+    if (compareAsk.page === "live") return setMode("live");
     setMode("compare");
     setPage(compareAsk.page);
   }, [compareAsk]);

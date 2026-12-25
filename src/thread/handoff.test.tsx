@@ -126,6 +126,16 @@ describe("handing a thread to another stack", () => {
     expect(how().textContent).toBe("Ollama");
   });
 
+  it("offers no quality and no hand-off for a message that only opens the app", async () => {
+    await finishedThread(["gemma4:31b", "qwen3:4b"]);
+    fireEvent.change(screen.getAllByRole("textbox").at(-1)!, { target: { value: "run the dev server" } });
+    expect(how().textContent).toBe("Run it in Preview");
+    await open();
+    expect(screen.queryByRole("group", { name: "Quality" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Runs on" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Send as" })).toBeTruthy();
+  });
+
   it("isn't offered with nothing else connected", async () => {
     await finishedThread(null);
     await open();

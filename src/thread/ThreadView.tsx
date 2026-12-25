@@ -263,6 +263,7 @@ const SHORTCUT = MAC ? "⌘" : "Ctrl+";
 
 /** A next step said in words, as the box names it before it's sent. */
 const MOVE_NAMES: Record<Move, string> = {
+  preview: "Run it in Preview",
   commit: "Accept and commit",
   push: "Push and open PR",
   build: "Build it",
@@ -497,8 +498,8 @@ export function ThreadView({
   // The before and after a run made of the pages it changed: the last work's, unless the person opened an
   // earlier turn's. A new turn starts from the last work again.
   const [compareAsk, setCompareAsk] = useState<{
-    turn: number;
-    page: number;
+    turn?: number;
+    page: number | "live";
     at: number;
   } | null>(null);
   useEffect(() => setCompareAsk(null), [turnCount]);
@@ -509,10 +510,12 @@ export function ThreadView({
     compareRun.compare.pages.length
       ? compareRun.compare
       : undefined;
+  const showLive = () => setCompareAsk({ page: "live", at: Date.now() });
   const openCompare = (turn: number, page: number) => {
     setCompareAsk({ turn, page, at: Date.now() });
     changePanel({ open: true, tab: "preview" });
   };
+  const serving = !!server?.url && serverRunning(server);
   // A comparison that just arrived shows by itself, on Preview: opening the panel when it's closed, or in it
   // when it's already on Preview. Another tab is left alone.
   const compared =
@@ -523,17 +526,21 @@ export function ThreadView({
     if (
       !autoPanel ||
       closedIn.current === turnCount ||
-      (panel.open && !panel.follows && panel.tab !== "preview")
+      (panel.open && !panel.follows && panel.tab !== "preview") ||
+      // With no before to show, the running app says more.
+      (serving && !lastRun.compare?.pages.some((p) => p.shots.some((shot) => shot.before)))
     )
       return;
     setCompareAsk({ turn: turnCount - 1, page: 0, at: Date.now() });
     setPanel((now) => ({ open: true, tab: "preview", follows: !now.open || now.follows }));
   });
-  // A preview starting is something the person asked for, so it shows even over another tab.
-  useOnRise(
-    server?.url && serverRunning(server) ? 1 : 0,
-    () => autoPanel && setPanel({ open: true, tab: "preview" }),
-  );
+  // A preview starting is something the person asked for, so it shows even over another tab. So does one that's
+  // already up, when a run was asked to open it.
+  const askedToOpen = !running && !!thread.turns.at(-1)?.events.some((e) => e.type === "preview");
+  useOnRise(serving ? (askedToOpen ? 2 : 1) : 0, () => {
+    showLive();
+    if (autoPanel) setPanel({ open: true, tab: "preview" });
+  });
   // Read the project again whenever a run ends or edits a file, or Code opens.
   const ended = thread.turns.filter((t) => t.exit || t.error).length;
   const codeOpen = panel.open && panel.tab === "code";
@@ -738,6 +745,8 @@ export function ThreadView({
   }, [typed]);
   const can = (move: Move): boolean => {
     switch (move) {
+      case "preview":
+        return !running && !thread.discarded;
       case "commit":
         return (
           !running && !thread.committed && !!thread.branch && fileCount > 0
@@ -763,14 +772,20 @@ export function ThreadView({
       pick,
     );
   const reading = readingOf(typed, picked ?? undefined);
-  // Whether the quality bears on it: a commit, a push, an answer and the tests come out the same on any tier.
+  // Whether the quality bears on it: a commit, a push, a preview, an answer and the tests come out the same on any tier.
   const tiered =
     !thread.committed &&
     !!onTier &&
     ("move" in reading
-      ? reading.move !== "commit" && reading.move !== "push"
+      ? !["commit", "push", "preview"].includes(reading.move)
       : reading.route.kind !== "answer" && reading.route.kind !== "checks");
   const moves: Record<Move, () => void> = {
+    // One that's up already is only shown, and with no command to start, Preview asks for it.
+    preview: () => {
+      changePanel({ open: true, tab: "preview" });
+      showLive();
+      if (devCommand && !serverRunning(server)) onStartServer(here, devCommand);
+    },
     commit: () => commit(),
     push: () => pushBranch(),
     build: onBuild,

@@ -99,6 +99,15 @@ Chosen: (1), the owner's pick and the recommendation. The strip had been cutting
 Rejected: the old look ("they're like black, but they have an outline only on the left and right. It just doesn't look good"), and a hover that "just highlights the text". (2) and (3) were not picked; no reason given.
 Evidence: `evidence/options/tabs-2026-12/options.png`, `evidence/proof/smooth-run/tabs-hover.jpg`.
 
+## 2026-12-25: Asked to run the app, Shoji starts its server in Preview and leaves it up
+
+Area: interaction
+Compared: nothing side by side. The owner asked a thread to run the dev server and was given an address that was dead by the time they read it, because the only server Build had was its own, which stops with the run.
+Chosen: the app owns the server the person asked for. A message that only asks to run or open the app starts it in Preview with no model. When Build works it out from other words, it asks the app, which starts the server once the run has ended. Later runs look at that server and don't start a second one. Build's own server stays private to the run, and Build is told never to give out its address.
+Rejected: leaving Build's own server running after the run, because nothing in the app would show it or stop it. Starting the person's server during the run, because a project with a fixed port can't serve twice.
+Evidence: `evidence/proof/smooth-run/dev-server-stays-up.jpg`, from the real Linux app on a project that always uses port 1421; `runtime/test/preview.test.ts`, `src/thread/preview.test.tsx`, `src/thread/route.test.ts`.
+Follow-up: on Claude Code or Codex, Build can't ask the app, so it's told to say what to write instead.
+
 ## 2026-12-25: Tests and builds never ask, other commands still do by default, and the ask itself can stop the asking
 
 Area: interaction
