@@ -90,6 +90,15 @@ Chosen: "No API charge". It answers what the figure there answers, and is true o
 Rejected: the zero range, since a limit nothing can reach says nothing. "On your Claude plan", which sat right above the drawer's own "On my Claude plan" and said it twice.
 Evidence: `evidence/proof/long-names/home-price-plan-light.jpg`, `src/stack/price.test.tsx`.
 
+## 2026-12-25: The website takes the app's type and blacks, and keeps its light
+
+Area: brand
+Compared: the website as launched (Hanken Grotesk, DM Mono, warm blacks, tracked capitals, gradient headings) against the same page on the revamp's tokens. Same layout, before and after in `evidence/proof/site-0.7/`.
+Chosen: the app's Dark tokens, with Geist and Geist Mono, neutral blacks and plain labels, so the page and the screens on it are one product. Hanken Grotesk stays for the lockup and the hero's wordmark. The safelight ribbons, the tilted window and the horizon stay, since the owner chose them for the site.
+Rejected: only swapping the screens, which leaves a warm page around a neutral app and keeps the capitals DIRECTION.md refuses. A new layout, which nobody asked for.
+Evidence: `evidence/proof/site-0.7/`.
+Follow-up: the film on the page still shows the look before 0.7. Swap it once the 0.7 film is approved.
+
 ## 2026-12-25: Review opens the app itself, and says when it couldn't see the change
 
 Area: interaction

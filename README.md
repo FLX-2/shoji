@@ -42,15 +42,23 @@ In a test on six real tasks in October 2026, routing each step this way cost 55%
 
 Not every message needs every step. A small edit takes a Quick change that skips the plan, and a question gets an answer that changes nothing. Pick Lead decides, and a lead on your Scout model calls only the steps a task needs. It can't skip the checks or the review.
 
+## On the plan you already pay for
+
+If you use Claude Code on a Claude plan, or Codex on a ChatGPT plan, Shoji finds it on your computer and lists its models in Stack. A step you give it runs in that program, unmodified and signed in by you, so it counts against your plan and not an API key. Shoji never sees the sign-in.
+
+<img src="site/src/img/stack.webp" alt="Stack with On my Claude plan picked: every step runs in Claude Code, on Haiku, Opus and Sonnet." width="100%">
+
+Or use a key from Anthropic, OpenAI, Google or OpenRouter, or run models free on your own computer, and mix them step by step. Partway through a thread, the menu beside Send hands the next run to another stack. The work, the plan and the branch stay.
+
 ## Every step in view
 
-The conversation shows each step as it runs, with its model, its work and what it has cost so far. The code opens beside it the moment a file changes.
+The conversation shows each step as it runs, with its model and its work. The code opens beside it the moment a file changes.
 
-<img src="site/src/img/running.webp" alt="A thread mid-run: the conversation on the left, the changed files and their diffs on the right." width="100%">
+<img src="site/src/img/running.webp" alt="A thread mid-run: your threads in the sidebar, the steps in the middle, and the changed files with their diffs on the right." width="100%">
 
 - **Code:** every changed file with its diff. Comment on a line, then send your notes as one request for changes.
-- **Preview:** your dev server at 360, 768 or 1280 px, showing this thread's work. Pick a part of the page, say what should change, and Build gets the element with it.
-- **Terminal:** your own shell, in the thread's copy of the project.
+- **Preview:** your dev server at 360, 768 or 1280 px, showing this thread's work. Write "run the dev server" and it starts here, with no model.
+- **Terminal:** tests and commands as they run, beside your own shell in the thread's copy of the project.
 - **Ask:** questions on the side, answered while a run works, that never steer it.
 
 The message box stays open the whole time, and Shoji sends each message where it fits. The route shows beside Send before you send, and you can pick another.
@@ -62,11 +70,17 @@ The message box stays open the whole time, and Shoji sends each message where it
 - **Go back.** Edit from here, on an earlier message, puts the files and the conversation back to before it, and sends your edit.
 - **Say the next step.** "build it", "fix it" and "looks good, commit it" do what their buttons do.
 
+## Point at it, and say what should change
+
+Press Pick in Preview, click a part of your page and write what you want. Build gets the element with your words. When a change shows on a page, Review opens your app in a browser to look for itself, and tells you when it couldn't see the change.
+
+<p align="center"><img src="site/src/img/pick.webp" alt="Preview with a button picked on a pricing page, and a box under it that says Make this button stand out." width="452"></p>
+
 ## Nothing is committed until you accept it
 
-Each thread works on its own branch, in its own copy of your project, so your checkout stays as it was. Accept or revert file by file, then commit the rest under your own git name. Shoji never pushes on its own. When you're ready, Push and open PR takes you to the pull request. With GitHub's `gh` signed in, the thread then follows its checks and comments, and a fix or the merge waits for your press.
+Each thread works on its own branch, in its own copy of your project, so your checkout stays as it was. Keep or revert file by file, then commit the rest under your own git name. Shoji never pushes on its own. When you're ready, Push and open PR takes you to the pull request. With GitHub's `gh` signed in, the thread then follows its checks and comments, and a fix or the merge waits for your press.
 
-<img src="site/src/img/accept.webp" alt="Ready to accept: the checks pass, the review approved the change, and the diff sits beside it." width="100%">
+<img src="site/src/img/accept.webp" alt="Ready to accept: the checks pass, the review approved the change, a receipt sits under it, and the page shows before and after." width="100%">
 
 ## Every task leaves a receipt
 
@@ -76,11 +90,11 @@ The model behind each step and what it cost, set against running every step on o
 
 ## Your stack, your call
 
-Choose the model and effort for each role, or start from Balanced. The choice is saved to `stack.lock` with its history, so you can see what changed and when.
+Home says your route in a sentence, and opens onto the five steps, each with its model to change. The choice is saved to `stack.lock` with its history, so you can see what changed and when.
 
-<img src="site/src/img/stack.webp" alt="Stack: the model and effort for Scout, Plan, Build and Review." width="100%">
+<img src="site/src/img/home.webp" alt="Home with the stack open under the message box: Read on Haiku, Plan on Opus, Build on Sonnet, Check with your tests, Review on Haiku." width="100%">
 
-Before you switch, try the new stack on work you've already accepted.
+Not sure how much model a task needs? Race it, or try a stack on work you've already accepted.
 
 - **Race** runs one task on every setting from Draft up at once, and keeps the cheapest that passes its checks and review.
 - **Test the stack** has each role's model answer one short message, so one that can't run says so before a task.
@@ -88,13 +102,20 @@ Before you switch, try the new stack on work you've already accepted.
 - **Watching** compares each model's week with the four before, and names one that got slower, dearer or worse at its role.
 - **New models** arrive with the model list, which updates once a day, so a new model needs no new release. You decide when to trial it.
 
-<img src="site/src/img/trial.webp" alt="A trial of Build on Haiku 5.5: five tasks replayed, with cost, checks and review against the first run." width="100%">
+<table>
+  <tr>
+    <td width="58%"><img src="site/src/img/race.webp" alt="A finished race: Draft won for $0.039, and Balanced was stopped at $0.072."></td>
+    <td width="42%"><img src="site/src/img/trial.webp" alt="A trial of Build on Haiku 5.5: five tasks replayed, with cost, checks and review against the first run."></td>
+  </tr>
+</table>
 
 ## Several threads at once, and a limit that holds
 
 Every thread has its own branch and copy, so threads never step on each other. A role can run your project's checks at any time. Any other command, like installing a package, waits for you to allow it once, always for that project, or not at all. Settings can let commands run on their own, asking only before risky ones, or never.
 
 <img src="site/src/img/agents.webp" alt="Agents: three threads running at once, one waiting for permission to run a command." width="100%">
+
+<img src="site/src/img/price.webp" alt="A task typed on Home. Beside Send: $0.093 to $0.11, at most $0.50." width="100%">
 
 Before you send, the box says what a task like it has cost you and the most it can. Each thread has a spending limit, and Shoji stops before any call that could pass it. A daily limit asks before a new thread could take the day past it.
 
@@ -111,14 +132,14 @@ Before you send, the box says what a task like it has cost you and the most it c
 
 The [guide](docs/guide.md) covers each of these in detail.
 
-## Darkroom or paper
+## Dark, or light like paper
 
-A darkroom theme, and a paper one like the screens the app is named for. Every effect, motion and accent can be turned off in Settings.
+The light theme takes after the paper screens the app is named for. Every effect, motion and accent can be turned off in Settings.
 
 <table>
   <tr>
-    <td width="50%"><img src="site/src/img/ready.webp" alt="Shoji in the darkroom theme."></td>
-    <td width="50%"><img src="site/src/img/ready-paper.webp" alt="Shoji in the paper theme."></td>
+    <td width="50%"><img src="site/src/img/ready.webp" alt="Shoji in the dark theme."></td>
+    <td width="50%"><img src="site/src/img/ready-paper.webp" alt="Shoji in the light theme."></td>
   </tr>
 </table>
 
@@ -128,7 +149,7 @@ Your code goes to the model, and nowhere else.
 
 - **Your keys stay in the keychain.** Shoji sends each only to its own provider.
 - **A model sees only what it needs.** Only the files a role reads or you attach go to the provider.
-- **Private files never go at all.** `.env` files and keys are off limits to every role. Add your own patterns in Settings.
+- **Private files are off limits.** No model Shoji calls can read `.env` files and keys, and Claude Code is told to keep out of them. Codex can't be told, so keep secrets out of a project you use it on. Add your own patterns in Settings.
 - **No account, no server.** Receipts and run logs stay on your computer. Shoji sends no usage data.
 
 Once a day Shoji downloads the list of models and their prices from this repository ([`catalog/v2/models.json`](catalog/v2/models.json)), and when it opens it asks this repository's releases whether a newer Shoji is out. Neither carries anything about you or your work, and you can turn each off in Settings. More in the [guide](docs/guide.md#your-data).
