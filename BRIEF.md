@@ -1,7 +1,7 @@
 # Brief: Shoji
 
 One page. If it grows past one page, something belongs in DECISIONS.md or in the code.
-Last changed: 2026-12-15
+Last changed: 2026-12-25
 
 ## The problem
 
@@ -47,7 +47,7 @@ The first version was the MVP spec's v1 (accepted 2026-10-28): setup, Home, a th
 - 0.4 Runs on what you have (2026-11-24): carry on when a free limit runs out, LM Studio, Intel Macs, Homebrew and Scoop.
 - 0.5 Say anything (2026-11-25): a message box open in every state, routed messages, seats by name, Lead decides.
 - 0.6 Works the first time (2026-12-02): test the stack before the first task, report a problem.
-- On main, not released: the motion and polish pass (#125).
+- 0.7 (merged, not released yet): the first wave of what rivals have, eleven items led by Claude Code and Codex as steps on the person's own plan, and the new look.
 
 ## Out
 

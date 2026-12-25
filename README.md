@@ -49,8 +49,9 @@ The conversation shows each step as it runs, with its model, its work and what i
 <img src="site/src/img/running.webp" alt="A thread mid-run: the conversation on the left, the changed files and their diffs on the right." width="100%">
 
 - **Code:** every changed file with its diff. Comment on a line, then send your notes as one request for changes.
-- **Preview:** your dev server at 360, 768 or 1280 px, showing this thread's work.
+- **Preview:** your dev server at 360, 768 or 1280 px, showing this thread's work. Pick a part of the page, say what should change, and Build gets the element with it.
 - **Terminal:** your own shell, in the thread's copy of the project.
+- **Ask:** questions on the side, answered while a run works, that never steer it.
 
 The message box stays open the whole time, and Shoji sends each message where it fits. The route shows on a chip in the box before you send, and you can pick another.
 
@@ -58,11 +59,12 @@ The message box stays open the whole time, and Shoji sends each message where it
 - **Ask a question.** Scout reads the code and answers in the thread, and nothing in the project changes.
 - **Call a seat by name.** Start with `@scout`, `@plan`, `@build` or `@review`, and add `on opus` to run that seat on another model for that one message.
 - **Note a plan's lines.** While a plan waits for you, write a note on any line, then have it planned again or build it as it is.
+- **Go back.** Edit from here, on an earlier message, puts the files and the conversation back to before it, and sends your edit.
 - **Say the next step.** "build it", "fix it" and "looks good, commit it" do what their buttons do.
 
 ## Nothing is committed until you accept it
 
-Each thread works on its own branch, in its own copy of your project, so your checkout stays as it was. Accept or revert file by file, then commit the rest under your own git name. Shoji never pushes on its own. When you're ready, Push and open PR takes you to the pull request.
+Each thread works on its own branch, in its own copy of your project, so your checkout stays as it was. Accept or revert file by file, then commit the rest under your own git name. Shoji never pushes on its own. When you're ready, Push and open PR takes you to the pull request. With GitHub's `gh` signed in, the thread then follows its checks and comments, and a fix or the merge waits for your press.
 
 <img src="site/src/img/accept.webp" alt="Ready to accept: the checks pass, the review approved the change, and the diff sits beside it." width="100%">
 
@@ -80,6 +82,7 @@ Choose the model and effort for each role, or start from Balanced. The choice is
 
 Before you switch, try the new stack on work you've already accepted.
 
+- **Race** runs one task on every setting from Draft up at once, and keeps the cheapest that passes its checks and review.
 - **Test the stack** has each role's model answer one short message, so one that can't run says so before a task.
 - **Trial** replays your latest accepted tasks on another stack, in scratch copies of your project, and tells you what changed.
 - **Watching** compares each model's week with the four before, and names one that got slower, dearer or worse at its role.
@@ -89,11 +92,11 @@ Before you switch, try the new stack on work you've already accepted.
 
 ## Several threads at once, and a limit that holds
 
-Every thread has its own branch and copy, so threads never step on each other. A role can run your project's checks at any time. Any other command, like installing a package, waits for you to allow it once, always for that project, or not at all.
+Every thread has its own branch and copy, so threads never step on each other. A role can run your project's checks at any time. Any other command, like installing a package, waits for you to allow it once, always for that project, or not at all. Settings can let commands run on their own, asking only before risky ones, or never.
 
 <img src="site/src/img/agents.webp" alt="Agents: three threads running at once, one waiting for permission to run a command." width="100%">
 
-Each thread has a spending limit, and Shoji stops before any call that could pass it. A daily limit asks before a new thread could take the day past it.
+Before you send, the box says what a task like it has cost you and the most it can. Each thread has a spending limit, and Shoji stops before any call that could pass it. A daily limit asks before a new thread could take the day past it.
 
 ## Fits the way you already work
 
@@ -191,7 +194,7 @@ The agent runtime in `runtime/` also runs on its own, on any git project. See [t
 
 ## Status
 
-Shoji 0.5 gives every thread one open box: write while a run works, let Shoji pick each message's route, call a seat by name, note the lines of a plan, or let a lead decide which steps a task needs. 0.4 runs on what you have: when a free tier or your ChatGPT plan runs out partway, a thread carries on with another provider you've connected; Ollama models get room for a coding step; LM Studio and llama.cpp join Ollama; Intel Macs get their own build; and Homebrew and Scoop can install it. 0.3 started at $0: Gemini's free tier, OpenRouter's free models and a Claude checks stack that builds on your computer and pays only for the review. Receipts says what free work would have cost on Claude, copies a receipt as an image, and puts it in the pull request. 0.2 added OpenAI, ChatGPT plans, OpenRouter and Ollama. Mac comes first, and Windows and Linux build from the same code on every change.
+Shoji 0.7 has a new look: one sidebar, threads as tabs, and each step's model a press away on Home. It runs Claude Code and Codex as steps in your stack, on the plan you already pay for, and adds Edit from here, Pick, Race, Ask on the side, permission modes, a price before you send, and pull requests followed after the push. 0.6 made the first run work: Test the stack has each model answer once, and Report a problem opens a bug report with the details filled in. 0.5 gave every thread one open box: write while a run works, let Shoji pick each message's route, call a seat by name, note the lines of a plan, or let a lead decide which steps a task needs. 0.4 runs on what you have: when a free tier or your ChatGPT plan runs out partway, a thread carries on with another provider you've connected; Ollama models get room for a coding step; LM Studio and llama.cpp join Ollama; Intel Macs get their own build; and Homebrew and Scoop can install it. 0.3 started at $0: Gemini's free tier, OpenRouter's free models and a Claude checks stack that builds on your computer and pays only for the review. Receipts says what free work would have cost on Claude, copies a receipt as an image, and puts it in the pull request. 0.2 added OpenAI, ChatGPT plans, OpenRouter and Ollama. Mac comes first, and Windows and Linux build from the same code on every change.
 
 Found a bug or want something? Report a problem, in Settings under Data, opens a bug report with Shoji's version and the last error filled in, or [open an issue](https://github.com/FLX-2/shoji/issues/new/choose) yourself. To work on Shoji itself, read [CONTRIBUTING](CONTRIBUTING.md).
 

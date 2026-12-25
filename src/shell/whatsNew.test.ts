@@ -13,6 +13,9 @@ describe("What's new", () => {
   it("points to where the news is: Stack for 0.6's test, Models and keys before it", () => {
     expect(whatsNew("0.6.0", "0.5", true)).toContain("Test the stack");
     expect([newsIsIn("0.6.0"), newsIsIn("0.5.2")]).toEqual(["stack", "models"]);
+    // 0.7's plans are connected where the other providers are.
+    expect(whatsNew("0.7.0", "0.6", true)).toContain("Claude Code or Codex");
+    expect(newsIsIn("0.7.0")).toBe("models");
   });
 
   it("says nothing at a first setup, or for a release with no news", () => {
