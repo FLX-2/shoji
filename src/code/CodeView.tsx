@@ -249,7 +249,7 @@ function FilePane(props: {
     <section className="diffpane" aria-label={file.path}>
       <header className="dh">
         <span className="path">{file.path}</span>
-        <span className="what">{STATUS[file.status]}</span>
+        {STATUS[file.status] && <span className="what">{STATUS[file.status]}</span>}
         {/* Each set of buttons is its own, so the focus never passes from Save to the Revert that takes its place. */}
         <span className="acts">
           {editing !== null ? (
@@ -276,7 +276,7 @@ function FilePane(props: {
               >
                 {file.status === "added" ? "Delete" : "Discard"}
               </button>
-              <button type="button" className="btn sm ghost" onClick={() => setConfirming(false)}>
+              <button type="button" className="btn sm" onClick={() => setConfirming(false)}>
                 Cancel
               </button>
             </Fragment>
@@ -526,7 +526,8 @@ function Bar({ file }: { file: FileDiff }) {
   );
 }
 
-const STATUS = { added: "new file", deleted: "deleted", modified: "changed" };
+/** What to say of a file beside its path. That it changed goes without saying. */
+const STATUS = { added: "new file", deleted: "deleted", modified: null };
 
 function baseName(path: string) {
   return path.split("/").pop();

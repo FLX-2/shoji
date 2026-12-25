@@ -39,7 +39,7 @@ describe("Starting free", () => {
     await click("Connect OpenRouter");
     expect(stacks().getAllByRole("radio").map((r) => r.textContent)).toEqual(["Free on OpenRouter"]);
     expect(stacks().getByRole("radio", { name: "Free on OpenRouter" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("OpenRouter is connected. Next, open a project")).toBeTruthy();
+    expect(screen.getByText("OpenRouter is connected")).toBeTruthy();
     await click("Start using Shoji");
     expect(parseLock(fake.files.stackLock!).versions.at(-1)!.stack).toEqual(
       freeStack(["openrouter/vendor/small:free"]),

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { stop } from "../shell/focus";
 import { labelOf, MODELS, providerOf } from "../../runtime/src/models";
 import { chargesNothing } from "../receipts/receipts";
@@ -88,6 +88,7 @@ export function SetupView(props: SetupViewProps) {
 
   // One filled button at a time: a key being typed is saved first, and Start waits for a provider and a project.
   const [typing, setTyping] = useState(false);
+  const page = useRef<HTMLElement>(null);
   const ready = connected && !!props.prefs.repo;
 
   const start = async () => {
@@ -96,7 +97,7 @@ export function SetupView(props: SetupViewProps) {
   };
 
   return (
-    <section className="setup" aria-label="Setup">
+    <section className="setup" aria-label="Setup" ref={page}>
       <div className="su">
         <div className="suw">
           <Mark className="sumk" large />
@@ -140,7 +141,7 @@ export function SetupView(props: SetupViewProps) {
         />
         <div className="suf">
           <span className="note">{names.length
-              ? `${and(names)} ${names.length > 1 ? "are" : "is"} connected${ready ? "" : ". Next, open a project"}`
+              ? `${and(names)} ${names.length > 1 ? "are" : "is"} connected`
               : "Connect one to start"}</span>
           <span className="sp" />
           <button
@@ -151,6 +152,20 @@ export function SetupView(props: SetupViewProps) {
           >
             Report a problem
           </button>
+          {/* Connected with no project yet: the next step is further down, so the foot leads to it. */}
+          {connected && !ready && (
+            <button
+              type="button"
+              className={typing ? "btn" : "btn solid"}
+              onClick={() => {
+                const step = page.current?.querySelector<HTMLElement>('[aria-label="Project"]');
+                step?.scrollIntoView?.({ block: "center" });
+                step?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+              }}
+            >
+              Choose a project
+            </button>
+          )}
           <button type="button" className={ready && !typing ? "btn solid" : "btn"} disabled={!connected} onClick={start}>
             Start using Shoji
           </button>

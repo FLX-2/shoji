@@ -1616,6 +1616,9 @@
 .wk .chev {
   width: 12px;
   height: 12px;
+  /* Drawn on a grid of 24, so at 12 this is a line of its neighbours' weight. */
+  stroke: var(--z7);
+  stroke-width: 2.5;
   transition: transform var(--d-quick) var(--e-move);
 }
 
@@ -1955,7 +1958,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-columns: clamp(252px, 11.5vw, 296px) minmax(0, 1fr);
 }
 
 /* Receipts' projects stand beside the app's own sidebar, so they give way first when the window is small. */
@@ -3169,7 +3172,7 @@
   all: unset;
   box-sizing: border-box;
   cursor: pointer;
-  color: var(--z5);
+  color: var(--z6);
   text-align: right;
   padding-right: 12px;
   user-select: none;
@@ -5444,6 +5447,12 @@ button.rrow:focus-visible {
   white-space: nowrap;
 }
 
+/* What's settled steps back, so the threads that need the person or still run are read first. */
+.side .tlist section[data-settled] li b {
+  color: var(--z8);
+}
+
+.side .tlist section[data-settled] button[aria-current="true"] b,
 .side .tlist button[aria-current="true"] b {
   color: var(--z10);
 }

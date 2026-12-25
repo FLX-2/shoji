@@ -62,7 +62,10 @@ describe("Sign in with ChatGPT", () => {
     await screen.findByRole("region", { name: "Setup" });
     expect(screen.getByText("Connect one to start")).toBeTruthy();
     await click("Continue with ChatGPT");
-    expect(screen.getByText("ChatGPT is connected. Next, open a project")).toBeTruthy();
+    expect(screen.getByText("ChatGPT is connected")).toBeTruthy();
+    // No project yet, so the foot leads to that step.
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Choose a project" })));
+    expect(document.activeElement?.closest('[aria-label="Project"]')).toBeTruthy();
 
     const stacks = within(screen.getByRole("radiogroup", { name: "Starting stack" }));
     expect(stacks.getAllByRole("radio").map((r) => r.textContent)).toEqual(["On my ChatGPT plan"]);

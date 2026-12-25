@@ -308,6 +308,11 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* One of the tabs out of sight waits for an answer: its mark stands beside the count. */
+.tabs .add.all .tm {
+  margin-right: 4px;
+}
+
 .tabs .add:hover {
   color: var(--z10);
   background: rgba(var(--ink-rgb), 0.05);
@@ -807,6 +812,16 @@ svg.tm {
 .mh.page {
   /* On the right, clear of the scroll bar's room as well. */
   padding-inline: var(--page) calc(var(--page) + 12px);
+}
+
+/* Stack's column stops at a width a row can be read across, and its header stops with it. */
+.mh.page.capped {
+  padding-right: max(calc(var(--page) + 12px), calc(100% - var(--page) - 1040px));
+}
+
+/* Receipts' header ends where the open receipt under it does. */
+.mh.page.rhead {
+  padding-right: 24px;
 }
 
 .mh h1,

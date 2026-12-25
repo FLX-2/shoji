@@ -130,7 +130,7 @@ export function StackView({
 
   return (
     <>
-      <div className="mh page">
+      <div className={lock.versions.length ? "mh page" : "mh page capped"}>
         <h1>Stack</h1>
         <span className="r">
           <span className="note">Changes apply to the next thread</span>

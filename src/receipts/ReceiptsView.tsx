@@ -174,7 +174,7 @@ export function ReceiptsView({
   }, [read]);
 
   const header = (children?: ReactNode) => (
-    <div className="mh page">
+    <div className="mh page rhead">
       <h1>Receipts</h1>
       {children}
     </div>
@@ -613,7 +613,7 @@ function ReceiptPane({
             {!tested && (
               <li>
                 <span>{r.baselineName === "Claude" ? "On Claude, estimated" : `On ${r.baselineName} alone, estimated`}</span>
-                <span className="n">{dollars(r.oneModel, 3)}</span>
+                <span className="n">{formatCost(r.oneModel)}</span>
               </li>
             )}
           </ul>
@@ -621,7 +621,7 @@ function ReceiptPane({
       )}
       <p className="total">
         <span>Total</span>
-        {/* The total reads as it does everywhere else; the lines above it keep three places to line up. */}
+        {/* The total reads as it does everywhere else; the steps above keep three places to line up. */}
         <span className="n">{formatCost(r.total)}</span>
       </p>
       {race?.result && (

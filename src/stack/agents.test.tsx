@@ -53,7 +53,7 @@ describe("Claude Code and Codex as seats", () => {
     render(<App bridge={fake.bridge} />);
     await screen.findByRole("region", { name: "Setup" });
     await act(async () => {});
-    expect(screen.getByText("Claude Code is connected. Next, open a project")).toBeTruthy();
+    expect(screen.getByText("Claude Code is connected")).toBeTruthy();
     const stacks = within(screen.getByRole("radiogroup", { name: "Starting stack" }));
     expect(stacks.getAllByRole("radio").map((r) => r.textContent)).toEqual(["On my Claude plan"]);
     await click("Start using Shoji");

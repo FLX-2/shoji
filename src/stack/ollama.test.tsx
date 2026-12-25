@@ -36,7 +36,7 @@ describe("Ollama", () => {
     render(<App bridge={fake.bridge} />);
     await screen.findByRole("region", { name: "Setup" });
     expect(await screen.findByText("gemma4:31b, qwen3:4b. Free, and your code stays on this computer.")).toBeTruthy();
-    expect(screen.getByText("Ollama is connected. Next, open a project")).toBeTruthy();
+    expect(screen.getByText("Ollama is connected")).toBeTruthy();
 
     // Anthropic's stacks need its key, so only the stack on this computer is offered.
     const stacks = within(screen.getByRole("radiogroup", { name: "Starting stack" }));

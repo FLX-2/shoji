@@ -69,12 +69,21 @@ function edges(el: HTMLElement) {
   el.toggleAttribute("data-after", el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
 }
 
+/** Whether a thread that waits for an answer is out of the strip's sight. The mark stands at a tab's start, so a tab
+ *  counts as seen while its first part is. */
+function hidesOneWaiting(el: HTMLElement) {
+  return [...el.querySelectorAll<HTMLElement>("[data-waiting]")].some(
+    (tab) => tab.offsetLeft < el.scrollLeft - 4 || tab.offsetLeft + 28 > el.scrollLeft + el.clientWidth,
+  );
+}
+
 /** Home, then each open thread as a tab, in the title bar. Home and + always show; the threads between them scroll
  *  when they don't fit, with a list of them all. Middle-click closes a tab, as in a browser. The tabs are one stop
  *  for Tab, and the arrow keys move along them. */
 export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: TabsProps) {
   const strip = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [listAt, setListAt] = useState<MenuAt | null>(null);
 
   // The tab on show is always whole in view, clear of the fade at a cut edge.
@@ -83,24 +92,27 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
     if (!el) return;
     setOver(el.scrollWidth > el.clientWidth + 1);
     edges(el);
+    setHidden(hidesOneWaiting(el));
     const on = el.querySelector<HTMLElement>("[data-on]");
     if (!on) return;
     const fade = 14;
     if (on.offsetLeft - fade < el.scrollLeft) el.scrollLeft = on.offsetLeft - fade;
     else if (on.offsetLeft + on.offsetWidth + fade > el.scrollLeft + el.clientWidth)
       el.scrollLeft = on.offsetLeft + on.offsetWidth + fade - el.clientWidth;
+    setHidden(hidesOneWaiting(el));
   }, []);
   const ends = endings(open.map((t) => t.title), 8);
   const menuEnds = endings(open.map((t) => t.title), 24);
   const some = open.length > 0;
   const names = open.map((t) => t.title).join("\n");
+  const waits = open.filter((t) => t.waiting).map((t) => t.id).join();
   // Once more when the frame is drawn: the thread on show puts its own controls beside the tabs a moment after
   // them, and the strip is narrower then.
   useLayoutEffect(() => {
     show();
     const drawn = requestAnimationFrame(show);
     return () => cancelAnimationFrame(drawn);
-  }, [show, current, names, over]);
+  }, [show, current, names, waits, over]);
   useEffect(() => {
     if (!some || typeof ResizeObserver === "undefined" || !strip.current) return;
     const sizes = new ResizeObserver(show);
@@ -143,7 +155,10 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
           className="strip"
           role="presentation"
           ref={strip}
-          onScroll={(e) => edges(e.currentTarget)}
+          onScroll={(e) => {
+            edges(e.currentTarget);
+            setHidden(hidesOneWaiting(e.currentTarget));
+          }}
           onWheel={(e) => {
             if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
           }}
@@ -152,7 +167,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
             const { id, title } = tab;
             const on = id === current;
             return (
-              <div key={id} className="tab" role="presentation" data-on={on || undefined} data-needs={needsYou(tab) || undefined}>
+              <div key={id} className="tab" role="presentation" data-on={on || undefined} data-needs={needsYou(tab) || undefined} data-waiting={tab.waiting || undefined}>
                 <button
                   type="button"
                   role="tab"
@@ -188,12 +203,13 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
         <button
           type="button"
           className="add all"
-          aria-label="All open threads"
+          aria-label={hidden ? "All open threads, one waits for you" : "All open threads"}
           aria-haspopup="menu"
           aria-expanded={!!listAt}
-          title={`All ${open.length} open threads`}
+          title={hidden ? "A thread out of sight waits for you" : `All ${open.length} open threads`}
           onClick={(e) => setListAt(listAt ? null : below(e.currentTarget))}
         >
+          {hidden && <span className="tm full" aria-hidden="true" />}
           {open.length}
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M4.5 6.5 8 10l3.5-3.5" />
