@@ -5,6 +5,9 @@ import type { Browser } from "./browser";
 import { type Preview, previewFor, WIDTHS } from "./preview";
 import { removeCopy, scratchCopy } from "./copy";
 
+/** What a dev server says when another holds the port it wants. */
+const PORT_TAKEN = /EADDRINUSE|(address|port)\b.{0,40}\b(already )?(in use|being used|taken|occupied)/i;
+
 /** Most pages compared after a run: the last ones Build looked at. */
 const MOST_PAGES = 3;
 /** Most new errors kept for one page. */
@@ -120,6 +123,13 @@ export function comparer({ root, devCommand, after, launch, dir, base = "HEAD" }
           copy = scratchCopy(root, commit.stdout.trim());
           bringEnvFiles(root, copy);
           before = previewFor(copy, devCommand, launch);
+          const first = missing[0];
+          // A project whose port is fixed can't serve both at once, so the work's own server makes way.
+          await before.shoot(first.page.path, first.s.width).catch(async (error) => {
+            if (!PORT_TAKEN.test(message(error))) throw error;
+            if (!(await after.rest()))
+              throw new Error("the project always uses the same port, and the dev server you have running holds it.");
+          });
           for (const { page, s } of missing) {
             const look = await before.shoot(page.path, s.width);
             const file = path.join(dir, `before-${befores.size + 1}-${s.width}.png`);
@@ -170,7 +180,11 @@ function bringEnvFiles(root: string, copy: string) {
 const plain = (problem: string) =>
   problem.replace(/(localhost|127\.0\.0\.1):\d+/g, "$1").replace(/\?[tv]=[\w.]+/g, "");
 
+/** A browser asks for this by itself, once and whenever it likes, so a project without one isn't at fault. */
+const FAVICON = /\/favicon\.ico\)?$/;
+
 function note(now: Map<string, Map<string, string>>, page: string, problem: string) {
+  if (FAVICON.test(problem)) return;
   const known = now.get(page) ?? new Map<string, string>();
   known.set(plain(problem), problem);
   now.set(page, known);

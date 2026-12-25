@@ -105,6 +105,10 @@ Options:
                       The project's dev server, such as "pnpm dev". With a Chrome, Edge,
                       Chromium or Brave on this computer (or one SHOJI_BROWSER names), Build
                       can start it and look at pages in a headless browser
+  --dev-url <address> With --dev-command, the project's dev server is already up here, so Build
+                      looks at it and leaves it running
+  --can-serve         With --json, Build can ask for the dev server to be started for the person,
+                      which the app does once the run ends
   --shots-dir <folder>
                       With --dev-command, after a run that changed the pages Build looked at,
                       save each at every width as it was before the thread and as it is now
@@ -177,6 +181,8 @@ function describe(event: RuntimeEvent): string | null {
             `  ${c.ok ? "passed" : c.unsure ? "failed, and failed before too, but it doesn't name what fails" : c.failedBefore ? "failed, as it did before" : c.newFailures ? `failed, newly: ${c.newFailures.join(", ")}` : "failed"}: ${c.command}`,
         )
         .join("\n");
+    case "preview":
+      return "  the dev server opens for the person when this ends";
     case "baseline":
       return event.failingBefore.length ? `  failing before any change: ${event.failingBefore.join(", ")}` : null;
     case "escalate":
@@ -268,6 +274,8 @@ async function main() {
       "models-json": { type: "string" },
       "mcp-json": { type: "string" },
       "dev-command": { type: "string" },
+      "dev-url": { type: "string" },
+      "can-serve": { type: "boolean", default: false },
       "shots-dir": { type: "string" },
       "look-review": { type: "boolean", default: false },
       cap: { type: "string", default: "0.50" },
@@ -428,7 +436,7 @@ async function main() {
   const mcp: Mcp = await connectMcp(servers, emit, (server) => transportFor(server, root));
   // Started only when Build first looks at a page.
   const browser = values["dev-command"] ? findBrowser() : null;
-  const preview = browser ? previewFor(root, values["dev-command"]!, () => Browser.launch(browser)) : NO_PREVIEW;
+  const preview = browser ? previewFor(root, values["dev-command"]!, () => Browser.launch(browser), values["dev-url"]) : NO_PREVIEW;
   // The pages Build looked at, before and after its work. Each page's before is shot once, for Review and the person.
   const pages =
     values["shots-dir"] && browser
@@ -495,6 +503,7 @@ async function main() {
       emit,
       mcp,
       preview,
+      ...(values["can-serve"] && values.json && { canServe: true }),
       ...(pages && values["look-review"] && { look: (paths) => pages.take(opens ? paths : []) }),
     });
     process.exitCode = ["ready", "planned", "answered"].includes(result.status) ? 0 : 1;

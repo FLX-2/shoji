@@ -385,6 +385,11 @@ struct RunRequest {
     mcp_servers: Option<serde_json::Value>,
     /// The project's dev command, which Build may start to look at pages. None or empty: Build doesn't look.
     dev_command: Option<String>,
+    /// With a dev command: where the project's dev server already answers, when Preview has it up for this thread.
+    dev_url: Option<String>,
+    /// Build can ask for the dev server to be started for the person once the run ends, which the app does.
+    #[serde(default)]
+    can_serve: bool,
     /// With a dev command: Review sees the pages Build looked at, before and after, and scores the look.
     #[serde(default)]
     look_review: bool,
@@ -577,6 +582,10 @@ fn start_run(
         if request.look_review {
             args.push("--look-review".into());
         }
+        args.extend(request.dev_url.iter().map(|url| format!("--dev-url={url}")));
+    }
+    if request.can_serve {
+        args.push("--can-serve".into());
     }
     if let Some(changes) = request.changes {
         let plan = runs.join(format!("{stamp}-plan.md"));

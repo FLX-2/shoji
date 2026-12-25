@@ -58,6 +58,8 @@ export type RuntimeEvent =
   | { type: "output"; step: string; text: string }
   | { type: "call"; call: CallRecord }
   | { type: "checks"; step: string; results: CheckResult[] }
+  /** Build was asked to run the app: once the run ends, the app starts the dev server and shows it in Preview. */
+  | { type: "preview"; step: string }
   /** What failed before the thread's first build, as soon as Shoji has looked, for later runs to leave alone. */
   | { type: "baseline"; failingBefore: string[]; failingTestsBefore: string[] }
   /** A step wants a command that isn't a check and that the person hasn't allowed, or with `tool`, an MCP tool

@@ -23,6 +23,7 @@ Missed:
 - Review only saw a page if Build had chosen to open one, so a visual change could be approved from the code with nobody told.
 - A Review step on Claude Code or Codex was told "the screenshots above show the pages" while the pictures were dropped on the way. Found by reading how a seat's message is built. Claude Code now gets them; Codex says it has none.
 - The first wording put the warning at the end of a five-sentence paragraph, where it read as detail. Only the picture showed it. It's now a line of its own.
+- A browser asks for a favicon by itself, once and at no fixed moment, so a project without one showed a "new" error after a change that had none. A test of two real servers caught it.
 - The green Evil mode, cut down to a small project, was sent back by the review before this change too, three times out of three. So this change isn't proof that Review now catches that mistake in a project as large as the owner's.
 Too much: nothing.
 Asked for: the owner had to ask for Review to look at the running app at all.
@@ -49,6 +50,8 @@ Missed:
 - The walk before this one never asked a plain question with typing mistakes in it, or followed up on finished work, which is how the owner used it first.
 - The render rig's short outputs hid that the run log's heading sat under its own text. The real app's long test output showed it.
 - Every scripted test suite printed plain text. Vitest prints colours even when told not to, so Shoji read no failing test names from it and took every new failure for an old one. Reading the log of the owner's second run found it.
+- No walk ever asked a thread to run the app. Build answered with its own server's address, which was dead once the run ended, and the owner was the first to click it.
+- The before and after pictures were only tried on projects whose dev server takes any free port. The owner's always uses one port, so the second server never started.
 - The strip that clipped the open tab was in the renders of the shell slice, and nobody looked at its edges.
 Too much: nothing.
 Asked for: tests to show themselves in the side panel while they run.

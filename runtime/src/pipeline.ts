@@ -16,7 +16,7 @@ import { BudgetExceeded, Meter, RefusedError } from "./meter";
 import * as prompts from "./prompts";
 import { type Mcp, NO_MCP } from "./mcp";
 import { desktopApp, pagesFor } from "./pages";
-import { NO_PREVIEW, type Preview } from "./preview";
+import { NO_PREVIEW, OPEN_PREVIEW, type Preview } from "./preview";
 import { providerOf } from "./models";
 import { RouteLimitError, type ModelProvider } from "./provider";
 import { findSkills } from "./skills";
@@ -87,6 +87,8 @@ export interface ThreadInput {
   mcp?: Mcp;
   /** The project's dev server in a headless browser, which Build can look at. */
   preview?: Preview;
+  /** The app can start the dev server for the person and show it, which Build can ask for. */
+  canServe?: boolean;
   /** The pages Build looked at, before the thread's work and as they are now, or `pages` when it looked at none.
    *  With it, Review sees them and scores the look too. Calls no model. */
   look?: (pages: string[]) => Promise<Comparison>;
@@ -183,6 +185,8 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     for (const command of commands) results.push(await runFor(name, command, root, before));
     return results;
   };
+  // Whether Build asked for the dev server to be shown to the person.
+  let serves = false;
   const agent = (name: string, role: Role, seat: Seat, system: string, prompt: string, tools: typeof READ_TOOLS) =>
     step(name, role, seat, () =>
       runAgent({
@@ -207,6 +211,12 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
         mcp: input.mcp,
         skills,
         preview,
+        ...(input.canServe && {
+          openPreview: () => {
+            if (!serves) emit({ type: "preview", step: name });
+            serves = true;
+          },
+        }),
         steering,
         onSteer: steered(name),
         onTool: (tool, input) =>
@@ -293,6 +303,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     ...COMMAND_TOOLS,
     ...skills.tools,
     ...preview.tools,
+    ...(input.canServe ? [OPEN_PREVIEW] : []),
     ...mcp.tools,
   ];
   const lookingTools = [...READ_TOOLS, ...skills.tools, ...mcp.readOnly];
@@ -412,7 +423,8 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     const firstStep = changes ? "changes" : "build";
     if (!changes || !(input.checkedBefore || failingBefore.size)) await lookBefore(firstStep);
     const commandsNote = checksNote();
-    const buildPrompt = `Task: ${task}${guide}${skills.note}\n\nPlan:\n${state.plan}${commandsNote}${asked}`;
+    const serverNote = input.canServe && isAgentModel(stack.build.model) ? `\n\n${prompts.NO_SERVER}` : "";
+    const buildPrompt = `Task: ${task}${guide}${skills.note}\n\nPlan:\n${state.plan}${commandsNote}${asked}${serverNote}`;
     const buildStep = firstStep;
     // What a message asks can turn out to be a question, which Build answers and Shoji leaves at that.
     const mayAnswer = !!changes || !!input.quick;
@@ -425,7 +437,8 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       mayAnswer ? `${buildPrompt}\n\n${prompts.ONLY_ASKED}` : buildPrompt,
       builderTools,
     );
-    if (mayAnswer && prompts.answerIn(state.report) !== undefined && diffOf(workspace.root) === before)
+    // Neither did one that only asked to see the app, which leaves nothing to check.
+    if (mayAnswer && (serves || prompts.answerIn(state.report) !== undefined) && diffOf(workspace.root) === before)
       return finish("answered");
 
     // Even when a review asks, an old failure stays out of a fix round, or the round spends itself there.
