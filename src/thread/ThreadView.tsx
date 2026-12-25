@@ -244,13 +244,13 @@ interface ThreadViewProps {
   onRenamed?: (title: string | null) => void;
   /** How each thread was left, by ledger id, for this one to open as it was. */
   kept?: Map<number, ThreadKept>;
-  /** Asked to open on its changes, as from Agents. It's told once that has been done. */
-  showChanges?: boolean;
+  /** Asked to open its side panel on a view, as from Agents on its changes. It's told once that has been done. */
+  show?: Pane;
   onShown?: () => void;
 }
 
 /** The side panel's tabs. */
-type Pane = "code" | "preview" | "terminal" | "ask";
+export type Pane = "code" | "preview" | "terminal" | "ask";
 
 /** The side panel beside the conversation: whether it's open, and the tab it shows, kept while it's closed. */
 interface Panel {
@@ -392,7 +392,7 @@ export function ThreadView({
   renaming,
   onRenamed,
   kept,
-  showChanges,
+  show,
   onShown,
 }: ThreadViewProps) {
   // How it was left, read once: from here on this view is what keeps it.
@@ -534,9 +534,9 @@ export function ThreadView({
   useEffect(() => {
     if (!over) return;
     const onKey = (e: KeyboardEvent) => {
+      // What's half written in the panel is kept, so Esc closes it from there too. A comment on a line closes first.
       const at = e.target as HTMLElement;
-      const writing = (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) && at.value !== "";
-      if (e.key !== "Escape" || e.defaultPrevented || writing || at.closest?.(".terminal")) return;
+      if (e.key !== "Escape" || e.defaultPrevented || at.closest?.(".terminal, .lc.draft")) return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
       e.preventDefault();
       closePanel();
@@ -546,10 +546,10 @@ export function ThreadView({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [over, closePanel]);
   useEffect(() => {
-    if (!showChanges) return;
-    changePanel({ open: true, tab: "code" });
+    if (!show) return;
+    changePanel({ open: true, tab: show });
     onShown?.();
-  }, [showChanges, onShown, changePanel]);
+  }, [show, onShown, changePanel]);
   const [panelWidth, setPanelWidth] = usePanelWidth();
   // Held here so the chosen file outlives closing Code.
   const [chosenFile, setChosenFile] = useState<string | null>(left?.file ?? null);
@@ -675,6 +675,15 @@ export function ThreadView({
     { pushing: true } | { done: Pushed } | { error: string } | null
   >(null);
   const [commitError, setCommitError] = useState<string | null>(null);
+  // A file edited by hand and not saved wouldn't be in the commit, so accepting shows it first.
+  const [held, setHeld] = useState<string | null>(null);
+  const holdsEdit = () => {
+    const [path] = drafts.edits.keys();
+    if (path === undefined) return false;
+    setHeld(path);
+    openFile(path);
+    return true;
+  };
 
   // Stopped at its limit, so the way on is more to spend.
   const stopped =
@@ -728,6 +737,7 @@ export function ThreadView({
   const calm = outcome === "ready" || outcome === "planned" || outcome === "answered";
 
   const commit = () => {
+    if (holdsEdit()) return;
     setCommitting(true);
     setCommitError(null);
     onCommit()
@@ -768,6 +778,7 @@ export function ThreadView({
   };
   // After a fix, accepting the work also pushes it, since the pull request is waiting for it.
   const commitAndPush = () => {
+    if (holdsEdit()) return;
     setCommitting(true);
     setCommitError(null);
     onCommit()
@@ -1201,7 +1212,7 @@ export function ThreadView({
                   aria-label="Thread actions"
                   aria-haspopup="menu"
                   aria-expanded={!!menuAt}
-                  title={thread.branch ? `${fileName(thread.repo)}, on ${thread.branch}` : fileName(thread.repo)}
+                  title={`${thread.branch ? `${fileName(thread.repo)}, on ${thread.branch}` : fileName(thread.repo)}\nRename, archive and the thread's other actions`}
                   onClick={(e) => setMenuAt(menuAt ? null : under(e.currentTarget))}
                 >
                   {thread.branch && (
@@ -1402,6 +1413,7 @@ export function ThreadView({
                 <span className="err">{push.error}</span>
               )}
               {merging && merging !== "merging" && <span className="err">{merging}</span>}
+              {held && <span className="err">Save your edit to {fileName(held)} first, or cancel it.</span>}
               {commitError && <span className="err">{commitError}</span>}
               <span className="sum">
                 {dotted([
@@ -1669,6 +1681,7 @@ export function ThreadView({
                     })}
                     comments={comments}
                     drafts={drafts}
+                    onDrafts={() => setHeld((path) => (path && drafts.edits.has(path) ? path : null))}
                     {...(canChange && { onComments: setComments })}
                     onSendComments={() => {
                       onRequestChanges(commentsNote(comments));

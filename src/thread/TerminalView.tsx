@@ -61,6 +61,10 @@ export function TerminalView({ session, history, follow, onOpen, onInput, onResi
     terminal.write(history());
     term.current = terminal;
     fit.current = fitter;
+    // Going to another tab or thread works from the shell too. Its own keys, such as Ctrl+K and Ctrl+W, stay its own.
+    terminal.attachCustomKeyEventHandler(
+      (e) => !((e.ctrlKey && e.key === "Tab") || (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown"))),
+    );
     const typed = terminal.onData((data) => handlers.current.onInput(data));
     // The theme can turn over while the terminal is open.
     const turned =

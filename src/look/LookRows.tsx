@@ -49,6 +49,7 @@ export function ThemeRow({ prefs, onChange }: RowProps) {
             type="button"
             role="radio"
             aria-checked={prefs.theme === id}
+            tabIndex={stop(prefs.theme === id)}
             onClick={() => onChange({ theme: id })}
           >
             <span className="pic" aria-hidden="true">
@@ -111,6 +112,7 @@ export function AccentRow({ prefs, onChange }: RowProps) {
             role="radio"
             className="swc"
             aria-checked={prefs.accent === id}
+            tabIndex={stop(prefs.accent === id)}
             onClick={() => onChange({ accent: id })}
           >
             <i

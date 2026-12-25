@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Name, endings } from "../shell/Name";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LedgerThread } from "../bridge";
 import { folderName } from "../home/HomeView";
 import { describeRepeat, describeWhen, nextDue, type Queued, type Schedule } from "../schedule/schedule";
@@ -208,6 +209,8 @@ export function ThreadList({
   scroll,
 }: ThreadListProps) {
   const now = new Date();
+  // Names that start alike show how they end.
+  const ends = useMemo(() => endings(threads.map(threadTitle), 24), [threads]);
   // The list is where the person left it, and moves only to bring the thread on show into view.
   const groups = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -306,7 +309,9 @@ export function ThreadList({
               }
             }}
           >
-            <b>{title}</b>
+            <b>
+              <Name text={title} end={ends.get(title)} />
+            </b>
             {/* Above the name: where it is, and how it stands or when it started. Under it: its branch. */}
             <span className="meta where">
               {projects > 1 && <span>{folderName(t.repo)}</span>}
@@ -346,6 +351,10 @@ export function ThreadList({
             className="more"
             tabIndex={-1}
             onKeyDown={(e) => {
+              if (e.key === "F2" && onStartRename) {
+                e.preventDefault();
+                onStartRename(t);
+              }
               if (e.key !== "ArrowLeft") return;
               e.preventDefault();
               (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
@@ -370,13 +379,13 @@ export function ThreadList({
       className="tlist"
       aria-label="Threads"
       onKeyDown={(e) => {
-        // ↑ and ↓ move between the rows, past the folded groups.
-        const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        // ↑ and ↓ move between the rows, past the folded groups, and Home and End to the first and last.
+        const move = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[e.key];
         const target = e.target as HTMLElement;
         if (!move || !target.matches(".groups li > button:not(.more)")) return;
         const rows = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(".groups li > button:not(.more)")];
-        const next = rows[rows.indexOf(target as HTMLButtonElement) + move];
-        if (!next) return;
+        const next = rows[Math.min(Math.max(rows.indexOf(target as HTMLButtonElement) + move, 0), rows.length - 1)];
+        if (!next || next === target) return;
         e.preventDefault();
         next.focus();
       }}

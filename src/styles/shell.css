@@ -124,15 +124,15 @@ button {
 
 /* A tab cut off by the strip's edge fades out, so it reads as going on past it. */
 .tabs .strip[data-before] {
-  mask-image: linear-gradient(to right, transparent, #000 var(--s-5));
+  mask-image: linear-gradient(to right, transparent, #000 var(--s-3));
 }
 
 .tabs .strip[data-after] {
-  mask-image: linear-gradient(to left, transparent, #000 var(--s-5));
+  mask-image: linear-gradient(to left, transparent, #000 var(--s-3));
 }
 
 .tabs .strip[data-before][data-after] {
-  mask-image: linear-gradient(to right, transparent, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--s-3), #000 calc(100% - var(--s-3)), transparent);
 }
 
 .tabs .strip::-webkit-scrollbar {
@@ -214,6 +214,25 @@ button {
   white-space: nowrap;
 }
 
+/* Names that start alike are cut before how they end. */
+.ends {
+  display: flex;
+  min-width: 0;
+}
+
+.ends > span {
+  white-space: pre;
+}
+
+.ends > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ends > :last-child {
+  flex: none;
+}
+
 /* A tab's close shows on the tab on show, and on hover. Elsewhere the name has its room. */
 .tab .x {
   position: absolute;
@@ -262,6 +281,17 @@ button {
   border-radius: var(--r-ctl);
   color: var(--z6);
   flex: none;
+}
+
+/* How many are open, with the list of them. */
+.tabs .add.all {
+  width: auto;
+  padding: 0 4px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .tabs .add:hover {

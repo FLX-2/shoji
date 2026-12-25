@@ -1,3 +1,4 @@
+import { stop } from "../shell/focus";
 import { useEffect, useState } from "react";
 import type { Stack } from "../../runtime/src/stack";
 import type { TrialOutcome } from "../../runtime/src/trial";
@@ -101,7 +102,7 @@ export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, o
             </div>
             <div className="seg" role="radiogroup" aria-label="Tasks to replay">
               {options.map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={chosen === n} onClick={() => setCount(n)}>
+                <button key={n} type="button" role="radio" aria-checked={chosen === n} tabIndex={stop(chosen === n)} onClick={() => setCount(n)}>
                   {n}
                 </button>
               ))}

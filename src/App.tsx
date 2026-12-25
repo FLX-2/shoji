@@ -43,7 +43,7 @@ import type { Route } from "./thread/route";
 import { stackFor } from "./thread/route";
 import { SETTINGS_ROWS } from "./settings/find";
 import { keyLabel } from "./settings/shortcuts";
-import { arrowsInTray, focusLost, land } from "./shell/focus";
+import { arrowsInTray, focusLost, land, useKeepFocus } from "./shell/focus";
 import { SEPARATOR } from "./shell/Menu";
 import { useStack } from "./stack/useStack";
 import { testLines, testProgress, useStackTest } from "./stack/useStackTest";
@@ -75,7 +75,7 @@ import { listOrder, threadState, when } from "./thread/ThreadList";
 import { AgentsView } from "./agents/AgentsView";
 import { projectsFrom, projectSays } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
-import { type ThreadKept, ThreadView } from "./thread/ThreadView";
+import { type Pane, type ThreadKept, ThreadView } from "./thread/ThreadView";
 import { isRunning, threadCost, useThreads } from "./thread/useThread";
 import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
 import { guessCommand, serverRunning, useServers } from "./thread/useServers";
@@ -568,8 +568,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   };
 
   // Opens a thread on what it changed, from Agents.
-  const [changesOf, setChangesOf] = useState<number | null>(null);
-  const changesShown = useCallback(() => setChangesOf(null), []);
+  const [showing, setShowing] = useState<{ id: number; pane: Pane } | null>(null);
+  const shown = useCallback(() => setShowing(null), []);
 
   // Receipts opened on one thread's receipt, from the thread.
   const [receiptFor, setReceiptFor] = useState<number | null>(null);
@@ -1099,6 +1099,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     foldRun(thread.turns.at(-1)?.events ?? []).result?.status === "planned";
   const openShortcuts = () => openSettings("shortcuts");
 
+  useKeepFocus();
   // The focus follows the person to the place on show: see `arrive`.
   const placeKey = `${section}:${section === "threads" ? `${opening ? "opening" : ""}${opening?.id ?? thread?.id ?? shownKey ?? "new"}` : ""}:${inSetup}`;
   const landedOnce = useRef(false);
@@ -1229,10 +1230,19 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             act(
               "changes",
               thread.committed ? "See changes" : "Review changes",
-              () => setChangesOf(thread.id!),
+              () => setShowing({ id: thread.id!, pane: "code" }),
               ["mod", "2"],
               onShow,
               "code diff files edits what changed review",
+            ),
+            ...(
+              [
+                ["preview", "Open Preview", "3", "page browser dev server look see app"],
+                ["terminal", "Open Terminal", "4", "shell command line run"],
+                ["ask", "Ask on the side", "5", "question side panel"],
+              ] as const
+            ).map(([pane, label, key, terms]) =>
+              act(pane, label, () => setShowing({ id: thread.id!, pane }), ["mod", key], onShow, terms),
             ),
           ]
         : []),
@@ -1545,8 +1555,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     key={shownKey ?? "new"}
                     swap={swapNext}
                     kept={threadsKept.current}
-                    showChanges={thread.id !== undefined && changesOf === thread.id}
-                    onShown={changesShown}
+                    show={thread.id !== undefined && showing?.id === thread.id ? showing.pane : undefined}
+                    onShown={shown}
                     bridge={bridge}
                     thread={thread}
                     {...(raceHere && {
@@ -1731,7 +1741,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 showCosts={prefs.showCosts}
                 onOpen={openRecord}
                 onReview={(r) => {
-                  setChangesOf(r.id);
+                  setShowing({ id: r.id, pane: "code" });
                   openRecord(r).catch(failed);
                 }}
                 onNew={openNew}

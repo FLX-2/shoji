@@ -40,13 +40,14 @@ interface MenuProps {
   at: MenuAt;
   label: string;
   items: MenuEntry[];
-  /** Starts on the item that's ticked, for a list of places the person is in one of. */
-  fromPicked?: boolean;
+  /** A list of places, one of which the person is in: it starts there, keeps each name to a line, and scrolls
+   *  under its button rather than cover the bar the button is in. */
+  places?: boolean;
   onClose: () => void;
 }
 
 /** A short list of actions, from a right-click or a ⋯ button. Arrow keys move, Enter picks, Escape closes. */
-export function Menu({ at, label, items, fromPicked, onClose }: MenuProps) {
+export function Menu({ at, label, items, places, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
@@ -60,7 +61,7 @@ export function Menu({ at, label, items, fromPicked, onClose }: MenuProps) {
     // `under` can't know how wide the menu will be, so its right edge is put back in line here.
     const left = at.right ? at.x + UNDER - width : at.x;
     const x = Math.max(8, Math.min(left, window.innerWidth - width - 8));
-    const y = at.y + height + 8 > window.innerHeight ? Math.max(8, (at.top ?? at.y) - height) : at.y;
+    const y = !places && at.y + height + 8 > window.innerHeight ? Math.max(8, (at.top ?? at.y) - height) : at.y;
     // Placed by its right edge, or pushed left by the window's, it grows from the corner nearest its trigger.
     setPlace({ x, y, up: y < at.y, right: at.right || x < left });
   }, [at.x, at.y, at.right, at.top, asking]);
@@ -68,7 +69,7 @@ export function Menu({ at, label, items, fromPicked, onClose }: MenuProps) {
   useEffect(() => {
     // A step that can't be undone starts on Keep, so a second Enter is never enough.
     const buttons = [...(box.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-    const picked = fromPicked && buttons.find((b) => b.getAttribute("aria-checked") === "true");
+    const picked = places && buttons.find((b) => b.getAttribute("aria-checked") === "true");
     (asking ? buttons.at(-1) : picked || buttons[0])?.focus();
   }, [asking]);
 
@@ -119,7 +120,7 @@ export function Menu({ at, label, items, fromPicked, onClose }: MenuProps) {
       disabled={item.disabled}
       onClick={() => pick(item)}
     >
-      {item.label}
+      {places ? <span className="name">{item.label}</span> : item.label}
       {item.confirm && "…"}
       {item.note && <span className="note">{item.note}</span>}
       {item.hint && <kbd>{item.hint}</kbd>}
@@ -135,12 +136,12 @@ export function Menu({ at, label, items, fromPicked, onClose }: MenuProps) {
   return createPortal(
     <div
       ref={box}
-      className="menu"
+      className={places ? "menu places" : "menu"}
       role="menu"
       aria-label={label}
       data-up={place.up || undefined}
       data-from={place.right ? "right" : undefined}
-      style={{ left: place.x, top: place.y }}
+      style={{ left: place.x, top: place.y, ...(places && { maxHeight: `calc(100vh - ${place.y + 8}px)` }) }}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >

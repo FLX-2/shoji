@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Name, endings } from "./Name";
 import { Menu, below, type MenuAt } from "./Menu";
 
 /** An open thread, as its tab shows it. */
@@ -75,6 +76,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
     else if (on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)
       el.scrollLeft = on.offsetLeft + on.offsetWidth - el.clientWidth;
   }, []);
+  const ends = endings(open.map((t) => t.title), 8);
   const some = open.length > 0;
   const names = open.map((t) => t.title).join("\n");
   useLayoutEffect(show, [show, current, names, over]);
@@ -140,7 +142,9 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
                   onAuxClick={(e) => e.button === 1 && onClose(id)}
                 >
                   <Mark tab={tab} />
-                  <span className="tt">{title}</span>
+                  <span className="tt">
+                    <Name text={title} end={ends.get(title)} />
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -169,6 +173,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
           title={`All ${open.length} open threads`}
           onClick={(e) => setListAt(listAt ? null : below(e.currentTarget))}
         >
+          {open.length}
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M4.5 6.5 8 10l3.5-3.5" />
           </svg>
@@ -183,7 +188,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
         <Menu
           at={listAt}
           label="All open threads"
-          fromPicked
+          places
           items={[
             {
               group: "Open threads",

@@ -25,6 +25,7 @@ vi.mock("@xterm/xterm", () => {
     write(data: string) {
       this.written.push(data);
     }
+    attachCustomKeyEventHandler() {}
     onData(handler: (data: string) => void) {
       this.typed = handler;
       return { dispose() {} };

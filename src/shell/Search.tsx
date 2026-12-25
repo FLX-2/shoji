@@ -97,7 +97,12 @@ export function Search({ items, onClose }: SearchProps) {
   };
 
   return (
-    <div className="scrim top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim top" onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        // Or the press itself would take the focus Search gives back.
+        e.preventDefault();
+        onClose();
+      }}>
       <div
         className="search"
         role="dialog"

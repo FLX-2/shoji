@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { commentOn, isOn, type LineComment } from "./comments";
 import type { DiffLine, FileDiff, Hunk } from "./diff";
 import { highlight, languageOf } from "./syntax";
@@ -48,6 +48,8 @@ interface CodeViewProps {
   nothing?: { title: string; line: string };
   /** What's being written here, kept by the thread while Code is away. */
   drafts?: CodeDrafts;
+  /** One began, changed or ended. */
+  onDrafts?: () => void;
 }
 
 /** The thread's Code: every changed file, its diff, and accept or revert for each. */
@@ -69,6 +71,7 @@ export function CodeView({
   onScope,
   nothing: why,
   drafts: given,
+  onDrafts,
 }: CodeViewProps) {
   const [own] = useState(noDrafts);
   const drafts = given ?? own;
@@ -156,7 +159,10 @@ export function CodeView({
           onComments={onComments}
           onRead={() => onRead(file.path)}
           drafts={drafts}
-          onDraft={() => drawAgain((n) => n + 1)}
+          onDraft={() => {
+            drawAgain((n) => n + 1);
+            onDrafts?.();
+          }}
           {...(editable && onSave && { onSave: (text: string) => onSave(file.path, text) })}
         />
       )}
@@ -244,18 +250,19 @@ function FilePane(props: {
       <header className="dh">
         <span className="path">{file.path}</span>
         <span className="what">{STATUS[file.status]}</span>
+        {/* Each set of buttons is its own, so the focus never passes from Save to the Revert that takes its place. */}
         <span className="acts">
           {editing !== null ? (
-            <>
+            <Fragment key="editing">
               <button type="button" className="btn sm ghost" onClick={() => setEditing(null)}>
                 Cancel
               </button>
               <button type="button" className="btn sm solid" disabled={saving || running} title={busy} onClick={save}>
                 Save
               </button>
-            </>
+            </Fragment>
           ) : confirming ? (
-            <>
+            <Fragment key="confirming">
               <span className="ask">
                 {file.status === "added" ? "Delete this new file?" : "Discard this file's changes?"}
               </span>
@@ -272,9 +279,9 @@ function FilePane(props: {
               <button type="button" className="btn sm ghost" onClick={() => setConfirming(false)}>
                 Cancel
               </button>
-            </>
+            </Fragment>
           ) : (
-            <>
+            <Fragment key="actions">
               {canEdit && (
                 <button type="button" className="btn sm ghost" disabled={running} title={busy} onClick={edit}>
                   Edit
@@ -305,7 +312,7 @@ function FilePane(props: {
                   Keep
                 </button>
               )}
-            </>
+            </Fragment>
           )}
         </span>
       </header>

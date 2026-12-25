@@ -134,6 +134,24 @@ describe("going from place to place", () => {
     expect((box("Comment on line 1") as HTMLTextAreaElement).value).toBe("Say why");
   });
 
+  it("doesn't accept while an edit isn't saved, and shows which", async () => {
+    const fake = await launch(thread(1, "Fix the footer", "ready"));
+    fake.project.diff = "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n";
+    fake.project.contents["a.css"] = "b";
+    await click(row(/^Fix the footer/));
+    await click(button("Review changes"));
+    await click(button("Edit"));
+    fireEvent.change(box("Edit a.css"), { target: { value: "mine" } });
+    await click(button("Accept and commit"));
+    expect(screen.getByText("Save your edit to a.css first, or cancel it.")).toBeTruthy();
+    expect(fake.calls.commits).toHaveLength(0);
+    await click(button("Save"));
+    expect(screen.queryByText(/Save your edit/)).toBeNull();
+    // What had the focus went with the editor, so it's on the file's own first button.
+    await act(async () => void (await new Promise((r) => setTimeout(r, 60))));
+    expect(document.activeElement!.outerHTML).toBe(button("Edit").outerHTML);
+  });
+
   it("asks again before an edit replaces a file that has changed since", async () => {
     const fake = await launch(thread(1, "Fix the footer", "needs-work"));
     fake.project.diff = "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n";

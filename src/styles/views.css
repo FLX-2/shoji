@@ -3459,6 +3459,12 @@
 }
 
 /* A project and what it cost, on one line */
+/* The project picked on Receipts, as the place picked in the sidebar beside it. */
+.tlist .groups li button.spend[aria-current="true"] {
+  background: var(--here);
+  box-shadow: var(--lifted-edge);
+}
+
 .tlist .groups li button.spend {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
@@ -5642,6 +5648,23 @@ button.rrow:focus-visible {
   background: var(--solid2);
   box-shadow: var(--lift);
   font-family: var(--sans);
+}
+
+.menu.places {
+  width: 420px;
+  max-width: calc(100vw - 16px);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.menu.places .grp {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.menu.places .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu > button,
