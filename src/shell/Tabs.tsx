@@ -77,6 +77,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
       el.scrollLeft = on.offsetLeft + on.offsetWidth - el.clientWidth;
   }, []);
   const ends = endings(open.map((t) => t.title), 8);
+  const menuEnds = endings(open.map((t) => t.title), 24);
   const some = open.length > 0;
   const names = open.map((t) => t.title).join("\n");
   useLayoutEffect(show, [show, current, names, over]);
@@ -194,6 +195,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
               group: "Open threads",
               items: open.map((tab) => ({
                 label: tab.title,
+                end: menuEnds.get(tab.title),
                 note: says(tab),
                 checked: tab.id === current,
                 run: () => tab.id !== current && onOpen(tab.id),

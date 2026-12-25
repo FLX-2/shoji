@@ -27,7 +27,7 @@ export const SHORTCUTS: { group: string; keys: string[]; what: string }[] = [
   { group: "In a thread", keys: ["mod", "3"], what: "Preview, in the side panel" },
   { group: "In a thread", keys: ["mod", "4"], what: "Terminal, in the side panel" },
   { group: "In a thread", keys: ["mod", "5"], what: "Ask, in the side panel" },
-  { group: "In your shell", keys: ["mod", "1"], what: "Back to the thread. Ctrl with K, N, B or W is the shell's own there" },
+  { group: "In your shell", keys: ["mod", "1"], what: "Back to the thread, and 2 to 5 to the other views. Ctrl with K, N, B or W is the shell's own there" },
   { group: "In Code", keys: ["↑", "↓"], what: "The previous or next changed file" },
   { group: "In Code", keys: ["mod", "S"], what: "Save the file you're editing" },
   { group: "Everywhere", keys: ["Esc"], what: "Close the box, list or editor that's open" },

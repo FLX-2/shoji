@@ -96,10 +96,10 @@ async function folderProblem(bridge: Bridge, repo: string): Promise<string | nul
  *  opened by its name, and a new one by New thread. */
 const PLACES: { id: SectionId; terms: string; names?: string }[] = [
   { id: "home", terms: "start new thread task project" },
-  { id: "receipts", terms: "cost costs price spend spent spending money bill history saved csv export" },
+  { id: "receipts", terms: "price spend spent spending money saved csv export", names: "cost costs bill history" },
   {
     id: "stack",
-    terms: "seats which effort trial preset scouts plans builds",
+    terms: "seats which effort trial preset scouts plans builds opus sonnet haiku gpt gemini",
     names: "model models review reviewer reviews scout plan planner build builder",
   },
   { id: "agents", terms: "running working waiting needs you approve accept all threads board" },
@@ -1154,7 +1154,13 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       // Esc stops the thread on show, unless it's closing something else or there's writing in the box.
       const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       const busy = document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]');
-      if (e.defaultPrevented || busy || (field && (e.target as HTMLInputElement).value !== "")) return;
+      if (e.defaultPrevented || busy) return;
+      // In Settings, Esc leaves a field first, with what's written there, and closes Settings on the next.
+      if (section === "settings" && field && (e.target as HTMLInputElement).value !== "") {
+        e.preventDefault();
+        return land();
+      }
+      if (field && (e.target as HTMLInputElement).value !== "") return;
       if (section === "threads" && threadRunning) {
         e.preventDefault();
         stop();
@@ -1404,7 +1410,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                   <button
                     type="button"
                     className="today"
-                    title="Spent today across every thread and trial, against your daily limit. Opens Receipts."
+                    title="Spent today across every thread and trial, against your daily limit. Opens Receipts. The limit is in Settings, Spending."
                     onClick={() => setSection("receipts")}
                   >
                     <LiveCost dollars={spentToday} known={ledgerRead} settled /> of {formatCost(prefs.dailyLimit)} today

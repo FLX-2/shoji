@@ -300,7 +300,7 @@ describe("the Receipts view", () => {
     expect(screen.getAllByRole("row")).toHaveLength(3);
     fireEvent.click(within(projects).getByRole("button", { name: /^docs/ }));
     expect(screen.getAllByRole("row").map((r) => r.textContent)).toEqual([
-      "TaskStartedModelsOutcomeCost",
+      "ThreadStartedModelsOutcomeCost",
       expect.stringMatching(/^Fix the docs nav/),
     ]);
     expect(within(screen.getByRole("complementary", { name: "Receipt" })).getByText("Fix the docs nav")).toBeTruthy();

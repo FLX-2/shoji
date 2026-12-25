@@ -7,5 +7,6 @@ it("gives the ending of names that start alike, and of no others", () => {
     ["Tidy the order emails (4)", " (4)"],
     ["Tidy the shelves", " shelves"],
   ]);
+  expect([...endings(["Tidy the order emails (4)", "Fix the footer"], 8)]).toEqual([["Tidy the order emails (4)", " (4)"]]);
   expect(endings(["Fix it", "Fix it"], 3).size).toBe(0);
 });

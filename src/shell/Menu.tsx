@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFocusBack } from "./focus";
+import { Name } from "./Name";
 
 export interface MenuItem {
   label: string;
+  /** How its name ends, where others start alike: see Name. */
+  end?: string;
   /** Shown dimmer on the right, such as a shortcut. */
   hint?: string;
   /** Shown dimmer on the right in words, such as how a project stands. */
@@ -120,7 +123,7 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
       disabled={item.disabled}
       onClick={() => pick(item)}
     >
-      {places ? <span className="name">{item.label}</span> : item.label}
+      {places ? <span className="name"><Name text={item.label} end={item.end} /></span> : item.label}
       {item.confirm && "…"}
       {item.note && <span className="note">{item.note}</span>}
       {item.hint && <kbd>{item.hint}</kbd>}

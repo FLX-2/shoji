@@ -166,6 +166,7 @@ export function TextSizeRow({ prefs, onChange }: RowProps) {
             type="button"
             role="radio"
             aria-checked={prefs.textSize === size}
+            tabIndex={stop(prefs.textSize === size || (!TEXT_SIZES.includes(prefs.textSize) && size === 1))}
             onClick={() => onChange({ textSize: size })}
           >
             {Math.round(size * 100)}%

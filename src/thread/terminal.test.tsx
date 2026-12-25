@@ -25,7 +25,10 @@ vi.mock("@xterm/xterm", () => {
     write(data: string) {
       this.written.push(data);
     }
-    attachCustomKeyEventHandler() {}
+    takes?: (e: Partial<KeyboardEvent>) => boolean;
+    attachCustomKeyEventHandler(handler: (e: Partial<KeyboardEvent>) => boolean) {
+      this.takes = handler;
+    }
     onData(handler: (data: string) => void) {
       this.typed = handler;
       return { dispose() {} };
@@ -43,6 +46,8 @@ vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
 interface Stand {
   written: string[];
   typed?: (data: string) => void;
+  /** Whether the shell gets a key, rather than the app. */
+  takes?: (e: Partial<KeyboardEvent>) => boolean;
 }
 const shown = () => (Terminal as unknown as { last: Stand }).last;
 
@@ -82,6 +87,12 @@ describe("the thread's Terminal", () => {
     shown().typed!("ls\r");
     expect(fake.calls.typed).toEqual([{ terminal: 1, data: "ls\r" }]);
     await fake.terminalSays(1, "src\r\n");
+
+    // The panel's views, the tabs and the threads are reached from the shell. Its own keys stay with it.
+    for (const key of ["Tab", "1", "3", "5"]) expect(shown().takes!({ ctrlKey: true, key })).toBe(false);
+    expect(shown().takes!({ altKey: true, key: "ArrowDown" })).toBe(false);
+    for (const key of ["k", "w", "c", "/"]) expect(shown().takes!({ ctrlKey: true, key })).toBe(true);
+    expect(shown().takes!({ key: "3" })).toBe(true);
 
     // Closed and opened again, the same shell is drawn again with what it printed.
     await view("Side panel");

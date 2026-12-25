@@ -34,7 +34,7 @@ function words(text: string): string[] {
 }
 
 /** How well an item answers the words typed: 0 when its name starts with them, then its name or the start of its
- *  second line, that line, and last its other words. Null when a word is nowhere in it. */
+ *  second line, one of its other words whole, that line, and last a part of any. Null when a word is nowhere in it. */
 function rank(item: SearchItem, typed: string[]): number | null {
   const wanted = item.needs ? typed.filter((w) => w.length < 4 || !item.needs!.startsWith(w)) : typed;
   if (item.needs && wanted.length === typed.length) return null;
@@ -45,7 +45,9 @@ function rank(item: SearchItem, typed: string[]): number | null {
   if (names.length && wanted.every((w) => w.length > 2 && names.some((n) => n.startsWith(w)))) return 0;
   const detail = (item.detail ?? "").toLowerCase();
   const shown = `${label} ${detail}`;
-  if (wanted.every((w) => shown.includes(w))) return detail.startsWith(wanted[0]) ? 1 : 2;
+  if (wanted.every((w) => shown.includes(w)) && detail.startsWith(wanted[0])) return 1;
+  if (wanted.every((w) => ` ${item.terms ?? ""} `.toLowerCase().includes(` ${w} `))) return 1.5;
+  if (wanted.every((w) => shown.includes(w))) return 2;
   const all = `${shown} ${item.names ?? ""} ${item.terms ?? ""}`.toLowerCase();
   return wanted.every((w) => all.includes(w)) ? 3 : null;
 }
@@ -167,7 +169,7 @@ export function Search({ items, onClose }: SearchProps) {
             ))}
           </ul>
         ) : (
-          <p className="none">Nothing matches "{query.trim()}".</p>
+          <p className="none">Nothing matches "{query.trim()}". Try a thread, a setting or a place by name.</p>
         )}
       </div>
     </div>

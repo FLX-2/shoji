@@ -90,6 +90,38 @@ describe("going from place to place", () => {
     expect(screen.getByRole("tab", { name: "Preview" }).getAttribute("aria-selected")).toBe("true");
   });
 
+  it("keeps the steps a person opened, and leaves a written field before Settings on Esc", async () => {
+    const fake = fakeBridge();
+    for (const id of [1, 2]) {
+      fake.ledger.push(thread(id, id === 1 ? "Fix the footer" : "Add a FAQ", "ready"));
+      fake.logs[id * 10] = [
+        { type: "step", step: "build", role: "build", model: "claude-haiku-5-5", status: "running" },
+        { type: "step", step: "build", role: "build", model: "claude-haiku-5-5", status: "done", output: "Done." },
+        { type: "result", result: { status: "ready", plan: "1. Fix it.", diff: "", review: "VERDICT: APPROVE", checks: [], escalated: false, cost: 0.1, costByRole: { scout: 0, plan: 0, build: 0.1, review: 0 } } },
+      ];
+    }
+    await act(async () => void render(<App bridge={fake.bridge} />));
+    await click(row(/Fix the footer/));
+    const steps = () => document.querySelector<HTMLButtonElement>(".route")!;
+    expect(steps().getAttribute("aria-expanded")).toBe("false");
+    await click(steps());
+    await click(button("Receipts"));
+    await click(row(/Fix the footer/));
+    expect(steps().getAttribute("aria-expanded")).toBe("true");
+    await click(row(/Add a FAQ/));
+    expect(steps().getAttribute("aria-expanded")).toBe("false");
+
+    await click(button("Settings"));
+    await click(button("Tools and commands"));
+    const box = screen.getByRole("textbox", { name: /^MCP servers/ });
+    box.focus();
+    fireEvent.change(box, { target: { value: "{" } });
+    await press("Escape", {}, box);
+    expect(document.activeElement).toBe(button("Tools and commands"));
+    await press("Escape", {}, document.activeElement!);
+    expect(screen.queryByRole("button", { name: "Tools and commands" })).toBeNull();
+  });
+
   it("keeps Stack's picks that aren't saved", async () => {
     await launch();
     await click(button("Stack"));
@@ -246,6 +278,9 @@ describe("what Search finds", () => {
     expect(found(items, "budget").items.map((i) => i.label)).toEqual(["Daily limit"]);
     expect(found(items, "").more).toEqual(new Map([["Threads", 3]]));
     expect(found(items, "thread").items).toHaveLength(9);
+    // A word of its own beats the same letters somewhere in a path.
+    const code = [item("Projects", "teashop", { detail: "/Users/sam/Code/teashop" }), item("Settings", "Side panel", { terms: "code preview" })];
+    expect(found(code, "code").items.map((i) => i.label)).toEqual(["Side panel", "teashop"]);
     // A question's small words are passed over, and receipts wait for their word.
     expect(found(items, "what is the budget").items.map((i) => i.label)).toEqual(["Daily limit"]);
     const receipt = item("Receipts", "Thread 1", { detail: "Receipt · $0.17", needs: "receipts" });

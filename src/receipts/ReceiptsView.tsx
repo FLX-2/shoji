@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Bridge, LedgerThread } from "../bridge";
 import { folderName } from "../home/HomeView";
+import { Name, endings } from "../shell/Name";
 import { focusLost } from "../shell/focus";
 import { Menu, below, type MenuAt } from "../shell/Menu";
 import { SECTIONS } from "../shell/sections";
@@ -150,6 +151,7 @@ export function ReceiptsView({
         : (mine ?? []).filter((t) => callsOf(t).some((c) => monthOf(c.at) === shown && new Date(c.at).getDate() === day + 1)),
     [summary, mine, day, shown],
   );
+  const ends = useMemo(() => endings(listed.map(threadTitle), 20), [listed]);
   const open = listed.find((t) => t.id === chosen) ?? listed[0];
 
   // Left and come back to as it was, how far down it was included.
@@ -365,7 +367,7 @@ export function ReceiptsView({
             }}
           >
             <div className="rrow head" role="row">
-              <span role="columnheader">Task</span>
+              <span role="columnheader">Thread</span>
               {projects && <span role="columnheader" className="where">Project</span>}
               <span role="columnheader" className="on">Started</span>
               <span role="columnheader" className="models">Models</span>
@@ -386,7 +388,7 @@ export function ReceiptsView({
                 onClick={() => setChosen(t.id)}
               >
                 <span role="cell" className="task" title={threadTitle(t)}>
-                  {threadTitle(t)}
+                  <Name text={threadTitle(t)} end={ends.get(threadTitle(t))} />
                 </span>
                 {projects && (
                   <span role="cell" className="where" title={t.repo || undefined}>

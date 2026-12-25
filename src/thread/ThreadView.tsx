@@ -278,7 +278,12 @@ export interface ThreadKept {
   /** Comments waiting to go to Build, and what's half written in the panel: a file, a comment, a question. */
   comments: LineComment[];
   drafts: CodeDrafts & { ask: string };
+  /** What the person opened or folded in the conversation, by turn and name. */
+  folds: Map<string, boolean>;
 }
+
+/** Remembers what's opened in the conversation, for a turn to come back as it was left. */
+const Folds = createContext<{ turn: number; at: Map<string, boolean> }>({ turn: 0, at: new Map() });
 
 /** Below this width the side panel lies over the conversation, as in views.css. */
 const NARROW = "(max-width: 1199px)";
@@ -663,11 +668,12 @@ export function ThreadView({
   const scoped = useChanges(bridge, null, changeVersion, shownScope, thread.id);
   // Comments on lines of the diff, kept across views until they go to Build.
   const [comments, setComments] = useState<LineComment[]>(left?.comments ?? []);
+  const [folds] = useState(() => left?.folds ?? new Map<string, boolean>());
   const [drafts] = useState(() => left?.drafts ?? { ...noDrafts(), ask: "" });
   useEffect(() => {
     if (thread.id === undefined) return;
-    kept?.set(thread.id, { panel, closedIn: closedIn.current, file: chosenFile, scope, top: scroller.top, comments, drafts });
-  }, [kept, thread.id, panel, chosenFile, scope, scroller.top, comments, drafts]);
+    kept?.set(thread.id, { panel, closedIn: closedIn.current, file: chosenFile, scope, top: scroller.top, comments, drafts, folds });
+  }, [kept, thread.id, panel, chosenFile, scope, scroller.top, comments, drafts, folds]);
   // Settles once the project has been read, so what waits on it shows as it is when the thread opens.
   const settled = useSettled(changes !== null || error !== null);
   const [committing, setCommitting] = useState(false);
@@ -1284,8 +1290,8 @@ export function ThreadView({
           <div className={swapped ? "tcol swap" : "tcol"}>
             <PlanNoting.Provider value={planNoting}>
               {thread.turns.map((turn, i) => (
+                <Folds.Provider key={i} value={{ turn: i, at: folds }}>
                 <TurnView
-                  key={i}
                   turn={turn}
                   run={runs[i]}
                   last={i === thread.turns.length - 1}
@@ -1305,6 +1311,7 @@ export function ThreadView({
                       },
                     })}
                 />
+                </Folds.Provider>
               ))}
             </PlanNoting.Provider>
           </div>
@@ -1896,7 +1903,8 @@ function TurnView({
 }) {
   // A finished turn folds its steps into one line, the route it took, and keeps what it said in view. The line
   // opens the steps again.
-  const [unfolded, setUnfolded] = useState(false);
+  const folds = useContext(Folds);
+  const [unfolded, setUnfolded] = useState(folds.at.get(`${folds.turn}`) ?? false);
   // The latest turn stays open when it didn't come out well, so where it failed or what the review asked is in
   // view; earlier turns always fold.
   const settled =
@@ -1934,7 +1942,10 @@ function TurnView({
               className="route"
               aria-expanded={unfolded}
               title={unfolded ? "Fold the steps" : "Show the steps"}
-              onClick={() => setUnfolded(!unfolded)}
+              onClick={() => {
+                folds.at.set(`${folds.turn}`, !unfolded);
+                setUnfolded(!unfolded);
+              }}
             >
               <span className="way">{routeOf(run.steps)}</span>
               <svg viewBox="0 0 12 12" aria-hidden="true">
@@ -2606,9 +2617,12 @@ function Item(props: {
   open?: boolean;
   children: ReactNode;
 }) {
+  const folds = useContext(Folds);
+  const name = `${folds.turn} ${props.summary}`;
+  const [left] = useState(() => folds.at.get(name));
   return (
-    <details className="wk" open={props.open}>
-      <summary>
+    <details className="wk" open={left ?? props.open}>
+      <summary onClick={(e) => folds.at.set(name, !(e.currentTarget.parentElement as HTMLDetailsElement).open)}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d={props.icon} />
         </svg>

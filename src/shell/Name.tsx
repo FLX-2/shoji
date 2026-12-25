@@ -1,5 +1,6 @@
 /** For names that start alike, how each one ends, so both ends are read where the middle is cut: "Tidy the… (4)".
- *  `start` is about how many letters show before the cut. Names that don't share their start aren't listed. */
+ *  `start` is about how many letters show before the cut. A numbered name, "(4)", always keeps its number: the others
+ *  may not be in this list. Names that don't share their start aren't listed otherwise. */
 export function endings(names: string[], start: number): Map<string, string> {
   const by = new Map<string, Set<string>>();
   for (const name of names) {
@@ -7,6 +8,10 @@ export function endings(names: string[], start: number): Map<string, string> {
     by.set(key, (by.get(key) ?? new Set()).add(name));
   }
   const ends = new Map<string, string>();
+  for (const name of names) {
+    const number = / \(\d+\)$/.exec(name)?.[0];
+    if (number && name.length > start) ends.set(name, number);
+  }
   for (const alike of by.values()) {
     if (alike.size < 2) continue;
     for (const name of alike) {
