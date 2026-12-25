@@ -230,6 +230,11 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   // Checks known to pass or fail before the work. One that couldn't run then, or that an earlier run of the
   // thread looked at, isn't here, and is looked at again the first time it fails.
   const looked = new Set<string>(failingBefore);
+  // The ones this run looked at itself.
+  const seen = new Set<string>();
+  // Checks whose failures before the work are known by name, which is what lets a new one show.
+  const named = new Set<string>();
+  const isOld = (c: CheckResult) => !!c.failing?.some((f) => testsBefore.has(f));
   const changedIn = (folder: string) => {
     const files = [...diffOf(workspace.root).matchAll(/^diff --git a\/.+? b\/(.+)$/gm)].map((m) => m[1]);
     return files.some((file) => folder === "." || file.startsWith(`${folder}/`));
@@ -240,11 +245,15 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     const results = await runAll(name, commands);
     // One that fails with nothing known of it may have been failing before the work, so look at the project as it
     // was before anything is spent on fixing it.
-    const unknown = results.filter((c) => !c.ok && !c.missing && !looked.has(c.command));
+    // The same goes for one an earlier run saw fail, when nothing it names now is known from then.
+    const unknown = results.filter(
+      (c) => !c.ok && !c.missing && (!looked.has(c.command) || (!seen.has(c.command) && !!c.failing?.length && !isOld(c))),
+    );
     if (unknown.length) await lookBack(name, unknown.map((c) => c.command));
     state.checks = results.map((c) => {
       if (c.ok || !failingBefore.has(c.command)) return c;
-      const fresh = testsBefore.size ? (c.failing ?? []).filter((f) => !testsBefore.has(f)) : [];
+      if (!c.failing?.length || !(named.has(c.command) || isOld(c))) return { ...c, failedBefore: true, unsure: true };
+      const fresh = c.failing.filter((f) => !testsBefore.has(f));
       return fresh.length ? { ...c, newFailures: fresh } : { ...c, failedBefore: true };
     });
     emit({ type: "checks", step: name, results: state.checks });
@@ -267,8 +276,10 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     for (const c of results) {
       if (c.missing) continue;
       looked.add(c.command);
+      seen.add(c.command);
       if (c.ok) continue;
       failingBefore.add(c.command);
+      if (c.failing?.length) named.add(c.command);
       for (const f of c.failing ?? []) testsBefore.add(f);
     }
     // Told as soon as it's known, so a run that's stopped mid-build still passes it on.
@@ -455,12 +466,16 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     // A report changes nothing in the project, so there's nothing to accept: say what was approved instead.
     if (status === "ready" && !diffOf(workspace.root).trim())
       return finish(status, "The review approved the report above. Nothing in the project changed, so there's nothing to commit.");
-    const old = state.checks.filter((c) => c.failedBefore).map((c) => c.command);
+    const old = state.checks.filter((c) => c.failedBefore);
     if (old.length) {
       const was = old.length === 1 ? "was already failing" : "were already failing";
+      const unsure = old.filter((c) => c.unsure);
+      const cantTell = unsure.length
+        ? `${namesOf(unsure)} ${unsure.length === 1 ? "doesn't" : "don't"} name what fails, so Shoji can't tell whether this change broke anything more there. `
+        : "";
       return finish(
         status,
-        `${old.join(" and ")} ${was} before Shoji changed anything, so it left ${old.length === 1 ? "that failure" : "those failures"} alone. ${
+        `${namesOf(old)} ${was} before Shoji changed anything, so it left ${old.length === 1 ? "that failure" : "those failures"} alone. ${cantTell}${
           status === "ready"
             ? old.length < state.checks.length
               ? "Everything else passes and the review approved the change."
@@ -686,29 +701,34 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   }
 }
 
-/** Why a check couldn't run, naming the program that couldn't start, which is often not the command's own. */
+const namesOf = (checks: CheckResult[]) => checks.map((c) => c.command).join(" and ");
+
 /** How the checks came out, for a run that only ran them. */
 function saidOf(checks: CheckResult[]): string {
   if (!checks.length) return "This project has no tests or checks Shoji can find, so there was nothing to run.";
   const missing = checks.filter((c) => c.missing);
   if (missing.length) return missing.map(whyMissing).join(" ");
-  const names = (some: CheckResult[]) => some.map((c) => c.command).join(" and ");
   const old = checks.filter((c) => c.failedBefore);
+  const same = old.filter((c) => !c.unsure);
+  const unsure = old.filter((c) => c.unsure);
   const failed = checks.filter((c) => !c.ok && !c.failedBefore);
-  const was = old.length === 1 ? "fails" : "fail";
   return [
     failed.length
-      ? `${names(failed)} ${failed.length === 1 ? "fails" : "fail"}${failed.some((c) => c.newFailures) ? ", with failures that weren't there before the work" : ""}.`
+      ? `${namesOf(failed)} ${failed.length === 1 ? "fails" : "fail"}${failed.some((c) => c.newFailures) ? ", with failures that weren't there before the work" : ""}.`
       : old.length < checks.length
-        ? `${old.length ? "Everything else passes" : `${names(checks)} ${checks.length === 1 ? "passes" : "pass"}`}.`
+        ? `${old.length ? "Everything else passes" : `${namesOf(checks)} ${checks.length === 1 ? "passes" : "pass"}`}.`
         : "",
-    old.length ? `${names(old)} ${was}, and failed the same way before any of this thread's work.` : "",
+    unsure.length
+      ? `${namesOf(unsure)} ${unsure.length === 1 ? "fails" : "fail"}. It failed before any of this thread's work too, but it doesn't name what fails, so Shoji can't tell whether anything more broke there.`
+      : "",
+    same.length ? `${namesOf(same)} ${same.length === 1 ? "fails" : "fail"}, and failed the same way before any of this thread's work.` : "",
   ]
     .filter(Boolean)
     .reverse()
     .join(" ");
 }
 
+/** Why a check couldn't run, naming the program that couldn't start, which is often not the command's own. */
 function whyMissing({ command, program }: CheckResult): string {
   const own = !program || command.trim().split(/\s+/)[0] === program;
   return own
@@ -759,7 +779,9 @@ export function reviewPrompt(task: string, diff: string, checks: CheckResult[], 
                 ? "passed"
                 : c.missing
                   ? `couldn't run, ${c.program ?? "its program"} isn't installed here`
-                  : c.failedBefore
+                  : c.unsure
+                    ? `failed, and it failed before this change too. It doesn't name what fails, so judge from the output and the diff whether this change broke anything there\n${c.output}`
+                    : c.failedBefore
                     ? `failed, and it failed before this change too, so it isn't this change's to fix\n${c.output}`
                     : c.newFailures
                       ? `failed. It failed before this change too, but these failures are new, so they are this change's to fix: ${c.newFailures.join(", ")}\n${c.output}`

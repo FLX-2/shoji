@@ -23,6 +23,7 @@ Missed:
 - Every earlier check ran on Linux, on projects whose tests passed, on an app started from a terminal. The owner installed on Windows and let the installer open the app, and no test or walk covers what a program inherits from its installer.
 - The walk before this one never asked a plain question with typing mistakes in it, or followed up on finished work, which is how the owner used it first.
 - The render rig's short outputs hid that the run log's heading sat under its own text. The real app's long test output showed it.
+- Every scripted test suite printed plain text. Vitest prints colours even when told not to, so Shoji read no failing test names from it and took every new failure for an old one. Reading the log of the owner's second run found it.
 - The strip that clipped the open tab was in the renders of the shell slice, and nobody looked at its edges.
 Too much: nothing.
 Asked for: tests to show themselves in the side panel while they run.

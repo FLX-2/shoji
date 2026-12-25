@@ -105,6 +105,14 @@ Chosen: patterns, which cost nothing, plus a safety net: when a question still g
 Rejected: a model call per message, which would cost time and money on every send.
 Evidence: `evidence/proof/smooth-run/app-question-answered.jpg`, `evidence/proof/smooth-run/app-run-the-tests.jpg`; `src/thread/asks.test.ts`, `src/thread/route.test.ts`, `runtime/test/live.test.ts`.
 
+## 2026-12-25: A check that doesn't name what fails is said to be uncompared, not old
+
+Area: interaction
+Compared: nothing side by side. Three ways to treat a check that failed before the work and after it without naming its failures: old (as it was), new, or unknown.
+Chosen: unknown. The result, the review and the summary line say Shoji can't tell whether the change broke anything more there. It doesn't hold the thread back or spend a fix round.
+Rejected: calling it old, which let a thread break a test and finish "Ready to accept" with no word of it. Calling it new, which spent fix rounds on failures the thread didn't cause.
+Evidence: `runtime/test/live.test.ts`, "what a check says about old failures".
+
 ## 2026-12-25: On Windows, Shoji opens itself again when the installer left it under Redirection Guard
 
 Area: architecture

@@ -2456,7 +2456,11 @@ function Checks({ checks }: { checks: CheckResult[] }) {
               <i className={c.ok ? "good" : "bad"}>{c.ok ? "✓" : "✗"}</i>{" "}
               {c.command}
               {c.failedBefore && (
-                <span className="was"> · failed before the change too</span>
+                <span className="was">
+                  {" "}
+                  · failed before the change too
+                  {c.unsure && ", and doesn't name what fails"}
+                </span>
               )}
               {c.newFailures && (
                 <span className="was">
@@ -2670,8 +2674,17 @@ function dotted(parts: ReactNode[]): ReactNode[] {
 /** How the checks came out, in words: new failures first, then ones that failed before the change too. */
 function checksText(checks: CheckResult[]): string {
   const failed = checks.filter((c) => !c.ok && !c.failedBefore).length;
-  const before = checks.filter((c) => c.failedBefore).length;
+  const before = checks.filter((c) => c.failedBefore && !c.unsure).length;
+  const unsure = checks.filter((c) => c.unsure).length;
   if (failed) return `${failed} of ${count(checks.length, "check")} failed`;
+  if (unsure) {
+    const passed = checks.length - before - unsure;
+    const parts: [number, string][] = [[passed, "passed"], [before, "failing as before"], [unsure, "couldn't be compared"]];
+    return parts
+      .filter(([n]) => n)
+      .map(([n, how], i) => `${i ? n : count(n, "check")} ${how}`)
+      .join(", ");
+  }
   if (before === checks.length)
     return `${count(before, "check")} failing, as before`;
   if (before)
