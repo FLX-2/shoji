@@ -154,7 +154,7 @@ describe("the price of steps on a plan", () => {
     render(<App bridge={fake.bridge} />);
     fireEvent.click(await screen.findByRole("button", { name: "Stack: Balanced" }));
     await act(async () => {
-      fireEvent.click(await screen.findByRole("menuitem", { name: /On my Claude plan/ }));
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: /On my Claude plan/ }));
     });
     fireEvent.change(screen.getByRole("textbox", { name: "Task" }), { target: { value: "Add an annual toggle" } });
     expect(document.querySelector(".composer .est")?.textContent).toBe("No API charge");

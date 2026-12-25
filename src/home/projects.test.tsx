@@ -64,19 +64,19 @@ describe("projects", () => {
     const chip = screen.getByRole("button", { name: "pricing-page" });
     expect(chip.getAttribute("aria-haspopup")).toBe("menu");
     await click(chip);
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+    expect([...screen.getByRole("menu").querySelectorAll("button")].map((m) => m.textContent)).toEqual([
       "docs-site1 needs you",
       "pricing-page✓",
       "Open another folder…",
       "Show in folder",
       "Remove from the list…",
     ]);
-    await click(screen.getByRole("menuitem", { name: /^docs-site/ }));
+    await click(screen.getByRole("menuitemradio", { name: /^docs-site/ }));
     expect(prefs().repo).toBe("/work/docs-site");
     // The sidebar's filter says how each project stands too.
     await click(screen.getByRole("button", { name: "Show threads of" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
-      "All projects",
+    expect([...screen.getByRole("menu").querySelectorAll("button")].map((m) => m.textContent)).toEqual([
+      "All projects✓",
       "docs-site1 needs you",
       "pricing-page1 needs you",
     ]);
@@ -90,7 +90,7 @@ describe("projects", () => {
       thread(3, "Old post", "/work/blog"),
     );
     const chip = () => screen.getByRole("button", { name: "pricing-page" });
-    const names = () => screen.getAllByRole("menuitem").map((m) => m.textContent);
+    const names = () => [...screen.getByRole("menu").querySelectorAll("button")].map((m) => m.textContent);
     await click(chip());
     await click(screen.getByRole("menuitem", { name: "Show in folder" }));
     expect(fake.calls.revealed).toEqual(["/work/pricing-page"]);

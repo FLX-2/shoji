@@ -122,6 +122,12 @@ describe("the Zone look", () => {
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Theme" })).getByRole("radio", { name: "Light" }));
     expect(app().style.getPropertyValue("--safe-rgb")).toBe("18,17,15");
   });
+
+  it("draws Safelight on paper in the Light theme's own red", async () => {
+    await settings();
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Theme" })).getByRole("radio", { name: "Light" }));
+    expect(app().style.getPropertyValue("--safe-rgb")).toBe("210,63,31");
+  });
 });
 
 describe("what the app shows", () => {

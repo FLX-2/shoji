@@ -276,7 +276,8 @@ function FilePane(props: {
               >
                 {file.status === "added" ? "Delete" : "Discard"}
               </button>
-              <button type="button" className="btn sm" onClick={() => setConfirming(false)}>
+              {/* The focus starts here, so a second Enter never throws the work away. */}
+              <button type="button" className="btn sm" autoFocus onClick={() => setConfirming(false)}>
                 Cancel
               </button>
             </Fragment>

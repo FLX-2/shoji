@@ -132,6 +132,8 @@ describe("the thread's Code", () => {
     fireEvent.click(screen.getByRole("button", { name: "Revert" }));
     expect(fake.calls.reverted).toEqual([]);
     expect(screen.getByText("Delete this new file?")).toBeTruthy();
+    // A second Enter keeps the file.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     });

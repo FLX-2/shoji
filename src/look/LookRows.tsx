@@ -200,13 +200,13 @@ export function SwitchRow({
   );
 }
 
-/** Mono on paper: the darkest ink, z10 there. */
-const MONO_ON_PAPER = [18, 17, 15] as const;
+/** The accents that turn over on paper. Safelight takes the red tokens.css gives the Light theme, which a small dot
+ *  needs to be seen there, and Mono the darkest ink, z10. */
+const ON_PAPER: Partial<Record<AccentId, readonly number[]>> = { safelight: [210, 63, 31], mono: [18, 17, 15] };
 
 /** The accent as the CSS the app reads. */
 export function lookStyle(prefs: Prefs, theme: "dark" | "light" = "dark") {
-  // Mono is the lightest ink on the darkroom, so on paper it takes the darkest.
-  const rgb = (prefs.accent === "mono" && theme === "light" ? MONO_ON_PAPER : ACCENTS[prefs.accent].rgb).join(",");
+  const rgb = ((theme === "light" && ON_PAPER[prefs.accent]) || ACCENTS[prefs.accent].rgb).join(",");
   return {
     "--safe": `rgb(${rgb})`,
     "--safe-rgb": rgb,

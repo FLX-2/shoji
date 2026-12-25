@@ -152,14 +152,14 @@ describe("moving around", () => {
     );
     await go("Show threads of");
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: /^docs/ }));
+      fireEvent.click(screen.getByRole("menuitemradio", { name: /^docs/ }));
     });
     expect(within(list()).getAllByRole("listitem").map((li) => li.querySelector("b")!.textContent)).toEqual([
       "Write the docs",
     ]);
     await go("Show threads of");
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "All projects" }));
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "All projects" }));
     });
 
     const earlier = within(list()).getByRole("button", { name: "Settled" });

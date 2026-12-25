@@ -460,7 +460,8 @@ export function HomeView({
                 const note = p === repo ? undefined : projectSays?.(p);
                 return {
                   label: folderName(p),
-                  ...(p === repo && { hint: "✓" }),
+                  checked: p === repo,
+                  oneOf: true,
                   ...(note && { note }),
                   run: () => onChooseProject(p),
                 };

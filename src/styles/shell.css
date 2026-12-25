@@ -308,9 +308,13 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* One of the tabs out of sight waits for an answer: its mark stands beside the count. */
+/* One of the tabs out of sight waits for the person: its mark stands beside the count. */
 .tabs .add.all .tm {
   margin-right: 4px;
+}
+
+.tabs .add.all[data-needs] {
+  color: var(--z10);
 }
 
 .tabs .add:hover {

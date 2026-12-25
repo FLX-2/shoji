@@ -51,12 +51,12 @@ describe("Home", () => {
     ], { listHidden: true });
     expect(screen.queryByRole("navigation", { name: "Projects" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "pricing-page" }));
-    const rows = screen.getAllByRole("menuitem").map((b) => b.textContent);
+    const rows = [...screen.getByRole("menu").querySelectorAll("button")].map((b) => b.textContent);
     expect(rows[0]).toBe("pricing-page✓");
     expect(rows[1]).toBe("docs-site2 need you");
     expect(rows[2]).toMatch(/^blog\d\d:\d\d$/);
 
-    fireEvent.click(screen.getByRole("menuitem", { name: /^docs-site/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^docs-site/ }));
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).repo).toBe("/work/docs-site");
     // Several threads waiting are one line, which opens Agents to look after them. It counts every project, as Agents does.
     const recent = screen.getByRole("region", { name: "Pick up where you left off" });

@@ -98,10 +98,11 @@ export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave,
           at={menuAt}
           label="Stack"
           items={[
-            ...(own ? [{ label: "Your stack", ...(!preset && { hint: "✓" }), run: () => onSave(own) }] : []),
+            ...(own ? [{ label: "Your stack", checked: !preset, oneOf: true, run: () => onSave(own) }] : []),
             ...presets.map((p) => ({
               label: p.name,
-              ...(p === preset && { hint: "✓" }),
+              checked: p === preset,
+              oneOf: true,
               run: () => onSave(p.stack),
             })),
             SEPARATOR,

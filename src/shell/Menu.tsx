@@ -17,6 +17,8 @@ export interface MenuItem {
   mark?: ReactNode;
   /** Something that's on or off, which is ticked while it's on. In a group, one is on at a time. */
   checked?: boolean;
+  /** Outside a group, it's one of a few of which one is on, such as the project in use. */
+  oneOf?: boolean;
   run: () => void;
   disabled?: boolean;
   /** A step that can't be undone asks first, in the menu itself: the question and the button that does it. */
@@ -122,7 +124,7 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
     <button
       key={at === undefined ? item.label : `${at}-${item.label}`}
       type="button"
-      role={item.checked === undefined ? "menuitem" : oneOf ? "menuitemradio" : "menuitemcheckbox"}
+      role={item.checked === undefined ? "menuitem" : oneOf || item.oneOf ? "menuitemradio" : "menuitemcheckbox"}
       aria-checked={item.checked}
       disabled={item.disabled}
       data-needs={item.needs || undefined}

@@ -819,6 +819,15 @@
   background: var(--z7);
 }
 
+/* What waits for the person is bright here too, as in the tabs and the sidebar. */
+.tslot .stage:is([data-asking], [data-outcome="ready"], [data-outcome="planned"], [data-outcome="needs-work"]) {
+  color: var(--z10);
+}
+
+.tslot .stage:is([data-outcome="planned"], [data-outcome="needs-work"]) .dot {
+  background: var(--z10);
+}
+
 .tslot .stage[data-outcome="ready"] .dot {
   background: var(--good);
 }
@@ -3044,7 +3053,7 @@
   gap: var(--s-3);
   height: 46px;
   flex: none;
-  padding: 0 14px 0 18px;
+  padding: 0 14px 0 16px;
   border-bottom: 1px solid var(--hair);
 }
 
@@ -3420,14 +3429,19 @@
   gap: var(--s-2);
 }
 
+/* Its name is a section's, as Trial and Prices are on Stack, with its detail beside it. */
 .daily figcaption {
   display: flex;
+  align-items: baseline;
   gap: var(--s-2);
-  font-size: var(--t-sm);
+  font-size: var(--t-lg);
+  font-weight: 500;
   color: var(--z9);
 }
 
 .daily figcaption .n {
+  font-size: var(--t-sm);
+  font-weight: 400;
   color: var(--z7);
   font-variant-numeric: tabular-nums;
 }
@@ -4192,7 +4206,7 @@ button.rrow:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
   gap: var(--s-4);
-  padding: 9px 10px;
+  padding: 9px 0;
   border-bottom: 1px solid var(--hair2);
   font-size: var(--t-md);
   color: var(--z9);
@@ -4777,7 +4791,7 @@ button.rrow:focus-visible {
 }
 
 .search [role="option"][aria-selected="true"] {
-  background: var(--z3);
+  background: var(--here);
 }
 
 .search [role="option"] b {
@@ -5447,6 +5461,11 @@ button.rrow:focus-visible {
   white-space: nowrap;
 }
 
+/* A row brought into view brings its group's name along, when it's the first. */
+.side .tlist li:first-child > button:not(.more) {
+  scroll-margin-top: 40px;
+}
+
 /* What's settled steps back, so the threads that need the person or still run are read first. */
 .side .tlist section[data-settled] li b {
   color: var(--z8);
@@ -5805,6 +5824,11 @@ button.rrow:focus-visible {
 
 .menu [data-needs] .note {
   color: var(--z10);
+}
+
+/* In a list of open threads, the names of the settled ones step back, as their tabs do. */
+.menu.places button:not([data-needs], [aria-checked="true"]) .name {
+  color: var(--z8);
 }
 
 .menu .note + kbd {

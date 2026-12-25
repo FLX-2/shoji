@@ -550,13 +550,14 @@ export function ThreadList({
           at={picking}
           label="Show threads of"
           items={[
-            { label: "All projects", run: () => onProject(null) },
+            { label: "All projects", checked: !only, oneOf: true, run: () => onProject(null) },
             SEPARATOR,
             ...repos.map((repo) => {
               const note = projectSays?.(repo);
               return {
                 label: folderName(repo),
-                ...(repo === only && { hint: "✓" }),
+                checked: repo === only,
+                oneOf: true,
                 ...(note && { note }),
                 run: () => onProject(repo),
               };
