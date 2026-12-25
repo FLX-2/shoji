@@ -13,6 +13,7 @@ import { writeNotes, type NotesEvent } from "./notes";
 import { runThread } from "./pipeline";
 import { NO_PREVIEW, previewFor } from "./preview";
 import { comparer } from "./compare";
+import { canServe } from "./pages";
 import { defaultChecks, folderChecks } from "./project";
 import { connect, unreachable } from "./connect";
 import { inbox } from "./inbox";
@@ -107,9 +108,10 @@ Options:
   --shots-dir <folder>
                       With --dev-command, after a run that changed the pages Build looked at,
                       save each at every width as it was before the thread and as it is now
-  --look-review       With --shots-dir, Review sees those pages before and after the change at
-                      360 and 1280 px, scores the look out of 10, and sends a look under 8 back
-                      to Build
+  --look-review       With --shots-dir, Review sees those pages, or the ones a visual change
+                      touches when Build opened none, before and after the change at 360 and
+                      1280 px. It says whether it could see the change, scores the look out
+                      of 10, and sends a look under 8 back to Build
   --log <file>        Append every event to a JSON lines file
   --json              Print events as JSON lines, for the app
   --allow-dirty       Run even if the project has uncommitted changes
@@ -438,6 +440,8 @@ async function main() {
           dir: values["shots-dir"],
         })
       : undefined;
+  // Review only opens the app by itself when the project has the script the dev command names.
+  const opens = canServe(root, values["dev-command"] ?? "");
   try {
     if (values.question !== undefined) {
       const result = await answerQuestion({
@@ -491,12 +495,12 @@ async function main() {
       emit,
       mcp,
       preview,
-      ...(pages && values["look-review"] && { look: () => pages.take() }),
+      ...(pages && values["look-review"] && { look: (paths) => pages.take(opens ? paths : []) }),
     });
     process.exitCode = ["ready", "planned", "answered"].includes(result.status) ? 0 : 1;
-    // The pages Build looked at, before and after its work, for the person to compare. No model is called.
+    // The pages Build or Review looked at, before and after the work, for the person to compare. No model is called.
     const changed = (result.status === "ready" || result.status === "needs-work") && result.diff.trim() !== "";
-    if (pages && changed && preview.looked().length) {
+    if (pages && changed && pages.opened().length) {
       emit({ type: "compare", status: "running" });
       emit({ type: "compare", status: "done", ...(await pages.take()) });
     }

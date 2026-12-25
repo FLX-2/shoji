@@ -49,6 +49,7 @@ import {
   lookScore,
   reviewNotes,
   stepLabel,
+  unseen,
   type Doing,
   type RunView,
   type StepView,
@@ -2364,8 +2365,9 @@ function Work({
   );
 }
 
-/** The look score, for the review's summary line, when it judged the pages. */
+/** For the review's summary line: the look score when it judged the pages, or that it didn't see the change. */
 function lookSaid(review: string): string {
+  if (unseen(review)) return " · it didn't see the change running";
   const score = lookScore(review);
   return score === undefined ? "" : ` · the look scored ${score} of 10`;
 }
@@ -2481,6 +2483,9 @@ function Outcome({
     text =
       "Shoji stopped before the next step could take this thread past its limit. Keep going gives it more to spend, or you can accept the work as it is.";
   else text = result.reason ?? STATUS[result.status];
+  // Approved from the code alone: said in the same breath as Ready, so nobody takes it for seen and working.
+  if (!turn.error && result?.status === "ready" && result.unseen)
+    text += ` Review didn't see it running, though. ${result.unseen} Try it yourself before you accept.`;
   // A run that failed, as against one the person stopped, a limit that held or a review that sent it back, may
   // be Shoji's own fault, so it can be reported from where it happened.
   const broke =

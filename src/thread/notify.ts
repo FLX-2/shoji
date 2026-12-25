@@ -13,7 +13,9 @@ export function endedNote(turn: Turn): string | null {
   if (!result) return turn.exit?.error ? `Stopped: ${turn.exit.error}` : "Stopped before it finished.";
   switch (result.status) {
     case "ready":
-      return "Ready to accept. The review approved the change.";
+      return result.unseen
+        ? "Ready to accept. The review approved the change, but didn't see it running."
+        : "Ready to accept. The review approved the change.";
     case "planned":
       return "The plan is ready to read.";
     case "needs-work":

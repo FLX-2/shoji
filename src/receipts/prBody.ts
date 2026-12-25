@@ -13,9 +13,9 @@ const MOST_FILES = 30;
 const MOST_SUMMARY = 1200;
 
 /** What the last review said of the work that was accepted, or nothing when it didn't get one. */
-function verdict(thread: LedgerThread): string | null {
+function verdict(thread: LedgerThread, unseen: boolean): string | null {
   const last = thread.runs.filter((run) => !["trial", "notes", "test", "aside"].includes(run.kind)).at(-1);
-  if (last?.status === "ready") return "Review passed";
+  if (last?.status === "ready") return unseen ? "Review passed without seeing it run" : "Review passed";
   if (last?.status === "needs-work") return "Accepted with Review's notes still open";
   return null;
 }
@@ -57,7 +57,7 @@ const MADE_WITH = `Made with [Shoji](${SITE})`;
 
 /** The last line: Made with Shoji, and with the cost, what the thread spent on which models, what one model
  *  would have cost, and Review's verdict. */
-function lastLine(record: LedgerThread | null, withCost: boolean): string {
+function lastLine(record: LedgerThread | null, withCost: boolean, unseen: boolean): string {
   const r = withCost && record ? receipt(record) : null;
   if (!record || !r?.lines.length) return MADE_WITH;
   const models = [...new Set(r.lines.map((line) => modelLabel(line.model)))];
@@ -66,7 +66,7 @@ function lastLine(record: LedgerThread | null, withCost: boolean): string {
   return [
     `${dollars(r.total)} on ${named}`,
     compared && `${compared[0]}: ${compared[1]}`,
-    verdict(record),
+    verdict(record, unseen),
     MADE_WITH,
   ]
     .filter(Boolean)
@@ -81,7 +81,8 @@ function lastLine(record: LedgerThread | null, withCost: boolean): string {
 export function prBody(thread: Thread, record: LedgerThread | null, withCost: boolean): string | null {
   const said = summaries(thread);
   const files = changedFiles(thread);
-  const last = lastLine(record, withCost);
+  const reviewed = thread.turns.map((turn) => foldRun(turn.events).result).findLast((r) => r?.review);
+  const last = lastLine(record, withCost, !!reviewed?.unseen);
   if (!said.length && !files.length) return last === MADE_WITH ? null : `<sub>${last}</sub>`;
   const listed = files
     .slice(0, MOST_FILES)

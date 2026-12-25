@@ -6,9 +6,11 @@ import { describe, expect, it } from "vitest";
 import {
   AgentCli,
   agentError,
+  agentPictures,
   agentPrompt,
   AgentStream,
   argsFor,
+  inputFor,
   findOnPath,
   type AgentJob,
   type AgentTool,
@@ -191,6 +193,26 @@ describe("the person's agents as seats", () => {
         { role: "user", content: [{ type: "text", text: "Also check the tests." }] },
       ]),
     ).toBe("You are the reviewer.\n\n---\n\nReview this.\n\n---\n\nYour earlier answer:\nVERDICT: APPROVE\n\n---\n\nAlso check the tests.");
+  });
+
+  it("hands Claude Code pictures in place, as the JSON it reads them in, and leaves plain text as it was", () => {
+    const image = { type: "image" as const, source: { type: "base64" as const, media_type: "image/png" as const, data: "AAAA" } };
+    const pictured = agentPictures("You are the reviewer.", [
+      { role: "user", content: [{ type: "text", text: "/ at 360px, after:" }, image, { type: "text", text: "Task: x" }] },
+    ])!;
+    const line = inputFor("claude-code", job({ pictured }));
+    expect(line.endsWith("\n")).toBe(true);
+    expect(JSON.parse(line)).toEqual({
+      type: "user",
+      message: {
+        role: "user",
+        content: [{ type: "text", text: "You are the reviewer." }, { type: "text", text: "/ at 360px, after:" }, image, { type: "text", text: "Task: x" }],
+      },
+    });
+    expect(argsFor("claude-code", job({ pictured })).join(" ")).toContain("--input-format stream-json");
+    expect(argsFor("claude-code", job())).not.toContain("--input-format");
+    expect(inputFor("codex", job({ pictured }))).toBe("Change the greeting.");
+    expect(agentPictures("s", [{ role: "user", content: "words" }])).toBeUndefined();
   });
 
   it("lists each agent's models at no charge, with the API's price kept for receipts, and knows them in a saved stack", () => {
