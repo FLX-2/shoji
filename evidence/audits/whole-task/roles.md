@@ -6,6 +6,8 @@ Not audited: Stack, Receipts and Settings, beyond what the task needs of them.
 
 These roles and lines were written on 2026-12-25, before anyone looked. They stay as they are for every round.
 
+One word was changed before round one: the quality the money role names is now called Standard in the app, not Balanced. What it inspects and its 8 are the same.
+
 ## start: From opening it to sending the task
 
 Inspects: setup, the first Home, and Home with work in it: whether a person knows what to write, which project it goes to, which models will take it, what it may cost and what will happen on Send.
@@ -34,7 +36,7 @@ Go through: the three threads in those states, Stop in the middle of a build, a 
 
 Inspects: what a run may cost before it starts, what it has cost while it runs, what stops it, and what each button that spends says about it.
 An 8 here: a person is never surprised by a charge. Before anything that spends, the most it can take is on the screen or one press away. Each figure says what it is and what it's compared with, and the figures agree with each other wherever they appear. What happens at the limit is clear before and when it's reached.
-Go through: Home before Send at Draft, Balanced and Max; a run in progress; the three figures of a finished thread against its receipt and today's total; the thread stopped at its limit; the buttons that add to it.
+Go through: Home before Send at Draft, Standard and Max; a run in progress; the three figures of a finished thread against its receipt and today's total; the thread stopped at its limit; the buttons that add to it.
 
 ## words: What it says, and when
 
