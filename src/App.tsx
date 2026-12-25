@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { MODELS, PROVIDER_NAMES, pricesListed, providerOf, type ModelId, type ProviderId } from "../runtime/src/models";
 import { ROLES, STACKS, type Stack, type StackName } from "../runtime/src/stack";
-import { PRESETS, sameStack } from "./stack/lock";
+import { PRESETS, sameStack, stackOf } from "./stack/lock";
 import { LimitAsk, type Ask } from "./budget/LimitAsk";
 import { spentOn } from "./budget/daily";
 import {
@@ -43,6 +43,7 @@ import type { Route } from "./thread/route";
 import { stackFor } from "./thread/route";
 import { SETTINGS_ROWS } from "./settings/find";
 import { keyLabel } from "./settings/shortcuts";
+import { draftFor } from "./shell/drafts";
 import { arrowsInTray, focusLost, land, useKeepFocus } from "./shell/focus";
 import { SEPARATOR } from "./shell/Menu";
 import { useStack } from "./stack/useStack";
@@ -70,13 +71,13 @@ import { foldRun, formatCost, formatLiveCost, reviewNotes } from "./thread/fold"
 import { riskOf } from "../runtime/src/risk";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
 import { DEFAULT_PREVIEW } from "./thread/PreviewView";
-import { reopen, workThreads } from "./thread/reopen";
+import { reopen, savedCap, workThreads } from "./thread/reopen";
 import { dayWords, listOrder, threadState, when, workRun } from "./thread/ThreadList";
 import { AgentsView } from "./agents/AgentsView";
 import { projectsFrom, projectSays } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
 import { type Pane, type ThreadKept, ThreadView } from "./thread/ThreadView";
-import { atLimit, isRunning, threadCost, useThreads } from "./thread/useThread";
+import { ASIDE_MOST, atLimit, isRunning, threadCost, useThreads } from "./thread/useThread";
 import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
 import { guessCommand, serverRunning, useServers } from "./thread/useServers";
 import { useTerminals } from "./thread/useTerminals";
@@ -409,37 +410,73 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     };
   }, [ledger, stack.stack, tier, prefs.showCosts, prefs.cap]);
 
-  // A thread's whole limit counts against the day when it starts, so its later changes stay inside what
-  // was allowed then. Past the daily limit, Shoji asks first.
+  // Whatever starts counts with the most it may spend: a new thread with its whole limit, and one carried on with
+  // what's left of it. Past the daily limit, Shoji asks first.
   const [ask, setAsk] = useState<Ask | null>(null);
+  // A yes covers what it was asked about: the day may reach that total, so a thread allowed past the limit isn't
+  // asked about again at each of its steps.
+  const agreed = useRef({ day: "", upTo: 0 });
   // What the threads and the trial still running may yet spend. Each started with its whole limit counted, so
   // that money is spoken for until the run ends, and the next thing to start is weighed on top of it.
   const reserved =
     live.reduce((sum, t) => sum + Math.max(0, t.cap - threadCost(t)), 0) +
     (trials.trial && trialRunning ? Math.max(0, trials.trial.request.cap - trialProgress(trials.trial).spent) : 0);
-  const withinDay = (what: string, cap: number, go: () => void): boolean => {
-    if (spentToday + reserved + cap <= prefs.dailyLimit) {
+  const withinDay = (what: string, cap: number, go: () => void, no?: () => void): boolean => {
+    const upTo = spentToday + reserved + cap;
+    const day = new Date().toDateString();
+    const allowed = agreed.current.day === day ? agreed.current.upTo : 0;
+    if (upTo <= Math.max(prefs.dailyLimit, allowed + 1e-6)) {
       go();
       return true;
     }
-    setAsk({ spent: spentToday, reserved, cap, what, go });
+    setAsk({
+      spent: spentToday,
+      reserved,
+      cap,
+      what,
+      go: () => {
+        agreed.current = { day, upTo };
+        go();
+      },
+      ...(no && { no }),
+    });
     return false;
   };
-  // The thread on show has spent its limit. What's sent to it next raises the limit by the per-thread amount,
-  // as Keep going does, and the day is asked about first. A send held at that ask keeps what was written
-  // until the person answers.
+  // Once the thread on show has spent its limit, what's sent to it next raises the limit by the per-thread amount,
+  // as Keep going does. Before that it has what's left. Either way the day is asked about first, and a send held at
+  // that ask keeps what was written until the person answers.
   const spentOut = !!thread && (threadCost(thread) >= thread.cap || atLimit(thread));
+  const onward = (what: string, go: (extra: number) => void, no?: () => void, on = thread?.stack) => {
+    const extra = spentOut ? prefs.cap : 0;
+    const most = spentOut ? prefs.cap : thread ? Math.max(0, thread.cap - threadCost(thread)) : 0;
+    return !on || noCharge(on) ? go(extra) : void withinDay(what, most, () => go(extra), no);
+  };
   const sending =
     (send: (text: string, extra?: number, once?: Stack) => void) =>
-    (text: string, once?: Stack): void | Promise<boolean> => {
-      if (!spentOut) return send(text, 0, once);
-      return new Promise((sent) => {
-        withinDay("Carrying this thread on", prefs.cap, () => {
-          send(text, prefs.cap, once);
-          sent(true);
-        });
+    (text: string, once?: Stack): Promise<boolean> =>
+      new Promise((sent) => {
+        onward(
+          "Carrying this thread on",
+          (extra) => {
+            send(text, extra, once);
+            sent(true);
+          },
+          () => sent(false),
+          once,
+        );
       });
-    };
+  // A question on the side is held to a small part of what the thread has left, which its run has already counted
+  // while one works.
+  const asideMost = !thread || spentOut ? ASIDE_MOST : Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread)));
+  const askAside = (text: string): Promise<boolean> =>
+    new Promise((sent) => {
+      const go = () => {
+        aside(text, spentOut ? ASIDE_MOST : 0);
+        sent(true);
+      };
+      if (!thread || isRunning(thread.turns.at(-1)) || noCharge(thread.stack)) go();
+      else withinDay("This question", asideMost, go, () => sent(false));
+    });
 
   const anthropicKey = !!keyStatus && (keyStatus.saved || keyStatus.fromEnv);
   // Each step's provider must be connected: Anthropic by its key, ChatGPT by a sign-in. Ollama not running is said
@@ -538,6 +575,22 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // A task brought back to Home to edit, or a new one carrying on a committed thread. `n` makes Home take it afresh.
   const [homeDraft, setHomeDraft] = useState<(HomeDraft & { n: number }) | null>(null);
   const bringHome = (repo: string, draft: HomeDraft) => {
+    // What was being written on Home gives way to this, and can be put back.
+    const written = draftFor("task");
+    const attached = taskKept.current;
+    if (written.trim() && written !== draft.task)
+      setNote({
+        text: "This took the place of the task you were writing",
+        stays: true,
+        action: {
+          label: "Put mine back",
+          run: () => {
+            setNote(null);
+            setHomeDraft((now) => ({ attachments: [], ...attached, task: written, n: (now?.n ?? 0) + 1 }));
+            setSection("home");
+          },
+        },
+      });
     setPrefs({ repo });
     setStartProblem(null);
     taskKept.current = null;
@@ -574,10 +627,16 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     elsewhere.build(toBuild);
     setToBuild(null);
   }, [toBuild, elsewhere]);
-  const buildFrom = async (record: LedgerThread) => {
-    if (elsewhere.holds(record.id)) return elsewhere.build(record.id);
-    setToBuild(record.id);
-    open(await reopen(bridge, record, prefs.cap));
+  const buildFrom = (record: LedgerThread) => {
+    const go = async () => {
+      if (elsewhere.holds(record.id)) return elsewhere.build(record.id);
+      setToBuild(record.id);
+      open(await reopen(bridge, record, prefs.cap));
+    };
+    const on = stackOf(record.stack);
+    const cost = record.runs.flatMap((r) => r.calls).reduce((sum, call) => sum + call.cost, 0);
+    if (on && noCharge(on)) void go();
+    else withinDay("Building this plan", Math.max(0, (savedCap(record) ?? prefs.cap) - cost), go);
   };
 
   // Opens a thread on what it changed, from Agents.
@@ -1641,7 +1700,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     queueFirst={prefs.queueFirst}
                     routeForMe={prefs.routeForMe}
                     onKeepGoing={() => withinDay("Keeping this thread going", prefs.cap, () => keepGoing(prefs.cap))}
-                    onFix={() => (spentOut ? withinDay("Fixing what the review found", prefs.cap, () => fix(prefs.cap)) : fix())}
+                    onFix={() => onward("Fixing what the review found", fix)}
                     more={prefs.cap}
                     onRetry={() =>
                       withinDay("This thread", thread.cap, () => {
@@ -1655,11 +1714,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     onEditTask={() =>
                       bringHome(thread.repo, { task: thread.task, attachments: thread.attachments ?? [] })
                     }
-                    onResume={() =>
-                      spentOut
-                        ? withinDay("Picking this thread up", prefs.cap, () => resume(prefs.cap))
-                        : resume()
-                    }
+                    onResume={() => onward("Keeping this thread going", resume)}
                     routesFor={routesFor(thread.stack)}
                     onCarryOnWith={(route, fresh) =>
                       fresh
@@ -1679,7 +1734,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                         ...(thread.branch && { from: { branch: thread.branch, title: liveTitle(thread) } }),
                       })
                     }
-                    onBuild={build}
+                    onBuild={() => onward("Building this plan", () => build())}
                     tier={tierOf(thread.stack, stack.stack)}
                     base={stack.stack}
                     {...(shownRecord && {
@@ -1696,13 +1751,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     runsOn={whoRuns(thread.stack, nameOf)}
                     onHandOff={(to) => keepStack(thread.id, to.stack)}
                     onReplan={sending(replan)}
-                    onRedo={(role, model) =>
-                      spentOut
-                        ? withinDay("Doing this step again", prefs.cap, () => redo(role, model, prefs.cap))
-                        : redo(role, model)
-                    }
+                    onRedo={(role, model) => onward("Doing this step again", (extra) => redo(role, model, extra))}
                     onQuestion={sending(question)}
-                    onAside={sending(aside)}
+                    onAside={askAside}
+                    asideMost={asideMost}
                     onCommit={() => commit(prefs.costInGit)}
                     onRewind={rewind}
                     onPush={async () => {
@@ -1732,8 +1784,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                           ),
                         ).then((logs) => fixPull(fixAsk(news), fixNotes(news, Object.fromEntries(logs)), extra));
                       };
-                      if (!spentOut) go(0);
-                      else withinDay("Fixing what the pull request found", prefs.cap, () => go(prefs.cap));
+                      onward("Fixing what the pull request found", go);
                     }}
                     onMerge={() => pulls.merge(thread.id!)}
                     onOpenPull={() => {

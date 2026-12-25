@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import type { RuntimeEvent, ThreadResult } from "../../runtime/src/events";
 import App from "../App";
 import type { LedgerThread } from "../bridge";
+import { keepDraft } from "../shell/drafts";
 import { fakeBridge } from "../test/fakeBridge";
 
 const HAIKU = "claude-haiku-5-5";
@@ -86,6 +87,19 @@ describe("a thread that ended early", () => {
       "Add a FAQ page with five questions",
     );
     expect(fake.calls.starts).toHaveLength(1);
+  });
+
+  it("keeps the task that was being written on Home when another one comes back to edit", async () => {
+    const fake = await startTask("Add a FAQ page");
+    fake.emit(result("failed", "", { reason: "Boom" }));
+    fake.exit(0);
+    // Written on Home while the thread ran.
+    keepDraft("task", "Fix the footer");
+    await click("Edit the task");
+    const box = () => (screen.getByRole("textbox", { name: "Task" }) as HTMLTextAreaElement).value;
+    expect(box()).toBe("Add a FAQ page");
+    await click("Put mine back");
+    expect(box()).toBe("Fix the footer");
   });
 
   it("picks the work up where a run broke off after its plan", async () => {

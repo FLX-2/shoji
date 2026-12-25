@@ -821,6 +821,24 @@ describe("a thread in the app", () => {
     expect(ask.querySelector("pre.cmd")?.textContent).toBe(command);
   });
 
+  it("takes a plain yes at an ask as yes, a question as one on the side, and anything else as no", async () => {
+    const fake = await startThread();
+    fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command: "npm install" });
+    const box = screen.getByRole("textbox", { name: "Message" });
+    const write = async (text: string, says: string) => {
+      fireEvent.change(box, { target: { value: text } });
+      expect(document.querySelector(".runkeys")!.textContent).toContain(`Enter ${says}`);
+      await act(async () => {
+        fireEvent.keyDown(box, { key: "Enter" });
+      });
+    };
+    await write("What does it install?", "asks on the side");
+    expect(fake.calls.answers).toEqual([]);
+    expect(fake.calls.starts.at(-1)!.changes).toMatchObject({ kind: "aside" });
+    await write("Yes, go ahead", "allows it");
+    expect(fake.calls.answers).toEqual([true]);
+  });
+
   it("rests the working mark while the run waits on the person, so nothing moving says it's busy", async () => {
     const fake = await startThread();
     fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command: "npm install" });

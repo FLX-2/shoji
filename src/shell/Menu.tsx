@@ -101,7 +101,9 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
     if (item.disabled) return;
     if (item.confirm && asking !== item) return setAsking(item);
     // A choice about the message in a box goes back to its words, so Enter sends it rather than opening this again.
-    const words = from.current?.closest("form.composer")?.querySelector("textarea");
+    // So does one made in the drawer that hangs from the box.
+    const box = from.current?.closest("form.composer") ?? (from.current?.closest(".drawer") && document.querySelector(".home form.composer"));
+    const words = box?.querySelector("textarea");
     onClose();
     item.run();
     words?.focus({ preventScroll: true });

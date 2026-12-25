@@ -190,6 +190,8 @@ interface ThreadViewProps {
   /** Asks about the work on the side, in the panel's Ask: the answer changes nothing and stays out of the
    *  conversation, so it can go while a run works. Missing until the thread is in the ledger. */
   onAside?: (question: string) => void | boolean | Promise<void | boolean>;
+  /** Most a question on the side may spend. */
+  asideMost?: number;
   /** Asks about the work; the answer changes nothing. */
   onQuestion: (
     question: string,
@@ -331,6 +333,13 @@ const LEAD_KEYS = {
   "aria-keyshortcuts": MAC ? "Meta+Enter" : "Control+Enter",
 };
 
+/** A plain yes, with nothing asked for besides. */
+const saysYes = (text: string) =>
+  /^(y|yes|yep|yeah|ok|okay|sure|allow|allow it|go ahead|go on|do it|run it|fine)([,. ]+(please|allow it|go ahead|do it|run it|that's fine))?[.!]*$/i.test(text.trim());
+
+/** Reads like a request put as a question, which Shoji answers rather than does. */
+const ASKED_FOR = /^(can|could|would|will|should|shouldn'?t|couldn'?t|wouldn'?t|can'?t|how about|what about|what if|why not|why don'?t)\b/i;
+
 /** The next steps said in words that start a run which spends. */
 const SPENDS = new Set<Move>(["build", "retry", "resume", "keep-going", "fix"]);
 
@@ -387,6 +396,7 @@ export function ThreadView({
   onRedo,
   onQuestion,
   onAside,
+  asideMost = 0,
   onCommit,
   onRewind,
   onPush,
@@ -755,6 +765,8 @@ export function ThreadView({
   // The limit is spent. The thread isn't closed by that: what's sent next allows `more`, and says so.
   const spentOut = spent >= thread.cap || stopped;
   // The work can take changes: there is some, and it isn't committed.
+  // Words at an ask that want to know something first, which isn't a no.
+  const asksAtAsk = (text: string) => !!onAside && /\?\s*$/.test(text) && !thread.asides?.some(isRunning);
   const canChange = !running && !thread.committed && hasWork;
   const outcome = running
     ? undefined
@@ -1150,6 +1162,10 @@ export function ThreadView({
                       lead: !unready && !stale,
                     }),
                   ]
+                : []),
+              // It was answered, though it reads like something to do.
+              ...(canChange && last.kind === "question" && ASKED_FOR.test(last.ask)
+                ? [nextStep(`Do it as a change, up to ${formatCost(allows)} more`, () => onRequestChanges(last.ask))]
                 : []),
             ];
 
@@ -1615,11 +1631,17 @@ export function ThreadView({
             {...(running && {
               onStop,
               stopping: last.stoppedByYou,
-              // What's written at an ask answers it: no, and this instead.
+              // What's written at an ask answers it: a plain yes allows it, a question is answered on the side while
+              // the ask waits, and anything else is no, and this instead.
               onSteer: lastRun.asking
                 ? (text: string) => {
-                    onSteer(text);
-                    onAnswer(lastRun.asking!, false, false);
+                    if (asksAtAsk(text)) {
+                      onAside?.(text);
+                      return setPanel({ open: true, tab: "ask" });
+                    }
+                    const yes = saysYes(text);
+                    if (!yes) onSteer(text);
+                    onAnswer(lastRun.asking!, yes, false);
                   }
                 : onSteer,
               onQueue,
@@ -1651,7 +1673,11 @@ export function ThreadView({
                 )}
                 <kbd>Enter</kbd>{" "}
                 {lastRun.asking
-                  ? "says no, and why"
+                  ? saysYes(typed)
+                    ? "allows it"
+                    : asksAtAsk(typed)
+                      ? "asks on the side"
+                      : "says no, and why"
                   : queueFirst
                   ? "queues for after"
                   : now
@@ -1704,7 +1730,12 @@ export function ThreadView({
                       : []),
                   ]}
                 />
-                {"move" in reading && SPENDS.has(reading.move) ? (
+                {"route" in reading && reading.route.kind === "answer" && spentOut ? (
+                  // An answer costs a sliver, however little is left, and doesn't raise the thread's limit.
+                  <span className="est">
+                    {typed.trim() !== "" && priceOf ? priceLine(priceOf(reading.route), more, noCharge(thread.stack)) : `At most ${formatCost(more)}`}
+                  </span>
+                ) : "move" in reading && SPENDS.has(reading.move) ? (
                   // A second try is a thread of its own, with a limit of its own.
                   <span className="est">
                     {reading.move === "retry" ? `Up to ${formatCost(thread.cap)}` : `Up to ${formatCost(allows)} more`}
@@ -1893,7 +1924,7 @@ export function ThreadView({
                   />
                 )}
                 {tab === "ask" && onAside && (
-                  <AsideView asides={thread.asides ?? []} onAsk={onAside} draft={drafts} showCosts={showCosts} />
+                  <AsideView asides={thread.asides ?? []} onAsk={onAside} draft={drafts} showCosts={showCosts} price={priceOf && priceLine(priceOf({ kind: "answer" }), asideMost, noCharge(thread.stack))} />
                 )}
               </div>
             </aside>
@@ -2130,6 +2161,7 @@ function TurnView({
                   live={live}
                   asking={live && run.asking !== undefined}
                   asksOnly={turn.kind === "question"}
+                  stopsAtPlan={turn.stopsAtPlan}
                   failed={run.result?.status === "failed"}
                   showPlan={waiting}
                   {...(onRedo &&
@@ -2299,6 +2331,7 @@ function StepRow({
   live,
   asking,
   asksOnly,
+  stopsAtPlan,
   failed = false,
   showPlan,
   redo,
@@ -2312,6 +2345,8 @@ function StepRow({
   asking: boolean;
   /** It's a question's run, which ends at the answer. */
   asksOnly: boolean;
+  /** The run ends once the plan is written, for the person to read. */
+  stopsAtPlan?: boolean;
   /** The run failed, so a step it cut off is where it failed. */
   failed?: boolean;
   showPlan: boolean;
@@ -2339,7 +2374,13 @@ function StepRow({
         ? step.checks?.length || step.doing?.what === "checks" || (step.doing?.tool === "run_command" && !step.allowed?.includes(step.doing.target ?? ""))
           ? "Then Review looks at it."
           : "Then the checks run, and Review looks at it."
-        : undefined;
+        : step.name === "plan"
+          ? stopsAtPlan
+            ? "Then it stops for you to read the plan."
+            : "Then Build makes the change."
+          : step.role === "review"
+            ? "Then it's ready for you, or has something to fix."
+            : undefined;
   // A step that starts while the person watches rises in after the last one's tick lands: the handoff.
   const arrived = useArrived();
   return (
@@ -2643,7 +2684,9 @@ function Work({
   );
   const commands = step.tools
     .filter((t) => t.tool === "run_command")
-    .map((t) => t.target);
+    .map((t) => t.target)
+    // The one still running is on the line above, not among what it ran.
+    .filter((c, i, all) => !(i === all.length - 1 && step.running && step.doing?.tool === "run_command" && step.doing.target === c));
   // MCP tools come named as "server: tool".
   const used = step.tools
     .filter((t) => t.tool.startsWith("mcp__"))
@@ -2907,6 +2950,10 @@ function Outcome({
   const result = run.result;
   // Once the plan has gone on to a build, what to do with it is behind the person.
   if (result?.status === "planned" && !turn.error && !waiting) return null;
+  // What nothing has looked at yet, for work that was cut short.
+  const checked = run.steps.some((s) => s.checks?.length);
+  const reviewed = run.steps.some((s) => s.name === "review" && !s.unfinished);
+  const unseen = reviewed ? "" : checked ? "The review hasn't run." : "The checks and the review haven't run.";
   /** What became of the work, and what the button does about it, after a first sentence on what happened. */
   const goesOn = (does: string) =>
     !open || !ending
@@ -2915,7 +2962,7 @@ function Outcome({
       ? ending.kept || waiting
         ? ""
         : " Nothing was changed."
-      : `${ending.kept ? " What it changed so far is kept." : ""} Keep going ${does}, or say what to do differently.`;
+      : `${ending.kept ? ` What it changed so far is kept.${unseen && turn.stoppedByYou ? ` ${unseen}` : ""}` : ""} Keep going ${does}, or say what to do differently.`;
   let text: string;
   if (turn.error) text = turn.error;
   // Accepted: what there was to do about how it ended is behind the person.
@@ -2963,11 +3010,9 @@ function Outcome({
     }${result.plan ? " The work so far is kept." : ""}`;
   else if (result.status === "stopped" && !ending) text = "Shoji stopped before the next call could pass the thread's limit.";
   else if (result.status === "stopped" && ending) {
-    const checked = run.steps.some((s) => s.checks?.length);
-    const reviewed = run.steps.some((s) => s.name === "review" && !s.unfinished);
     text = [
       `Stopped at ${ending.spent}: the next call could pass the ${ending.cap} limit.`,
-      ending.kept && (reviewed ? "" : checked ? "The review hasn't run." : "The checks and the review haven't run."),
+      ending.kept && unseen,
       `Keep going allows up to ${ending.more} more${ending.kept ? ", or accept the work as it is" : ""}.`,
     ]
       .filter(Boolean)

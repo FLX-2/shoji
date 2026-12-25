@@ -12,8 +12,11 @@ export function AsideView({
   asides,
   onAsk,
   showCosts,
+  price,
   draft,
 }: {
+  /** What a question is likely to cost and may at most, said under the box. */
+  price?: string;
   asides: Aside[];
   /** Sends a question. Resolves to false when it was held back, which keeps what was written. */
   onAsk: (question: string) => void | boolean | Promise<void | boolean>;
@@ -73,6 +76,8 @@ export function AsideView({
         <button type="submit" className="btn" disabled={!text.trim() || answering}>
           Ask
         </button>
+        {/* On a line of its own, always there, so the box doesn't move as it's written in. */}
+        {showCosts && price && <span className="cost">{price}</span>}
       </form>
     </div>
   );

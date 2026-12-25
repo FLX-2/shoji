@@ -27,6 +27,8 @@ export interface Turn {
   steers?: string[];
   /** The run's id in the ledger, which rewinding names. Missing before it starts. */
   entry?: number;
+  /** The run ends once its plan is written, for the person to read. */
+  stopsAtPlan?: boolean;
   /** The commit that held the thread's work when this turn began, which still holds it if the turn only answers. */
   committedBefore?: string;
 }
@@ -89,6 +91,8 @@ export interface StartHow {
   answer?: boolean;
   /** The stack for this run alone, as when the person named a model for it. */
   once?: Stack;
+  /** Dollars this run alone may take past the thread's limit, as an answer at a spent limit does. */
+  extra?: number;
 }
 
 /** Runs that change the work. One of these after a commit puts the thread back to work on its branch. */
@@ -263,7 +267,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     async (key: number, next: Thread, turn: Turn, changes?: ChangesRequest, planOnly?: boolean, how: StartHow = {}) => {
       const spent = threadCost(next);
       // What waits in line is read as it stands now, not as the caller saw the thread.
-      update(key, (t) => ({ ...next, queued: t.queued, turns: [...next.turns, turn] }));
+      update(key, (t) => ({ ...next, queued: t.queued, turns: [...next.turns, planOnly ? { ...turn, stopsAtPlan: true } : turn] }));
       starting.current++;
       try {
         const started = await bridge.startRun({
@@ -271,7 +275,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           task: next.context ? `${next.task}\n\n${next.context}` : next.task,
           stack: how.once ?? next.stack,
           // Running the checks spends nothing, so a thread at its limit can still do it.
-          cap: turn.kind === "checks" ? Math.max(next.cap - spent, 0.01) : next.cap - spent,
+          cap: turn.kind === "checks" ? Math.max(next.cap - spent, 0.01) : next.cap - spent + (how.extra ?? 0),
           changes,
           ask: turn.ask,
           ...(planOnly && { planOnly }),
@@ -399,9 +403,11 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
       const earlier = ["changes", "question", "replan"].includes(kind) ? earlierIn(thread.turns) : undefined;
       // Work after a commit carries on on the same branch, and waits to be committed again.
       const after = CHANGING.includes(kind) ? { committed: undefined } : {};
+      // A question costs a sliver, so what it's allowed on top is for its own run and the thread's limit stays.
+      const asks = kind === "question";
       run(
         key,
-        { ...thread, ...after, cap: thread.cap + extra },
+        { ...thread, ...after, cap: asks ? thread.cap : thread.cap + extra },
         { ask, kind, events: [], ...("committed" in after && thread.committed && { committedBefore: thread.committed }) },
         {
           thread: thread.id!,
@@ -415,7 +421,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           ...(baselines.length && { checkedBefore: true }),
         },
         kind === "replan",
-        once ? { once } : {},
+        { ...(once && { once }), ...(asks && { extra }) },
       );
     },
     [run],
@@ -512,8 +518,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   const aside = useCallback(
     async (text: string, extra = 0) => {
       if (!shown || shown.thread.id === undefined) return;
-      const { key } = shown;
-      const thread = { ...shown.thread, cap: shown.thread.cap + extra };
+      const { key, thread } = shown;
       if (isRunning(thread.asides?.at(-1))) return;
       const at = thread.asides?.length ?? 0;
       // The latest plan, or while a run works, the one its Plan step has just written.
@@ -525,14 +530,14 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           })
           .findLast(Boolean) ?? "";
       const earlier = earlierIn(thread.turns);
-      update(key, (t) => ({ ...t, cap: thread.cap, asides: [...(t.asides ?? []), { ask: text, events: [] }] }));
+      update(key, (t) => ({ ...t, asides: [...(t.asides ?? []), { ask: text, events: [] }] }));
       starting.current++;
       try {
         const started = await bridge.startRun({
           repo: thread.repo,
           task: thread.task,
           stack: thread.stack,
-          cap: Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread))),
+          cap: Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread)) + extra),
           changes: {
             thread: thread.id!,
             notes: text,

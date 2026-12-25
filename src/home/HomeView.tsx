@@ -125,7 +125,11 @@ interface HomeViewProps {
 }
 
 /** What sending the task will do before Shoji next stops for the person, and what it leaves alone until then. */
-function whatHappens(route: RouteKind | "race", planFirst: boolean, project: string): string {
+function whatHappens(route: RouteKind | "race", planFirst: boolean, project: string, racers: string[] = []): string {
+  if (route === "race") {
+    const on = racers.length > 2 ? `${racers.slice(0, -1).join(", ")} and ${racers.at(-1)}` : racers.join(" and ");
+    return `Runs it on ${on} at once, each in its own copy of ${project}. The cheapest to pass its checks and review wins.`;
+  }
   if (route === "answer") return `Reads ${project} and answers. Nothing changes.`;
   if (route === "task" && planFirst) return `Stops once there's a plan. Nothing in ${project} changes until you say build it.`;
   const how = route === "quick" ? "Builds straight away, with no plan," : route === "led" ? "Works" : "Plans and builds without stopping,";
@@ -520,7 +524,7 @@ export function HomeView({
         ) : !repo ? (
           <p className="hint">Choose a project folder. It must be a git repository.</p>
         ) : typed.trim() !== "" && !repeat ? (
-          <p className="hint">{whatHappens(race ? "race" : route.kind, planFirst, folderName(repo))}</p>
+          <p className="hint">{whatHappens(race ? "race" : route.kind, planFirst, folderName(repo), racers.map((t) => TIERS[t].label))}</p>
         ) : null}
         {firstRun && repo && hasKey && !shown && (
           <section className="firstrun" aria-label="How Shoji works">

@@ -292,6 +292,40 @@ describe("the thread list", () => {
     expect(fake.calls.starts[0].cap).toBeCloseTo(0.5);
   });
 
+  it("asks before going on with what's left of a thread's limit, once for the same money", async () => {
+    // $0.30 of its $1 is left, and the day has room for $0.20.
+    const fake = await openGivenMore(given([0.5, 0.55]), { dailyLimit: 0.2 });
+    await write("Move it below the fold");
+    const ask = screen.getByRole("alertdialog");
+    expect(ask.textContent).toContain("Carrying this thread on may spend up to $0.30");
+    expect(fake.calls.starts).toHaveLength(0);
+    // Not now leaves the message where it was, ready to send again.
+    await act(async () => {
+      fireEvent.click(within(ask).getByRole("button", { name: "Not now" }));
+    });
+    await write("Move it below the fold");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Start anyway" }));
+    });
+    expect(fake.calls.starts).toHaveLength(1);
+    fake.emit({ type: "result", result: { status: "ready", plan: "", diff: "", review: "", checks: [], cost: 0 } } as never);
+    await act(async () => fake.exit(0));
+    await write("And the footer too");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(fake.calls.starts).toHaveLength(2);
+  });
+
+  it("answers in a thread at its limit without raising the limit", async () => {
+    const fake = await openGivenMore(given([]));
+    await write("Why did the footer move?");
+    expect(fake.calls.starts[0].cap).toBeCloseTo(0.5);
+    fake.emit({ type: "result", result: { status: "answered", plan: "", diff: "", review: "", checks: [], cost: 0 } } as never);
+    await act(async () => fake.exit(0));
+    // The next change is still past the $0.70 limit, so it still says what it adds.
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Move it back" } });
+    expect(screen.getByText("Up to $0.50 more")).toBeTruthy();
+  });
+
   it("runs threads side by side, each in its own copy, and stops only the one on show", async () => {
     const fake = fakeBridge();
     await act(async () => {

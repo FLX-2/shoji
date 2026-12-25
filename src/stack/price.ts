@@ -158,8 +158,10 @@ export function priceLine(price: PriceGuess | null, most: number, free = false):
   if (free) return "No API charge";
   const limit = `at most ${shown(most)}`;
   if (!price) return limit;
+  // The limit holds whatever the task usually costs, so the range stops at it.
+  if (price.low >= most) return limit;
   const low = shown(price.low);
-  const high = shown(price.high);
+  const high = shown(Math.min(price.high, most));
   return `${low === high ? `about ${low}` : `${low}–${high}`} · ${limit}`;
 }
 
