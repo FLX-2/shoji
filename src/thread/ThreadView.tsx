@@ -198,6 +198,8 @@ interface ThreadViewProps {
     once?: Stack,
   ) => void | boolean | Promise<void | boolean>;
   onCommit: () => Promise<void>;
+  /** Takes the last commit back, with its work waiting to be accepted again. */
+  onUncommit?: () => Promise<void>;
   /** Rewinds the thread to the start of a turn: its files and the conversation go back to then. */
   onRewind?: (index: number) => Promise<void>;
   /** Pushes the committed branch and opens the page for a pull request. Only the person's button does. */
@@ -398,6 +400,7 @@ export function ThreadView({
   onAside,
   asideMost = 0,
   onCommit,
+  onUncommit,
   onRewind,
   onPush,
   pull,
@@ -806,6 +809,14 @@ export function ThreadView({
       .finally(() => setCommitting(false));
   };
 
+  const uncommit = () => {
+    setCommitting(true);
+    setCommitError(null);
+    onUncommit!()
+      .catch((e) => setCommitError(String(e)))
+      .finally(() => setCommitting(false));
+  };
+
   const pushBranch = () => {
     setPush({ pushing: true });
     onPush().then(
@@ -1093,7 +1104,7 @@ export function ThreadView({
           ? notes.length
             ? [
                 nextStep(
-                  `Plan again with ${notes.length === 1 ? "1 note" : `${notes.length} notes`}`,
+                  `Plan again with ${notes.length === 1 ? "1 note" : `${notes.length} notes`}, up to ${formatCost(allows)} more`,
                   () => replanWithNotes(),
                   {
                     lead: true,
@@ -1176,6 +1187,13 @@ export function ThreadView({
                 ? [nextStep(`Do it as a change, up to ${formatCost(allows)} more`, () => onRequestChanges(last.ask))]
                 : []),
             ];
+
+  // Files the work changed that no edit names, as an install changes package.json.
+  const alsoChanged = handEdited
+    ? []
+    : (changes?.files ?? [])
+        .map((f) => f.path)
+        .filter((path) => !runs.some((r) => r.steps.some((s) => s.tools.some((t) => EDITS.has(t.tool) && t.target === path))));
 
   // What the person wrote to the running step that no step has read yet, and what waits for the run to end.
   const steers = last?.steers ?? [];
@@ -1412,7 +1430,7 @@ export function ThreadView({
                   last={i === thread.turns.length - 1}
                   live={running && i === thread.turns.length - 1}
                   waiting={planned && i === thread.turns.length - 1}
-                  open={i === workAt && !thread.committed}
+                  open={i === workAt && !thread.committed && !thread.discarded}
                   committed={i === workAt && !!thread.committed}
                   {...(i === workAt && redoable && { redo: redoFor, onRedo })}
                   onOpenFile={openFile}
@@ -1425,6 +1443,7 @@ export function ThreadView({
                       cap: formatCost(thread.cap),
                       more: formatCost(stopped ? more : allows),
                       kept: fileCount > 0,
+                      also: alsoChanged,
                       goesOn: resumable && !limited,
                       stale: changedSince,
                       ...(thread.workdir && { branch: thread.branch }),
@@ -1508,8 +1527,7 @@ export function ThreadView({
               </div>
             )}
             <div className={arrived && calm ? "review arrive end i2" : "review"}>
-              {nextSteps}
-              {(thread.committed || planned || !unready) && see}
+              {/* Before the buttons, so going back from the box reaches them first. */}
               {thread.committed && (
                 <span className="done">
                   {pull ? (
@@ -1542,10 +1560,23 @@ export function ThreadView({
                           {thread.branch}
                         </Copy>
                       )}
+                      {onUncommit && (
+                        <button
+                          type="button"
+                          className="link undo"
+                          title="Takes the commit back and keeps the work here, to accept again or change"
+                          disabled={committing || (!!push && "pushing" in push)}
+                          onClick={uncommit}
+                        >
+                          Undo the commit
+                        </button>
+                      )}
                     </>
                   )}
                 </span>
               )}
+              {nextSteps}
+              {(thread.committed || planned || !unready) && see}
               {push && "error" in push && (
                 <span className="err">{push.error}</span>
               )}
@@ -2183,7 +2214,7 @@ function TurnView({
             </button>
           )}
           {said && <Markdown className="say" text={said} />}
-          {folded && <Edited steps={run.steps} onOpenFile={onOpenFile} />}
+          {folded && <Edited steps={run.steps} also={ending?.also ?? []} onOpenFile={onOpenFile} />}
           {folded && run.compare && !run.compare.running && (
             <ol className="steps">
               <CompareRow compare={run.compare} live={false} onCompare={onCompare} />
@@ -2270,6 +2301,8 @@ interface Ending {
   kept: boolean;
   /** It can be picked up with Keep going. */
   goesOn: boolean;
+  /** Files the work changed that no edit names. */
+  also: string[];
   /** The person changed the work after the review. */
   stale: boolean;
   /** The thread's own branch, when it has a copy of the project to itself. */
@@ -2317,7 +2350,12 @@ function routeOf(steps: StepView[]): ReactNode[] {
 }
 
 /** A folded turn's edited files, which open in Code. */
-function Edited({ steps, onOpenFile }: { steps: StepView[]; onOpenFile: (path: string) => void }) {
+function Edited({ steps, also, onOpenFile }: {
+  steps: StepView[];
+  /** Files the work changed that no edit names. */
+  also: string[];
+  onOpenFile: (path: string) => void;
+}) {
   const edits = unique(steps.flatMap((s) => s.tools.filter((t) => EDITS.has(t.tool)).map((t) => t.target)));
   const answers = steps.flatMap(answered);
   if (edits.length === 0 && answers.length === 0) return null;
@@ -2337,6 +2375,24 @@ function Edited({ steps, onOpenFile }: { steps: StepView[]; onOpenFile: (path: s
         </Item>
       )}
       {answers}
+      {answers.length > 0 && also.length > 0 && (
+        <p className="answered">
+          Commands also changed{" "}
+          {also.length > 3 ? (
+            `${also.length} files`
+          ) : (
+            also.map((path, i) => (
+              <Fragment key={path}>
+                {i > 0 && (i === also.length - 1 ? " and " : ", ")}
+                <button type="button" className="link" title="Open in Code" onClick={() => onOpenFile(path)}>
+                  {path}
+                </button>
+              </Fragment>
+            ))
+          )}
+          .
+        </p>
+      )}
     </div>
   );
 }
@@ -3043,7 +3099,7 @@ function Outcome({
           ? // The steps above say how the checks came out.
             "The review approved the change."
           : "The review approved the change. This project has no checks to run.")) +
-      (open && ending?.branch ? " Accepting commits it to this thread's own branch. It isn't merged or pushed." : "");
+      (open && ending?.branch ? " Accepting commits it to this thread's own branch, and you can undo that until you push." : "");
   // An earlier turn's way on was taken, or passed by.
   else if (result.status === "needs-work" && !open) text = result.reason ?? "The review found problems.";
   else if (result.status === "needs-work")

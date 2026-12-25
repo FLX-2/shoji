@@ -1976,6 +1976,15 @@
   color: var(--z8);
 }
 
+/* The commit, on a line of its own over what comes next. */
+.review .done:not(:only-child) {
+  flex-basis: 100%;
+}
+
+.review .done .undo {
+  margin-left: 10px;
+}
+
 .review .done:only-child {
   font-size: var(--t-lg);
 }
@@ -5894,6 +5903,12 @@ button.rrow:focus-visible {
 .menu .grp > button:focus-visible {
   background: var(--z3);
   color: var(--z10);
+}
+
+/* Going through a menu by key, the row Enter will pick has to be plain, in both themes. */
+.menu > button:focus-visible,
+.menu .grp > button:focus-visible {
+  box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), 0.3);
 }
 
 .menu > button:disabled {

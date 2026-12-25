@@ -655,6 +655,14 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     update(key, (t) => ({ ...t, committed: sha }));
   }, [bridge, shown, update]);
 
+  /** Takes the thread's last commit back, with its work waiting to be accepted again. */
+  const uncommit = useCallback(async () => {
+    if (shown?.thread.id === undefined) return;
+    const { key, thread } = shown;
+    await bridge.uncommitThread(thread.id!);
+    update(key, ({ committed: _, ...t }) => t);
+  }, [bridge, shown, update]);
+
   /** Shows a thread the app still holds, by its ledger id. False when it isn't held. */
   const showId = useCallback(
     (id: number) => {
@@ -711,6 +719,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     stop,
     answer,
     commit,
+    uncommit,
     rewind,
     open,
     showId,

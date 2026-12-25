@@ -378,6 +378,15 @@ impl Ledger {
         Ok(())
     }
 
+    /// Names the thread's last commit after one was undone: the one before it, or none.
+    pub fn set_commit(&self, thread: i64, last: Option<(&str, i64)>) -> Result<()> {
+        self.0.lock().unwrap().execute(
+            "UPDATE threads SET committed = ?2, committed_at = ?3 WHERE id = ?1",
+            params![thread, last.map(|l| l.0), last.map(|l| l.1)],
+        )?;
+        Ok(())
+    }
+
     /// Every thread with its runs and their calls, newest thread first.
     pub fn threads(&self) -> Result<Vec<ThreadRecord>> {
         let conn = self.0.lock().unwrap();

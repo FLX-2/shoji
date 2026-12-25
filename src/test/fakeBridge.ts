@@ -36,6 +36,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     files: [] as string[],
     /** What a push fails with, as git says it. */
     pushError: null as string | null,
+    uncommitError: null as string | null,
     rewindError: null as string | null,
     /** A thread's views besides its uncommitted changes, and each view's diff, by scope or commit sha. */
     scopes: { turn: false, commits: [] } as Scopes,
@@ -74,6 +75,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     accepted: [] as string[],
     reverted: [] as string[],
     commits: [] as { repo: string; branch: string; message: string; thread: number }[],
+    uncommits: [] as number[],
     rewinds: [] as { thread: number; fromRun: number }[],
     pushes: [] as { repo: string; branch: string; body: string | null; title: string | null }[],
     pullReads: [] as { repo: string; branch: string }[],
@@ -332,6 +334,10 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       project.diff = "";
       project.accepted = [];
       return "a1b2c3d";
+    },
+    uncommitThread: async (thread) => {
+      calls.uncommits.push(thread);
+      if (project.uncommitError) throw project.uncommitError;
     },
     rewindThread: async (thread, fromRun) => {
       calls.rewinds.push({ thread, fromRun });

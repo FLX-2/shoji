@@ -217,6 +217,7 @@ function FilePane(props: {
 }) {
   const { file, accepted, running, comments, onComments, onSave, drafts, onDraft, onEditing, quiet } = props;
   const [confirming, setConfirming] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const busy = running ? "Wait for the run to finish" : undefined;
   // The file's text while the person edits it by hand, and why it couldn't be opened or saved.
   const [editing, setText] = useState<string | null>((onSave && drafts.edits.get(file.path)?.text) ?? null);
@@ -273,9 +274,26 @@ function FilePane(props: {
         {STATUS[file.status] && <span className="what">{STATUS[file.status]}</span>}
         {/* Each set of buttons is its own, so the focus never passes from Save to the Revert that takes its place. */}
         <span className="acts">
-          {editing !== null ? (
+          {editing !== null && dropping ? (
+            <Fragment key="dropping">
+              <span className="ask">Drop what you changed here?</span>
+              <button type="button" className="btn sm" autoFocus onClick={() => setDropping(false)}>
+                Keep editing
+              </button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  setDropping(false);
+                  setEditing(null);
+                }}
+              >
+                Drop it
+              </button>
+            </Fragment>
+          ) : editing !== null ? (
             <Fragment key="editing">
-              <button type="button" className="btn sm ghost" onClick={() => setEditing(null)}>
+              <button type="button" className="btn sm ghost" onClick={() => (editing === from.current ? setEditing(null) : setDropping(true))}>
                 Cancel
               </button>
               <button type="button" className={quiet ? "btn sm" : "btn sm solid"} disabled={saving || running} title={busy} onClick={save}>

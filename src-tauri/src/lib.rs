@@ -1106,6 +1106,34 @@ async fn commit_thread(
     Ok(sha)
 }
 
+/// Takes back a thread's last commit, when the person presses Undo beside it: the work waits in the thread's copy
+/// again, uncommitted, as it did before they accepted it. Not once the commit has been pushed, since others may have it.
+#[tauri::command]
+async fn uncommit_thread(run: State<'_, Run>, ledger: State<'_, Ledger>, thread: i64) -> Result<(), String> {
+    if run.live.lock().unwrap().values().any(|live| live.thread == thread) {
+        return Err("Stop the thread's run before undoing its commit.".into());
+    }
+    let place = ledger
+        .place_of(thread)
+        .map_err(|e| e.to_string())?
+        .ok_or("Shoji has no record of this thread.")?;
+    let sha = place.committed.ok_or("This thread has no commit to undo.")?;
+    let dir = match place.workdir {
+        Some(dir) => {
+            worktree::restore(&place.repo, Path::new(&dir), &place.branch)?;
+            dir
+        }
+        None => place.repo.clone(),
+    };
+    let base = scopes::base_of(&place.repo, &dir, &place.branch)?;
+    uncommit(&dir, &place.branch, &sha)?;
+    // A commit the thread made before this one is still there, and the ledger names it again.
+    let earlier = scopes::commits(&dir, &base, &place.branch)?;
+    ledger
+        .set_commit(thread, earlier.first().map(|c| (c.short.as_str(), c.at)))
+        .map_err(|e| e.to_string())
+}
+
 /// Pushes a committed thread's branch to the project's remote, when the person presses Push and open PR,
 /// and opens the page where they open a pull request for it, with the receipt as its description unless they
 /// turned that off. Shoji never pushes on its own.
@@ -1516,6 +1544,19 @@ fn commit(repo: &str, branch: &str, message: &str) -> Result<String, String> {
     Ok(git(repo, &["rev-parse", "--short", "HEAD"])?.trim().to_string())
 }
 
+/// Takes the branch's last commit back and leaves its changes in the files, when it's the commit `sha` and no remote
+/// has it.
+fn uncommit(dir: &str, branch: &str, sha: &str) -> Result<(), String> {
+    on_branch(dir, branch)?;
+    if git(dir, &["rev-parse", "HEAD"])? != git(dir, &["rev-parse", &format!("{sha}^{{commit}}")])? {
+        return Err(format!("{branch} has newer commits than {sha}, so Shoji leaves it as it is."));
+    }
+    if !git(dir, &["branch", "--remotes", "--contains", "HEAD"])?.trim().is_empty() {
+        return Err("This commit has been pushed, so Shoji leaves it as it is. Ask for a change instead.".into());
+    }
+    git(dir, &["reset", "--quiet", "--mixed", "HEAD~1"]).map(|_| ())
+}
+
 fn names(list: &str) -> Vec<String> {
     list.lines().filter(|l| !l.is_empty()).map(str::to_string).collect()
 }
@@ -1778,6 +1819,7 @@ pub fn run() {
             accept_file,
             revert_file,
             commit_thread,
+            uncommit_thread,
             rename_thread,
             pin_thread,
             set_thread_stack,
@@ -2083,6 +2125,32 @@ mod tests {
         assert_eq!(git(&root, &["log", "-1", "--format=%an %s"]).unwrap().trim(), "Bob Change a");
         assert_eq!(git(&root, &["status", "--porcelain"]).unwrap(), "");
         assert!(commit(&root, &branch, "again").unwrap_err().contains("nothing to commit"));
+    }
+
+    #[test]
+    fn takes_back_the_last_commit_and_keeps_its_work() {
+        let root = repo("uncommit");
+        git(&root, &["config", "user.name", "Bob"]).unwrap();
+        git(&root, &["config", "user.email", "bob@example.com"]).unwrap();
+        let branch = "shoji/change-a".to_string();
+        git(&root, &["switch", "--quiet", "-c", &branch]).unwrap();
+        let before = git(&root, &["rev-parse", "HEAD"]).unwrap();
+        fs::write(Path::new(&root).join("a.txt"), "one, changed\n").unwrap();
+        fs::write(Path::new(&root).join("new.txt"), "new\n").unwrap();
+        let work = read_changes(&root).unwrap().diff;
+        let sha = commit(&root, &branch, "Change a").unwrap();
+
+        uncommit(&root, &branch, &sha).unwrap();
+        assert_eq!(git(&root, &["rev-parse", "HEAD"]).unwrap(), before);
+        assert_eq!(read_changes(&root).unwrap().diff, work);
+
+        // Not under a commit made since, and not once a remote has it.
+        let sha = commit(&root, &branch, "Change a").unwrap();
+        fs::write(Path::new(&root).join("a.txt"), "two\n").unwrap();
+        let newer = commit(&root, &branch, "Change it again").unwrap();
+        assert!(uncommit(&root, &branch, &sha).unwrap_err().contains("newer commits"));
+        git(&root, &["update-ref", "refs/remotes/origin/shoji/change-a", "HEAD"]).unwrap();
+        assert!(uncommit(&root, &branch, &newer).unwrap_err().contains("pushed"));
     }
 
     #[test]

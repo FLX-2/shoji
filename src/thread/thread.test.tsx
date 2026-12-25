@@ -356,7 +356,7 @@ describe("a thread in the app", () => {
         thread: 1,
       },
     ]);
-    expect(document.querySelector(".review .done")?.textContent).toBe("a1b2c3d on shoji/thread");
+    expect(document.querySelector(".review .done")?.textContent).toBe("a1b2c3d on shoji/threadUndo the commit");
     // The title bar says it too, as the sidebar does.
     expect(document.querySelector(".titlebar .stage")?.textContent).toBe("Committed");
     expect(document.querySelector(".receipt b")?.textContent).toBe("$0.12");
@@ -630,7 +630,7 @@ describe("a thread in the app", () => {
     // The notes move the work on: plan again with them, or build the plan as it is.
     expect(screen.getByRole("button", { name: /^Build it as it is, up to/ })).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Plan again with 1 note" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Plan again with 1 note, up to/ }));
     });
     expect(fake.calls.starts[1]).toMatchObject({
       planOnly: true,
@@ -1015,6 +1015,13 @@ describe("a thread in the app", () => {
       fireEvent.click(screen.getByRole("button", { name: "Accept and commit" }));
     });
     expect(document.querySelector(".outcome")?.textContent).toMatch(/^Committed\. You had changed the work after the review/);
+    // The commit can be taken back until it's pushed, and its work waits to be accepted again.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo the commit" }));
+    });
+    expect(fake.calls.uncommits).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Undo the commit" })).toBeNull();
+    expect(document.querySelector(".stage")?.textContent).toBe("Changed since review");
   });
 
   it("draws the plan's markdown as text, not as marks", async () => {

@@ -213,6 +213,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     answer,
     rewind,
     commit,
+    uncommit,
     open,
     showId,
     patch,
@@ -1435,7 +1436,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               open={tabThreads}
               current={section === "threads" ? (opening?.id ?? thread?.id ?? null) : null}
               home={section === "home"}
-              onHome={() => setSection("home")}
+              onHome={() => {
+                setSection("home");
+                arrive();
+              }}
               onOpen={openTab}
               onClose={closeTab}
               onNew={openNew}
@@ -1757,6 +1761,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     onAside={askAside}
                     asideMost={asideMost}
                     onCommit={() => commit(prefs.costInGit)}
+                    {...(thread.committed && { onUncommit: () => uncommit().then(reread) })}
                     onRewind={rewind}
                     onPush={async () => {
                       const pushed = await bridge.pushThread(

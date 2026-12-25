@@ -164,6 +164,9 @@ describe("going from place to place", () => {
     await press("2", { ctrlKey: true });
     expect((box("Edit a.css") as HTMLTextAreaElement).value).toBe("half an edit");
     await click(within(screen.getByRole("region", { name: "a.css" })).getByRole("button", { name: "Cancel" }));
+    // Dropping an edit asks first, since nothing brings it back.
+    expect((box("Edit a.css") as HTMLTextAreaElement).value).toBe("half an edit");
+    await click(button("Drop it"));
     expect((box("Comment on line 1") as HTMLTextAreaElement).value).toBe("Say why");
   });
 

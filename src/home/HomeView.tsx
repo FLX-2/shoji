@@ -128,7 +128,7 @@ interface HomeViewProps {
 function whatHappens(route: RouteKind | "race", planFirst: boolean, project: string, racers: string[] = []): string {
   if (route === "race") {
     const on = racers.length > 2 ? `${racers.slice(0, -1).join(", ")} and ${racers.at(-1)}` : racers.join(" and ");
-    return `Runs it on ${on} at once, each in its own copy of ${project}. The cheapest to pass its checks and review wins.`;
+    return `Builds it on ${on} at once, without stopping at the plan. The cheapest to pass its checks and review wins, and nothing is committed until you accept it.`;
   }
   if (route === "answer") return `Reads ${project} and answers. Nothing changes.`;
   if (route === "task" && planFirst) return `Stops once there's a plan. Nothing in ${project} changes until you say build it.`;
