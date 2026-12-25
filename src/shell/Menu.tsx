@@ -79,7 +79,7 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
     // A step that can't be undone starts on Keep, so a second Enter is never enough.
     const buttons = [...(box.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
     const picked = places && buttons.find((b) => b.getAttribute("aria-checked") === "true");
-    (asking ? buttons.at(-1) : picked || buttons[0])?.focus();
+    (asking ? buttons[0] : picked || buttons[0])?.focus();
   }, [asking]);
 
   useEffect(() => {
@@ -160,11 +160,11 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
         <div className="ask" role="group" aria-label={asking.confirm.ask}>
           <p>{asking.confirm.ask}</p>
           <div>
+            <button type="button" className="btn sm" role="menuitem" onClick={() => setAsking(null)}>
+              Keep
+            </button>
             <button type="button" className="btn sm" role="menuitem" onClick={() => pick(asking)}>
               {asking.confirm.yes}
-            </button>
-            <button type="button" className="btn sm ghost" role="menuitem" onClick={() => setAsking(null)}>
-              Keep
             </button>
           </div>
         </div>

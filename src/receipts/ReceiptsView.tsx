@@ -405,7 +405,9 @@ export function ReceiptsView({
               <span role="cell" className="models" title={modelsUsed(t).join(", ")}>
                 {modelsUsed(t).join(" · ")}
               </span>
-              <span role="cell">{asking?.has(t.id) ? "Waiting for you" : outcome(t)}</span>
+              <span role="cell" className={!asking?.has(t.id) && outcome(t) === "Failed" ? "bad" : undefined}>
+                {asking?.has(t.id) ? "Waiting for you" : outcome(t)}
+              </span>
               <span role="cell" className="n">
                 {formatCost(threadSpend(t))}
               </span>
@@ -480,8 +482,6 @@ function DailyChart({
   const pointed = over ?? day;
   const last = days.findLastIndex((cost) => cost > 0);
   const most = Math.max(...days);
-  const now = new Date();
-  const today = monthOf(now.getTime()) === month ? now.getDate() - 1 : -1;
   const [year, m] = month.split("-").map(Number);
   const dayName = (i: number) =>
     new Date(year, m - 1, i + 1).toLocaleDateString(locale(), { day: "numeric", month: "short" });
@@ -519,8 +519,7 @@ function DailyChart({
           <li
             key={i}
             aria-label={`${dayName(i)}: ${formatCost(cost)}`}
-            data-today={i === today || undefined}
-            data-off={(day !== null && day !== i) || undefined}
+            data-day={day === null ? undefined : day === i ? "picked" : "off"}
             onMouseEnter={() => setPointed(i)}
           >
             {cost > 0 ? (

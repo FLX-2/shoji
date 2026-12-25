@@ -491,7 +491,7 @@ function OldDataRow({ onSize, onClear }: { onSize: () => Promise<number>; onClea
             <button type="button" className="btn sm" onClick={clear}>
               Clear
             </button>
-            <button type="button" className="btn sm ghost" onClick={() => setConfirming(false)}>
+            <button type="button" className="btn sm" onClick={() => setConfirming(false)}>
               Keep
             </button>
           </>
@@ -588,7 +588,7 @@ function KeyRow({
               >
                 Forget
               </button>
-              <button type="button" className="btn sm ghost" onClick={() => setConfirming(false)}>
+              <button type="button" className="btn sm" onClick={() => setConfirming(false)}>
                 Keep
               </button>
             </>

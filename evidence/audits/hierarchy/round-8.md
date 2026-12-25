@@ -18,3 +18,15 @@ Six new auditors compared the version before round seven's fixes with the versio
 **What the rule costs here.** Three auditors saw no difference because round seven changed little that their roles look at, and the two whose roles it touched preferred it. Taking it out brings back a real fault: Delete under the pointer after Revert. The owner decides whether to bring the changes back and go on.
 
 First and last scores of the version left standing (round 1, then this round): next 6.5 to 6.5, glance 7 to 8, levels 6.5 to 8.5, signal 6 to 8, place 6.5 to 7.5, family 7 to 8.5. Round seven's auditors gave the same version 7.5, 8, 8.5, 8.5, 7.5 and 8.5.
+
+## What came after
+
+The rounds go on, because the owner asked for them to run until they pass, and nothing here is merged. The four who didn't prefer the newer version were read first. Three saw no difference and one preferred "1 of 1 check failed". So round seven's changes come back without that one, together with fixes for what this round found:
+
+- Receipts: the picked day is the bright bar, and today's no longer is. The bars keep their place under the pointer when the list gets shorter. "Failed" is soft red, as in the sidebar.
+- Agents: a card's spend stands beside its limit.
+- Every question that asks before something is lost shows both answers alike, with Keep or Cancel first or under the pointer.
+- The marks beside removed lines are stronger.
+- "Threads" over an empty list lines up with the text under it.
+
+Left alone: how loud the outcome is at 2560 (the look, so it's the owner's), and "Build it" being outlined on Agents (one filled button to a screen). If later rounds stop raising the scores, the audit ends as not passed.

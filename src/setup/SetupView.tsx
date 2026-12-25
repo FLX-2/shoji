@@ -89,6 +89,16 @@ export function SetupView(props: SetupViewProps) {
   // One filled button at a time: a key being typed is saved first, and Start waits for a provider and a project.
   const [typing, setTyping] = useState(false);
   const page = useRef<HTMLElement>(null);
+  // Whether the project step has come into view, where its own button leads and the foot's has done its job.
+  const [atProject, setAtProject] = useState(false);
+  useEffect(() => {
+    const step = page.current?.querySelector('[aria-label="Project"] .acts');
+    if (!step || typeof IntersectionObserver === "undefined") return;
+    // Clear of the foot, which stays over the page's end.
+    const seen = new IntersectionObserver(([at]) => setAtProject(at.isIntersecting), { rootMargin: "0px 0px -60px" });
+    seen.observe(step);
+    return () => seen.disconnect();
+  }, []);
   const ready = connected && !!props.prefs.repo;
 
   const start = async () => {
@@ -130,6 +140,7 @@ export function SetupView(props: SetupViewProps) {
           test={connected ? <TestRow stack={picked} repo={props.prefs.repo} testing={props.testing} /> : null}
         />
         <Project
+          lead={connected && !ready && atProject && !typing}
           bridge={props.bridge}
           repo={props.prefs.repo}
           starters={props.prefs.starters}
@@ -153,13 +164,14 @@ export function SetupView(props: SetupViewProps) {
             Report a problem
           </button>
           {/* Connected with no project yet: the next step is further down, so the foot leads to it. */}
-          {connected && !ready && (
+          {connected && !ready && !atProject && (
             <button
               type="button"
               className={typing ? "btn" : "btn solid"}
               onClick={() => {
                 const step = page.current?.querySelector<HTMLElement>('[aria-label="Project"]');
                 step?.scrollIntoView?.({ block: "center" });
+                setAtProject(true);
                 step?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
               }}
             >
@@ -455,6 +467,7 @@ function TestRow({ stack, repo, testing }: { stack: Stack; repo: string | null; 
 type Check = { repo: string; problem: string | null; notGit?: boolean } | null;
 
 function Project({
+  lead,
   bridge,
   repo,
   starters,
@@ -464,6 +477,8 @@ function Project({
   notes,
   onWriteNotes,
 }: {
+  /** Choosing a project is the next move, and this step is in view. */
+  lead: boolean;
   bridge: Bridge;
   repo: string | null;
   /** First tasks offered on Home, by project folder. */
@@ -553,7 +568,7 @@ function Project({
       <div className="acts">
         <button
           type="button"
-          className="btn sm"
+          className={lead && folders.length === 0 ? "btn sm solid" : "btn sm"}
           onClick={async () => {
             const path = await bridge.pickProject();
             if (path) choose(path);

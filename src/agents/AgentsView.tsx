@@ -3,6 +3,7 @@ import { folderName } from "../home/HomeView";
 import { labelOf } from "../../runtime/src/models";
 import { SECTIONS } from "../shell/sections";
 import { doingLabel, foldRun, formatCost, stepLabel } from "../thread/fold";
+import { savedCap } from "../thread/reopen";
 import { threadCost, type Thread } from "../thread/useThread";
 import { threadTitle } from "../thread/title";
 
@@ -93,6 +94,8 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
               const cost = live
                 ? threadCost(live)
                 : record.runs.reduce((sum, run) => sum + run.calls.reduce((s, c) => s + c.cost, 0), 0);
+              // What it may cost at most, as its own page says, so the spend has something beside it.
+              const limit = live?.cap ?? savedCap(record);
               return (
                 <li key={record.id}>
                   <article aria-label={threadTitle(record)}>
@@ -167,7 +170,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                       )}
                       <span className="meta">
                         {raced?.has(record.id) && <span>{raced.get(record.id)}</span>}
-                        {showCosts && cost > 0 && <span>{formatCost(cost)} spent</span>}
+                        {showCosts && cost > 0 && <span>{formatCost(cost) + (limit ? ` of ${formatCost(limit)}` : " spent")}</span>}
                       </span>
                     </footer>
                   </article>

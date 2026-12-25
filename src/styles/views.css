@@ -3034,7 +3034,7 @@
 }
 
 .fl .bar u {
-  background: rgba(var(--bad-rgb), 0.6);
+  background: rgba(var(--bad-rgb), 0.85);
 }
 
 .diffpane {
@@ -3285,7 +3285,7 @@
   color: var(--z7);
   text-decoration: line-through;
   text-decoration-color: rgba(var(--bad-rgb), 0.45);
-  box-shadow: inset 2px 0 0 rgba(var(--bad-rgb), 0.55);
+  box-shadow: inset 2px 0 0 rgba(var(--bad-rgb), 0.85);
 }
 
 /* Code in the Zone greys: keywords lift, strings and comments sink. Removed lines stay one quiet grey. */
@@ -3383,6 +3383,8 @@
 
 .rmain {
   container-type: inline-size;
+  /* Picking a day shortens the list. The bars keep their place under the pointer when its scroll bar goes. */
+  scrollbar-gutter: stable;
   min-height: 0;
   overflow-y: auto;
   padding: 28px var(--page) 40px;
@@ -3476,11 +3478,6 @@
   outline-offset: 1px;
 }
 
-/* The day picked keeps its bar; the others step back. */
-.daily li[data-off] :is(span, button span) {
-  opacity: 0.45;
-}
-
 .daily li span {
   width: 100%;
   min-height: 1px;
@@ -3488,23 +3485,21 @@
   background: var(--z5);
 }
 
-/* A step under today's, and still 3 to 1 against the page. */
+/* Quieter than the figures above, and still 3 to 1 against the page. */
 .daily li button span {
   background: var(--z6);
   opacity: 0.8;
 }
 
-.daily li[data-today] button span,
-.daily li:hover button span {
-  opacity: 1;
+/* The day picked is the bright one, also once the pointer has left, and the others step back. */
+.daily li[data-day="off"] :is(span, button span) {
+  opacity: 0.45;
 }
 
-.daily li[data-today] :is(span, button span) {
-  background: var(--z9);
-}
-
+.daily li[data-day="picked"] button span,
 .daily li:hover :is(span, button span) {
   background: var(--z10);
+  opacity: 1;
 }
 
 .daily .days {
@@ -5271,8 +5266,12 @@ button.rrow:focus-visible {
   padding: 16px 16px 0;
 }
 
+/* The same heading as the one over a list with threads in it. */
 .tlist.none .k {
   margin: 0 0 8px;
+  padding: 0;
+  font-size: var(--t-sm);
+  font-weight: 400;
 }
 
 .tlist.none p {
