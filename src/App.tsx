@@ -38,8 +38,8 @@ import { useAgents } from "./stack/agents";
 import { useLocalServer } from "./stack/local";
 import { StackView } from "./stack/StackView";
 import { tierOf, tierStack, TIERS, type Tier } from "./stack/tier";
-import { routePrice, taskPrice } from "./stack/price";
-import type { RouteKind } from "./thread/route";
+import { noCharge, routePrice, taskPrice } from "./stack/price";
+import type { Route } from "./thread/route";
 import { stackFor } from "./thread/route";
 import { keyLabel } from "./settings/shortcuts";
 import { SEPARATOR } from "./shell/Menu";
@@ -343,7 +343,11 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const price = useMemo(() => {
     if (!prefs.showCosts) return undefined;
     const on = tierStack(stack.stack, tier);
-    return { of: (task: string, quick: boolean) => taskPrice(ledger, on, task, quick), most: prefs.cap };
+    return {
+      of: (task: string, route: Route) => taskPrice(ledger, stackFor(route, on), task, route.kind === "quick"),
+      free: (route: Route) => noCharge(stackFor(route, on)),
+      most: prefs.cap,
+    };
   }, [ledger, stack.stack, tier, prefs.showCosts, prefs.cap]);
 
   // A thread's whole limit counts against the day when it starts, so its later changes stay inside what
@@ -1471,7 +1475,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     }}
                     showCosts={prefs.showCosts}
                     {...(prefs.showCosts && {
-                      priceOf: (route: RouteKind) => routePrice(ledger, thread.stack, route),
+                      priceOf: (route: Route) => routePrice(ledger, stackFor(route, thread.stack), route.kind),
                     })}
                     permission={prefs.permission}
                     previewUrl={prefs.previewUrls[thread.repo] ?? DEFAULT_PREVIEW}

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { RuntimeEvent, ThreadResult } from "../../runtime/src/events";
+import { applyFound } from "../../runtime/src/models";
 import App from "../App";
 import { fakeBridge } from "../test/fakeBridge";
 
@@ -43,6 +44,32 @@ async function finished(planFirst: boolean) {
 
 const redoButton = (name: RegExp) => screen.getByRole("button", { name });
 const items = () => screen.getAllByRole("menuitem").map((m) => m.textContent);
+
+describe("a finished turn's route line", () => {
+  afterEach(() => {
+    applyFound("agents", {});
+    cleanup();
+    localStorage.clear();
+  });
+
+  const lineOf = async (build: string) => {
+    localStorage.setItem("shoji.agents", '["claude-code"]');
+    const fake = await finished(false);
+    await act(async () => {
+      fake.emit(...step("plan", "plan", `claude-code/${OPUS}`), ...step("build", "build", build), result("ready"));
+    });
+    await act(async () => fake.exit(0));
+    return document.querySelector(".amsg .route .way")!.textContent;
+  };
+
+  it("names the agent once when every step ran in it", async () => {
+    expect(await lineOf(`claude-code/${SONNET}`)).toBe("Plan Opus · Build Sonnet · all in Claude Code");
+  });
+
+  it("names it on each step it ran when others didn't", async () => {
+    expect(await lineOf(SONNET)).toBe("Plan Opus in Claude Code · Build Sonnet");
+  });
+});
 
 describe("doing a step again on another model", () => {
   afterEach(() => {

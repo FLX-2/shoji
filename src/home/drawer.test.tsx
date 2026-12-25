@@ -63,6 +63,23 @@ describe("Home's stack drawer", () => {
     expect(screen.getByText(describeStack(saved))).toBeTruthy();
   });
 
+  it("names the agent beside a plan's model as its own piece, so a narrow pane can put it on the next line", async () => {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", setupDone: true }));
+    const fake = fakeBridge();
+    fake.agents.found = ["claude-code"];
+    await act(async () => {
+      render(<App bridge={fake.bridge} />);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Show steps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("menuitem", { name: /On my Claude plan/ }));
+    });
+    const plan = screen.getByRole("button", { name: "Plan model" });
+    expect(plan.textContent).toBe("Opus 5.5 in Claude Code");
+    expect(plan.querySelector(".agent")!.textContent).toBe("in Claude Code");
+  });
+
   it("opens Stack from the stack's menu", async () => {
     await home();
     fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));

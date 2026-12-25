@@ -15,10 +15,12 @@ import type { ComparedPage } from "../../runtime/src/compare";
 import type { CheckResult } from "../../runtime/src/events";
 import {
   labelOf,
+  shortName,
   type ModelId,
   MODELS,
   type ProviderId,
 } from "../../runtime/src/models";
+import { seatAgentLabel } from "../../runtime/src/agents";
 import type { Stack } from "../../runtime/src/stack";
 import type { Bridge, Pull, Pushed } from "../bridge";
 import { mergeable, pullLine, pullNews, type PullNews } from "./pull";
@@ -63,6 +65,7 @@ import {
   stackFor,
   type Move,
   type Place,
+  type Route as MessageRoute,
   type RouteKind,
 } from "./route";
 import { AsideView } from "./AsideView";
@@ -77,7 +80,7 @@ import { serverRunning, type Server } from "./useServers";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
 import { clearedNote, contextShare, contextTitle, tokensShort } from "./context";
-import { priceLine, priceSays, type PriceGuess } from "../stack/price";
+import { noCharge, priceLine, priceSays, type PriceGuess } from "../stack/price";
 import { riskOf, type Permission } from "../../runtime/src/risk";
 import { outcomeLine, type RaceResult, type Standing } from "./race";
 import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
@@ -212,7 +215,7 @@ interface ThreadViewProps {
   showCosts: boolean;
   /** What a message on a route is likely to cost on this thread's stack, from the person's own receipts. Missing
    *  when costs are hidden. */
-  priceOf?: (route: RouteKind) => PriceGuess | null;
+  priceOf?: (route: MessageRoute) => PriceGuess | null;
   /** How much runs without asking, from Settings, which says why a command still asks. */
   permission?: Permission;
   /** Where the project's dev server answers, for Preview. */
@@ -1456,9 +1459,17 @@ export function ThreadView({
                   reading.route.kind !== "checks" && (
                     <span
                       className="est"
-                      title={priceSays(priceOf(reading.route.kind), Math.max(0, thread.cap - spent), "run", "messages like this")}
+                      title={priceSays(priceOf(reading.route), Math.max(0, thread.cap - spent), {
+                        what: "run",
+                        runs: "messages like this",
+                        free: noCharge(stackFor(reading.route, thread.stack)),
+                      })}
                     >
-                      {priceLine(priceOf(reading.route.kind), Math.max(0, thread.cap - spent))}
+                      {priceLine(
+                        priceOf(reading.route),
+                        Math.max(0, thread.cap - spent),
+                        noCharge(stackFor(reading.route, thread.stack)),
+                      )}
                     </span>
                   )
                 )}
@@ -1846,13 +1857,16 @@ const SHORT: Record<string, string> = {
   review: "Review",
 };
 
-/** A finished turn's route in one line: each step and the model that took it, and the checks where they ran. */
+/** A finished turn's route in one line: each step and the model that took it, and the checks where they ran. Steps
+ *  that all ran in one of the person's agents say so once, at the end, so the line fits its column. */
 function routeOf(steps: StepView[]): ReactNode[] {
   const parts: ReactNode[] = [];
+  const agents = new Set(steps.map((step) => seatAgentLabel(step.model)));
+  const agent = steps.length > 1 && agents.size === 1 ? [...agents][0] : "";
   steps.forEach((step, i) => {
     parts.push(
       <span key={`s${i}`}>
-        {SHORT[step.name] ?? "Fix"} <b>{modelName(step.model)}</b>
+        {SHORT[step.name] ?? "Fix"} <b>{agent ? shortName(labelOf(step.model)) : modelName(step.model)}</b>
       </span>,
     );
     if (step.checks?.length)
@@ -1862,6 +1876,7 @@ function routeOf(steps: StepView[]): ReactNode[] {
         </span>,
       );
   });
+  if (agent) parts.push(<span key="agent">all {agent}</span>);
   return dotted(parts);
 }
 

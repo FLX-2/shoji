@@ -15,6 +15,20 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-25: 0.7.0 on a plan: long names fit, and nothing is priced that isn't charged
+
+Repeated: nothing.
+Generic: nothing.
+Missed:
+- Home's drawer and Stack were only ever drawn on the Anthropic stack, whose names are the shortest. "Haiku 5.5 in Claude Code", 0.7's own headline, ran over the next pane at every size from 960 to 2560 px, and it shipped. It was found while taking 0.7's screens for the website. Draw a screen with the longest names it can hold.
+- With plans connected, Stack's row of presets pushed the whole screen wider than its column at 1280 px, and the efforts already ran off at 960 px on the plain stack.
+- A few saved versions squeezed stack.lock's box flat. Every rig had an empty history.
+- A finished run's one-line summary was 797 px wide in a 720 px column, because it said "in Claude Code" at every step. The film of 0.7 showed it.
+- Home put a price on tasks that run on a plan. A plan's models keep their list prices so Receipts can compare, and the guess before Send used them as if they were charged. Its tests only ever used stacks on a key.
+- The panes' opening animation held its last frame, which let the next pane draw over an open list of models. Only opening the list showed it.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-25: Review sees the running app, or says it didn't
 
 Repeated: nothing in this thread.
