@@ -28,7 +28,7 @@ describe("Starting free", () => {
     const free = within(screen.getByRole("group", { name: "For free" }));
     for (const name of ["Ollama", "OpenRouter", "Gemini API key"]) expect(free.getByText(name)).toBeTruthy();
     expect(within(screen.getByRole("group", { name: "On a plan you have" })).getByText("Your coding agents")).toBeTruthy();
-    expect((screen.getByLabelText(/Daily limit/) as HTMLInputElement).value).toBe("1");
+    expect((screen.getByLabelText(/Daily limit/) as HTMLInputElement).value).toBe("1.00");
     expect(screen.getByRole("button", { name: "Start using Shoji" })).toHaveProperty("disabled", true);
   });
 

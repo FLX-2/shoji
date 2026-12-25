@@ -306,8 +306,9 @@ export function PreviewView({
           </div>
         ) : answering === false && !serving ? (
           <div className="note">
+            <h2>{server?.exit ? "The dev server stopped" : "Nothing to preview yet"}</h2>
             <p>
-              {server?.exit ? "The dev server stopped. " : ""}Nothing answers at {url}. Start the dev server in this
+              Nothing answers at {url}. Start the dev server in this
               thread's copy of the project, or change the address to one that's running.
             </p>
             {server?.error && <p role="alert">{server.error}</p>}

@@ -1219,7 +1219,11 @@ export function ThreadView({
                       className={arrived && stageMoves ? "said arrive" : "said"}
                       data-handoff={(arrived && stageKey.startsWith("step-") && stageKey !== "step-0") || undefined}
                     >
-                      <span className="dot live" aria-hidden="true" />
+                      {/* Red only while this thread itself runs, whatever the others do. */}
+                      <span
+                        className={running && lastRun.asking === undefined ? "dot live" : "dot"}
+                        aria-hidden="true"
+                      />
                       <span className="words">{stage}</span>
                     </span>
                   )}

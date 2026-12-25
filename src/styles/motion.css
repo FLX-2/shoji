@@ -170,7 +170,7 @@
   fill: var(--z7);
 }
 
-.tslot .stage[data-asking] .dot.live {
+.tslot .stage[data-asking] .dot {
   background: var(--z10);
 }
 

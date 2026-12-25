@@ -218,7 +218,8 @@ describe("Preview in a thread", () => {
     await fake.serverSays(1, "Error: something broke");
     await fake.serverExits(1, 1);
     await act(async () => {});
-    expect(screen.getByText(/^The dev server stopped\. Nothing answers at http:\/\/localhost:5173\./)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "The dev server stopped" })).toBeTruthy();
+    expect(screen.getByText(/^Nothing answers at http:\/\/localhost:5173\./)).toBeTruthy();
     expect(screen.getByText(/Error: something broke/)).toBeTruthy();
   });
 });

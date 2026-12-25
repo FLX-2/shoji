@@ -2610,6 +2610,15 @@
   color: var(--z7);
 }
 
+/* Named as the app's other empty pages are. */
+.pvstage > .note h2 {
+  margin: 0 0 8px;
+  font-size: var(--t-2xl);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--z10);
+}
+
 .pvstage > .note p + p {
   margin-top: 8px;
 }

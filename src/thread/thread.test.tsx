@@ -827,11 +827,14 @@ describe("a thread in the app", () => {
     expect(step.querySelector(".doing")).toBeNull();
     expect(screen.getByRole("alertdialog", { name: "Allow this command?" }).className).toContain("arrive");
     expect(document.querySelector(".stage[data-asking]")).toBeTruthy();
+    // Red is for what spends, so the title bar's dot is live only while this thread itself runs.
+    expect(document.querySelector(".stage .dot.live")).toBeNull();
     // The window says the same: nothing runs while every live thread waits on the person.
     expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("waiting");
     expect(screen.getByRole("status").textContent).toContain("waiting for you");
     fake.emit({ type: "answer", step: "build", command: "npm install", allowed: true });
     expect(document.querySelector(".st.now .working.rest")).toBeNull();
+    expect(document.querySelector(".stage .dot.live")).toBeTruthy();
     expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("running");
   });
 

@@ -165,7 +165,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                       <span className="meta">
                         {raced?.has(record.id) && <span>{raced.get(record.id)}</span>}
                         {projects > 1 && <span>{folderName(record.repo)}</span>}
-                        {showCosts && cost > 0 && <span>{formatCost(cost)}</span>}
+                        {showCosts && cost > 0 && <span>{formatCost(cost)} spent</span>}
                       </span>
                     </footer>
                   </article>
