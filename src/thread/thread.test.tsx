@@ -749,7 +749,7 @@ describe("a thread in the app", () => {
     fake.emit(result("needs-work", 0.2, { failingBefore: ["pnpm test"], checks }));
     fake.exit(1);
 
-    expect(screen.getAllByText("1 of 1 check failed").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("1 check failed").length).toBeGreaterThan(0);
     expect(screen.getByText("· failed before the change too, with 1 new failure")).toBeTruthy();
   });
 

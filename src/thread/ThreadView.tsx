@@ -2902,7 +2902,7 @@ function checksText(checks: CheckResult[]): string {
   const failed = checks.filter((c) => !c.ok && !c.failedBefore).length;
   const before = checks.filter((c) => c.failedBefore && !c.unsure).length;
   const unsure = checks.filter((c) => c.unsure).length;
-  if (failed) return `${failed} of ${count(checks.length, "check")} failed`;
+  if (failed) return checks.length === 1 ? "1 check failed" : `${failed} of ${count(checks.length, "check")} failed`;
   if (unsure) {
     const passed = checks.length - before - unsure;
     const parts: [number, string][] = [[passed, "passed"], [before, "failing as before"], [unsure, "couldn't be compared"]];
