@@ -296,7 +296,9 @@ describe("thread pipeline", () => {
     expect(fs.existsSync(path.join(root, "stray.txt"))).toBe(false);
     // The check failed again before the build, so the work was gone before it started.
     expect(rebuilt.failingBefore).toEqual([CHECK]);
-    expect(fs.readFileSync(path.join(root, "src/hello.js"), "utf8")).toBe("export default 'hello, shoji';\n");
+    // Git on Windows may put the file back with Windows line endings, and the build keeps those.
+    const hello = fs.readFileSync(path.join(root, "src/hello.js"), "utf8");
+    expect(hello.replace(/\r\n/g, "\n")).toBe("export default 'hello, shoji';\n");
 
     const reviewing = team(() => true, "VERDICT: REQUEST CHANGES\n\nSay why it's Shoji.");
     const events: RuntimeEvent[] = [];
@@ -307,7 +309,7 @@ describe("thread pipeline", () => {
     expect(reviewed.plan).toBe("Say hello to Shoji.");
     expect(reviewed.review).toContain("Say why it's Shoji.");
     expect(events.find((e) => e.type === "checks")).toMatchObject({ step: "review", results: [{ ok: true }] });
-    expect(fs.readFileSync(path.join(root, "src/hello.js"), "utf8")).toBe("export default 'hello, shoji';\n");
+    expect(fs.readFileSync(path.join(root, "src/hello.js"), "utf8")).toBe(hello);
 
     // What the person asked the review to look at reaches it.
     const asking = team(() => true);
