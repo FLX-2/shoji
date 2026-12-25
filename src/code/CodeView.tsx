@@ -287,10 +287,6 @@ function FilePane(props: {
               <span className="ask">
                 {file.status === "added" ? "Delete this new file?" : "Discard this file's changes?"}
               </span>
-              {/* It stands where Revert stood and takes the focus, so neither a second press nor Enter throws the work away. */}
-              <button type="button" className="btn sm" autoFocus onClick={() => setConfirming(false)}>
-                Cancel
-              </button>
               <button
                 type="button"
                 className="btn sm"
@@ -300,6 +296,10 @@ function FilePane(props: {
                 }}
               >
                 {file.status === "added" ? "Delete" : "Discard"}
+              </button>
+              {/* The focus starts here, so a second Enter never throws the work away. */}
+              <button type="button" className="btn sm" autoFocus onClick={() => setConfirming(false)}>
+                Cancel
               </button>
             </Fragment>
           ) : (

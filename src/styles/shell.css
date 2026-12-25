@@ -159,7 +159,7 @@ button {
   display: inline-flex;
   align-items: center;
   /* Room for a mark, the first words of its name and its close. */
-  min-width: 112px;
+  min-width: 116px;
   max-width: 220px;
   border-radius: var(--r-ctl);
   color: var(--z6);
@@ -191,7 +191,7 @@ button {
 
 /* The × takes none of its name's room. */
 .tabs .tab[data-on]:not(.home) {
-  min-width: 132px;
+  min-width: 140px;
 }
 
 .tabs .tab.home {

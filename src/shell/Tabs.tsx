@@ -221,7 +221,6 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
         >
           {/* The marks of the ones out of sight that need the person, or how many are open when none does. */}
           {first ? marks.map((tab) => <Mark key={tab.id} tab={tab} />) : open.length}
-          {hidden.length > marks.length && `+${hidden.length - marks.length}`}
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M4.5 6.5 8 10l3.5-3.5" />
           </svg>
