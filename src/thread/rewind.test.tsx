@@ -65,6 +65,7 @@ describe("rewinding a thread", () => {
     await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Edit from here" })[0]));
     const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
     expect(box.value).toBe("Make the badge blue");
+    expect(document.activeElement).toBe(box);
     expect(document.querySelector(".editing")?.textContent).toContain("Editing from “Make the badge blue”");
     // Nothing is undone until the edit is sent.
     expect(fake.calls.rewinds).toEqual([]);

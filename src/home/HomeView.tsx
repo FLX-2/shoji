@@ -18,12 +18,12 @@ import { REPEATS, type Repeat, type Schedule } from "../schedule/schedule";
 import { ClipIcon } from "../shell/ClipIcon";
 import { SECTIONS } from "../shell/sections";
 import { Composer } from "../shell/Composer";
-import { Menu, SEPARATOR, under } from "../shell/Menu";
+import { below, Menu, SEPARATOR } from "../shell/Menu";
 import type { SlashCommand } from "../shell/mention";
 import { costSoFar, fileName } from "../thread/useThread";
 import { TIERS, type Tier } from "../stack/tier";
 import { priceLine, priceSays, type PriceGuess } from "../stack/price";
-import { raceLabel, raceTiers } from "../thread/race";
+import { raceLabel, raceSays, raceTiers } from "../thread/race";
 import { formatCost } from "../thread/fold";
 import { threadTitle } from "../thread/title";
 
@@ -366,7 +366,7 @@ export function HomeView({
               {...(others.length > 0 && onChooseProject && { "aria-haspopup": "menu" as const, "aria-expanded": !!choosing })}
               onClick={(e) =>
                 others.length > 0 && onChooseProject
-                  ? setChoosing(choosing ? null : under(e.currentTarget))
+                  ? setChoosing(choosing ? null : below(e.currentTarget))
                   : onPickProject()
               }
             >
@@ -383,7 +383,7 @@ export function HomeView({
                   aria-haspopup="menu"
                   aria-expanded={!!routeAt}
                   title={`${ROUTE_NAMES[route.kind].does}. Pick another route`}
-                  onClick={(e) => setRouteAt(routeAt ? null : under(e.currentTarget))}
+                  onClick={(e) => setRouteAt(routeAt ? null : below(e.currentTarget))}
                 >
                   {routeMark(route, stack)}
                   <svg viewBox="0 0 12 12" aria-hidden="true">
@@ -447,9 +447,13 @@ export function HomeView({
               </button>
             ))}
           </div>
-          {/* A race says what it would run; otherwise the price shows once there's a task in the box, for the
-              routes that change the work. */}
-          {race && raceHint && <span className="est">{raceHint}</span>}
+          {/* The price shows once there's a task in the box, for the routes that change the work. A race says which
+              tier has been winning, and the most all its entrants can spend together. */}
+          {race && (raceHint || priced) && (
+            <span className="est" title={priced ? raceSays(price!.most, racers.length) : undefined}>
+              {[raceHint, priced && priceLine(null, price!.most * racers.length)].filter(Boolean).join(" · ")}
+            </span>
+          )}
           {!race && guessed !== undefined && (
             <span className="est" title={priceSays(guessed, price!.most)}>
               {priceLine(guessed, price!.most)}

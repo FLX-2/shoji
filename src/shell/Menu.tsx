@@ -136,8 +136,14 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
   );
 }
 
-/** Where a menu opens under the button that opened it. */
+/** Where a menu opens under a button at the end of its row, such as a ⋯: their right edges meet. */
 export function under(el: Element): { x: number; y: number; right: boolean } {
   const r = el.getBoundingClientRect();
   return { x: r.right - 200, y: r.bottom + 4, right: true };
+}
+
+/** Where a menu opens under a chip that starts or sits along a row: their left edges meet. */
+export function below(el: Element): { x: number; y: number } {
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.bottom + 4 };
 }

@@ -95,6 +95,18 @@ describe("moving around", () => {
     expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Make it blue");
   });
 
+  it("opens the thread last on show from the sidebar on any other page, where no thread is marked as open", async () => {
+    await launch(thread(1, "Fix the footer"));
+    await openRow(/^Fix the footer/);
+    const row = () => within(list()).getByRole("button", { name: /^Fix the footer/ });
+    expect(row().getAttribute("aria-current")).toBe("true");
+    await go("Agents");
+    expect(row().getAttribute("aria-current")).toBeNull();
+    await openRow(/^Fix the footer/);
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
+    expect(row().getAttribute("aria-current")).toBe("true");
+  });
+
   it("swaps a thread in only when the person opens it, and keeps a new run in place when its id arrives", async () => {
     const fake = await launch(thread(1, "Fix the footer"), thread(2, "Add a FAQ"));
     await openRow(/^Fix the footer/);

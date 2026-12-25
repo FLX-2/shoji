@@ -14,6 +14,7 @@ Rules:
 ## Format
 
 ```
+
 ## YYYY-MM-DD: <the decision, as a sentence>
 
 Area: <brand | layout | interaction | content | architecture | data | scope | release>
@@ -70,6 +71,14 @@ Dislikes:
 ---
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
+
+## 2026-12-25: In a small window, Receipts gives up the table's Project column and stacks its four figures in two rows
+
+Area: layout
+Compared: nothing side by side. The live walk of 0.7 found that at 1280, the size Shoji opens at, the app's new sidebar left Receipts' table about 370 px between the project list and the receipt, so its figures ran into each other and every column was cut short.
+Chosen: the smallest repair, made without the owner's pick: the project list and the receipt narrow a little, the figures go two by two, and the Project column goes, since the list beside it and the receipt both name the project. Larger windows are unchanged.
+Rejected: nothing yet. Folding Receipts' projects into a menu, as Home's were, would give the room back at every size, and is the owner's to choose.
+Evidence: `evidence/proof/walk-0.7/receipts-before.jpg` and `receipts-after.jpg`.
 
 ## 2026-12-16: Settings › Look picks a theme from small pictures of the app, and the field, frost and transparency settings go
 
@@ -129,6 +138,7 @@ Chosen: an Ask tab beside Code, Preview and Terminal. Scout's model answers with
 Rejected: a drawer, which covers the conversation the person is watching. A turn in the conversation, which is what Answer already does and which the next run would read back.
 Evidence: evidence/proof/side-chat/.
 Follow-up: while a run works, an aside spends beside it, so a thread can end up to one aside past its limit. The daily limit counts it once the ledger has it.
+
 ## 2026-12-16: A thread can be handed to another stack at any time, from a chip beside its tier
 
 Area: interaction
@@ -137,6 +147,7 @@ Chosen: (3). Shoji runs a stack, not one model, so the choice is between stacks,
 Rejected: (1) leaves the person stuck on a provider until it fails. (2) puts four pickers in a box that already holds a route chip and a tier, and a single seat is already covered by "@seat on model" and "Do this step again on".
 Evidence: evidence/proof/handoff/ (before, menu, after, both themes); `src/thread/handoff.test.tsx`.
 Follow-up: the plan seats from #127 (Claude Code, Codex) will show here as presets once both are merged.
+
 ## 2026-12-16: A long step clears its old tool results, on the provider's side where it can, rather than being summarised
 
 Area: architecture
@@ -145,6 +156,7 @@ Chosen: (3) for Anthropic and (2) for every other provider, in a copy it sends, 
 Rejected: (1), because it is how a step on Ollama hit "This step outgrew" and how a long Haiku step crossed into the dearer price. (4), because it spends a model call to save tokens and loses detail; Shoji's threads already start each run from the plan and notes, not the transcript, so the long part is always one step's tool loop.
 Evidence: evidence/proof/context/ (a working step with its context and a clearing line, both themes); `runtime/test/context.test.ts`; `src/thread/context.test.tsx`; one live Haiku 5.5 call with a low trigger cleared 4 of 5 results, 5,304 tokens, and the model said it could read them again.
 Follow-up: Ollama's point uses the 64K Shoji gives a model, not a smaller window a model reports. Other providers' windows aren't listed, so their steps aren't cleared.
+
 ## 2026-12-16: The price before Send is a range from the person's own runs, plus the most the limit allows
 
 Area: content
@@ -153,6 +165,7 @@ Chosen: (2), followed by the most the thread's limit allows, which is always kno
 Rejected: (1), for the reason above. (3) would spend money to say what something costs.
 Evidence: evidence/proof/price/ (Home and a thread, both themes); `src/stack/price.test.tsx`; `src/stack/tier.test.tsx`.
 Follow-up: matching by words is rough; a task worded unlike the past falls back to recent ones, and the tooltip says which was used.
+
 ## 2026-12-16: Permission is three modes in Settings, Ask, Auto and Full access, and Auto asks before risky commands
 
 Area: interaction
@@ -161,6 +174,7 @@ Chosen: three modes. Ask, the default and what Shoji did before. Auto: commands 
 Rejected: a per-edit "supervised" mode, which would ask about changes the person already reviews in Code before accepting. A per-thread picker in the composer, which would add a fifth control to Home's box for a choice most people make once. A model that judges each command, which would cost a call per command and could be talked round by the code it reads.
 Evidence: evidence/proof/permissions/ (Settings at Auto and Full access, an Auto ask for git push, both themes); `runtime/test/risk.test.ts`, `runtime/test/ask.test.ts`, `src/settings/permission.test.tsx`.
 Follow-up: the risky list is patterns on the command's words, so a command can slip past it (a script that pushes, an alias). The Settings text says Full access can reach past the copy; Auto's list should grow from what people report.
+
 ## 2026-12-16: Race for price runs every tier from Draft up to the one chosen, and stops entrants that can't win
 
 Area: interaction
@@ -169,6 +183,7 @@ Chosen: (3). The tier the person already picks becomes the ceiling, so the race 
 Rejected: (1) ignores the switch the person already uses to say what a task is worth. (2) adds a picker for a choice the tiers already make, and a stack list Home doesn't have.
 Evidence: evidence/proof/race/ (Home with Race on, running, decided, the winner, its receipt, both themes); `src/thread/race.test.tsx`.
 Follow-up: the result lives in the app's settings, not the ledger, so it isn't in the CSV export and doesn't move to another computer. "Learns from it" is a hint on the chip for now; picking the tier automatically from past races is left for later.
+
 ## 2026-12-16: Design mode picks elements through a local proxy, not a second webview
 
 Area: architecture
@@ -177,6 +192,7 @@ Chosen: (3). The page stays in the iframe Preview already has, at every width, a
 Rejected: (1) the dev server is another origin, so the browser forbids it. (2) child webviews are still marked unstable in Tauri 2, cover the app's own UI, and don't follow Preview's widths or scale.
 Evidence: evidence/proof/design/ (Pick, picking, picked and sent, both themes); `src/thread/design.test.tsx`; proxy tests in `src-tauri/src/proxy.rs`.
 Follow-up: a crop of the picked element isn't sent yet, and Preview has no tabs; both were in the 0.7 item's text and are left for later. HTTPS dev servers aren't proxied, so Pick is off for them.
+
 ## 2026-12-16: Rewind is "Edit from here" on a message, backed by a git checkpoint at each turn
 
 Area: interaction
@@ -194,6 +210,7 @@ Chosen: (2). The last turn is read from the checkpoint Rewind takes when a run s
 Rejected: (1), because after a few turns or a commit the person can't see what one turn did. (3), because keeping or reverting a file in a past commit isn't a change to the work in front of them and would read as one.
 Evidence: evidence/proof/diffs/ (each view, both themes); `src/code/scopes.test.tsx`; `src-tauri/src/scopes.rs` and ledger tests.
 Follow-up: "Last turn" means the last turn that built (a task, changes or a build), so a question in between doesn't empty it.
+
 ## 2026-12-16: After Push, Shoji follows the pull request, and a fix or a merge waits for the person's press
 
 Area: interaction
@@ -202,6 +219,7 @@ Chosen: (3), through `gh`. `CLAUDE.md` rules out anything that spends while the 
 Rejected: (1) and (2), which spend unattended. A Shoji-held GitHub token, which is one more secret to keep for something `gh` already does.
 Evidence: `src-tauri/src/pr.rs` read the real PR #127 live (its checks, Vercel's bot comment left out) and a real failed job's log; screens in `evidence/proof/watch-pr/`.
 Follow-up: the comments themselves aren't shown in the thread yet, only counted; the pull request's page opens from its number. GitLab and Bitbucket aren't followed.
+
 ## 2026-12-16: A step can run on the person's own Claude Code or Codex, on the plan they already pay for
 
 Area: architecture

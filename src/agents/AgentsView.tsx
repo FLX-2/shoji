@@ -17,6 +17,8 @@ export interface Agent {
 
 interface AgentsViewProps {
   agents: Agent[];
+  /** The tier each raced thread runs on, by ledger id: a race's threads share a title. */
+  raced?: Map<number, string>;
   showCosts: boolean;
   onOpen: (record: LedgerThread) => void;
   /** Opens the box for a new task, from the empty state. */
@@ -41,7 +43,7 @@ function doing(thread: Thread): { stage: string; target?: string } {
 }
 
 /** Every thread that's running or needs the person, side by side, to follow several at once. */
-export function AgentsView({ agents, showCosts, onOpen, onNew, onStop, onAnswer, onBuild }: AgentsViewProps) {
+export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, onAnswer, onBuild }: AgentsViewProps) {
   const waiting = agents.filter((a) => a.status !== "Running").length;
   const projects = new Set(agents.map((a) => a.record.repo)).size;
   const firstWaiting = agents.findIndex(
@@ -142,6 +144,7 @@ export function AgentsView({ agents, showCosts, onOpen, onNew, onStop, onAnswer,
                         </button>
                       )}
                       <span className="meta">
+                        {raced?.has(record.id) && <span>{raced.get(record.id)}</span>}
                         {projects > 1 && <span>{folderName(record.repo)}</span>}
                         {showCosts && cost > 0 && <span>{formatCost(cost)}</span>}
                       </span>

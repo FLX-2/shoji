@@ -48,6 +48,10 @@ export function raceLabel(tiers: Tier[]): string {
   return names.length > 2 ? "Race all three" : `Race ${names.join(" and ")}`;
 }
 
+/** What a race can spend at most, for the price's tooltip: each entrant has a thread's limit of its own. */
+export const raceSays = (most: number, entrants: number) =>
+  `Each of the ${entrants} threads stops before any call that could take it past ${formatCost(most)}.`;
+
 /** The race a thread is in, if any. */
 export function raceOf(races: Race[], thread: number | undefined): Race | undefined {
   return thread === undefined ? undefined : races.find((r) => r.entrants.some((e) => e.thread === thread));

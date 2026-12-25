@@ -35,7 +35,7 @@ import { useReaches } from "../stack/reach";
 import { TIERS, type Tier } from "../stack/tier";
 import { Composer } from "../shell/Composer";
 import { Copy } from "../shell/Copy";
-import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
+import { below, Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { Working } from "../shell/Mark";
 import type { SlashCommand } from "../shell/mention";
 import {
@@ -962,7 +962,9 @@ export function ThreadView({
           : last.stoppedByYou
             ? "stopping"
             : (lastRun.result?.status ?? "starting")
-    : (lastWork.result?.status ?? (workTurn.stoppedByYou ? "stopped" : "failed"));
+    : thread.committed
+      ? "committed"
+      : (lastWork.result?.status ?? (workTurn.stoppedByYou ? "stopped" : "failed"));
   const stageMoves = running && !!(lastRun.asking || lastRun.compare?.running || now);
   const stage = running ? (
     lastRun.asking ? (
@@ -981,6 +983,8 @@ export function ThreadView({
     ) : (
       "Starting"
     )
+  ) : thread.committed ? (
+    "Committed"
   ) : lastWork.result ? (
     STATUS[lastWork.result.status]
   ) : workTurn.stoppedByYou ? (
@@ -1278,7 +1282,7 @@ export function ThreadView({
         {talking && (
           <Composer
             key={`${thread.id ?? "new"}${editing ? `-from-${editing.index}` : ""}`}
-            {...(editing && { initial: editing.ask })}
+            {...(editing && { initial: editing.ask, autoFocus: true })}
             label="Message"
             placeholder={
               running
@@ -1371,7 +1375,7 @@ export function ThreadView({
                       : `${ROUTE_NAMES[reading.route.kind].does}. Pick another route`
                   }
                   onClick={(e) =>
-                    setRouteAt(routeAt ? null : under(e.currentTarget))
+                    setRouteAt(routeAt ? null : below(e.currentTarget))
                   }
                 >
                   {"move" in reading
@@ -1409,7 +1413,7 @@ export function ThreadView({
                         aria-expanded={!!handAt}
                         aria-label={`Runs on ${runsOn}. Hand the thread to another stack`}
                         title="Who runs this thread, from the next run"
-                        onClick={(e) => setHandAt(handAt ? null : under(e.currentTarget))}
+                        onClick={(e) => setHandAt(handAt ? null : below(e.currentTarget))}
                       >
                         {runsOn}
                         <svg className="dn" viewBox="0 0 12 12" aria-hidden="true">

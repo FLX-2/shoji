@@ -211,7 +211,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const activity = [
     ...threads.map((t) => {
       const running = isRunning(t.turns.at(-1));
-      return `${t.id}:${t.turns.length}:${running}:${t.committed}:${running ? threadCost(t) : ""}`;
+      // A question on the side pays too, and its cost counts toward the thread.
+      const aside = `${t.asides?.length ?? 0}:${isRunning(t.asides?.at(-1))}`;
+      return `${t.id}:${t.turns.length}:${running}:${aside}:${t.committed}:${running ? threadCost(t) : ""}`;
     }),
     trials.trial && trialRunning ? trialProgress(trials.trial).spent : "",
   ].join();
@@ -1184,7 +1186,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 asking={askingIds}
                 spent={spent}
                 unread={unread}
-                current={opening?.id ?? thread?.id}
+                current={section === "threads" ? (opening?.id ?? thread?.id) : undefined}
                 showCosts={prefs.showCosts}
                 onOpen={openRecord}
                 onNew={newTask}
@@ -1452,6 +1454,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             ) : section === "agents" ? (
               <AgentsView
                 agents={agents}
+                raced={raced}
                 showCosts={prefs.showCosts}
                 onOpen={openRecord}
                 onNew={newTask}

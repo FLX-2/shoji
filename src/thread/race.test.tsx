@@ -128,6 +128,8 @@ describe("racing a task", () => {
     const task = await screen.findByRole("textbox", { name: "Task" });
     fireEvent.change(task, { target: { value: "Add an annual toggle to the pricing cards" } });
     fireEvent.click(screen.getByRole("button", { name: "Race Draft and Balanced" }));
+    // Before Send, the most both threads can spend together: each has a limit of its own.
+    expect(document.querySelector(".est")?.textContent).toBe("at most $1.00");
     // A race runs the full route on each tier, so there's no pausing after the plan.
     expect(screen.queryByRole("button", { name: "Check the plan first" })).toBeNull();
     await act(async () => {
@@ -151,6 +153,16 @@ describe("racing a task", () => {
       { tier: "draft", thread: 1 },
       { tier: "balanced", thread: 2 },
     ]);
+  });
+
+  it("tells the race's threads apart on Agents, where they share a title", async () => {
+    const fake = await startRace();
+    fake.ledger.push(record(1, null, 0), record(2, null, 0));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Agents" }));
+    });
+    const cards = [...document.querySelectorAll(".agents article")].map((c) => c.querySelector(".meta")?.textContent);
+    expect(cards.sort()).toEqual(["Balanced", "Draft"]);
   });
 
   it("is won by Draft once it passes for less than Balanced has spent, and Balanced is stopped", async () => {

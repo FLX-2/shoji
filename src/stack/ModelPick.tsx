@@ -6,6 +6,29 @@ import { useReaches } from "./reach";
 /** Past this many models the list gets a box to narrow it by name. */
 const FILTER_FROM = 9;
 
+/** The list's own height at its tallest, the box and note around the models, and the least it keeps clear of the
+ *  window's edge. */
+const LIST = 300;
+const AROUND = 76;
+const EDGE = 12;
+
+/** Where the list goes from its button, kept inside the window and whatever scrolls around it: up when there's more
+ *  room over the button, and only as tall as fits. */
+function placeFor(button: HTMLElement): { up: boolean; tall: number } {
+  let [from, to] = [0, window.innerHeight];
+  for (let el = button.parentElement; el; el = el.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+    const box = el.getBoundingClientRect();
+    from = Math.max(from, box.top);
+    to = Math.min(to, box.bottom);
+  }
+  const { top, bottom } = button.getBoundingClientRect();
+  const under = to - bottom - EDGE - AROUND;
+  const over = top - from - EDGE - AROUND;
+  const up = under < LIST && over > under;
+  return { up, tall: Math.max(96, Math.min(LIST, up ? over : under)) };
+}
+
 /** A model's family, such as Opus: the first word of an Anthropic model's name, or else its provider, since
  *  other providers name their models in ways that don't group. */
 export const familyOf = (id: ModelId) =>
@@ -74,6 +97,7 @@ export function ModelPick({
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const [place, setPlace] = useState({ up: false, tall: LIST });
   const id = useId();
   const reaches = useReaches();
 
@@ -86,6 +110,12 @@ export function ModelPick({
   const headed = groups.some((g) => g.ids.length > 1);
   const current = shown.includes(active) ? active : shown[0];
 
+  // Placed before it draws, since reaching the picked model in a list that ran off the edge would scroll the page.
+  const show = () => {
+    setActive(value);
+    if (button.current) setPlace(placeFor(button.current));
+    setOpen(true);
+  };
   const close = (refocus: boolean) => {
     setOpen(false);
     setFilter("");
@@ -108,9 +138,8 @@ export function ModelPick({
 
   useEffect(() => {
     if (!openAt) return;
-    setActive(value);
-    setOpen(true);
     button.current?.scrollIntoView?.({ block: "center" });
+    show();
     // Only a new request opens it, never a new pick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAt]);
@@ -174,10 +203,7 @@ export function ModelPick({
         aria-controls={open ? `${id}-list` : undefined}
         onClick={() => {
           if (open) close(false);
-          else {
-            setActive(value);
-            setOpen(true);
-          }
+          else show();
         }}
       >
         <span className="tile">{MODELS[value] ? seatModelLabel(value) : value}</span>
@@ -186,7 +212,7 @@ export function ModelPick({
         </svg>
       </button>
       {open && (
-        <div className="mlist">
+        <div className="mlist" data-up={place.up || undefined}>
           {filtering && (
             <input
               ref={field}
@@ -206,6 +232,7 @@ export function ModelPick({
             ref={list}
             id={`${id}-list`}
             role="listbox"
+            style={{ maxHeight: place.tall }}
             aria-label={label}
             tabIndex={filtering ? -1 : 0}
             aria-activedescendant={!filtering && current ? `${id}-${current}` : undefined}

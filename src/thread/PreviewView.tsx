@@ -112,9 +112,10 @@ export function PreviewView({
     setPickError(null);
   }, [url]);
 
-  // `hold` keeps the picked element outlined while the person writes about it.
+  // `hold` keeps the picked element outlined while the person writes about it. `scale` is how far the page is
+  // shrunk, so its outline is drawn that much thicker and still shows.
   const tellPage = (on: boolean, hold = false) =>
-    frame.current?.contentWindow?.postMessage({ shoji: "pick", on, ...(hold && { hold }) }, "*");
+    frame.current?.contentWindow?.postMessage({ shoji: "pick", on, ...(hold && { hold }), ...(scale < 1 && { scale }) }, "*");
   const togglePick = async () => {
     if (picking) {
       setPicking(false);

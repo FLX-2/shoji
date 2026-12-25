@@ -3,6 +3,7 @@
 Running notes from this product, newest first. A thread adds an entry in the same pull request as its work. Keep it to what happened. When the product ships or pauses, the three to five lines that matter go to the product kit's NOTES.md.
 
 ```
+
 ## YYYY-MM-DD: <the outcome this thread worked on>
 
 Repeated: <where the owner or a thread had to say something twice>
@@ -13,6 +14,20 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 ```
 
 ---
+
+## 2026-12-25: Walk the finished 0.7 in the real app, and set its version
+
+Repeated: nothing in this thread.
+Generic: nothing.
+Missed:
+- 649 tests passed while the thread last on show couldn't be opened from the sidebar on Home, Receipts, Stack or Agents. The list ignored a press on the current thread, which was right while it only showed beside a thread, and wrong once the revamp put it on every page. Only using the app found it.
+- The revamp's screens were judged one at a time at 1440 and up, with one project. At 1280, the size the app opens at, and with two projects, Receipts' figures overlapped and Preview's address field vanished once a dev server ran.
+- A previewed page that sets no background was black on black. The render rig's page had its own background, so it never showed.
+- Merging eleven branches with both sides kept left the guide with four paragraphs twice, and two entries here without their heading's text.
+- DIRECTION.md gives the thread column 640 and Home's box 680 at 1280. The app draws both at 720. Left as it is for the owner to say which is right.
+- The board and the README's screens still show Receipts and Preview as they were.
+Too much: nothing.
+Asked for: nothing.
 
 ## 2026-12-16: The revamp's tidy: the rail's leftovers go
 
@@ -93,7 +108,7 @@ Generic: nothing; the chip and menu reuse the route chip's.
 Missed: the render caught a bug the tests didn't: a menu opened from the message box dropped its first pick when the box had been written in, because going to the menu, drawn outside the box, closed the box and the pick landed while it opened again. It hit the route menu too. Fixed in the box, with a test that fails without the fix. Also, a thread's tier choice was never kept in the ledger, so a reopened thread lost it; both choices are kept now.
 Too much: nothing.
 Asked for: nothing; the item came from the rivals sweep.
-## 2026-12-16: Rewind and checkpoints
+
 ## 2026-12-16: Context bar and clearing for long steps (0.7, item 8)
 
 Repeated: nothing in this thread.
@@ -101,6 +116,7 @@ Generic: the first bar measured against the model's whole window, 1M tokens, so 
 Missed: the obvious build, trimming old results in Shoji's own copy of the conversation, would have broken the thinking check on Anthropic's current models; the API skill's notes on preserved thinking caught it before any code was written. Nothing in the repo's tests would have.
 Too much: nothing.
 Asked for: nothing; the item came from the rivals sweep.
+
 ## 2026-12-16: See what a send will likely cost, and the most it can, before pressing Send
 
 Repeated: nothing in this thread.
@@ -133,8 +149,7 @@ Missed: unit tests passed while the picked element's outline vanished the moment
 Too much: nothing.
 Asked for: nothing.
 
-## 2026-12-16: Rewind and checkpoints
-## 2026-12-16: Watch the pull request after Push
+## 2026-12-16: Rewind and checkpoints, and watch the pull request after Push
 
 Repeated: nothing.
 Generic: nothing.
@@ -145,6 +160,7 @@ Missed:
 - The approved plan said "a failed check becomes a fix"; the repository's own Never list rules out spending while the person is away. Reading `CLAUDE.md` after the Product Kit merged caught it before building, so the fix waits for a press.
 - Recorded GitHub answers showed two things no doc example did: a superseded run comes back "cancelled", which isn't a failure, and Vercel posts a comment on every pull request, which isn't an ask.
 - The render rig's old Vite server kept serving files from another branch; it had to be stopped and started again after the branch switch.
+
 ## 2026-12-16: Plans as seats (Claude Code and Codex in the Stack)
 
 Repeated: nothing in this thread.
