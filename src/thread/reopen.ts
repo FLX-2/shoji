@@ -15,6 +15,7 @@ const ASKED: Record<Turn["kind"], string> = {
   build: "Build it",
   rebuild: "Build it again",
   review: "Review it again",
+  checks: "Run the tests",
   replan: "Plan again",
   question: "Question",
 };
@@ -87,8 +88,8 @@ const runCost = (run: LedgerThread["runs"][number]) => run.calls.reduce((sum, ca
  * Undefined for a thread from before each run's allowance was kept.
  */
 export function savedCap(record: LedgerThread): number | undefined {
-  // An aside is held to a small part of what's left, so the limit is read from the work's runs.
-  const last = record.runs.findLastIndex((run) => typeof run.cap === "number" && run.kind !== "aside");
+  // An aside is held to a small part of what's left, and running the checks spends nothing, so the limit is read from the work's runs.
+  const last = record.runs.findLastIndex((run) => typeof run.cap === "number" && run.kind !== "aside" && run.kind !== "checks");
   if (last < 0) return undefined;
   const limit = record.runs.slice(0, last).reduce((sum, run) => sum + runCost(run), 0) + record.runs[last].cap!;
   // Adding calls back up leaves a sliver over or under, enough to show a $0.10 limit as $0.100.

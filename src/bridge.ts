@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Permission } from "../runtime/src/risk";
 import { listen } from "@tauri-apps/api/event";
+import type { Earlier } from "../runtime/src/earlier";
 import type { CallRecord, RuntimeEvent } from "../runtime/src/events";
 import type { DiffScope, Scopes } from "./code/scope";
 import type { McpServer } from "../runtime/src/mcpConfig";
@@ -90,6 +91,10 @@ export interface RunRequest {
   mcpServers?: { mcpServers: Record<string, Omit<McpServer, "name">> };
   /** The project's dev command, when Build may start it to look at pages. */
   devCommand?: string;
+  /** With `devCommand`: where the dev server already answers, when Preview has it up for this thread. */
+  devUrl?: string;
+  /** Build can ask for the dev server to be started for the person, which the app does once the run ends. */
+  canServe?: boolean;
   /** With `devCommand`: Review sees the pages Build looked at, before and after, and scores the look. */
   lookReview?: boolean;
   /** What the person asked for, as the thread shows it, kept so a reopened thread shows it again. */
@@ -100,7 +105,7 @@ export interface RunRequest {
 
 /** How a run carries a thread on: changes to the work, building the plan or building it again from the start,
  *  reviewing the work again, a new plan, or a question. */
-export type CarryOn = "changes" | "build" | "rebuild" | "review" | "replan" | "question";
+export type CarryOn = "changes" | "build" | "rebuild" | "review" | "checks" | "replan" | "question";
 
 export interface ChangesRequest {
   /** The thread's id in the ledger. */
@@ -111,6 +116,8 @@ export interface ChangesRequest {
   /** Changes to the work (the default), building an approved plan, or planning again from notes on it. An aside
    *  is a question asked on the side: it can go while the work runs, and it never joins the conversation. */
   kind?: CarryOn | "aside";
+  /** The conversation before this message and how the checks last came out, for what "that" and "the error" mean. */
+  earlier?: Earlier;
   /** Checks that failed before the thread's first build, which these changes leave alone. */
   failingBefore?: string[];
   /** The failures those checks named then, so a new one inside them still counts. */
@@ -165,6 +172,10 @@ export interface Carried {
   mcpServers?: McpServer[];
   /** The dev command Build may start in a project to look at its pages, or "" when it doesn't look. */
   devCommandFor?: (repo: string) => string;
+  /** Whether Preview can start a project's dev server. */
+  canServe?: (repo: string) => boolean;
+  /** Where a thread's dev server answers, when Preview has it up. */
+  servedAt?: (thread: number) => string | undefined;
   /** Review sees the pages Build looked at and scores the look. */
   lookReview?: boolean;
   /** How much a thread's runs do without asking. */
@@ -202,13 +213,15 @@ export function carrying(bridge: Bridge, carried: () => Carried): Bridge {
   return {
     ...bridge,
     startRun: (request) => {
-      const { mcpServers, devCommandFor, lookReview, permission } = carried();
+      const { mcpServers, devCommandFor, lookReview, permission, canServe, servedAt } = carried();
       const devCommand = devCommandFor?.(request.repo);
+      const devUrl = request.changes && servedAt?.(request.changes.thread);
       return bridge.startRun({
         ...add(request),
         ...(permission && permission !== "ask" && { permission }),
         ...(mcpServers?.length && { mcpServers: serversJson(mcpServers) }),
-        ...(devCommand && { devCommand, ...(lookReview && { lookReview }) }),
+        ...(devCommand && { devCommand, ...(lookReview && { lookReview }), ...(devUrl && { devUrl }) }),
+        ...(canServe?.(request.repo) && { canServe: true }),
       });
     },
     startTrial: (request) => bridge.startTrial(add(request)),
@@ -401,8 +414,10 @@ export const bridge = {
   /** Sends each seat's model one short message and returns the test's run number, which its events and exit carry. */
   startTest: (request: TestRequest) => invoke<number>("start_test", { request }),
   stopRun: (run: number) => invoke<void>("stop_run", { id: run }),
-  /** Answers the running thread's question about a command. */
-  answerAsk: (run: number, allow: boolean) => invoke<void>("answer_ask", { id: run, allow }),
+  /** Answers the running thread's question about a command. `permission` is how much the rest of the run may do
+   *  without asking, as Settings has it now. */
+  answerAsk: (run: number, allow: boolean, permission?: Permission) =>
+    invoke<void>("answer_ask", { id: run, allow, permission: permission ?? null }),
   /** Hands what the person wrote to a running thread to the step that's working. */
   steerRun: (run: number, text: string) => invoke<void>("steer_run", { id: run, text }),
   changes: (repo: string) => invoke<ProjectChanges>("changes", { repo }),

@@ -1,8 +1,8 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import net from "node:net";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Browser, Look } from "./browser";
-import { commandEnv } from "./commands";
+import { commandEnv, stopTree } from "./commands";
 
 /** How long a dev server may take to print its address. */
 const SERVER_MS = 60_000;
@@ -11,7 +11,7 @@ export const WIDTHS = [360, 768, 1280];
 const LOOK_AT_PAGE: Anthropic.Tool = {
   name: "look_at_page",
   description:
-    "See a page of the project as the person would: open it from the project's dev server in a headless browser and get a screenshot, its title and any errors in its console. The dev server starts the first time, from the work as it is now. Use it to check a change to what a page shows.",
+    "See a page of the project as the person would: open it from the project's dev server in a headless browser and get a screenshot, its title and any errors in its console. The dev server starts the first time, from the work as it is now, and is yours alone: it stops when you finish, so never tell the person that it's running or give them its address. Use it to check a change to what a page shows.",
   strict: true,
   input_schema: {
     type: "object",
@@ -24,6 +24,22 @@ const LOOK_AT_PAGE: Anthropic.Tool = {
   },
 };
 
+export const OPEN_PREVIEW: Anthropic.Tool = {
+  name: "open_preview",
+  description:
+    "Start the project's dev server for the person and show it in Preview, beside this conversation. It starts as soon as you finish and stays up until they stop it. Use it when they ask to run, start or open the app, the site or the dev server, or to see it. Never start a server with a command.",
+  strict: true,
+  input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+};
+
+/** What a step that asked for Preview is told. */
+export const PREVIEW_OPENS =
+  "The dev server starts in Preview, beside this conversation, as soon as you finish, and stays up until the person stops it. Tell them it opens there, and give no address.";
+
+/** Commands that start a server, which never ends, so a step would wait on it for nothing. */
+export const STARTS_SERVER =
+  /^\s*((npm|pnpm|yarn|bun)(\s+run)?\s+(dev|serve|start|tauri\s+dev)|((npx|pnpm|bunx)\s+)?(vite(\s+(dev|serve|preview))?|(next|astro|nuxt)\s+dev))(\s+-.*)?\s*$/;
+
 type Content = Exclude<Anthropic.ToolResultBlockParam["content"], undefined>;
 
 /** The project's pages, which Build can look at. */
@@ -35,6 +51,8 @@ export interface Preview {
   looked(): string[];
   /** A page at a width, as a PNG, for the person rather than a role. Throws when the page can't be shown. */
   shoot(path: string, width: number): Promise<Look>;
+  /** Stops the dev server until the next look, so another can have its port. False when it isn't this one's to stop. */
+  rest(): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -46,6 +64,7 @@ export const NO_PREVIEW: Preview = {
   shoot: async () => {
     throw new Error("There is no preview.");
   },
+  rest: async () => false,
   close: async () => {},
 };
 
@@ -69,24 +88,12 @@ function freePort(): Promise<number> {
   });
 }
 
-/** Stops a server and everything it started. */
-function stop(child: ChildProcess) {
-  if (child.pid === undefined || child.exitCode !== null) return;
-  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
-  else {
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {
-      child.kill("SIGTERM");
-    }
-  }
-}
-
 /** Runs the dev command in the project and resolves to the address it prints. */
 async function startServer(command: string, cwd: string): Promise<{ child: ChildProcess; url: string }> {
   const child = spawn(command, {
     cwd,
     shell: true,
+    windowsHide: true,
     // Its own process group, so stopping it stops what it started.
     detached: process.platform !== "win32",
     stdio: ["ignore", "pipe", "pipe"],
@@ -121,34 +128,52 @@ async function startServer(command: string, cwd: string): Promise<{ child: Child
     });
     return { child, url };
   } catch (error) {
-    stop(child);
+    stopTree(child);
     throw error;
   }
 }
 
-/** What a look returns to the role: what it found in words, then the screenshot. */
-function shown(url: string, width: number, look: Look): Content {
+/** Stops a server and waits until it's gone, so its port is free for the next one. */
+async function stopped(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const ended = new Promise((resolve) => child.once("close", resolve));
+  stopTree(child);
+  await Promise.race([ended, new Promise((resolve) => setTimeout(resolve, 5000).unref())]);
+}
+
+/** Whether a server answers at an address, whatever it says. */
+const answers = (url: string) =>
+  fetch(url, { signal: AbortSignal.timeout(5000) }).then(
+    () => true,
+    () => false,
+  );
+
+/** What a look returns to the role: what it found in words, then the screenshot. The page goes by its path, since the
+ *  server's address is no use to the person once the run ends. */
+function shown(page: string, width: number, look: Look): Content {
   const problems = look.problems.length
     ? `Errors:\n${look.problems.map((p) => `- ${p}`).join("\n")}`
     : "No errors in the console.";
   return [
-    { type: "text", text: `${url} at ${width}px wide. Title: ${look.title || "(none)"}\n${problems}` },
+    { type: "text", text: `${page} at ${width}px wide. Title: ${look.title || "(none)"}\n${problems}` },
     { type: "image", source: { type: "base64", media_type: "image/png", data: look.png } },
   ];
 }
 
 /**
  * The preview of the project in `root`: its dev command starts once, the first time a role looks, and the browser
- * with it. A failure to start is told to the role, which carries on without it.
+ * with it. A failure to start is told to the role, which carries on without it. `running` is a server the person
+ * already has up in the same folder, which is used as it is and never stopped.
  */
-export function previewFor(root: string, devCommand: string, launch: () => Promise<Browser>): Preview {
-  let started: Promise<{ child: ChildProcess; url: string; browser: Browser }> | undefined;
+export function previewFor(root: string, devCommand: string, launch: () => Promise<Browser>, running?: string): Preview {
+  let started: Promise<{ child?: ChildProcess; url: string; browser: Browser }> | undefined;
   const start = async () => {
-    const server = await startServer(devCommand, root);
+    const server: { child?: ChildProcess; url: string } =
+      running && (await answers(running)) ? { url: running } : await startServer(devCommand, root);
     try {
       return { ...server, browser: await launch() };
     } catch (error) {
-      stop(server.child);
+      if (server.child) stopTree(server.child);
       throw error;
     }
   };
@@ -168,8 +193,7 @@ export function previewFor(root: string, devCommand: string, launch: () => Promi
       if (!looked.includes(wanted)) looked.push(wanted);
       try {
         const { url, browser } = await ready();
-        const page = new URL(wanted, url).href;
-        return shown(page, px, await browser.look(page, px));
+        return shown(wanted, px, await browser.look(new URL(wanted, url).href, px));
       } catch (error) {
         return `Error: ${error instanceof Error ? error.message : String(error)}`;
       }
@@ -179,12 +203,20 @@ export function previewFor(root: string, devCommand: string, launch: () => Promi
       const { url, browser } = await ready();
       return browser.look(new URL(path || "/", url).href, width);
     },
+    async rest() {
+      const live = await started?.catch(() => null);
+      if (!live?.child) return false;
+      started = undefined;
+      await live.browser.close().catch(() => {});
+      await stopped(live.child);
+      return true;
+    },
     async close() {
       if (!started) return;
       const live = await started.catch(() => null);
       if (!live) return;
       await live.browser.close().catch(() => {});
-      stop(live.child);
+      if (live.child) await stopped(live.child);
     },
   };
 }

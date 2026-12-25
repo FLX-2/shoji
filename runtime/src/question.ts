@@ -1,4 +1,5 @@
 import { OUT_OF_TURNS, runAgent } from "./agent";
+import { type Earlier, lastChecks, saidBefore } from "./earlier";
 import type { Emit, ThreadResult } from "./events";
 import { diffOf } from "./git";
 import { projectInstructions } from "./instructions";
@@ -33,6 +34,8 @@ export interface QuestionInput {
   emit: Emit;
   /** The person's MCP servers; the answer uses only the tools that look. */
   mcp?: Mcp;
+  /** The conversation before the question, and how the checks last came out. */
+  earlier?: Earlier;
   /** What the person writes while the answer is worked out. */
   steering?: Steering;
 }
@@ -82,7 +85,7 @@ export async function answerQuestion(input: QuestionInput): Promise<ThreadResult
       step,
       seat,
       system: prompts.QUESTION,
-      prompt: `${asked(task, question)}${projectInstructions(workspace)}${stackNote(input.stack)}${plan ? `\n\nPlan:\n${plan}` : ""}\n\nThe work so far:\n${shown || "(no changes yet)"}\n\nThe person asks: ${question}${skills.note}`,
+      prompt: `${asked(task, question)}${projectInstructions(workspace)}${stackNote(input.stack)}${plan ? `\n\nPlan:\n${plan}` : ""}\n\nThe work so far:\n${shown || "(no changes yet)"}${lastChecks(input.earlier)}${saidBefore(input.earlier)}\n\nThe person asks: ${question}${skills.note}`,
       tools: [...READ_TOOLS, ...skills.tools, ...mcp.readOnly],
       mcp,
       skills,

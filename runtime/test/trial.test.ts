@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { STACKS } from "../src/stack";
-import { describeBriefing, removeCopy, runTrial, scratchCopy, type TrialEvent } from "../src/trial";
+import { removeCopy, scratchCopy } from "../src/copy";
+import { describeBriefing, runTrial, type TrialEvent } from "../src/trial";
 import { CHECK, roleOf, team, tempRepo } from "./helpers";
 
 /** A project whose first commit is where the task started, with the accepted work committed on top. */

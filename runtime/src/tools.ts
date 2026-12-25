@@ -1,5 +1,4 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { runCommand } from "./commands";
 import type { Workspace } from "./workspace";
 
 const MAX_LISTED = 400;
@@ -43,21 +42,22 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
   }),
 ];
 
+/** What Build needs to know about the shell on Windows, where the commands most models reach for don't exist. */
+const SHELL =
+  process.platform === "win32"
+    ? " The shell is Windows' cmd.exe: there is no ls, cat, head, tail, grep or export. Join commands with &&."
+    : "";
+
 export const COMMAND_TOOLS: Anthropic.Tool[] = [
   tool(
     "run_command",
-    "Run a command in the project. Its check commands run at once. Any other command, such as installing a package, waits for the person to allow it, so run one only when the task needs it.",
+    `Run a command in the project and read the end of what it prints. Commands that test, lint, typecheck or build run at once, such as the project's checks or one test file. Any other command, such as installing a package, waits for the person to allow it, so run one only when the task needs it. Read, search and change files with the other tools, never with a command, and don't start a server that keeps running.${SHELL}`,
     { command: "The command to run" },
   ),
 ];
 
-/** Runs one tool call. Failures come back as text for the model to read, never as exceptions. */
-export function runTool(
-  workspace: Workspace,
-  allowedCommands: string[],
-  name: string,
-  input: Record<string, string>,
-): string {
+/** Runs one tool call on the project's files. Failures come back as text for the model to read, never as exceptions. */
+export function runTool(workspace: Workspace, name: string, input: Record<string, string>): string {
   try {
     switch (name) {
       case "list_files": {
@@ -68,33 +68,47 @@ export function runTool(
       case "read_file":
         return workspace
           .read(input.path)
-          .split("\n")
+          .split(/\r?\n/)
           .map((line, i) => `${String(i + 1).padStart(4)} ${line}`)
           .join("\n");
       case "search":
         return search(workspace, input.pattern);
       case "write_file":
-        workspace.write(input.path, input.content);
+        workspace.write(input.path, asWritten(workspace, input.path, input.content));
         return "Written.";
       case "replace_in_file": {
         const text = workspace.read(input.path);
-        const count = text.split(input.old_text).length - 1;
+        // A file with Windows' line endings is read without them, so the text to find comes back without them too.
+        const windows = usesCrlf(text);
+        const old = windows ? toCrlf(input.old_text) : input.old_text;
+        const count = old ? text.split(old).length - 1 : 0;
         if (count !== 1) return `Error: old_text appears ${count} times; it must appear exactly once.`;
-        workspace.write(input.path, text.replace(input.old_text, () => input.new_text));
+        workspace.write(input.path, text.replace(old, () => (windows ? toCrlf(input.new_text) : input.new_text)));
         return "Replaced.";
-      }
-      case "run_command": {
-        if (!allowedCommands.includes(input.command)) {
-          return `Error: only these commands can run: ${allowedCommands.join(", ") || "none"}.`;
-        }
-        const result = runCommand(workspace.root, input.command);
-        return `${result.ok ? "Passed" : "Failed"}.\n${result.output}`;
       }
       default:
         return `Error: there is no tool called ${name}.`;
     }
   } catch (error) {
     return `Error: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+/** Whether most of a file's lines end the Windows way. */
+function usesCrlf(text: string): boolean {
+  const all = text.split("\n").length - 1;
+  return all > 0 && text.split("\r\n").length - 1 > all / 2;
+}
+
+const toCrlf = (text: string) => text.replace(/\r?\n/g, "\r\n");
+
+/** New content for a file, in the line endings the file already has. */
+function asWritten(workspace: Workspace, file: string, content: string): string {
+  try {
+    return usesCrlf(workspace.read(file)) ? toCrlf(content) : content;
+  } catch {
+    // A new file, or one that can't be read, which writing will say.
+    return content;
   }
 }
 

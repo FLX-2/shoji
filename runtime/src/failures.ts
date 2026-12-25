@@ -13,6 +13,9 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // cargo test and go test.
   [/^test\s+(\S+)\s+\.\.\.\s+FAILED\s*$/gm, (m) => `test ${m[1]}`],
   [/^\s*--- FAIL:\s+(\S+)/gm, (m) => `--- FAIL: ${m[1]}`],
+  // Node's own runner, as TAP or in words, with the time each took left out.
+  [/^\s*not ok \d+ - (?!.*# (?:TODO|SKIP)\b)(.+?)\s*$/gim, (m) => `not ok ${m[1]}`],
+  [/^\s*✖ (.+?) \([\d.]+ms\)\s*$/gm, (m) => `✖ ${m[1]}`],
   // tsc, by file and error code: the line moves when the file is edited, the error doesn't.
   [/^(\S[^(\n]*?)(?:\(\d+,\d+\)|:\d+:\d+)\s*[:-]\s*error\s+(TS\d+)/gm, (m) => `${m[1]} ${m[2]}`],
 ];

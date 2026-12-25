@@ -3,22 +3,28 @@ import { runsUnasked, type Permission } from "./risk";
 import { isAgentModel } from "./agents";
 import { BUILD_TURNS, MAX_TOKENS, OUT_OF_TURNS, runAgent, whole } from "./agent";
 import { type Attachments, withAttachments } from "./attachments";
-import { runChecks } from "./commands";
+import fs from "node:fs";
+import path from "node:path";
+import { runCommand } from "./commands";
+import { removeCopy, scratchCopy } from "./copy";
 import type { CheckResult, Emit, ThreadResult } from "./events";
 import type { Comparison } from "./compare";
 import { diffOf, discardWork } from "./git";
 import { projectInstructions, projectNotes } from "./instructions";
+import { type Earlier, lastChecks, saidBefore } from "./earlier";
 import { holdToLook, lookBlocks } from "./look";
 import { BudgetExceeded, Meter, RefusedError } from "./meter";
 import * as prompts from "./prompts";
 import { type Mcp, NO_MCP } from "./mcp";
-import { NO_PREVIEW, type Preview } from "./preview";
+import { NO_PREVIEW, OPEN_PREVIEW, type Preview } from "./preview";
 import { RouteLimitError, type ModelProvider } from "./provider";
 import { findSkills } from "./skills";
 import { expandCommand } from "./slash";
 import { ROLES, type Role, type Seat, type Stack } from "./stack";
 import { NO_STEERING, type Steering } from "./steer";
 import { COMMAND_TOOLS, READ_TOOLS, WRITE_TOOLS } from "./tools";
+import { teller } from "./teller";
+import { onlyTests, TEST_STARTS } from "./testing";
 import type { Workspace } from "./workspace";
 
 export interface ThreadInput {
@@ -28,6 +34,9 @@ export interface ThreadInput {
   workspace: Workspace;
   /** Commands that must pass for the work to count as done, such as "pnpm test". */
   checks: string[];
+  /** Checks that only run once the thread has changed something in their folder, such as a Tauri app's
+   *  `cargo test`: a first Rust build takes minutes, which a change to a stylesheet shouldn't wait for. */
+  folderChecks?: FolderCheck[];
   /** Hard spending cap for the thread, in dollars. */
   cap: number;
   emit: Emit;
@@ -53,6 +62,10 @@ export interface ThreadInput {
   fresh?: boolean;
   /** Only run the checks and review the work already in the project again, against this plan. */
   reviewAgain?: { plan: string; notes?: string };
+  /** Only run the checks on the work already in the project and say how they came out. No model is called. */
+  checksOnly?: { plan: string };
+  /** For changes and a new plan: the conversation before them, and how the checks last came out. */
+  earlier?: Earlier;
   /** Checks that failed before the thread's first build. A changes run can't see the project as it
    *  was, so it's told. */
   failingBefore?: string[];
@@ -68,15 +81,24 @@ export interface ThreadInput {
   /** Asks the person whether a command, or an MCP tool that changes things, may run. Without it, only checks and
    *  `allowed` commands run. */
   ask?: (command: string) => Promise<boolean>;
-  /** How much runs without asking. Ask, the default, asks about every command beyond the checks. */
-  permission?: Permission;
+  /** How much runs without asking. Ask, the default, asks about every command that isn't a test or a build. A
+   *  function when the person can change it while the run works. */
+  permission?: Permission | (() => Permission);
   /** The person's MCP servers' tools. Scout and Plan get the ones that only look; Build gets them all. */
   mcp?: Mcp;
   /** The project's dev server in a headless browser, which Build can look at. */
   preview?: Preview;
+  /** The app can start the dev server for the person and show it, which Build can ask for. */
+  canServe?: boolean;
   /** The pages Build looked at, before the thread's work and as they are now. With it, Review sees them and
    *  scores the look too. Calls no model. */
   look?: () => Promise<Comparison>;
+}
+
+export interface FolderCheck {
+  /** The folder, relative to the project, with / between names. "." is the whole project. */
+  folder: string;
+  command: string;
 }
 
 const MAX_FILES_CHARS = 60_000;
@@ -124,10 +146,11 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   };
   // What the person answered about each command this thread, so nothing is asked twice.
   const answers = new Map((input.allowed ?? []).map((command) => [command, true]));
-  const permission = input.permission ?? "ask";
+  const permissionNow = () => (typeof input.permission === "function" ? input.permission() : (input.permission ?? "ask"));
   const askAbout = (name: string) =>
-    input.ask || permission !== "ask"
+    input.ask || permissionNow() !== "ask"
       ? async (command: string, tool?: boolean) => {
+          const permission = permissionNow();
           const known = answers.get(command);
           if (known !== undefined) return known;
           // Allowed by the thread's permission: said as an answer the person didn't have to give.
@@ -144,13 +167,41 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
           return allowed;
         }
       : undefined;
+  // Commands that only test or build the project run as the checks do, without asking.
+  const installed = (tool: string) =>
+    /^[\w-]+$/.test(tool) && fs.existsSync(path.join(workspace.root, "node_modules", ".bin", tool));
+  const runsFreely = (command: string) => onlyTests(command, installed);
+  /** Runs a command for a step, telling the app as it starts, prints and ends. */
+  const runFor = async (name: string, command: string, root = workspace.root, before = false) => {
+    const at = Date.now();
+    emit({ type: "command", step: name, command, status: "running", at, ...(before && { before }) });
+    const tell = teller((text) => emit({ type: "output", step: name, text }));
+    const result = await runCommand(root, command, tell.hear);
+    tell.end();
+    emit({ type: "command", step: name, command, status: "done", ok: result.ok, seconds: (Date.now() - at) / 1000 });
+    return result;
+  };
+  const runAll = async (name: string, commands: string[], root?: string, before?: boolean) => {
+    const results: CheckResult[] = [];
+    for (const command of commands) results.push(await runFor(name, command, root, before));
+    return results;
+  };
+  // Whether Build asked for the dev server to be shown to the person.
+  let serves = false;
   const agent = (name: string, role: Role, seat: Seat, system: string, prompt: string, tools: typeof READ_TOOLS) =>
     step(name, role, seat, () =>
       runAgent({
         meter,
         workspace,
-        allowedCommands: [...checks, ...(input.allowed ?? [])],
+        allowedCommands: [
+          ...checks,
+          ...(input.allowed ?? []),
+          // An agent such as Claude Code decides for itself what to ask about, by how a command starts.
+          ...(isAgentModel(seat.model) ? TEST_STARTS : []),
+        ],
         ask: askAbout(name),
+        runsFreely,
+        command: (command) => runFor(name, command),
         role,
         step: name,
         seat,
@@ -161,6 +212,12 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
         mcp: input.mcp,
         skills,
         preview,
+        ...(input.canServe && {
+          openPreview: () => {
+            if (!serves) emit({ type: "preview", step: name });
+            serves = true;
+          },
+        }),
         steering,
         onSteer: steered(name),
         onTool: (tool, input) =>
@@ -181,37 +238,86 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     );
   // Checks that already fail before Shoji changes anything aren't this thread's to fix, unless
   // they name a failure that wasn't there before: a test the change broke inside a failing suite.
-  let failingBefore = new Set(input.failingBefore ?? []);
-  let testsBefore = new Set(input.failingTestsBefore ?? []);
-  const check = (name: string) => {
-    if (checks.length) emit({ type: "doing", step: name, what: "checks", at: Date.now() });
-    state.checks = runChecks(workspace.root, checks).map((c) => {
+  const failingBefore = new Set(input.failingBefore ?? []);
+  const testsBefore = new Set(input.failingTestsBefore ?? []);
+  // Checks known to pass or fail before the work. One that couldn't run then, or that an earlier run of the
+  // thread looked at, isn't here, and is looked at again the first time it fails.
+  const looked = new Set<string>(failingBefore);
+  // The ones this run looked at itself.
+  const seen = new Set<string>();
+  // Checks whose failures before the work are known by name, which is what lets a new one show.
+  const named = new Set<string>();
+  const isOld = (c: CheckResult) => !!c.failing?.some((f) => testsBefore.has(f));
+  const changedIn = (folder: string) => {
+    const files = [...diffOf(workspace.root).matchAll(/^diff --git a\/.+? b\/(.+)$/gm)].map((m) => m[1]);
+    return files.some((file) => folder === "." || file.startsWith(`${folder}/`));
+  };
+  const check = async (name: string) => {
+    const commands = [...checks, ...(input.folderChecks ?? []).filter((c) => changedIn(c.folder)).map((c) => c.command)];
+    if (commands.length) emit({ type: "doing", step: name, what: "checks", at: Date.now() });
+    const results = await runAll(name, commands);
+    // One that fails with nothing known of it may have been failing before the work, so look at the project as it
+    // was before anything is spent on fixing it.
+    // The same goes for one an earlier run saw fail, when nothing it names now is known from then.
+    const unknown = results.filter(
+      (c) => !c.ok && !c.missing && (!looked.has(c.command) || (!seen.has(c.command) && !!c.failing?.length && !isOld(c))),
+    );
+    if (unknown.length) await lookBack(name, unknown.map((c) => c.command));
+    state.checks = results.map((c) => {
       if (c.ok || !failingBefore.has(c.command)) return c;
-      const fresh = testsBefore.size ? (c.failing ?? []).filter((f) => !testsBefore.has(f)) : [];
+      if (!c.failing?.length || !(named.has(c.command) || isOld(c))) return { ...c, failedBefore: true, unsure: true };
+      const fresh = c.failing.filter((f) => !testsBefore.has(f));
       return fresh.length ? { ...c, newFailures: fresh } : { ...c, failedBefore: true };
     });
     emit({ type: "checks", step: name, results: state.checks });
     return state.checks.every((c) => c.ok || c.failedBefore);
   };
+  /** Runs checks on a scratch copy of the project at its last commit, to learn what failed there already. */
+  const lookBack = async (name: string, commands: string[]) => {
+    let copy: string | undefined;
+    try {
+      copy = scratchCopy(workspace.root, "HEAD");
+      note(await runAll(name, commands, copy, true));
+    } catch {
+      // Without a copy to look at, a failure counts as the thread's, as it would have.
+    } finally {
+      if (copy) removeCopy(copy);
+    }
+  };
+  /** Keeps what checks said about the project before the work. */
+  const note = (results: CheckResult[]) => {
+    for (const c of results) {
+      if (c.missing) continue;
+      looked.add(c.command);
+      seen.add(c.command);
+      if (c.ok) continue;
+      failingBefore.add(c.command);
+      if (c.failing?.length) named.add(c.command);
+      for (const f of c.failing ?? []) testsBefore.add(f);
+    }
+    // Told as soon as it's known, so a run that's stopped mid-build still passes it on.
+    emit({ type: "baseline", failingBefore: [...failingBefore], failingTestsBefore: [...testsBefore] });
+  };
   const builderTools = [
     ...READ_TOOLS,
     ...WRITE_TOOLS,
-    ...(checks.length ? COMMAND_TOOLS : []),
+    ...COMMAND_TOOLS,
     ...skills.tools,
     ...preview.tools,
+    ...(input.canServe ? [OPEN_PREVIEW] : []),
     ...mcp.tools,
   ];
   const lookingTools = [...READ_TOOLS, ...skills.tools, ...mcp.readOnly];
 
   const asked = changes
-    ? `\n\nThe work so far is already in the project. The person asked for these changes:\n${changes.notes}`
+    ? `${saidBefore(input.earlier)}\n\nThe work so far is already in the project. The person asked for these changes:\n${changes.notes}`
     : input.reviewAgain?.notes
       ? `\n\nThe work is already in the project. The person asked for this review:\n${input.reviewAgain.notes}`
       : "";
   // With `recheck`, the checks run again inside the review step, as a review on its own does.
   const review = (recheck = false) =>
     step("review", "review", stack.review, async () => {
-      if (recheck) check("review");
+      if (recheck) await check("review");
       const diff = diffOf(workspace.root, (file) => workspace.isPrivate(file));
       const prompt = withAttachments(
         reviewPrompt(task + asked + toldBefore("review") + guide, diff, state.checks, state.report),
@@ -249,13 +355,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   };
 
   /** What fails before Shoji changes anything, which isn't the thread's to fix. */
-  const lookBefore = () => {
-    const before = runChecks(workspace.root, checks).filter((c) => !c.ok && !c.missing);
-    failingBefore = new Set(before.map((c) => c.command));
-    testsBefore = new Set(before.flatMap((c) => c.failing ?? []));
-    // Told as soon as it's known, so a run that's stopped mid-build still passes it on.
-    emit({ type: "baseline", failingBefore: [...failingBefore], failingTestsBefore: [...testsBefore] });
-  };
+  const lookBefore = async (name: string) => note(await runAll(name, checks, undefined, true));
   const checksNote = () =>
     checks.length
       ? `\n\nCheck commands you can run: ${checks.join(", ")}${
@@ -270,6 +370,11 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     // takes every step instead.
     if (input.lead && !isAgentModel(stack.scout.model) && !input.reviewAgain && !changes && !approved && !replan && !input.quick && !input.planOnly)
       return await led();
+    if (input.checksOnly) {
+      state.plan = input.checksOnly.plan;
+      await check("checks");
+      return finish("answered", saidOf(state.checks));
+    }
     if (input.reviewAgain) {
       state.plan = input.reviewAgain.plan;
       state.review = await review(true);
@@ -277,15 +382,36 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       return finish(passing && approves(state.review) ? "ready" : "needs-work");
     }
     if (approved && input.fresh) discardWork(workspace.root);
-    state.plan = changes ? changes.plan : input.quick ? QUICK_PLAN : (approved ?? (await planFor()));
+    const planned = changes ? changes.plan : input.quick ? QUICK_PLAN : (approved ?? (await planFor()));
+    // Scout read the message and it only asks something, so its brief is the answer and there's nothing to plan.
+    if (planned === null) {
+      state.plan = replan?.plan ?? "";
+      return finish("answered");
+    }
+    state.plan = planned;
     if (input.planOnly) return finish("planned");
     // A changes run is told what failed before the thread's first build. When nothing was recorded, as
     // when the first run stopped before it built anything, the project is still as it was, so look now.
-    if (!changes || !(input.checkedBefore || failingBefore.size)) lookBefore();
+    const firstStep = changes ? "changes" : "build";
+    if (!changes || !(input.checkedBefore || failingBefore.size)) await lookBefore(firstStep);
     const commandsNote = checksNote();
-    const buildPrompt = `Task: ${task}${guide}${skills.note}\n\nPlan:\n${state.plan}${commandsNote}${asked}`;
-    const buildStep = changes ? "changes" : "build";
-    state.report = await agent(buildStep, "build", stack.build, prompts.BUILD, buildPrompt, builderTools);
+    const serverNote = input.canServe && isAgentModel(stack.build.model) ? `\n\n${prompts.NO_SERVER}` : "";
+    const buildPrompt = `Task: ${task}${guide}${skills.note}\n\nPlan:\n${state.plan}${commandsNote}${changes ? lastChecks(input.earlier) : ""}${asked}${serverNote}`;
+    const buildStep = firstStep;
+    // What a message asks can turn out to be a question, which Build answers and Shoji leaves at that.
+    const mayAnswer = !!changes || !!input.quick;
+    const before = mayAnswer ? diffOf(workspace.root) : "";
+    state.report = await agent(
+      buildStep,
+      "build",
+      stack.build,
+      prompts.BUILD,
+      mayAnswer ? `${buildPrompt}\n\n${prompts.ONLY_ASKED}` : buildPrompt,
+      builderTools,
+    );
+    // Neither did one that only asked to see the app, which leaves nothing to check.
+    if (mayAnswer && (serves || prompts.answerIn(state.report) !== undefined) && diffOf(workspace.root) === before)
+      return finish("answered");
 
     // Even when a review asks, an old failure stays out of a fix round, or the round spends itself there.
     const leaveOld = failingBefore.size
@@ -315,27 +441,27 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
 
     let fixRounds = 0;
     let seat = stack.build;
-    let passing = check(buildStep);
+    let passing = await check(buildStep);
     // A check whose program isn't on this computer fails whatever the code says, so fixing can't help.
-    const missing = state.checks.filter((c) => c.missing).map((c) => c.command);
-    if (!passing && !missing.length) {
+    const stuck = () => state.checks.some((c) => c.missing);
+    if (!passing && !stuck()) {
       await fix("fix-1", seat, failures());
       fixRounds++;
-      passing = check("fix-1");
+      passing = await check("fix-1");
     }
-    if (!passing && !missing.length && stack.plan.model !== seat.model) {
+    if (!passing && !stuck() && stack.plan.model !== seat.model) {
       emit({ type: "escalate", step: "fix-2", from: seat.model, to: stack.plan.model, reason: "Checks failed twice." });
       seat = stack.plan;
       state.escalated = true;
       await fix("fix-2", seat, failures());
       fixRounds++;
-      passing = check("fix-2");
+      passing = await check("fix-2");
     }
 
     state.review = await review();
     if (!approves(state.review) && fixRounds < 2) {
       const fixed = await fix(`fix-${fixRounds + 1}`, seat, state.review);
-      passing = check(`fix-${fixRounds + 1}`);
+      passing = await check(`fix-${fixRounds + 1}`);
       // Half-done work would only draw the same notes again, so stop and say where it got to.
       if (fixed === OUT_OF_TURNS)
         return finish(
@@ -345,25 +471,31 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       state.review = await review();
     }
 
-    if (missing.length) {
-      const which = missing.length === 1 ? "its program isn't" : "their programs aren't";
+    // Read from the last checks: a fix round can have installed what was missing.
+    const missing = state.checks.filter((c) => c.missing);
+    if (missing.length)
       return finish(
         "needs-work",
-        `Shoji couldn't run ${missing.join(" or ")}: ${which} on this computer, so it didn't try to fix the checks. The review judged the change without them.`,
+        `${missing.map(whyMissing).join(" ")} Shoji didn't try to fix that, and the review judged the change without ${missing.length === 1 ? "it" : "them"}.`,
       );
-    }
     const status = passing && approves(state.review) ? "ready" : "needs-work";
     // A report changes nothing in the project, so there's nothing to accept: say what was approved instead.
     if (status === "ready" && !diffOf(workspace.root).trim())
       return finish(status, "The review approved the report above. Nothing in the project changed, so there's nothing to commit.");
-    const old = state.checks.filter((c) => c.failedBefore).map((c) => c.command);
+    const old = state.checks.filter((c) => c.failedBefore);
     if (old.length) {
       const was = old.length === 1 ? "was already failing" : "were already failing";
+      const unsure = old.filter((c) => c.unsure);
+      const cantTell = unsure.length
+        ? `${namesOf(unsure)} ${unsure.length === 1 ? "doesn't" : "don't"} name what fails, so Shoji can't tell whether this change broke anything more there. `
+        : "";
       return finish(
         status,
-        `${old.join(" and ")} ${was} before Shoji changed anything, so it left ${old.length === 1 ? "that failure" : "those failures"} alone. ${
+        `${namesOf(old)} ${was} before Shoji changed anything, so it left ${old.length === 1 ? "that failure" : "those failures"} alone. ${cantTell}${
           status === "ready"
-            ? "Everything else passes and the review approved the change."
+            ? old.length < state.checks.length
+              ? "Everything else passes and the review approved the change."
+              : "The review approved the change."
             : "The review's notes above say what's left."
         }`,
       );
@@ -387,7 +519,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
    * leaves unreviewed is checked and reviewed before the thread ends, so the lead can't skip the gates.
    */
   async function led(): Promise<ThreadResult> {
-    lookBefore();
+    await lookBefore("build");
     const seen = { built: false, reviewed: false, builds: 0 };
     let instructions = "";
     let answer = "";
@@ -478,7 +610,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
             return reply;
           }
           case "check":
-            check(building);
+            await check(building);
             return checkSummary();
           case "review":
             state.review = await review(true);
@@ -518,7 +650,8 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     return finish(passing && approves(state.review) ? "ready" : "needs-work");
   }
 
-  async function planFor(): Promise<string> {
+  /** The plan, or null when Scout found the message only asks something and answered it. */
+  async function planFor(): Promise<string | null> {
     const asked = replan ? `\n\nThe person also asked: ${replan.notes}` : "";
     const brief = await agent(
       "scout",
@@ -528,6 +661,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       `Task: ${task}${asked}${skills.note}`,
       lookingTools,
     );
+    if (prompts.answerIn(brief) !== undefined) return null;
     return step("plan", "plan", stack.plan, async () =>
       whole(
         await meter.send("plan", "plan", {
@@ -553,7 +687,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   /** An earlier plan and what the person asked to change in it. */
   function replanNotes(): string {
     return replan
-      ? `\n\nAn earlier plan for this task:\n${replan.plan}\n\nThe person read it and asked for these changes to the plan:\n${replan.notes}`
+      ? `${saidBefore(input.earlier)}\n\nAn earlier plan for this task:\n${replan.plan}\n\nThe person read it and asked for these changes to the plan:\n${replan.notes}`
       : "";
   }
 
@@ -581,6 +715,41 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     emit({ type: "result", result });
     return result;
   }
+}
+
+const namesOf = (checks: CheckResult[]) => checks.map((c) => c.command).join(" and ");
+
+/** How the checks came out, for a run that only ran them. */
+function saidOf(checks: CheckResult[]): string {
+  if (!checks.length) return "This project has no tests or checks Shoji can find, so there was nothing to run.";
+  const missing = checks.filter((c) => c.missing);
+  if (missing.length) return missing.map(whyMissing).join(" ");
+  const old = checks.filter((c) => c.failedBefore);
+  const same = old.filter((c) => !c.unsure);
+  const unsure = old.filter((c) => c.unsure);
+  const failed = checks.filter((c) => !c.ok && !c.failedBefore);
+  return [
+    failed.length
+      ? `${namesOf(failed)} ${failed.length === 1 ? "fails" : "fail"}${failed.some((c) => c.newFailures) ? ", with failures that weren't there before the work" : ""}.`
+      : old.length < checks.length
+        ? `${old.length ? "Everything else passes" : `${namesOf(checks)} ${checks.length === 1 ? "passes" : "pass"}`}.`
+        : "",
+    unsure.length
+      ? `${namesOf(unsure)} ${unsure.length === 1 ? "fails" : "fail"}. It failed before any of this thread's work too, but it doesn't name what fails, so Shoji can't tell whether anything more broke there.`
+      : "",
+    same.length ? `${namesOf(same)} ${same.length === 1 ? "fails" : "fail"}, and failed the same way before any of this thread's work.` : "",
+  ]
+    .filter(Boolean)
+    .reverse()
+    .join(" ");
+}
+
+/** Why a check couldn't run, naming the program that couldn't start, which is often not the command's own. */
+function whyMissing({ command, program }: CheckResult): string {
+  const own = !program || command.trim().split(/\s+/)[0] === program;
+  return own
+    ? `Shoji couldn't run ${command}: ${program ?? "its program"} isn't on this computer.`
+    : `${command} couldn't start ${program}: the project's packages may not be installed.`;
 }
 
 /** The plan a quick change builds from, since it skips Scout and Plan. */
@@ -625,8 +794,10 @@ export function reviewPrompt(task: string, diff: string, checks: CheckResult[], 
               c.ok
                 ? "passed"
                 : c.missing
-                  ? "couldn't run, its program isn't installed here"
-                  : c.failedBefore
+                  ? `couldn't run, ${c.program ?? "its program"} isn't installed here`
+                  : c.unsure
+                    ? `failed, and it failed before this change too. It doesn't name what fails, so judge from the output and the diff whether this change broke anything there\n${c.output}`
+                    : c.failedBefore
                     ? `failed, and it failed before this change too, so it isn't this change's to fix\n${c.output}`
                     : c.newFailures
                       ? `failed. It failed before this change too, but these failures are new, so they are this change's to fix: ${c.newFailures.join(", ")}\n${c.output}`

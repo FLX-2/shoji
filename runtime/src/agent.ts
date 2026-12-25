@@ -2,10 +2,12 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { isAgentModel } from "./agents";
 import type { Mcp } from "./mcp";
 import type { Meter } from "./meter";
-import type { Preview } from "./preview";
+import { OPEN_PREVIEW, type Preview, PREVIEW_OPENS, STARTS_SERVER } from "./preview";
 import type { Skills } from "./skills";
 import { steerNote, type Steering } from "./steer";
 import type { Role, Seat } from "./stack";
+import type { CheckResult } from "./events";
+import { withoutTrim } from "./testing";
 import { runTool } from "./tools";
 import type { Workspace } from "./workspace";
 
@@ -61,12 +63,18 @@ export interface AgentRun {
   /** Asks the person about a command, or an MCP tool that changes things, that isn't allowed yet. Without it,
    *  such a command or tool is refused. */
   ask?: (command: string, tool?: boolean) => Promise<boolean>;
+  /** Whether a command only tests or builds the project, so it runs without asking, as a check does. */
+  runsFreely?: (command: string) => boolean;
+  /** Runs a command in the project. Without it, a step can't run any. */
+  command?: (command: string) => Promise<CheckResult>;
   /** The MCP servers' tools, called here when a role uses one. */
   mcp?: Mcp;
   /** The project's skills and the person's own, read here when a role asks for one. */
   skills?: Skills;
   /** The project's pages, which a role with the look_at_page tool can see. */
   preview?: Preview;
+  /** Asks the app to start the dev server for the person once the run ends, for a role with the open_preview tool. */
+  openPreview?: () => void;
   /** What the person writes while the step works. It's read at each turn, and once more before the step answers. */
   steering?: Steering;
   /** Called with what the person wrote, once the step has taken it in. */
@@ -100,9 +108,11 @@ export async function runAgent(run: AgentRun): Promise<string> {
     maxTurns = TURNS,
     onTool,
     ask,
+    runsFreely,
     mcp,
     skills,
     preview,
+    openPreview,
     steering,
     onSteer,
     wrapUp = run.role !== "build",
@@ -119,6 +129,10 @@ export async function runAgent(run: AgentRun): Promise<string> {
       onTool?.(name, input);
       return preview.look(input.path, input.width);
     }
+    if (name === OPEN_PREVIEW.name && openPreview) {
+      openPreview();
+      return PREVIEW_OPENS;
+    }
     if (skills?.owns(name)) {
       onTool?.(name, input);
       return skills.read(input.name, input.file);
@@ -133,15 +147,21 @@ export async function runAgent(run: AgentRun): Promise<string> {
       onTool?.(name, input);
       return mcp.call(name, input);
     }
-    const command = input.command ?? "";
-    if (name === "run_command" && !allowedCommands.includes(command) && ask) {
-      // Shown as run only once the person allows it.
-      if (!(await ask(command))) return `Error: the person didn't allow ${command}. Do the task without it.`;
-      onTool?.(name, input);
-      return runTool(workspace, [command], name, input);
+    if (name === "run_command" && run.command) {
+      const command = withoutTrim(input.command ?? "");
+      if (openPreview && STARTS_SERVER.test(command) && !allowedCommands.includes(command))
+        return "Error: a server doesn't end, so it can't be run as a command. If the person asked to run or see the app, use open_preview.";
+      if (!allowedCommands.includes(command) && !runsFreely?.(command)) {
+        // Shown as run only once the person allows it.
+        if (!ask) return `Error: only these commands can run: ${allowedCommands.join(", ") || "none"}.`;
+        if (!(await ask(command))) return `Error: the person didn't allow ${command}. Do the task without it.`;
+      }
+      onTool?.(name, { ...input, command });
+      const result = await run.command(command);
+      return `${result.ok ? "Passed" : "Failed"}.\n${result.output}`;
     }
     onTool?.(name, input);
-    return runTool(workspace, allowedCommands, name, input);
+    return runTool(workspace, name, input);
   };
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
   let cutOff = false;

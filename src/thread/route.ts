@@ -1,7 +1,7 @@
 import { labelOf, MODELS, type ModelId } from "../../runtime/src/models";
 import type { Role, Stack } from "../../runtime/src/stack";
 import { modelGroups } from "../stack/ModelPick";
-import { readsAsQuestion } from "./asks";
+import { readsAsQuestion, withoutOpeners } from "./asks";
 
 /**
  * Where a message goes. Shoji routes each message to the seats that fit it, the way the Stack routes each step to
@@ -13,13 +13,14 @@ import { readsAsQuestion } from "./asks";
  * - change: Build, checks, Review, on top of the thread's work and plan.
  * - replan: Scout and Plan write the plan again from the message, and pause.
  * - review: the checks and Review look at the work again.
+ * - checks: the checks run again on the work and Shoji says how they came out. No model is called.
  * - led: a lead on the Scout seat's model calls the seats it needs. What it changes is still checked and reviewed.
  *   Only ever picked: the fixed routes stay the default.
  */
-export type RouteKind = "task" | "quick" | "answer" | "change" | "replan" | "review" | "led";
+export type RouteKind = "task" | "quick" | "answer" | "change" | "replan" | "review" | "checks" | "led";
 
 /** A next step said in words, which does what its chip does and calls no model by itself. */
-export type Move = "commit" | "push" | "build" | "retry" | "resume" | "keep-going" | "fix";
+export type Move = "preview" | "commit" | "push" | "build" | "retry" | "resume" | "keep-going" | "fix";
 
 /** Where a thread stands, which decides the routes it offers. */
 export type Place = "home" | "planned" | "work" | "fresh";
@@ -39,11 +40,12 @@ export const ROUTES: Record<Place, RouteKind[]> = {
   // A thread whose first run stopped before it had a plan: it can take changes, built without one.
   fresh: ["change", "answer"],
   planned: ["replan", "answer"],
-  work: ["change", "answer", "replan", "review"],
+  work: ["change", "answer", "replan", "review", "checks"],
 };
 
-/** The seat each route leads with: the one a named model goes to, and the one its mark names. */
-export const LEADS: Record<RouteKind, Role> = {
+/** The seat each route leads with: the one a named model goes to, and the one its mark names. Running the checks
+ *  calls no model, so it has none. */
+export const LEADS: Record<Exclude<RouteKind, "checks">, Role> = {
   task: "plan",
   quick: "build",
   answer: "scout",
@@ -60,6 +62,7 @@ export const ROUTE_NAMES: Record<RouteKind, { label: string; does: string }> = {
   change: { label: "Change", does: "Build, checks, Review, on top of the work" },
   replan: { label: "Rethink the plan", does: "Plan again from what you write" },
   review: { label: "Review again", does: "The checks and Review look at the work again" },
+  checks: { label: "Run the tests", does: "The checks run on the work as it is. No model is called" },
   led: { label: "Lead decides", does: "A lead calls the seats it needs. Check and Review always run" },
 };
 
@@ -88,11 +91,19 @@ const MOVES: [Move, RegExp][] = [
   ["fix", /^(fix (it|that|this|what the review (found|said))|fix the review notes)( please)?$/i],
 ];
 
+/** Words that only ask for the app to be run, which starts the project's dev server in Preview, where it stays up. */
+const RUN_APP =
+  /^((please|can you|could you|would you|now|just|let'?s)\s+)*(run|re-?run|start|re-?start|launch|open|spin up|boot( up)?|fire up|bring up|show( me)?)\s+((up|the|my|our|this|a|local|dev|app'?s?|web|vite|project'?s?)\s+)*(server|dev|app|site|website|web ?page|preview|local ?host(:\d+)?|project)(\s+(up|again|now|please|for me|locally|here|in (the )?preview|on (local ?host|port)( ?:?\d+)?|so (that )?i can (see|look at|test|try|check)( it| that| this| the changes?)?( out)?))*[?\s]*$/i;
+
 /** Words that ask for the plan to be written again. */
 const RETHINK = /\b(rethink|re-?plan|plan (it |this )?again|(a )?different approach|another approach|new plan|start the plan over)\b/i;
 
 /** Words that ask for the work to be judged again. */
 const LOOK_AGAIN = /^(please )?(review|check|look at)( it| this| the work)? again\b|\b(review it again|look again|double-check (it|the work))\b/i;
+
+/** Words that only ask for the tests to be run, and for nothing to be done about them. */
+const RUN_TESTS =
+  /^((please|can you|could you|would you|now|just|let'?s)\s+)*((try|run|re-?run|do|repeat|retry)(\s+(running|doing|to run|all( of)?))*\s+((the|my|our|those|these|all|unit|whole|full|rust|npm|cargo|e2e)\s+)*(tests?( suite)?|testing|checks?|test suite)|test (it|this|the change|the work))(\s+(again|once more|one more time|now|please|for me))*[.!?\s]*$/i;
 
 /** A small edit, said plainly: on Home it can skip the plan. */
 const SMALL = /^(rename|bump|fix (a |the )?typo|typo|change the (text|label|copy|colou?r|title|wording|name)|update the (text|label|copy|version|readme|title)|remove (the|a|an|unused)|delete (the|a|an|unused))\b/i;
@@ -100,7 +111,9 @@ const SMALL = /^(rename|bump|fix (a |the )?typo|typo|change the (text|label|copy
 /** The move a short message asks for, if it's one this place can do. */
 function moveIn(text: string, can: (move: Move) => boolean): Move | null {
   const said = text.trim().replace(/[.!]+$/, "");
-  if (said.length > 60 || said.includes("\n")) return null;
+  if (said.length > 100 || said.includes("\n")) return null;
+  if (RUN_APP.test(withoutOpeners(said)) && can("preview")) return "preview";
+  if (said.length > 60) return null;
   return MOVES.find(([move, words]) => words.test(said) && can(move))?.[0] ?? null;
 }
 
@@ -108,6 +121,7 @@ function moveIn(text: string, can: (move: Move) => boolean): Move | null {
 export function guessRoute(text: string, place: Place): RouteKind {
   const said = text.trim();
   const offered = ROUTES[place];
+  if (offered.includes("checks") && RUN_TESTS.test(withoutOpeners(said))) return "checks";
   if (readsAsQuestion(said) && offered.includes("answer")) return "answer";
   if (place === "home") return SMALL.test(said) && said.length < 140 && !said.includes("\n") ? "quick" : "task";
   if (place === "work" && LOOK_AGAIN.test(said)) return "review";
@@ -159,6 +173,7 @@ export function readMessage(text: string, reading: Reading, picked?: RouteKind):
 
 /** The route's mark in the composer: its name and the model its lead seat runs on. */
 export function routeMark(route: Route, stack: Stack): string {
+  if (route.kind === "checks") return `${ROUTE_NAMES.checks.label} · no model`;
   const lead = LEADS[route.kind];
   const model = route.model ?? stack[lead].model;
   // A led route's lead seat is the lead itself, which runs on the Scout seat's model.
@@ -168,7 +183,7 @@ export function routeMark(route: Route, stack: Stack): string {
 
 /** The stack one message runs on: the thread's, with a named model on the route's lead seat. */
 export function stackFor(route: Route, stack: Stack): Stack {
-  if (!route.model) return stack;
+  if (!route.model || route.kind === "checks") return stack;
   const lead = LEADS[route.kind];
   return { ...stack, [lead]: { ...stack[lead], model: route.model } };
 }

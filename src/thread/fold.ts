@@ -2,6 +2,7 @@ import type { ComparedPage } from "../../runtime/src/compare";
 import { promptTokens } from "../../runtime/src/context";
 import type { CallRecord, CheckResult, RuntimeEvent, ThreadResult } from "../../runtime/src/events";
 import { labelOf, type ModelId, PROVIDER_NAMES, providerOf, shortName } from "../../runtime/src/models";
+import { answerIn } from "../../runtime/src/prompts";
 import type { Role } from "../../runtime/src/stack";
 
 export interface ToolUse {
@@ -16,6 +17,19 @@ export interface Doing {
   tool?: string;
   target?: string;
   at?: number;
+}
+
+/** One command Shoji ran: a check, or one a step asked for, with what it has printed so far. */
+export interface CommandView {
+  step: string;
+  command: string;
+  running: boolean;
+  /** It looked at the project as it was before the thread's work, so a failure there isn't the thread's. */
+  before?: boolean;
+  output: string;
+  at: number;
+  ok?: boolean;
+  seconds?: number;
 }
 
 /** One pipeline step as the conversation shows it. */
@@ -55,6 +69,13 @@ export interface RunView {
   unreached?: { server: string; error: string }[];
   /** The pages Build looked at, before the work and after it, once the run has changed them. */
   compare?: { running: boolean; pages: ComparedPage[]; problem?: string };
+  /** The commands the run ran, in order. */
+  commands: CommandView[];
+  /** Set while checks run between the steps: which one is going, and whether it looks at the project as it was
+   *  before the work. */
+  checking?: { command?: string; before?: boolean; at: number };
+  /** How the checks came out in a run that only ran them. */
+  checked?: CheckResult[];
   /** The name Scout gave the task, on its brief's TITLE: line. */
   title?: string;
   /** How many of the person's steers a step has taken in so far. */
@@ -98,10 +119,14 @@ export function foldRun(events: RuntimeEvent[]): RunView {
   const unreached: { server: string; error: string }[] = [];
   let compare: RunView["compare"];
   let heard = 0;
+  const commands: CommandView[] = [];
+  let checking: RunView["checking"];
+  let checked: CheckResult[] | undefined;
 
   for (const event of events) {
     switch (event.type) {
       case "step":
+        checking = undefined;
         if (event.status === "running") {
           steps.push({
             name: event.step,
@@ -120,7 +145,8 @@ export function foldRun(events: RuntimeEvent[]): RunView {
             title ??= titleIn(output);
             output = withoutTitle(output);
           }
-          if (step) Object.assign(step, { running: false, output, doing: undefined });
+          // A step that found the message only asks something marks its reply as an answer, which reads without it.
+          if (step) Object.assign(step, { running: false, output: answerIn(output) ?? output, doing: undefined });
         }
         break;
       case "tool": {
@@ -133,11 +159,35 @@ export function foldRun(events: RuntimeEvent[]): RunView {
       case "doing": {
         const step = last(event.step);
         if (step?.running) step.doing = { what: event.what, at: event.at };
+        else if (event.what === "checks") checking = { at: event.at };
         break;
       }
+      case "command": {
+        if (event.status === "running") {
+          const { step: name, command, at, before } = event;
+          commands.push({ step: name, command, at, running: true, output: "", ...(before && { before }) });
+          const step = last(name);
+          if (step?.running) step.doing = { what: "tool", tool: "run_command", target: command, at };
+          else checking = { command, at, ...(before && { before }) };
+        } else {
+          const ran = commands.findLast((c) => c.running && c.command === event.command);
+          if (ran) Object.assign(ran, { running: false, ok: event.ok, seconds: event.seconds });
+        }
+        break;
+      }
+      case "output": {
+        const going = commands.at(-1);
+        if (going?.running) going.output += event.text;
+        break;
+      }
+      case "baseline":
+        checking = undefined;
+        break;
       case "checks": {
         const step = last(event.step);
         if (step) step.checks = event.results;
+        else checked = event.results;
+        checking = undefined;
         break;
       }
       case "steered": {
@@ -179,6 +229,10 @@ export function foldRun(events: RuntimeEvent[]): RunView {
         result = event.result;
         cost = event.result.cost;
         asking = undefined;
+        checking = undefined;
+        for (const ran of commands) ran.running = false;
+        // The run ended as an answer, whichever step gave it.
+        if (event.result.status === "answered" && steps.length) steps[steps.length - 1].name = "answer";
         for (const step of steps) {
           if (!step.running) continue;
           step.running = false;
@@ -193,6 +247,9 @@ export function foldRun(events: RuntimeEvent[]): RunView {
     result,
     cost,
     heard,
+    commands,
+    ...(checking && { checking }),
+    ...(checked && { checked }),
     ...(asking !== undefined && { asking, ...(askingTool && { askingTool }) }),
     ...(unreached.length && { unreached }),
     ...(compare && { compare }),
@@ -253,6 +310,11 @@ export function doingLabel(doing: Doing): string {
     default:
       return target ? `Using ${target}` : "Working";
   }
+}
+
+/** What the checks between two steps are doing, in a few words. */
+export function checkingLabel({ before }: NonNullable<RunView["checking"]>): string {
+  return before ? "Checking the project before the change" : "Running the checks";
 }
 
 /** A model's short name, as the conversation shows it beside each step. */

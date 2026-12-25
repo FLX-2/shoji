@@ -40,6 +40,7 @@ import { Working } from "../shell/Mark";
 import type { SlashCommand } from "../shell/mention";
 import {
   approves,
+  checkingLabel,
   doingLabel,
   foldRun,
   formatCost,
@@ -69,6 +70,7 @@ import { PanelResizer, panelColumns, usePanelWidth } from "./PanelResizer";
 import { Markdown, type Noting } from "./Markdown";
 import { withNotes, type PlanNote } from "./planNotes";
 import { PreviewView } from "./PreviewView";
+import { clock, RunLog } from "./RunLog";
 import { pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
@@ -120,6 +122,8 @@ interface ThreadViewProps {
     ask: string,
     once?: Stack,
   ) => void | boolean | Promise<void | boolean>;
+  /** Runs the checks on the work as it is, calling no model. */
+  onRunChecks: (ask: string) => void;
   /** Hands what the person wrote to the step that's working. */
   onSteer: (text: string) => void;
   /** Keeps a message to send once the run ends. */
@@ -201,6 +205,9 @@ interface ThreadViewProps {
   onOpenPull?: () => void;
   /** The person's answer about a command the run wants; `always` allows it in this project from now on. */
   onAnswer: (command: string, allow: boolean, always: boolean) => Promise<void>;
+  /** Has commands run on their own from now on, except the risky ones, and answers the one that waits, unless it's
+   *  one of those. */
+  onStopAsking?: (command: string) => Promise<void>;
   /** What the thread has cost, on the review bar. Off in Settings hides it. */
   showCosts: boolean;
   /** What a message on a route is likely to cost on this thread's stack, from the person's own receipts. Missing
@@ -239,6 +246,8 @@ type Pane = "code" | "preview" | "terminal" | "ask";
 interface Panel {
   open: boolean;
   tab: Pane;
+  /** The work opened it, not the person, so it goes on following the work from tab to tab. */
+  follows?: boolean;
 }
 
 const PANES: { id: Pane; label: string; key: string }[] = [
@@ -255,6 +264,7 @@ const SHORTCUT = MAC ? "⌘" : "Ctrl+";
 
 /** A next step said in words, as the box names it before it's sent. */
 const MOVE_NAMES: Record<Move, string> = {
+  preview: "Run it in Preview",
   commit: "Accept and commit",
   push: "Push and open PR",
   build: "Build it",
@@ -288,6 +298,7 @@ export function ThreadView({
   onDiscardOthers,
   onRequestChanges,
   onReviewAgain,
+  onRunChecks,
   onSteer,
   onQueue,
   onUnqueue,
@@ -325,6 +336,7 @@ export function ThreadView({
   onMerge,
   onOpenPull,
   onAnswer,
+  onStopAsking,
   showCosts,
   permission,
   previewUrl,
@@ -349,9 +361,16 @@ export function ThreadView({
   const runs = thread.turns.map((turn) => foldRun(turn.events));
   const lastRun = runs[runs.length - 1];
   // A question changes nothing, so where the thread stands comes from the last run that did the work.
-  const workAt = thread.turns.findLastIndex((t) => t.kind !== "question");
+  // One sent as a change can turn out to be a question too, and is answered without touching the work.
+  const asks = (t: Turn) => t.kind === "question" || t.kind === "checks";
+  const works = (t: Turn, i: number) => !asks(t) && runs[i].result?.status !== "answered";
+  const workAt = thread.turns.some(works)
+    ? thread.turns.findLastIndex(works)
+    : thread.turns.findLastIndex((t) => !asks(t));
   const lastWork = workAt < 0 ? lastRun : runs[workAt];
   const workTurn = workAt < 0 ? last : thread.turns[workAt];
+  // How the checks stand: as the last work left them, or as they came out when they were last run since.
+  const lastChecks = (runs.slice(workAt + 1).findLast((run) => run.checked)?.checked ?? lastWork.result?.checks);
   // A finished step of the latest work can be done again on another model, until the work is accepted or thrown away.
   const redoable =
     !!onRedo &&
@@ -447,22 +466,41 @@ export function ThreadView({
     .filter((t) => EDITS.has(t.tool))
     .map((t) => t.target);
   const liveLooks = liveTools.filter((t) => t.tool === "look_at_page").length;
-  // Opens by itself only while closed, so a tab the person is looking at is never pulled away, and not again
-  // in a turn where they closed it.
+  // Opens by itself while closed, and moves on with the work while nobody has picked a tab in it. A tab the person
+  // chose is never pulled away, and it doesn't open again in a turn where they closed it.
   const follow = (tab: Pane, file?: string) => {
-    if (!autoPanel || panel.open || closedIn.current === turnCount) return;
+    if (!autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
     if (file) setChosenFile(file);
-    setPanel({ open: true, tab });
+    setPanel({ open: true, tab, follows: true });
   };
   useOnRise(liveEdits.length, () =>
     follow("code", liveEdits[liveEdits.length - 1]),
   );
   useOnRise(liveLooks, () => follow("preview"));
+  // What Shoji ran in the latest turn that ran anything, for Terminal to show beside the person's own shell.
+  const ranAt = runs.findLastIndex((run) => run.commands.length > 0);
+  const ran = ranAt < 0 ? [] : runs[ranAt].commands;
+  const oldFailures = thread.turns.flatMap((t) => t.events.flatMap((e) => (e.type === "baseline" ? e.failingBefore : [])));
+  const going = running && lastRun.commands.at(-1)?.running ? lastRun.commands.length : 0;
+  const [termOf, setTermOf] = useState<"shoji" | "you">("you");
+  useEffect(() => setTermOf("you"), [thread.id]);
+  // A test run that takes a moment shows live in Terminal. One that's over at once, such as a listing, doesn't.
+  const followRun = useRef(() => {});
+  followRun.current = () => {
+    if (!autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
+    setTermOf("shoji");
+    follow("terminal");
+  };
+  useEffect(() => {
+    if (!going) return;
+    const shows = setTimeout(() => followRun.current(), SHOWS_AFTER);
+    return () => clearTimeout(shows);
+  }, [going]);
   // The before and after a run made of the pages it changed: the last work's, unless the person opened an
   // earlier turn's. A new turn starts from the last work again.
   const [compareAsk, setCompareAsk] = useState<{
-    turn: number;
-    page: number;
+    turn?: number;
+    page: number | "live";
     at: number;
   } | null>(null);
   useEffect(() => setCompareAsk(null), [turnCount]);
@@ -473,10 +511,12 @@ export function ThreadView({
     compareRun.compare.pages.length
       ? compareRun.compare
       : undefined;
+  const showLive = () => setCompareAsk({ page: "live", at: Date.now() });
   const openCompare = (turn: number, page: number) => {
     setCompareAsk({ turn, page, at: Date.now() });
     changePanel({ open: true, tab: "preview" });
   };
+  const serving = !!server?.url && serverRunning(server);
   // A comparison that just arrived shows by itself, on Preview: opening the panel when it's closed, or in it
   // when it's already on Preview. Another tab is left alone.
   const compared =
@@ -487,17 +527,21 @@ export function ThreadView({
     if (
       !autoPanel ||
       closedIn.current === turnCount ||
-      (panel.open && panel.tab !== "preview")
+      (panel.open && !panel.follows && panel.tab !== "preview") ||
+      // With no before to show, the running app says more.
+      (serving && !lastRun.compare?.pages.some((p) => p.shots.some((shot) => shot.before)))
     )
       return;
     setCompareAsk({ turn: turnCount - 1, page: 0, at: Date.now() });
-    setPanel({ open: true, tab: "preview" });
+    setPanel((now) => ({ open: true, tab: "preview", follows: !now.open || now.follows }));
   });
-  // A preview starting is something the person asked for, so it shows even over another tab.
-  useOnRise(
-    server?.url && serverRunning(server) ? 1 : 0,
-    () => autoPanel && setPanel({ open: true, tab: "preview" }),
-  );
+  // A preview starting is something the person asked for, so it shows even over another tab. So does one that's
+  // already up, when a run was asked to open it.
+  const askedToOpen = !running && !!thread.turns.at(-1)?.events.some((e) => e.type === "preview");
+  useOnRise(serving ? (askedToOpen ? 2 : 1) : 0, () => {
+    showLive();
+    if (autoPanel) setPanel({ open: true, tab: "preview" });
+  });
   // Read the project again whenever a run ends or edits a file, or Code opens.
   const ended = thread.turns.filter((t) => t.exit || t.error).length;
   const codeOpen = panel.open && panel.tab === "code";
@@ -704,6 +748,8 @@ export function ThreadView({
   }, [typed]);
   const can = (move: Move): boolean => {
     switch (move) {
+      case "preview":
+        return !running && !thread.discarded;
       case "commit":
         return (
           !running && !thread.committed && !!thread.branch && fileCount > 0
@@ -730,6 +776,12 @@ export function ThreadView({
     );
   const reading = readingOf(typed, picked ?? undefined);
   const moves: Record<Move, () => void> = {
+    // One that's up already is only shown, and with no command to start, Preview asks for it.
+    preview: () => {
+      changePanel({ open: true, tab: "preview" });
+      showLive();
+      if (devCommand && !serverRunning(server)) onStartServer(here, devCommand);
+    },
     commit: () => commit(),
     push: () => pushBranch(),
     build: onBuild,
@@ -757,6 +809,8 @@ export function ThreadView({
           : onReplan(said.text, once);
       case "review":
         return onReviewAgain(said.text, once);
+      case "checks":
+        return onRunChecks(said.text);
       default:
         return onRequestChanges(said.text, once);
     }
@@ -959,13 +1013,15 @@ export function ThreadView({
         ? "comparing"
         : now
           ? `step-${lastRun.steps.indexOf(now)}`
+          : lastRun.checking
+            ? "checking"
           : last.stoppedByYou
             ? "stopping"
             : (lastRun.result?.status ?? "starting")
     : thread.committed
       ? "committed"
       : (lastWork.result?.status ?? (workTurn.stoppedByYou ? "stopped" : "failed"));
-  const stageMoves = running && !!(lastRun.asking || lastRun.compare?.running || now);
+  const stageMoves = running && !!(lastRun.asking || lastRun.compare?.running || now || lastRun.checking);
   const stage = running ? (
     lastRun.asking ? (
       "Waiting for you"
@@ -978,6 +1034,8 @@ export function ThreadView({
       </>
     ) : last.stoppedByYou ? (
       "Stopping"
+    ) : lastRun.checking ? (
+      checkingLabel(lastRun.checking)
     ) : lastRun.result ? (
       STATUS[lastRun.result.status]
     ) : (
@@ -1153,6 +1211,7 @@ export function ThreadView({
             onAnswer={(allow, always) =>
               onAnswer(lastRun.asking!, allow, always)
             }
+            {...(onStopAsking && { onStopAsking: () => onStopAsking(lastRun.asking!) })}
           />
         )}
 
@@ -1238,7 +1297,7 @@ export function ThreadView({
               {commitError && <span className="err">{commitError}</span>}
               <span className="sum">
                 {dotted([
-                  !thread.committed && checksSummary(lastWork.result?.checks),
+                  !thread.committed && checksSummary(lastChecks),
                   !thread.committed &&
                     spentOut &&
                     `the ${formatCost(thread.cap)} limit is spent`,
@@ -1294,7 +1353,8 @@ export function ThreadView({
                   : "Ask, change something, or say what's next…"
             }
             {...(spentOut &&
-              !running && {
+              !running &&
+              !("route" in reading && reading.route.kind === "checks") && {
                 sendLabel: `Send, up to ${formatCost(more)} more`,
               })}
             onSend={(text) => {
@@ -1391,7 +1451,7 @@ export function ThreadView({
                     label="Route this message"
                     items={ROUTES[where].map((kind) => ({
                       label: ROUTE_NAMES[kind].label,
-                      hint: modelName(thread.stack[LEADS[kind]].model),
+                      hint: kind === "checks" ? "no model" : modelName(thread.stack[LEADS[kind]].model),
                       ...("route" in reading &&
                         reading.route.kind === kind && { hint: "✓" }),
                       run: () => setPicked(kind),
@@ -1403,8 +1463,8 @@ export function ThreadView({
                   onHandOff &&
                   !!handOffs?.length &&
                   ("move" in reading
-                    ? reading.move !== "commit" && reading.move !== "push"
-                    : reading.route.kind !== "answer") && (
+                    ? !["commit", "push", "preview"].includes(reading.move)
+                    : reading.route.kind !== "answer" && reading.route.kind !== "checks") && (
                     <>
                       <button
                         type="button"
@@ -1437,8 +1497,8 @@ export function ThreadView({
                 {!thread.committed &&
                   onTier &&
                   ("move" in reading
-                    ? reading.move !== "commit" && reading.move !== "push"
-                    : reading.route.kind !== "answer") && (
+                    ? !["commit", "push", "preview"].includes(reading.move)
+                    : reading.route.kind !== "answer" && reading.route.kind !== "checks") && (
                     <div
                       className="seg tier"
                       role="radiogroup"
@@ -1458,14 +1518,15 @@ export function ThreadView({
                       ))}
                     </div>
                   )}
-                {spentOut ? (
+                {spentOut && !("route" in reading && reading.route.kind === "checks") ? (
                   <span className="est">Up to {formatCost(more)} more</span>
                 ) : (
                   priceOf &&
                   !running &&
                   !thread.committed &&
                   typed.trim() !== "" &&
-                  "route" in reading && (
+                  "route" in reading &&
+                  reading.route.kind !== "checks" && (
                     <span
                       className="est"
                       title={priceSays(priceOf(reading.route.kind), Math.max(0, thread.cap - spent), "run", "messages like this")}
@@ -1535,7 +1596,28 @@ export function ThreadView({
                   />
                 )}
 
-                {tab === "terminal" && (
+                {tab === "terminal" && ran.length > 0 && (
+                  <div className="termof">
+                    <div className="seg" role="radiogroup" aria-label="Whose terminal">
+                      {(["shoji", "you"] as const).map((whose) => (
+                        <button
+                          key={whose}
+                          type="button"
+                          role="radio"
+                          aria-checked={termOf === whose}
+                          onClick={() => {
+                            setTermOf(whose);
+                            changePanel({ open: true, tab: "terminal" });
+                          }}
+                        >
+                          {whose === "shoji" ? "What Shoji ran" : "Your shell"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {tab === "terminal" && ran.length > 0 && termOf === "shoji" && <RunLog commands={ran} failedBefore={oldFailures} />}
+                {tab === "terminal" && !(ran.length > 0 && termOf === "shoji") && (
                   <Suspense fallback={<div className="terminal" />}>
                     <TerminalView
                       session={terminals.sessions[here]}
@@ -1587,6 +1669,7 @@ function CommandAsk({
   project,
   permission = "ask",
   onAnswer,
+  onStopAsking,
 }: {
   command: string;
   /** The permission in Settings, which says why this one still asks. */
@@ -1596,13 +1679,16 @@ function CommandAsk({
   step?: string;
   project: string;
   onAnswer: (allow: boolean, always: boolean) => Promise<void>;
+  /** Has commands run on their own from now on, except the risky ones. */
+  onStopAsking?: () => Promise<void>;
 }) {
   const [sent, setSent] = useState(false);
   // Under Auto, only a command that looks risky asks, so the card says what about it.
-  const risk = permission === "auto" ? riskOf(command) : null;
-  const why = risk
-    ? `Auto runs commands on its own, but this one ${risk}, so it waits for you.`
-    : "Checks run on their own; anything else waits for you.";
+  const risky = tool ? null : riskOf(command);
+  const why =
+    permission === "auto" && risky
+      ? `Auto runs commands on its own, but this one ${risky}, so it waits for you.`
+      : "Tests and builds run on their own; anything else waits for you.";
   // An ask that came while the person watched rises in; one already waiting when the thread opens is just there.
   const arrived = useArrived();
   const answer = (allow: boolean, always = false) => {
@@ -1657,6 +1743,23 @@ function CommandAsk({
       >
         Don't allow
       </button>
+      {!tool && permission === "ask" && onStopAsking && (
+        <p className="stopask">
+          <button
+            type="button"
+            className="link"
+            disabled={sent}
+            onClick={() => {
+              // One that looks risky still waits for its own answer, with the reason.
+              if (!risky) setSent(true);
+              onStopAsking().catch(() => setSent(false));
+            }}
+          >
+            Stop asking
+          </button>{" "}
+          and let commands run on their own. Ones that delete folders, push, publish or read secrets still ask.
+        </p>
+      )}
     </div>
   );
 }
@@ -1748,7 +1851,7 @@ function TurnView({
               <CompareRow compare={run.compare} live={false} onCompare={onCompare} />
             </ol>
           )}
-          {run.steps.length > 0 && !folded && (
+          {(run.steps.length > 0 || run.checked || (live && run.checking)) && !folded && (
             <ol className="steps">
               {run.steps.map((_, i) => (
                 <StepRow
@@ -1767,6 +1870,22 @@ function TurnView({
                   onOpenFile={onOpenFile}
                 />
               ))}
+              {live && run.checking && <CheckingRow checking={run.checking} />}
+              {run.checked && (
+                <li className="st done">
+                  <span className="c" aria-hidden="true">
+                    <Tick />
+                  </span>
+                  <div className="sb">
+                    <div className="sl">Ran the checks</div>
+                    {run.checked.length > 0 && (
+                      <div className="work">
+                        <Checks checks={run.checked} />
+                      </div>
+                    )}
+                  </div>
+                </li>
+              )}
               {run.compare && (live || !run.compare.running) && (
                 <CompareRow
                   compare={run.compare}
@@ -2008,11 +2127,31 @@ function ContextMeter({ used, model }: { used: number; model: ModelId }) {
   );
 }
 
+/** Between two steps, while the checks run: which one is going, and for how long. */
+function CheckingRow({ checking }: { checking: NonNullable<RunView["checking"]> }) {
+  const arrived = useArrived();
+  return (
+    <li className="st now" data-arrive={arrived || undefined}>
+      <span className="c" aria-hidden="true">
+        <Working />
+      </span>
+      <div className="sb">
+        <div className="sl">
+          {checkingLabel(checking)}
+        </div>
+        {checking.command && (
+          <DoingLine doing={{ what: "tool", tool: "run_command", target: checking.command, at: checking.at }} />
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** How long a command goes on before the side panel opens on it. */
+const SHOWS_AFTER = 700;
+
 /** Seconds before the working step's line shows how long it has been at it. */
 const SHOW_AFTER = 5;
-
-/** 0:42, or 12:05. */
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 const AGAIN: Record<Redo, string> = {
   plan: "Plan again",
@@ -2332,7 +2471,11 @@ function Checks({ checks }: { checks: CheckResult[] }) {
               <i className={c.ok ? "good" : "bad"}>{c.ok ? "✓" : "✗"}</i>{" "}
               {c.command}
               {c.failedBefore && (
-                <span className="was"> · failed before the change too</span>
+                <span className="was">
+                  {" "}
+                  · failed before the change too
+                  {c.unsure && ", and doesn't name what fails"}
+                </span>
               )}
               {c.newFailures && (
                 <span className="was">
@@ -2395,7 +2538,8 @@ function Outcome({
         cost.
       </p>
     );
-  if (run.result?.status === "answered") return null;
+  if (run.result?.status === "answered")
+    return run.checked && run.result.reason ? <p className="outcome">{run.result.reason}</p> : null;
   const result = run.result;
   let text: string;
   if (turn.error) text = turn.error;
@@ -2545,8 +2689,17 @@ function dotted(parts: ReactNode[]): ReactNode[] {
 /** How the checks came out, in words: new failures first, then ones that failed before the change too. */
 function checksText(checks: CheckResult[]): string {
   const failed = checks.filter((c) => !c.ok && !c.failedBefore).length;
-  const before = checks.filter((c) => c.failedBefore).length;
+  const before = checks.filter((c) => c.failedBefore && !c.unsure).length;
+  const unsure = checks.filter((c) => c.unsure).length;
   if (failed) return `${failed} of ${count(checks.length, "check")} failed`;
+  if (unsure) {
+    const passed = checks.length - before - unsure;
+    const parts: [number, string][] = [[passed, "passed"], [before, "failing as before"], [unsure, "couldn't be compared"]];
+    return parts
+      .filter(([n]) => n)
+      .map(([n, how], i) => `${i ? n : count(n, "check")} ${how}`)
+      .join(", ");
+  }
   if (before === checks.length)
     return `${count(before, "check")} failing, as before`;
   if (before)

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RuntimeEvent } from "../../runtime/src/events";
 import { labelOf, type ModelId } from "../../runtime/src/models";
+import type { Permission } from "../../runtime/src/risk";
 import type { Stack } from "../../runtime/src/stack";
 import type { Bridge, CarryOn, ChangesRequest, LedgerThread, RunExit } from "../bridge";
+import { earlierIn } from "./earlier";
 import { foldRun, reviewNotes } from "./fold";
 
 /** One ask and the run that answered it: the task itself, or a request for changes. */
@@ -25,6 +27,8 @@ export interface Turn {
   steers?: string[];
   /** The run's id in the ledger, which rewinding names. Missing before it starts. */
   entry?: number;
+  /** The commit that held the thread's work when this turn began, which still holds it if the turn only answers. */
+  committedBefore?: string;
 }
 
 /** A question asked on the side: it reads the work, can go while the work runs, and never joins the conversation. */
@@ -197,7 +201,16 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
         const aside = asideRuns.current.get(exit.run);
         if (key !== undefined) {
           runs.current.delete(exit.run);
-          updateLast(key, (turn) => ({ ...turn, exit }));
+          update(key, (t) => {
+            const turn = t.turns[t.turns.length - 1];
+            // A message sent as a change that only asked something left the committed work as it was.
+            const kept = turn.committedBefore && foldRun(turn.events).result?.status === "answered";
+            return {
+              ...t,
+              ...(kept && { committed: turn.committedBefore }),
+              turns: [...t.turns.slice(0, -1), { ...turn, exit }],
+            };
+          });
         } else if (aside) {
           asideRuns.current.delete(exit.run);
           updateAside(aside.key, aside.at, (a) => ({ ...a, exit }));
@@ -205,7 +218,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
       }),
     ];
     return () => subscriptions.forEach((s) => s.then((unlisten) => unlisten()));
-  }, [bridge, updateLast, updateAside]);
+  }, [bridge, update, updateLast, updateAside]);
 
   const run = useCallback(
     async (key: number, next: Thread, turn: Turn, changes?: ChangesRequest, planOnly?: boolean, how: StartHow = {}) => {
@@ -218,7 +231,8 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           repo: next.repo,
           task: next.context ? `${next.task}\n\n${next.context}` : next.task,
           stack: how.once ?? next.stack,
-          cap: next.cap - spent,
+          // Running the checks spends nothing, so a thread at its limit can still do it.
+          cap: turn.kind === "checks" ? Math.max(next.cap - spent, 0.01) : next.cap - spent,
           changes,
           ask: turn.ask,
           ...(planOnly && { planOnly }),
@@ -342,18 +356,21 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           ...results.flatMap((r) => r?.failingTestsBefore ?? []),
         ]),
       ];
+      // Only a run that reads the person's words needs what they may point back to.
+      const earlier = ["changes", "question", "replan"].includes(kind) ? earlierIn(thread.turns) : undefined;
       // Work after a commit carries on on the same branch, and waits to be committed again.
       const after = CHANGING.includes(kind) ? { committed: undefined } : {};
       run(
         key,
         { ...thread, ...after, cap: thread.cap + extra },
-        { ask, kind, events: [] },
+        { ask, kind, events: [], ...("committed" in after && thread.committed && { committedBefore: thread.committed }) },
         {
           thread: thread.id!,
           notes,
           plan,
           branch: thread.branch ?? "",
           ...(kind !== "changes" && { kind }),
+          ...(earlier && { earlier }),
           ...(failingBefore.length && { failingBefore }),
           ...(failingTestsBefore.length && { failingTestsBefore }),
           ...(baselines.length && { checkedBefore: true }),
@@ -383,6 +400,9 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     (ask: string, extra = 0, once?: Stack) => carryOn(ask, ask, "review", extra, once),
     [carryOn],
   );
+
+  /** Runs the checks on the work as it is, calling no model. */
+  const runChecks = useCallback((ask: string) => carryOn(ask, "", "checks"), [carryOn]);
 
   /** Makes the changes a pull request came back with: `ask` is what the thread shows, `notes` what Build reads. */
   const fixPull = useCallback(
@@ -472,6 +492,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
             return run.result?.plan || run.steps.findLast((s) => s.role === "plan" && !s.running)?.output;
           })
           .findLast(Boolean) ?? "";
+      const earlier = earlierIn(thread.turns);
       update(key, (t) => ({ ...t, cap: thread.cap, asides: [...(t.asides ?? []), { ask: text, events: [] }] }));
       starting.current++;
       try {
@@ -480,7 +501,14 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           task: thread.task,
           stack: thread.stack,
           cap: Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread))),
-          changes: { thread: thread.id!, notes: text, plan, branch: thread.branch ?? "", kind: "aside" },
+          changes: {
+            thread: thread.id!,
+            notes: text,
+            plan,
+            branch: thread.branch ?? "",
+            kind: "aside",
+            ...(earlier && { earlier }),
+          },
           ask: text,
           ...(thread.attachments?.length && { attachments: thread.attachments }),
         });
@@ -535,11 +563,12 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     await bridge.stopRun(live);
   }, [bridge, updateLast, liveRun, shownKey]);
 
-  /** The person's answer to the shown thread's question about a command. */
+  /** The person's answer to the shown thread's question about a command, with how much the rest of the run may do
+   *  without asking. */
   const answer = useCallback(
-    async (allow: boolean) => {
+    async (allow: boolean, permission?: Permission) => {
       const live = liveRun();
-      if (live !== undefined) await bridge.answerAsk(live, allow);
+      if (live !== undefined) await bridge.answerAsk(live, allow, permission);
     },
     [bridge, liveRun],
   );
@@ -556,9 +585,9 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
         updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true, ...(why && { stoppedWhy: why }) }));
         await bridge.stopRun(live);
       },
-      answer: async (id: number, allow: boolean) => {
+      answer: async (id: number, allow: boolean, permission?: Permission) => {
         const live = liveRunOf(byId(id)?.key ?? null);
-        if (live !== undefined) await bridge.answerAsk(live, allow);
+        if (live !== undefined) await bridge.answerAsk(live, allow, permission);
       },
       build: (id: number) => carryOnHeld(byId(id), "Build it", "", "build"),
       keepGoing: (id: number, extra: number) => carryOnHeld(byId(id), "Keep going", KEEP_GOING, "changes", extra),
@@ -628,6 +657,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     start,
     requestChanges,
     reviewAgain,
+    runChecks,
     steer,
     queue,
     unqueue,

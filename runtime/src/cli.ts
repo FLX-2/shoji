@@ -9,11 +9,12 @@ import { Browser, findBrowser } from "./browser";
 import { connectMcp, type Mcp, parseMcpServers, transportFor } from "./mcp";
 import { applyCatalog, applyFound, labelOf, NAMED, parseCatalog } from "./models";
 import { foundModelsIn } from "./found";
+import { readEarlier } from "./earlier";
 import { writeNotes, type NotesEvent } from "./notes";
 import { runThread } from "./pipeline";
 import { NO_PREVIEW, previewFor } from "./preview";
 import { comparer } from "./compare";
-import { defaultChecks } from "./project";
+import { defaultChecks, folderChecks } from "./project";
 import { connect, unreachable } from "./connect";
 import { inbox } from "./inbox";
 import type { Steering } from "./steer";
@@ -39,7 +40,8 @@ Options:
                       takes the place of --stack
   --cap <dollars>     Hard spending limit for this thread (default: 0.50)
   --check <command>   A command that must pass; repeat for more (default: the project's
-                      typecheck, lint and test scripts)
+                      typecheck, lint and test scripts, and cargo test in a folder of Rust
+                      once the thread changes it)
   --changes <notes>   Build the person's requested changes on top of finished work,
                       skipping scout and plan; needs --plan-file
   --plan-file <file>  The plan of the work being changed, built or planned again
@@ -50,12 +52,17 @@ Options:
   --lead              A lead on the scout's model runs the task, calling the seats it needs;
                       a change it makes is still checked and reviewed before the thread ends
   --plan-only         Stop once the plan is written, for the person to build or change
+  --earlier-file <file>
+                      With --changes, --replan or --question: the conversation before it and
+                      how the checks last came out, as JSON
   --build             Build the plan in --plan-file, which the person approved, skipping
                       scout and plan
   --fresh             With --build, throw away the work in the project first, so the plan
                       is built again from the start
   --review            Run the checks and review the work in the project again, against
                       the plan in --plan-file
+  --checks-only       Run the checks on the work in the project and say how they came out,
+                      with no model called; needs --plan-file
   --review-notes <notes>
                       With --review, what the person asked the review to look at
   --replan <notes>    Scout and plan again from the plan in --plan-file and the person's
@@ -70,10 +77,12 @@ Options:
                       list is complete even when there's none
   --allow <command>   A command beyond the checks that may run without asking; repeat
                       for more. Any other command asks first: with --json, the run writes
-                      an "ask" event and reads {"allow":true} or {"allow":false} on stdin
+                      an "ask" event and reads {"allow":true} or {"allow":false} on stdin, with
+                      "permission":"auto" beside it to stop asking for the rest of the run
   --permission <ask|auto|full>
-                      How much runs without asking. ask (the default) asks about every
-                      command beyond the checks and --allow; auto runs commands unless
+                      How much runs without asking. Tests, builds, linters and the
+                      checks always do. ask (the default) asks about every other
+                      command beyond --allow; auto runs commands unless
                       they reach past the project or can't be undone; full asks nothing
   --attach <file>     A screenshot, PDF or text file for every role to see with the task;
                       repeat for more
@@ -99,6 +108,10 @@ Options:
                       The project's dev server, such as "pnpm dev". With a Chrome, Edge,
                       Chromium or Brave on this computer (or one SHOJI_BROWSER names), Build
                       can start it and look at pages in a headless browser
+  --dev-url <address> With --dev-command, the project's dev server is already up here, so Build
+                      looks at it and leaves it running
+  --can-serve         With --json, Build can ask for the dev server to be started for the person,
+                      which the app does once the run ends
   --shots-dir <folder>
                       With --dev-command, after a run that changed the pages Build looked at,
                       save each at every width as it was before the thread and as it is now
@@ -124,15 +137,16 @@ function fail(message: string): never {
 
 /** Waits for the person's answer about a command: a JSON line from the app, or y or n at a terminal.
  *  An answer that never comes, because the input closed, is no. */
-async function askPerson(command: string, json: boolean | undefined): Promise<boolean> {
+async function askPerson(command: string, json: boolean | undefined): Promise<{ allow: boolean; permission?: Permission }> {
   if (!json) process.stderr.write(`Allow \`${command}\` to run? [y/N] `);
   const value = await inbox().next("answer");
-  if (value === null) return false;
-  if (!json) return /^\s*y(es)?\s*$/i.test(value);
+  if (value === null) return { allow: false };
+  if (!json) return { allow: /^\s*y(es)?\s*$/i.test(value) };
   try {
-    return (JSON.parse(value) as { allow?: unknown }).allow === true;
+    const { allow, permission } = JSON.parse(value) as { allow?: unknown; permission?: unknown };
+    return { allow: allow === true, ...(isPermission(permission) && { permission }) };
   } catch {
-    return false;
+    return { allow: false };
   }
 }
 
@@ -166,9 +180,11 @@ function describe(event: RuntimeEvent): string | null {
       return event.results
         .map(
           (c) =>
-            `  ${c.ok ? "passed" : c.failedBefore ? "failed, as it did before" : c.newFailures ? `failed, newly: ${c.newFailures.join(", ")}` : "failed"}: ${c.command}`,
+            `  ${c.ok ? "passed" : c.unsure ? "failed, and failed before too, but it doesn't name what fails" : c.failedBefore ? "failed, as it did before" : c.newFailures ? `failed, newly: ${c.newFailures.join(", ")}` : "failed"}: ${c.command}`,
         )
         .join("\n");
+    case "preview":
+      return "  the dev server opens for the person when this ends";
     case "baseline":
       return event.failingBefore.length ? `  failing before any change: ${event.failingBefore.join(", ")}` : null;
     case "escalate":
@@ -179,6 +195,10 @@ function describe(event: RuntimeEvent): string | null {
       return `  ${event.allowed ? (event.by ? `allowed by ${event.by}` : "allowed") : "not allowed"}: ${event.command}`;
     case "steered":
       return `  heard: ${event.said}`;
+    case "command":
+      return event.status === "running" ? `  $ ${event.command}${event.before ? " (before any change)" : ""}` : null;
+    case "output":
+      return null; // The checks' own line says how each came out.
     case "doing":
       return null; // The terminal shows each call as it ends.
     case "mcp":
@@ -256,6 +276,8 @@ async function main() {
       "models-json": { type: "string" },
       "mcp-json": { type: "string" },
       "dev-command": { type: "string" },
+      "dev-url": { type: "string" },
+      "can-serve": { type: "boolean", default: false },
       "shots-dir": { type: "string" },
       "look-review": { type: "boolean", default: false },
       cap: { type: "string", default: "0.50" },
@@ -267,10 +289,12 @@ async function main() {
       build: { type: "boolean", default: false },
       fresh: { type: "boolean", default: false },
       review: { type: "boolean", default: false },
+      "checks-only": { type: "boolean", default: false },
       "review-notes": { type: "string" },
       replan: { type: "string" },
       question: { type: "string" },
       "plan-file": { type: "string" },
+      "earlier-file": { type: "string" },
       "failing-before": { type: "string", multiple: true },
       "failing-test-before": { type: "string", multiple: true },
       "checked-before": { type: "boolean" },
@@ -333,16 +357,18 @@ async function main() {
     values.changes !== undefined,
     values.build,
     values.review,
+    values["checks-only"],
     values.replan !== undefined,
     values.question !== undefined,
   ].filter(Boolean).length;
-  if (continuing > 1) fail("Use one of --changes, --build, --review, --replan and --question.");
+  if (continuing > 1) fail("Use one of --changes, --build, --review, --checks-only, --replan and --question.");
   if (continuing && values.question === undefined && !values["plan-file"])
-    fail("--changes, --build, --review and --replan need --plan-file.");
+    fail("--changes, --build, --review, --checks-only and --replan need --plan-file.");
   if (values.quick && (continuing || values["plan-only"])) fail("--quick starts a thread; use it alone.");
   if (values.lead && (continuing || values["plan-only"] || values.quick)) fail("--lead starts a thread; use it alone.");
   if (values.fresh && !values.build) fail("--fresh goes with --build.");
   const plan = values["plan-file"] ? fs.readFileSync(values["plan-file"], "utf8") : "";
+  const earlier = values["earlier-file"] ? readEarlier(fs.readFileSync(values["earlier-file"], "utf8")) : undefined;
   const changes = values.changes !== undefined ? { notes: values.changes, plan } : undefined;
   const replan = values.replan !== undefined ? { notes: values.replan, plan } : undefined;
 
@@ -367,7 +393,8 @@ async function main() {
   if (values.permission !== undefined && !isPermission(values.permission)) {
     fail(`--permission must be ask, auto or full, not "${values.permission}".`);
   }
-  const permission: Permission | undefined = values.permission;
+  // The person can change it from an ask while the run works.
+  let permission: Permission = values.permission ?? "ask";
 
   if (values.notes) {
     const result = await writeNotes({
@@ -413,7 +440,7 @@ async function main() {
   const mcp: Mcp = await connectMcp(servers, emit, (server) => transportFor(server, root));
   // Started only when Build first looks at a page.
   const browser = values["dev-command"] ? findBrowser() : null;
-  const preview = browser ? previewFor(root, values["dev-command"]!, () => Browser.launch(browser)) : NO_PREVIEW;
+  const preview = browser ? previewFor(root, values["dev-command"]!, () => Browser.launch(browser), values["dev-url"]) : NO_PREVIEW;
   // The pages Build looked at, before and after its work. Each page's before is shot once, for Review and the person.
   const pages =
     values["shots-dir"] && browser
@@ -438,6 +465,7 @@ async function main() {
         cap,
         emit,
         mcp,
+        earlier,
         steering,
       });
       process.exitCode = result.status === "answered" ? 0 : 1;
@@ -450,6 +478,7 @@ async function main() {
       provider,
       workspace: new Workspace(root, privateFiles),
       checks: values.check ?? defaultChecks(root),
+      ...(!values.check && { folderChecks: folderChecks(root) }),
       cap,
       changes,
       planOnly: values["plan-only"],
@@ -461,20 +490,27 @@ async function main() {
       ...(values.review && {
         reviewAgain: { plan, ...(values["review-notes"] && { notes: values["review-notes"] }) },
       }),
+      ...(values["checks-only"] && { checksOnly: { plan } }),
       replan,
+      earlier,
       failingBefore: values["failing-before"],
       failingTestsBefore: values["failing-test-before"],
       ...(values["checked-before"] && { checkedBefore: true }),
       ...(values.attach?.length && { attachments: attached(values.attach) }),
       allowed: values.allow,
-      ...(permission && { permission }),
-      ask: (command) => askPerson(command, values.json),
+      permission: () => permission,
+      ask: async (command) => {
+        const answer = await askPerson(command, values.json);
+        if (answer.permission) permission = answer.permission;
+        return answer.allow;
+      },
       emit,
       mcp,
       preview,
+      ...(values["can-serve"] && values.json && { canServe: true }),
       ...(pages && values["look-review"] && { look: () => pages.take() }),
     });
-    process.exitCode = result.status === "ready" || result.status === "planned" ? 0 : 1;
+    process.exitCode = ["ready", "planned", "answered"].includes(result.status) ? 0 : 1;
     // The pages Build looked at, before and after its work, for the person to compare. No model is called.
     const changed = (result.status === "ready" || result.status === "needs-work") && result.diff.trim() !== "";
     if (pages && changed && preview.looked().length) {

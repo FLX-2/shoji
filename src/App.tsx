@@ -65,6 +65,7 @@ import { fixAsk, fixNotes, type PullNews } from "./thread/pull";
 import { usePullRequests } from "./thread/usePullRequests";
 import { SECTIONS, type SectionId } from "./shell/sections";
 import { foldRun, formatCost, formatLiveCost, reviewNotes } from "./thread/fold";
+import { riskOf } from "../runtime/src/risk";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
 import { DEFAULT_PREVIEW } from "./thread/PreviewView";
 import { reopen, workThreads } from "./thread/reopen";
@@ -75,7 +76,7 @@ import { ThreadList } from "./thread/ThreadList";
 import { ThreadView } from "./thread/ThreadView";
 import { isRunning, threadCost, useThreads } from "./thread/useThread";
 import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
-import { guessCommand, useServers } from "./thread/useServers";
+import { guessCommand, serverRunning, useServers } from "./thread/useServers";
 import { useTerminals } from "./thread/useTerminals";
 
 /** Why a thread can't start in this folder yet, or null when it can. Each thread works in its own copy of the
@@ -116,6 +117,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // A project's dev server: the command the person gave, or a guess for the open project.
   const devCommandIn = (repo: string) =>
     prefs.devCommands[repo] ?? (repo === prefs.repo ? guessCommand(projectFiles) : "");
+  const servedAt = useRef<(thread: number) => string | undefined>(() => undefined);
   // Every run, trial and notes run carries the private files and the model list as they are when it starts.
   const carried = useRef<Carried>({ privateFiles: prefs.privateFiles });
   carried.current = {
@@ -123,6 +125,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     models: catalog ?? undefined,
     mcpServers: readMcpServers(prefs.mcpServers).servers,
     ...(prefs.lookAtPages && { devCommandFor: devCommandIn, lookReview: prefs.lookReview }),
+    canServe: (repo) => !!devCommandIn(repo),
+    servedAt: (id) => servedAt.current(id),
     permission: prefs.permission,
   };
   const bridge = useMemo(() => carrying(given, () => carried.current), [given]);
@@ -139,6 +143,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     start,
     requestChanges,
     reviewAgain,
+    runChecks,
     steer,
     queue,
     unqueue,
@@ -163,6 +168,24 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     elsewhere,
   } = useThreads(bridge, allowedIn);
   const servers = useServers(bridge);
+  servedAt.current = (id) => {
+    const dir = threads.find((t) => t.id === id)?.workdir;
+    const server = dir ? servers.servers[dir] : undefined;
+    return serverRunning(server) ? server?.url : undefined;
+  };
+  // Build was asked to run the app: its dev server starts once the run has ended and let go of the port, and stays.
+  const working = useRef(new Set<number>());
+  useEffect(() => {
+    for (const t of threads) {
+      const last = t.turns.at(-1);
+      if (t.id === undefined || !last) continue;
+      if (isRunning(last)) working.current.add(t.id);
+      else if (working.current.delete(t.id) && last.events.some((e) => e.type === "preview")) {
+        const [dir, command] = [t.workdir ?? t.repo, devCommandIn(t.repo)];
+        if (command && !serverRunning(servers.servers[dir])) servers.start(dir, command);
+      }
+    }
+  });
   const terminals = useTerminals(bridge);
   const trials = useTrial(bridge);
   const trialRunning = !!trials.trial && trialProgress(trials.trial).running;
@@ -1308,6 +1331,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     onStop={stop}
                     onRequestChanges={sending(requestChanges)}
                     onReviewAgain={sending(reviewAgain)}
+                    onRunChecks={runChecks}
                     onSteer={steer}
                     onQueue={queue}
                     onUnqueue={unqueue}
@@ -1416,7 +1440,23 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                         const now = prefs.allowedCommands[thread.repo] ?? [];
                         setPrefs({ allowedCommands: { ...prefs.allowedCommands, [thread.repo]: [...now, command] } });
                       }
-                      return answer(allow);
+                      return answer(allow, prefs.permission);
+                    }}
+                    onStopAsking={async (command) => {
+                      setPrefs({ permission: "auto" });
+                      setNote({
+                        text: "Commands run on their own now, except risky ones",
+                        action: {
+                          label: "Settings",
+                          run: () => {
+                            setNote(null);
+                            setSettingsPage("tools");
+                            setSection("settings");
+                          },
+                        },
+                      });
+                      // A risky one still waits for its own answer.
+                      if (!riskOf(command)) await answer(true, "auto");
                     }}
                     showCosts={prefs.showCosts}
                     {...(prefs.showCosts && {
@@ -1459,7 +1499,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onOpen={openRecord}
                 onNew={newTask}
                 onStop={(r) => elsewhere.stop(r.id)}
-                onAnswer={(r, allow) => elsewhere.answer(r.id, allow)}
+                onAnswer={(r, allow) => elsewhere.answer(r.id, allow, prefs.permission)}
                 onBuild={buildFrom}
               />
             ) : section === "settings" ? (

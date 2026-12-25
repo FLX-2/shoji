@@ -85,6 +85,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     pasted: [] as { name: string; bytes: number[] }[],
     answers: [] as boolean[],
     answeredRuns: [] as number[],
+    answeredWith: [] as (string | undefined)[],
     steers: [] as { run: number; text: string }[],
     stoppedRuns: [] as number[],
     servers: [] as { dir: string; command: string }[],
@@ -235,8 +236,9 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       calls.tests.push(request);
       return ++runs;
     },
-    answerAsk: async (run, allow) => {
+    answerAsk: async (run, allow, permission) => {
       calls.answers.push(allow);
+      calls.answeredWith.push(permission);
       calls.answeredRuns.push(run);
     },
     steerRun: async (run, text) => {

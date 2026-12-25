@@ -10,6 +10,9 @@ use super::{git, worktree};
 /// How long ago a thread was put away, a trial ran or an image was pasted before what it left counts as old.
 pub const OLD_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
+/// The folder in Shoji's own where the threads' cargo builds are kept, by project.
+pub const BUILDS: &str = "cargo";
+
 /// What a clear would remove.
 #[derive(Default)]
 pub struct Old {
@@ -32,13 +35,14 @@ pub fn size(path: &Path) -> u64 {
     }
 }
 
-/// What a run left in the runs folder: its log, and the plan, trial tasks and page screenshots kept under the
+/// What a run left in the runs folder: its log, and the plan, conversation, trial tasks and page screenshots kept under the
 /// same stamp. A log that isn't one Shoji named, straight in that folder, gives nothing.
 fn run_files(runs: &Path, log: &Path) -> Vec<PathBuf> {
     let stamp = log.file_stem().and_then(|s| s.to_str()).filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()));
     let (Some(stamp), true) = (stamp, log.parent() == Some(runs)) else { return Vec::new() };
-    [format!("{stamp}.jsonl"), format!("{stamp}-plan.md"), format!("{stamp}-trial.json"), format!("{stamp}-shots")]
+    [".jsonl", "-plan.md", "-earlier.json", "-trial.json", "-shots"]
         .into_iter()
+        .map(|end| format!("{stamp}{end}"))
         .map(|name| runs.join(name))
         .filter(|file| fs::symlink_metadata(file).is_ok())
         .collect()
@@ -129,6 +133,7 @@ mod tests {
         let runs = data.join("runs");
         fs::write(runs.join("100.jsonl"), "{}\n").unwrap();
         fs::write(runs.join("100-plan.md"), "plan").unwrap();
+        fs::write(runs.join("100-earlier.json"), "{}").unwrap();
         fs::create_dir_all(runs.join("100-shots")).unwrap();
         fs::write(runs.join("100-shots/before-1.png"), [0u8; 64]).unwrap();
         fs::write(runs.join("200.jsonl"), "{}\n").unwrap();
@@ -142,10 +147,10 @@ mod tests {
         let old = find(&data, &logs, &[], now());
         let mut names: Vec<String> = old.files.iter().map(|f| f.file_name().unwrap().to_string_lossy().into_owned()).collect();
         names.sort();
-        assert_eq!(names, ["100-plan.md", "100-shots", "100.jsonl"]);
-        assert_eq!(bytes(&old), 3 + 4 + 64);
+        assert_eq!(names, ["100-earlier.json", "100-plan.md", "100-shots", "100.jsonl"]);
+        assert_eq!(bytes(&old), 3 + 4 + 2 + 64);
 
-        assert_eq!(clear(old, |_| {}), 3 + 4 + 64);
+        assert_eq!(clear(old, |_| {}), 3 + 4 + 2 + 64);
         assert!(!runs.join("100.jsonl").exists() && !runs.join("100-shots").exists());
         // Another run's log, the ledger and a file Shoji didn't name all stay.
         assert!(runs.join("200.jsonl").exists() && data.join("shoji.db").exists() && runs.join("notes.jsonl").exists());

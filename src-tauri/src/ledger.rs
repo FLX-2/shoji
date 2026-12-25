@@ -257,7 +257,8 @@ impl Ledger {
             .optional()
     }
 
-    /// The checkpoint of the thread's last turn that built, rewound turns aside, when it has one.
+    /// The checkpoint of the thread's last turn that built, rewound turns aside, when it has one. A turn that only
+    /// answered built nothing, whatever it was sent as.
     pub fn last_built_checkpoint(&self, thread: i64) -> Result<Option<String>> {
         self.0
             .lock()
@@ -265,6 +266,7 @@ impl Ledger {
             .query_row(
                 "SELECT checkpoint FROM runs
                  WHERE thread_id = ?1 AND rewound_at IS NULL AND kind IN ('task', 'changes', 'build', 'rebuild')
+                   AND status IS NOT 'answered'
                  ORDER BY id DESC LIMIT 1",
                 [thread],
                 |row| row.get(0),
@@ -574,6 +576,8 @@ mod tests {
         run("task", "aaa");
         run("changes", "bbb");
         run("question", "ccc");
+        let asked = run("changes", "ccd");
+        ledger.record(asked, &json!({ "type": "result", "result": { "status": "answered" } }), 1).unwrap();
         assert_eq!(ledger.last_built_checkpoint(thread).unwrap().as_deref(), Some("bbb"));
         let again = run("changes", "ddd");
         assert_eq!(ledger.last_built_checkpoint(thread).unwrap().as_deref(), Some("ddd"));

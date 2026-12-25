@@ -72,6 +72,74 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-25: A follow-up is given the last few messages and the last check output, not the whole thread
+
+Area: architecture
+Compared: follow-ups with and without the conversation, live on Haiku 5.5, in three cases: "do the second one" after an answer that listed two ideas, "what does that error mean" after a failed check, and an unrelated change after an earlier ask had been made and taken back.
+Chosen: the latest six messages, up to 1,500 characters each, for questions, changes and new plans. Questions and changes also get the last check output, up to 3,000 characters from each of three failing checks. Review gets the messages only, since it has fresh check results of its own. The prompt says that earlier asks have been dealt with.
+Rejected: the whole conversation, because every follow-up would cost more as a thread grows. A summary written by a model, because it would add a call before each follow-up. Neither was built.
+Evidence: `evidence/measurements/follow-ups-2026-12-25.md`, `evidence/proof/smooth-run/follow-up-remembers.jpg`.
+Follow-up: a thing said more than six messages ago is not passed on, apart from the task and the plan.
+
+## 2026-12-25: The open tab in the title bar is a lifted tile, and a tab under the pointer fills
+
+Area: look
+Compared: three takes on the open tab, drawn in the app in both themes: (1) a lifted tile, the same as every other pick in the app; (2) joined to the page below it; (3) an underline.
+Chosen: (1), the owner's pick and the recommendation. The strip had been cutting off the tile's top and bottom edges, so only its left and right lines showed. A tab under the pointer now fills as a rectangle.
+Rejected: the old look ("they're like black, but they have an outline only on the left and right. It just doesn't look good"), and a hover that "just highlights the text". (2) and (3) were not picked; no reason given.
+Evidence: `evidence/options/tabs-2026-12/options.png`, `evidence/proof/smooth-run/tabs-hover.jpg`.
+
+## 2026-12-25: Asked to run the app, Shoji starts its server in Preview and leaves it up
+
+Area: interaction
+Compared: nothing side by side. The owner asked a thread to run the dev server and was given an address that was dead by the time they read it, because the only server Build had was its own, which stops with the run.
+Chosen: the app owns the server the person asked for. A message that only asks to run or open the app starts it in Preview with no model. When Build works it out from other words, it asks the app, which starts the server once the run has ended. Later runs look at that server and don't start a second one. Build's own server stays private to the run, and Build is told never to give out its address.
+Rejected: leaving Build's own server running after the run, because nothing in the app would show it or stop it. Starting the person's server during the run, because a project with a fixed port can't serve twice.
+Evidence: `evidence/proof/smooth-run/dev-server-stays-up.jpg`, from the real Linux app on a project that always uses port 1421; `runtime/test/preview.test.ts`, `src/thread/preview.test.tsx`, `src/thread/route.test.ts`.
+Follow-up: on Claude Code or Codex, Build can't ask the app, so it's told to say what to write instead.
+
+## 2026-12-25: Tests and builds never ask, other commands still do by default, and the ask itself can stop the asking
+
+Area: interaction
+Compared: Auto by default for new installs, against keeping Ask. Either way, commands that only test, build, lint or type check the project run without asking.
+Chosen: keep Ask by default, the owner's pick. The ask gains Stop asking, which switches the setting to Auto from there on, the run that's going included, and says where to change it back. This narrows the 2026-12-16 entry on permission modes: its Ask mode asked before every command that wasn't one of the project's checks.
+Rejected: Auto by default. The owner had said "it literally requests permission to run every single command. There should be a change for this", which the unasked tests and Stop asking answer without letting a new install run anything else unasked.
+Evidence: `evidence/proof/smooth-run/ask-dark.jpg`; `runtime/test/testing.test.ts`, `src/thread/smooth.test.tsx`.
+Follow-up: which commands only test is a list of patterns, and a project's test script can do anything. It runs in the thread's copy, as the checks always have.
+
+## 2026-12-25: What Shoji runs shows live in Terminal, which opens by itself
+
+Area: layout
+Compared: nothing side by side. The owner asked for tests to pop up "in our little preview window where our terminal stuff is".
+Chosen: Terminal holds two views, What Shoji ran and Your shell. The side panel opens there once a command has taken 700 ms, and goes to Code when files change, until the person picks a view themselves. A check that failed before the work says so.
+Rejected: running Shoji's commands inside the person's own shell, where the two would type over each other. A fifth tab in the panel.
+Evidence: `evidence/proof/smooth-run/tests-live-dark.jpg`, `evidence/proof/smooth-run/failed-before-dark.jpg`.
+
+## 2026-12-25: A question is answered and nothing else, and "run the tests" runs only the tests
+
+Area: interaction
+Compared: a model that sorts each message, against patterns on the words with a way out in the run.
+Chosen: patterns, which cost nothing, plus a safety net: when a question still goes out as a change, the step that reads it answers it and the run ends. A message that only asks for the tests runs the project's checks with no model. Neither changes where the thread stands, so work that was ready to accept stays ready. Checks that failed before the work are reported and left alone.
+Rejected: a model call per message, which would cost time and money on every send.
+Evidence: `evidence/proof/smooth-run/app-question-answered.jpg`, `evidence/proof/smooth-run/app-run-the-tests.jpg`; `src/thread/asks.test.ts`, `src/thread/route.test.ts`, `runtime/test/live.test.ts`.
+
+## 2026-12-25: A check that doesn't name what fails is said to be uncompared, not old
+
+Area: interaction
+Compared: nothing side by side. Three ways to treat a check that failed before the work and after it without naming its failures: old (as it was), new, or unknown.
+Chosen: unknown. The result, the review and the summary line say Shoji can't tell whether the change broke anything more there. It doesn't hold the thread back or spend a fix round.
+Rejected: calling it old, which let a thread break a test and finish "Ready to accept" with no word of it. Calling it new, which spent fix rounds on failures the thread didn't cause.
+Evidence: `runtime/test/live.test.ts`, "what a check says about old failures".
+
+## 2026-12-25: On Windows, Shoji opens itself again when the installer left it under Redirection Guard
+
+Area: architecture
+Compared: opening again through Explorer, against copying or reinstalling a project's packages into each thread's copy.
+Chosen: opening again. Windows' Redirection Guard refuses to follow links made by ordinary programs, a program started by the installer inherits it, and a thread's copy reaches the project's packages through such a link. So tests failed in the owner's first session after installing. Shoji now checks for the guard at the start and opens itself once more through Explorer, which is free of it; a note on disk stops it from repeating.
+Rejected: a full copy of the packages for every thread, which is slow and takes the disk space again each time.
+Evidence: `evidence/proof/smooth-run/README.md`, measured on a Windows runner.
+Follow-up: not yet tried with Shoji's own installer on a real Windows machine. Installing a package in a thread's copy still writes through the link into the project's own packages.
+
 ## 2026-12-25: In a small window, Receipts gives up the table's Project column and stacks its four figures in two rows
 
 Area: layout

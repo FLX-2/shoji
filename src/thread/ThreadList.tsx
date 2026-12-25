@@ -24,20 +24,23 @@ export function threadStatus(record: LedgerThread): string {
   if (thread.runs.at(-1)?.status === null) return "Running";
   // A thread that has only been asked questions so far stands where its last answer left it.
   const asked = thread.runs.at(-1)?.status;
-  if (asked && thread.runs.every((run) => run.kind === "question")) return asked === "answered" ? "Answered" : STATUS[asked];
-  const last = thread.runs.findLast((run) => run.kind !== "question")?.status;
-  // A lead can answer without changing anything, which ends a task run as a question does.
+  if (asked && thread.runs.every((run) => run.kind === "question" || run.kind === "checks")) return asked === "answered" ? "Answered" : STATUS[asked];
+  // A message sent as a change or a task can turn out to be a question, which Shoji answers and leaves the work
+  // as it was. When nothing but answers came back, the thread stands at the last one.
+  const work = thread.runs.filter((run) => run.kind !== "question" && run.kind !== "checks");
+  const last = (work.findLast((run) => run.status !== "answered") ?? work.at(-1))?.status;
   return last === "answered" ? "Answered" : last ? STATUS[last] : "Running";
 }
 
 /** Runs that change the work. */
 const CHANGING = new Set(["changes", "build", "rebuild"]);
 
-/** The thread's commit still holds all its work: no run has changed the work on its branch since. */
+/** The thread's commit still holds all its work: no run has changed the work on its branch since. One that only
+ *  answered changed nothing. */
 export function committedNow(thread: LedgerThread): boolean {
   if (!thread.committed) return false;
   const at = thread.committedAt ?? 0;
-  return !thread.runs.some((run) => CHANGING.has(run.kind) && run.startedAt > at);
+  return !thread.runs.some((run) => CHANGING.has(run.kind) && run.status !== "answered" && run.startedAt > at);
 }
 
 /** When something happened, briefly, in the person's locale: the time today, the weekday this week, else the date. */

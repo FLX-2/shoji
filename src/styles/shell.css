@@ -96,7 +96,10 @@ button {
   gap: 2px;
   min-width: 0;
   flex: 0 1 auto;
+  /* Tabs that don't fit are cut at the sides. The room above and below keeps a tab's edge and shadow whole. */
   overflow: hidden;
+  padding: 3px 1px;
+  margin: 0 -1px;
 }
 
 .tabs button {
@@ -126,15 +129,18 @@ button {
     background-color var(--d-feedback) linear;
 }
 
+/* Hover fills the whole tab, as every other row and button does. */
 .tabs .tab:hover {
   color: var(--z9);
+  background: rgba(var(--ink-rgb), 0.04);
 }
 
+/* The tab on show is lifted, like the pick in a tray. */
 .tabs .tab[data-on],
 .tabs .tab.home[aria-selected="true"] {
   color: var(--z10);
-  background: var(--z0);
-  box-shadow: 0 0 0 1px var(--hair);
+  background: var(--lifted);
+  box-shadow: var(--lifted-edge);
 }
 
 .tabs .tab.home {

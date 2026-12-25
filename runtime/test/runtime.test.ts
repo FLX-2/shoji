@@ -36,10 +36,10 @@ describe("workspace and tools", () => {
   const ws = new Workspace(root);
 
   it("refuses paths outside the project or in skipped folders", () => {
-    expect(runTool(ws, [], "read_file", { path: "../../etc/passwd" })).toMatch(/outside the project/);
-    expect(runTool(ws, [], "read_file", { path: "/etc/passwd" })).toMatch(/outside the project/);
-    expect(runTool(ws, [], "write_file", { path: "node_modules/x/index.js", content: "" })).toMatch(/doesn't touch/);
-    expect(runTool(ws, [], "write_file", { path: ".git/config", content: "" })).toMatch(/doesn't touch/);
+    expect(runTool(ws, "read_file", { path: "../../etc/passwd" })).toMatch(/outside the project/);
+    expect(runTool(ws, "read_file", { path: "/etc/passwd" })).toMatch(/outside the project/);
+    expect(runTool(ws, "write_file", { path: "node_modules/x/index.js", content: "" })).toMatch(/doesn't touch/);
+    expect(runTool(ws, "write_file", { path: ".git/config", content: "" })).toMatch(/doesn't touch/);
   });
 
   it("refuses a symlink that leads out of the project", () => {
@@ -48,31 +48,40 @@ describe("workspace and tools", () => {
     const link = path.join(root, "escape");
     // A junction on Windows, which needs no admin rights; the type is ignored elsewhere.
     fs.symlinkSync(outside, link, "junction");
-    expect(runTool(ws, [], "read_file", { path: "escape/secret.txt" })).toMatch(/outside the project/);
+    expect(runTool(ws, "read_file", { path: "escape/secret.txt" })).toMatch(/outside the project/);
     fs.unlinkSync(link);
   });
 
   it("lists, searches and edits files", () => {
-    expect(runTool(ws, [], "list_files", { path: "." })).toBe("src/a.ts");
-    expect(runTool(ws, [], "search", { pattern: "const b" })).toBe("src/a.ts:2: export const b = 1;");
-    expect(runTool(ws, [], "replace_in_file", { path: "src/a.ts", old_text: "= 1", new_text: "= 2" })).toMatch(
+    expect(runTool(ws, "list_files", { path: "." })).toBe("src/a.ts");
+    expect(runTool(ws, "search", { pattern: "const b" })).toBe("src/a.ts:2: export const b = 1;");
+    expect(runTool(ws, "replace_in_file", { path: "src/a.ts", old_text: "= 1", new_text: "= 2" })).toMatch(
       /2 times/,
     );
-    expect(runTool(ws, [], "replace_in_file", { path: "src/a.ts", old_text: "b = 1", new_text: "b = 2" })).toBe(
+    expect(runTool(ws, "replace_in_file", { path: "src/a.ts", old_text: "b = 1", new_text: "b = 2" })).toBe(
       "Replaced.",
     );
     expect(fs.readFileSync(path.join(root, "src/a.ts"), "utf8")).toContain("b = 2");
   });
 
-  it("runs only the allowed commands", () => {
-    expect(runTool(ws, ["node -e 0"], "run_command", { command: "rm -rf src" })).toMatch(/only these commands/);
-    expect(fs.existsSync(path.join(root, "src/a.ts"))).toBe(true);
-    expect(runTool(ws, ["node -e 0"], "run_command", { command: "node -e 0" })).toMatch(/^Passed/);
+  it("edits a file with Windows line endings from text read without them, and keeps the endings", () => {
+    const at = path.join(root, "src/windows.ts");
+    fs.writeFileSync(at, "one\r\ntwo\r\nthree\r\n");
+    expect(runTool(ws, "read_file", { path: "src/windows.ts" })).not.toContain("\r");
+    expect(runTool(ws, "replace_in_file", { path: "src/windows.ts", old_text: "one\ntwo", new_text: "one\nand\ntwo" })).toBe("Replaced.");
+    expect(fs.readFileSync(at, "utf8")).toBe("one\r\nand\r\ntwo\r\nthree\r\n");
+    expect(runTool(ws, "write_file", { path: "src/windows.ts", content: "a\nb\n" })).toBe("Written.");
+    expect(fs.readFileSync(at, "utf8")).toBe("a\r\nb\r\n");
+    // A new file, and one with plain endings, are written as given.
+    runTool(ws, "write_file", { path: "src/plain.ts", content: "a\nb\n" });
+    expect(fs.readFileSync(path.join(root, "src/plain.ts"), "utf8")).toBe("a\nb\n");
+    fs.rmSync(at);
+    fs.rmSync(path.join(root, "src/plain.ts"));
   });
 });
 
 describe("project commands", () => {
-  it("never pass the API key to the project's scripts", () => {
+  it("never pass the API key to the project's scripts", async () => {
     const env = commandEnv({ PATH: "/bin", SHOJI_API_KEY: "sk-1", ANTHROPIC_API_KEY: "sk-2", HOME: "/h" });
     expect(env).toEqual({ PATH: "/bin", HOME: "/h", CI: "1", FORCE_COLOR: "0" });
 
@@ -86,7 +95,7 @@ describe("project commands", () => {
     process.env.SHOJI_API_KEY = "sk-test-not-real";
     try {
       const root = tempRepo({ "a.txt": "" });
-      const result = runCommand(root, `node -e "process.stdout.write(String(process.env.SHOJI_API_KEY))"`);
+      const result = await runCommand(root, `node -e "process.stdout.write(String(process.env.SHOJI_API_KEY))"`);
       expect(result.output).toBe("undefined");
     } finally {
       if (saved === undefined) delete process.env.SHOJI_API_KEY;
@@ -287,7 +296,9 @@ describe("thread pipeline", () => {
     expect(fs.existsSync(path.join(root, "stray.txt"))).toBe(false);
     // The check failed again before the build, so the work was gone before it started.
     expect(rebuilt.failingBefore).toEqual([CHECK]);
-    expect(fs.readFileSync(path.join(root, "src/hello.js"), "utf8")).toBe("export default 'hello, shoji';\n");
+    // Git on Windows may put the file back with Windows line endings, and the build keeps those.
+    const hello = fs.readFileSync(path.join(root, "src/hello.js"), "utf8");
+    expect(hello.replace(/\r\n/g, "\n")).toBe("export default 'hello, shoji';\n");
 
     const reviewing = team(() => true, "VERDICT: REQUEST CHANGES\n\nSay why it's Shoji.");
     const events: RuntimeEvent[] = [];
@@ -298,7 +309,7 @@ describe("thread pipeline", () => {
     expect(reviewed.plan).toBe("Say hello to Shoji.");
     expect(reviewed.review).toContain("Say why it's Shoji.");
     expect(events.find((e) => e.type === "checks")).toMatchObject({ step: "review", results: [{ ok: true }] });
-    expect(fs.readFileSync(path.join(root, "src/hello.js"), "utf8")).toBe("export default 'hello, shoji';\n");
+    expect(fs.readFileSync(path.join(root, "src/hello.js"), "utf8")).toBe(hello);
 
     // What the person asked the review to look at reaches it.
     const asking = team(() => true);
@@ -311,13 +322,13 @@ describe("thread pipeline", () => {
     const { result, events } = await run(provider, 1, undefined, ["shoji-no-such-program --version"]);
 
     expect(result.status).toBe("needs-work");
-    expect(result.reason).toMatch(/couldn't run shoji-no-such-program --version: its program isn't on this computer/);
+    expect(result.reason).toMatch(/couldn't run shoji-no-such-program --version: shoji-no-such-program isn't on this computer/);
     expect(result.checks[0].missing).toBe(true);
     expect(result.escalated).toBe(false);
     expect(events.some((e) => e.type === "step" && e.step.startsWith("fix"))).toBe(false);
     expect(provider.requests.filter((r) => roleOf(r) === "reviewer")).toHaveLength(1);
     expect(JSON.stringify(provider.requests.at(-1)!.messages)).toContain(
-      "couldn't run, its program isn't installed here",
+      "couldn't run, shoji-no-such-program isn't installed here",
     );
   });
 
@@ -466,9 +477,10 @@ describe("thread pipeline", () => {
 
   it("trusts a thread that already checked before its first build, even when nothing failed then", async () => {
     // The build broke this check; it passed before the thread started, so a later run must still fix it.
-    const BROKEN = `node -e "process.exit(1)"`;
+    const BROKEN = `node -e "process.exit(require('fs').existsSync('src/broken.js') ? 1 : 0)"`;
     const provider = team(() => true);
     const root = tempRepo({ "src/hello.js": "export default 'hello';\n" });
+    fs.writeFileSync(path.join(root, "src/broken.js"), "broken\n");
     const events: RuntimeEvent[] = [];
     const result = await runThread({
       task: "Make the greeting say hello to Shoji.",
@@ -482,7 +494,7 @@ describe("thread pipeline", () => {
       emit: (e) => events.push(e),
     });
 
-    expect(events.some((e) => e.type === "baseline")).toBe(false);
+    // Trusted for what failed before; a failure with nothing known about it is still looked up, and it's new.
     expect(result.checks[0]).toMatchObject({ ok: false });
     expect(result.checks[0].failedBefore).toBeUndefined();
     expect(result.status).toBe("needs-work");
