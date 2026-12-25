@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { stop } from "../shell/focus";
 import { labelOf, PROVIDER_NAMES, type ProviderId } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
 import { useReaches } from "../stack/reach";
@@ -265,6 +266,7 @@ export function HomeView({
                       type="button"
                       role="radio"
                       aria-checked={repeat === "next"}
+                      tabIndex={stop(repeat === "next")}
                       title="Once, when no other thread is running"
                       onClick={() => setRepeat("next")}
                     >
@@ -277,6 +279,7 @@ export function HomeView({
                       type="button"
                       role="radio"
                       aria-checked={repeat === id}
+                      tabIndex={stop(repeat === id)}
                       onClick={() => setRepeat(id)}
                     >
                       {REPEATS[id]}

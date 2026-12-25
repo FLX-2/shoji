@@ -4,6 +4,7 @@ import App from "../App";
 import type { LedgerThread } from "../bridge";
 import { SETTINGS_ROWS } from "../settings/find";
 import { fakeBridge } from "../test/fakeBridge";
+import { dayWords } from "../thread/ThreadList";
 import { found, type SearchItem } from "./Search";
 
 const thread = (id: number, task: string, status: LedgerThread["runs"][number]["status"], more: Partial<LedgerThread> = {}): LedgerThread => ({
@@ -250,6 +251,15 @@ describe("going from place to place", () => {
     expect(row(/^Write docs/).getAttribute("aria-current")).toBe("true");
   });
 
+  it("goes to the next thread that needs the person in a project the list leaves out", async () => {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/docs", planFirst: false, listProject: "/work/docs" }));
+    await launch(thread(1, "Fix the footer", "needs-work"), thread(2, "Tidy the guide", "ready", { repo: "/work/docs", committed: "abc" }));
+    expect(within(screen.getByRole("navigation", { name: "Threads" })).queryByRole("button", { name: /^Fix the footer/ })).toBeNull();
+    await press("A", { ctrlKey: true, shiftKey: true });
+    expect(screen.getByRole("heading", { name: "Fix the footer" })).toBeTruthy();
+    expect(row(/Fix the footer/).getAttribute("aria-current")).toBe("true");
+  });
+
   it("is one stop for Tab in the list and in the tabs, with the arrows inside", async () => {
     await launch(thread(1, "Fix the footer", "needs-work"), thread(2, "Add a FAQ", "ready"));
     await click(row(/^Add a FAQ/));
@@ -286,6 +296,17 @@ describe("what Search finds", () => {
     const receipt = item("Receipts", "Thread 1", { detail: "Receipt · $0.17", needs: "receipts" });
     expect(found([...items, receipt], "thread 1").items).not.toContain(receipt);
     expect(found([...items, receipt], "thread 1 receipt").items).toEqual([receipt]);
+  });
+
+  it("knows a thread's day in the words people use", () => {
+    const friday = new Date(2026, 11, 25, 12);
+    const on = (day: number) => dayWords(new Date(2026, 11, day, 9).getTime(), friday);
+    expect(on(25)).toMatch(/^today .*Friday/);
+    expect(on(24)).toMatch(/^yesterday .*Thursday/);
+    expect(on(21)).not.toMatch(/last week/);
+    expect(on(20)).toMatch(/last week Sunday/);
+    expect(on(14)).toMatch(/last week .*December/);
+    expect(on(13)).not.toMatch(/last week/);
   });
 
   it("names every setting as its page does", async () => {

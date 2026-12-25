@@ -230,6 +230,8 @@ button {
 }
 
 .ends > :first-child {
+  padding-block: 2px;
+  margin-block: -2px;
   overflow: hidden;
   text-overflow: ellipsis;
 }

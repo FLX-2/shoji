@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFocusBack } from "./focus";
+import { Name, endings } from "./Name";
 
 export interface SearchItem {
   id: string;
@@ -83,6 +84,7 @@ export function Search({ items, onClose }: SearchProps) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(0);
   const { items: hits, more } = useMemo(() => found(items, query), [items, query]);
+  const ends = useMemo(() => endings(hits.map((h) => h.label), 40), [hits]);
   useFocusBack();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -150,7 +152,9 @@ export function Search({ items, onClose }: SearchProps) {
                   onMouseMove={() => i !== picked && setPicked(i)}
                   onClick={() => go(item)}
                 >
-                  <b>{item.label}</b>
+                  <b>
+                    <Name text={item.label} end={ends.get(item.label)} />
+                  </b>
                   {item.detail && <span>{item.detail}</span>}
                   {item.keys && (
                     <span className="kbds" aria-hidden="true">

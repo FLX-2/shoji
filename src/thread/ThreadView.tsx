@@ -280,6 +280,8 @@ export interface ThreadKept {
   drafts: CodeDrafts & { ask: string };
   /** What the person opened or folded in the conversation, by turn and name. */
   folds: Map<string, boolean>;
+  /** Whose terminal was on show: what Shoji ran, or the person's own shell. */
+  termOf: "shoji" | "you";
 }
 
 /** Remembers what's opened in the conversation, for a turn to come back as it was left. */
@@ -586,8 +588,7 @@ export function ThreadView({
   const ran = ranAt < 0 ? [] : runs[ranAt].commands;
   const oldFailures = thread.turns.flatMap((t) => t.events.flatMap((e) => (e.type === "baseline" ? e.failingBefore : [])));
   const going = running && lastRun.commands.at(-1)?.running ? lastRun.commands.length : 0;
-  const [termOf, setTermOf] = useState<"shoji" | "you">("you");
-  useEffect(() => setTermOf("you"), [thread.id]);
+  const [termOf, setTermOf] = useState<"shoji" | "you">(left?.termOf ?? "you");
   // A test run that takes a moment shows live in Terminal. One that's over at once, such as a listing, doesn't.
   const followRun = useRef(() => {});
   followRun.current = () => {
@@ -672,8 +673,8 @@ export function ThreadView({
   const [drafts] = useState(() => left?.drafts ?? { ...noDrafts(), ask: "" });
   useEffect(() => {
     if (thread.id === undefined) return;
-    kept?.set(thread.id, { panel, closedIn: closedIn.current, file: chosenFile, scope, top: scroller.top, comments, drafts, folds });
-  }, [kept, thread.id, panel, chosenFile, scope, scroller.top, comments, drafts, folds]);
+    kept?.set(thread.id, { panel, closedIn: closedIn.current, file: chosenFile, scope, top: scroller.top, comments, drafts, folds, termOf });
+  }, [kept, thread.id, panel, chosenFile, scope, scroller.top, comments, drafts, folds, termOf]);
   // Settles once the project has been read, so what waits on it shows as it is when the thread opens.
   const settled = useSettled(changes !== null || error !== null);
   const [committing, setCommitting] = useState(false);
@@ -1243,10 +1244,12 @@ export function ThreadView({
                 <Menu
                   at={menuAt}
                   label="Thread actions"
-                  items={
-                    !running && !thread.committed && !thread.discarded && status === "failed" && thread.branch && fileCount > 0
+                  items={[
+                    // Which project it's in, where the list isn't there to say.
+                    { group: fileName(thread.repo), items: [] },
+                    ...menu,
+                    ...(!running && !thread.committed && !thread.discarded && status === "failed" && thread.branch && fileCount > 0
                       ? [
-                          ...menu,
                           SEPARATOR,
                           {
                             label: "Commit anyway…",
@@ -1255,8 +1258,8 @@ export function ThreadView({
                             run: commit,
                           },
                         ]
-                      : menu
-                  }
+                      : []),
+                  ]}
                   onClose={() => setMenuAt(null)}
                 />
               )}
@@ -1706,6 +1709,7 @@ export function ThreadView({
                           type="button"
                           role="radio"
                           aria-checked={termOf === whose}
+                          tabIndex={stop(termOf === whose)}
                           onClick={() => {
                             setTermOf(whose);
                             changePanel({ open: true, tab: "terminal" });
@@ -2774,6 +2778,17 @@ function useFollow(thread: Thread, from: number | null) {
     const el = ref.current;
     if (!el) return;
     let top = el.scrollTop;
+    const leave = () => {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) return;
+      atEnd.current = false;
+      at.current = el.scrollTop;
+      setAway(true);
+    };
+    // Steps the person opens grow the conversation under them, so they're no longer at its end: what they opened
+    // stays where they're reading it.
+    const onClick = (e: Event) => {
+      if ((e.target as Element).closest?.("summary, .route")) requestAnimationFrame(leave);
+    };
     const onScroll = () => {
       // Only the person moving up leaves the end. New work landing below also leaves a gap for a moment, and
       // taking that for leaving stopped the follow whenever several steps arrived at once.
@@ -2785,6 +2800,7 @@ function useFollow(thread: Thread, from: number | null) {
       setAway(!atEnd.current);
     };
     el.addEventListener("scroll", onScroll);
+    el.addEventListener("click", onClick);
     // The room for the conversation shrinks when the bar under it appears, as when a run ends or asks.
     const resized =
       typeof ResizeObserver === "undefined"
@@ -2795,6 +2811,7 @@ function useFollow(thread: Thread, from: number | null) {
     resized?.observe(el);
     return () => {
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("click", onClick);
       resized?.disconnect();
     };
   }, []);
@@ -2921,6 +2938,7 @@ function RaceBar({
               type="button"
               role="radio"
               aria-checked={e.thread === here}
+              tabIndex={stop(e.thread === here)}
               disabled={e.thread === undefined}
               data-state={won ? "won" : e.state}
               aria-label={`${TIERS[e.tier].label}, ${won ? "won" : RACE_STATE[e.state]}, ${formatCost(e.cost)}`}

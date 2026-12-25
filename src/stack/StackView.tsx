@@ -85,6 +85,8 @@ export function StackView({
   const shown = draft ?? stack;
   const changed = changedRoles(stack, shown);
   const preset = presetOf(shown);
+  // A stack of the person's own is none of the presets, and Tab still stops at the first.
+  const other = !preset && !presets.some((p) => sameStack(shown, p.stack));
   const version = lock.versions.length + 1;
 
   const edit = (next: Stack) => setDraft(sameStack(next, stack) ? null : next);
@@ -153,12 +155,13 @@ export function StackView({
                 <p>{describeStack(shown)}</p>
               </div>
               <div className="seg" role="radiogroup" aria-label="Preset">
-                {(Object.keys(STACKS) as StackName[]).map((name) => (
+                {(Object.keys(STACKS) as StackName[]).map((name, i) => (
                   <button
                     key={name}
                     type="button"
                     role="radio"
                     aria-checked={preset === name}
+                    tabIndex={stop(preset === name || (other && i === 0))}
                     data-land={preset === name || undefined}
                     onClick={() => edit(STACKS[name])}
                   >
@@ -171,6 +174,7 @@ export function StackView({
                     type="button"
                     role="radio"
                     aria-checked={!preset && sameStack(shown, p.stack)}
+                    tabIndex={stop(!preset && sameStack(shown, p.stack))}
                     onClick={() => edit(p.stack)}
                   >
                     {p.name}

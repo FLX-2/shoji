@@ -64,7 +64,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
   const [over, setOver] = useState(false);
   const [listAt, setListAt] = useState<MenuAt | null>(null);
 
-  // The tab on show is always whole in view.
+  // The tab on show is always whole in view, clear of the fade at a cut edge.
   const show = useCallback(() => {
     const el = strip.current;
     if (!el) return;
@@ -72,15 +72,22 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
     edges(el);
     const on = el.querySelector<HTMLElement>("[data-on]");
     if (!on) return;
-    if (on.offsetLeft < el.scrollLeft) el.scrollLeft = on.offsetLeft;
-    else if (on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)
-      el.scrollLeft = on.offsetLeft + on.offsetWidth - el.clientWidth;
+    const fade = 14;
+    if (on.offsetLeft - fade < el.scrollLeft) el.scrollLeft = on.offsetLeft - fade;
+    else if (on.offsetLeft + on.offsetWidth + fade > el.scrollLeft + el.clientWidth)
+      el.scrollLeft = on.offsetLeft + on.offsetWidth + fade - el.clientWidth;
   }, []);
   const ends = endings(open.map((t) => t.title), 8);
   const menuEnds = endings(open.map((t) => t.title), 24);
   const some = open.length > 0;
   const names = open.map((t) => t.title).join("\n");
-  useLayoutEffect(show, [show, current, names, over]);
+  // Once more when the frame is drawn: the thread on show puts its own controls beside the tabs a moment after
+  // them, and the strip is narrower then.
+  useLayoutEffect(() => {
+    show();
+    const drawn = requestAnimationFrame(show);
+    return () => cancelAnimationFrame(drawn);
+  }, [show, current, names, over]);
   useEffect(() => {
     if (!some || typeof ResizeObserver === "undefined" || !strip.current) return;
     const sizes = new ResizeObserver(show);

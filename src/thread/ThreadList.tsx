@@ -55,6 +55,20 @@ export function when(at: number, now: Date): string {
   return day.toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
+/** The day a thread started, in the words people search by: "yesterday", "Wednesday", "last week", "December". */
+export function dayWords(at: number, now: Date): string {
+  const day = new Date(at);
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const ago = Math.ceil((midnight - at) / 86_400_000);
+  const monday = midnight - ((now.getDay() + 6) % 7) * 86_400_000;
+  return [
+    ago <= 0 ? "today" : ago === 1 ? "yesterday" : "",
+    at < monday && at >= monday - 7 * 86_400_000 ? "last week" : "",
+    ago < 7 ? day.toLocaleDateString(locale(), { weekday: "long" }) : "",
+    day.toLocaleDateString(locale(), { day: "numeric", month: "long" }),
+  ].join(" ");
+}
+
 /** Where a thread stands: what's working, what's waiting for the person, and the rest. */
 export type ThreadGroup = "Running" | "Needs you" | "Earlier";
 /** The list's groups: pinned threads first, whatever their state, then what waits on the person, what's
@@ -153,7 +167,7 @@ interface ThreadListProps {
   folded?: string[];
   onFold?: (group: string) => void;
   /** Where to keep how far down the list was, for when the sidebar comes back. */
-  scroll?: { current: number };
+  scroll?: { current: { top: number; shown?: string } };
 }
 
 /** A thread's name, edited in place: Enter keeps it, Escape or leaving lets it be. */
@@ -214,14 +228,17 @@ export function ThreadList({
   // The list is where the person left it, and moves only to bring the thread on show into view.
   const groups = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (groups.current && scroll) groups.current.scrollTop = scroll.current;
+    if (groups.current && scroll) groups.current.scrollTop = scroll.current.top;
   }, [scroll]);
   // It follows that thread from group to group as it works, and when the window's height changes.
   const shownIn = threads.find((t) => t.id === current);
   const groupNow = shownIn && `${asking?.has(shownIn.id)} ${threadState(shownIn, running, asking).group}`;
+  const shownNowAt = `${current} ${groupNow}`;
   useLayoutEffect(() => {
     const show = () => groups.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
-    show();
+    // A list that comes back with the same thread on show is left where the person had it.
+    if (scroll?.current.shown !== shownNowAt) show();
+    if (scroll) scroll.current.shown = shownNowAt;
     if (typeof ResizeObserver === "undefined" || !groups.current) return;
     let height = groups.current.clientHeight;
     const sizes = new ResizeObserver(([at]) => {
@@ -230,7 +247,7 @@ export function ThreadList({
     });
     sizes.observe(groups.current);
     return () => sizes.disconnect();
-  }, [current, groupNow]);
+  }, [shownNowAt, scroll]);
   // A thread renamed in the list has the focus back on its row.
   const named = useRef<number | null>(null);
   useEffect(() => {
@@ -487,7 +504,7 @@ export function ThreadList({
         className="groups"
         ref={groups}
         onScroll={(e) => {
-          if (scroll) scroll.current = e.currentTarget.scrollTop;
+          if (scroll) scroll.current.top = e.currentTarget.scrollTop;
         }}
       >
         {GROUPS.map((group) => {

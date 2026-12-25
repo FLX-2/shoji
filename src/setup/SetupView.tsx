@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { stop } from "../shell/focus";
 import { labelOf, MODELS, providerOf } from "../../runtime/src/models";
 import { chargesNothing } from "../receipts/receipts";
 import { STACKS, type Stack, type StackName } from "../../runtime/src/stack";
@@ -286,6 +287,8 @@ function StackStep({
   test: ReactNode;
 }) {
   const preset = presetOf(choice);
+  // A stack that is none of the presets still leaves Tab a stop at the first.
+  const other = !preset && !presets.some((p) => sameStack(choice, p.stack));
   return (
     <section className="sup" aria-label="Stack">
       <div className="suhd">
@@ -297,12 +300,13 @@ function StackStep({
       </div>
       <div className="seg" role="radiogroup" aria-label="Starting stack">
         {anthropic &&
-          (Object.keys(STACKS) as StackName[]).map((name) => (
+          (Object.keys(STACKS) as StackName[]).map((name, i) => (
             <button
               key={name}
               type="button"
               role="radio"
               aria-checked={preset === name}
+              tabIndex={stop(preset === name || (other && i === 0))}
               onClick={() => onChoose(STACKS[name])}
             >
               {PRESETS[name]}
@@ -314,6 +318,7 @@ function StackStep({
             type="button"
             role="radio"
             aria-checked={!preset && sameStack(choice, p.stack)}
+            tabIndex={stop((!preset && sameStack(choice, p.stack)) || (other && !anthropic && p === presets[0]))}
             onClick={() => onChoose(p.stack)}
           >
             {p.name}

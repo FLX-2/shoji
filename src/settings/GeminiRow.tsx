@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { stop } from "../shell/focus";
 import type { Gemini, GeminiTier } from "../stack/gemini";
 
 /** What Gemini gives Shoji on this tier, in a sentence. On the free tier it says first what Google does with it. */
@@ -46,7 +47,7 @@ export function GeminiRow({
         </label>
         <div className="seg tier" role="radiogroup" aria-label="Gemini tier">
           {(["free", "paid"] as GeminiTier[]).map((t) => (
-            <button key={t} type="button" role="radio" aria-checked={tier === t} onClick={() => onTier(t)}>
+            <button key={t} type="button" role="radio" aria-checked={tier === t} tabIndex={stop(tier === t)} onClick={() => onTier(t)}>
               {t === "free" ? "Free tier" : "Paid"}
             </button>
           ))}

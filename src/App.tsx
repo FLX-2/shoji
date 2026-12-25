@@ -71,7 +71,7 @@ import { riskOf } from "../runtime/src/risk";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
 import { DEFAULT_PREVIEW } from "./thread/PreviewView";
 import { reopen, workThreads } from "./thread/reopen";
-import { listOrder, threadState, when } from "./thread/ThreadList";
+import { dayWords, listOrder, threadState, when } from "./thread/ThreadList";
 import { AgentsView } from "./agents/AgentsView";
 import { projectsFrom, projectSays } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
@@ -99,7 +99,7 @@ const PLACES: { id: SectionId; terms: string; names?: string }[] = [
   { id: "receipts", terms: "price spend spent spending money saved csv export", names: "cost costs bill history" },
   {
     id: "stack",
-    terms: "seats which effort trial preset scouts plans builds opus sonnet haiku gpt gemini",
+    terms: "seats which effort trial preset scouts plans builds balanced opus sonnet haiku gpt gemini",
     names: "model models review reviewer reviews scout plan planner build builder",
   },
   { id: "agents", terms: "running working waiting needs you approve accept all threads board" },
@@ -149,7 +149,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const threadsKept = useRef(new Map<number, ThreadKept>());
   const receiptsKept = useRef<ReceiptsKept | null>(null);
   const taskKept = useRef<Pick<HomeDraft, "attachments" | "from"> | null>(null);
-  const listTop = useRef(0);
+  const listTop = useRef<{ top: number; shown?: string }>({ top: 0 });
   const [stackDraft, setStackDraft] = useState<Stack | null>(null);
   const catalog = useModelCatalog(prefs.updateModels);
   const ollama = useOllama(given);
@@ -794,7 +794,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       group: "Threads",
       label: threadTitle(t),
       detail: `${t.archivedAt ? "Archived" : askingIds.has(t.id) ? "Waiting for you" : threadState(t, liveIds).status} · ${folderName(t.repo)} · ${when(t.startedAt, new Date())}`,
-      terms: `${t.branch} ${t.task} thread ${t.committed ?? ""}`,
+      terms: `${t.branch} ${t.task} thread ${t.committed ?? ""} ${folderName(t.repo)} changes diff ${dayWords(t.startedAt, new Date())}`,
       run: () => {
         openRecord(t).catch(failed);
         arrive();
@@ -1069,7 +1069,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const filtered = prefs.listProject && pastThreads.some((t) => t.repo === prefs.listProject);
   const order = listOrder(filtered ? pastThreads.filter((t) => t.repo === prefs.listProject) : pastThreads, liveIds, askingIds);
   const stepThreads = (by: number, only?: (t: LedgerThread) => boolean) => {
-    const pool = only ? order.filter((t) => only(t) || t.id === thread?.id) : order;
+    // The next one that needs the person can be in a project the list leaves out: opening it shows them all.
+    const pool = only ? listOrder(pastThreads, liveIds, askingIds).filter((t) => only(t) || t.id === thread?.id) : order;
     const at = pool.findIndex((t) => t.id === thread?.id);
     const next = at < 0 ? (by > 0 ? pool[0] : pool.at(-1)) : pool[(at + by + pool.length) % pool.length];
     if (next && next.id !== thread?.id) openRecord(next).catch(failed);

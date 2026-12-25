@@ -4700,6 +4700,9 @@ button.rrow:focus-visible {
 }
 
 .search [role="option"] b {
+  /* Room for the letters that hang below the line, which the cut would take off. */
+  padding-block: 2px;
+  margin-block: -2px;
   font-weight: 500;
   font-size: var(--t-md);
   color: var(--z9);
@@ -4712,7 +4715,7 @@ button.rrow:focus-visible {
   color: var(--z10);
 }
 
-.search [role="option"] span {
+.search [role="option"] > span {
   flex: none;
   max-width: 45%;
   margin-left: auto;
@@ -6001,7 +6004,7 @@ input.rename {
 }
 
 /* An action's keys in Search, after its detail. */
-.search [role="option"] span + .kbds {
+.search [role="option"] > span + .kbds {
   margin-left: 0;
 }
 

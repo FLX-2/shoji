@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { stop } from "../shell/focus";
 import type { ComparedPage, ComparedShot } from "../../runtime/src/compare";
 import { serverRunning, type Server } from "./useServers";
 import { isPicked, pickedName, type Picked } from "./pick";
@@ -217,10 +218,10 @@ export function PreviewView({
       <div className="pvbar">
         {compare && (
           <div className="seg" role="radiogroup" aria-label="Show">
-            <button type="button" role="radio" aria-checked={!comparing} onClick={() => setMode("live")}>
+            <button type="button" role="radio" aria-checked={!comparing} tabIndex={stop(!comparing)} onClick={() => setMode("live")}>
               Live
             </button>
-            <button type="button" role="radio" aria-checked={comparing} onClick={() => setMode("compare")}>
+            <button type="button" role="radio" aria-checked={comparing} tabIndex={stop(!!comparing)} onClick={() => setMode("compare")}>
               Before and after
             </button>
           </div>
@@ -228,7 +229,7 @@ export function PreviewView({
         {comparing && compare.pages.length > 1 && (
           <div className="seg" role="radiogroup" aria-label="Page">
             {compare.pages.map((p, i) => (
-              <button key={p.path} type="button" role="radio" aria-checked={shown === p} onClick={() => setPage(i)}>
+              <button key={p.path} type="button" role="radio" aria-checked={shown === p} tabIndex={stop(shown === p)} onClick={() => setPage(i)}>
                 {p.path}
               </button>
             ))}
@@ -282,7 +283,7 @@ export function PreviewView({
         )}
         <div className="seg" role="radiogroup" aria-label="Width">
           {WIDTHS.map((w) => (
-            <button key={w} type="button" role="radio" aria-checked={width === w} onClick={() => setWidth(w)}>
+            <button key={w} type="button" role="radio" aria-checked={width === w} tabIndex={stop(width === w)} onClick={() => setWidth(w)}>
               {w} px
             </button>
           ))}
