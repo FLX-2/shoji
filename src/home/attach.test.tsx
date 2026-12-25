@@ -24,7 +24,10 @@ describe("attaching files to a task", () => {
     const { fake, box } = await home();
     fake.picked.push("/Users/bob/Desktop/mock.png", "C:\\Users\\bob\\notes.md");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Attach screenshots or files" }));
+      fireEvent.click(screen.getByRole("button", { name: "More for this task" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Attach files…" }));
     });
     const shot = new File([new Uint8Array([1, 2, 3])], "image.png", { type: "image/png" });
     await act(async () => {

@@ -60,6 +60,7 @@ Dislikes:
 - Tiny monospace uppercase labels: "flashy", "AI".
 - Circled numbers on steps.
 - A thread that is too compact or overwhelming.
+- "Just a lot of visual clutter" (2026-12-25): a message box with "a ridiculous amount of buttons and options. That should be heavily reduced", scroll bars that look "out of place", and a tab outlined only on its left and right.
 - Separate tabs for Conversation, Code, Preview and Terminal: unintuitive.
 - A staged, button-driven flow that feels rigid next to other harnesses.
 - Settings that read as "muddy".
@@ -71,6 +72,24 @@ Dislikes:
 ---
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
+
+## 2026-12-25: The message box has one menu, and what's next sits under the receipt
+
+Area: interaction
+Compared: three lighter boxes against today's, live on [a page](https://claude.ai/artifact/J4ht9XD2e8P4Hcwz23btzR) in both themes, in a thread and on Home: (A) one menu, where a few quiet words beside Send open the quality, the route and who runs it, and what's next moves up under the receipt; (B) a drawer under the box, like Home's; (C) quiet until you write, where the box rests as one line with what's next at its end.
+Chosen: (A), the owner's pick. (C) was recommended. The box had grown to eight things to press in a finished thread, which the owner called "a ridiculous amount of buttons and options". It now holds the text, the words and Send. Home adds a + for what a task sometimes needs (attach, schedule, check the plan, race) and the project. Nothing was taken away except the switch "Next steps in the box", which this answers. Each quality now says which model would build.
+Rejected: (B) puts a bar on every thread that most messages never need. (C) hides the quality until the person writes, and the box grows as they do. Showing Check the plan first in the box: it's on by default, so it would never leave.
+Evidence: evidence/options/declutter-2026-12/; evidence/proof/declutter/; `src/thread/handoff.test.tsx`; `src/home/homeRoute.test.tsx`.
+Follow-up: this replaces the chip that named who runs a thread (2026-12-16) and Home's route, race and plan chips. The reason for picking (A) over (C) wasn't given.
+
+## 2026-12-25: Settings takes the sidebar's place, with Back at its top, and scroll bars are a pill
+
+Area: layout
+Compared: two ways to open and close Settings, on [a page](https://claude.ai/artifact/J4ht9XD2e8P4Hcwz23btzR): (1) its list stands in for the app's sidebar, with Back at the top; (2) its list stands beside the sidebar, as before, with a cross at the right of the page.
+Chosen: (1), built on the recommendation while the owner looks; not confirmed yet. The owner said Settings is "not very clear how to close", with "not really any icons" and no clear hierarchy. Back, Esc, Ctrl+comma or the same gear returns to what was on show before. Every page has an icon, long pages are split into named groups, and "How threads run" is a page of its own rather than the end of the list of keys. The scroll bar's shape is the owner's: "just a simple vertical rounded pill". Windows drew its own bar, with arrows, wherever the standard scrollbar properties were set or nothing was, so they're gone and a test keeps them out.
+Rejected: (2) keeps the threads in view, but leaves two sidebars side by side, which is part of what read as clutter. An icon on every row, which would have added some thirty marks to a screen that needed fewer.
+Evidence: evidence/options/declutter-2026-12/; evidence/proof/declutter/; `src/settings/settings.test.tsx`; `src/styles/polish.test.tsx`.
+Follow-up: from Settings, the threads and Receipts are now one press further, behind Back. The open tabs stay in the title bar.
 
 ## 2026-12-25: A follow-up is given the last few messages and the last check output, not the whole thread
 

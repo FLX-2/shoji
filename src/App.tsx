@@ -100,6 +100,12 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // Shoji opens where the person left it: the same place, and the thread that was on show.
   const [section, setSection] = useState<SectionId>(() => prefs.place?.section ?? "home");
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("look");
+  // Closing Settings goes back to what was on show before it opened.
+  const beforeSettings = useRef<SectionId>(prefs.place?.thread !== undefined ? "threads" : "home");
+  useEffect(() => {
+    if (section !== "settings") beforeSettings.current = section;
+  }, [section]);
+  const closeSettings = () => setSection(beforeSettings.current);
   const catalog = useModelCatalog(prefs.updateModels);
   const ollama = useOllama(given);
   const codingAgents = useAgents(given);
@@ -915,6 +921,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     raceHint: raceHint(prefs.races, prefs.repo),
     routeForMe: prefs.routeForMe,
     stack: tierStack(stack.stack, tier),
+    base: stack.stack,
   };
 
   const raced = useMemo(
@@ -1010,6 +1017,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       if (section === "threads" && threadRunning) {
         e.preventDefault();
         stop();
+      } else if (section === "settings") {
+        e.preventDefault();
+        closeSettings();
       }
       return;
     }
@@ -1027,7 +1037,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       // Hides the thread list, or shows it again, for more room for the thread.
       b: () => setPrefs((now) => ({ listHidden: !now.listHidden })),
       n: newTask,
-      ",": () => setSection("settings"),
+      ",": () => (section === "settings" ? closeSettings() : setSection("settings")),
       "/": openShortcuts,
     };
     if (!keys[key]) return;
@@ -1050,7 +1060,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     const threadActions =
       onShow && shownRecord
         ? menuFor(shownRecord).flatMap((item, i) =>
-            item === SEPARATOR || item.confirm || item.disabled
+            item === SEPARATOR || "group" in item || item.confirm || item.disabled
               ? []
               : [act(`thread-${i}`, item.label, item.run, item.hint ? [item.hint] : undefined, onShow)],
           )
@@ -1163,7 +1173,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         </div>
       ) : (
         <div className="body">
-          {!prefs.listHidden && (
+          {/* Settings brings its own list, in the sidebar's place, so there's one sidebar at a time. */}
+          {!prefs.listHidden && section !== "settings" && (
             <Sidebar
               current={section}
               onSelect={setSection}
@@ -1337,7 +1348,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     onUnqueue={unqueue}
                     queueFirst={prefs.queueFirst}
                     routeForMe={prefs.routeForMe}
-                    nextStepsInBox={prefs.nextStepsInBox}
                     onKeepGoing={() => withinDay("Keeping this thread going", prefs.cap, () => keepGoing(prefs.cap))}
                     onFix={() => withinDay("Fixing what the review found", prefs.cap, () => fix(prefs.cap))}
                     more={prefs.cap}
@@ -1379,6 +1389,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     }
                     onBuild={build}
                     tier={tierOf(thread.stack, stack.stack)}
+                    base={stack.stack}
                     {...(shownRecord && {
                       routing: {
                         line: routingLine(shownRecord),
@@ -1506,6 +1517,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               <SettingsView
                 page={settingsPage}
                 onPage={setSettingsPage}
+                onClose={closeSettings}
                 prefs={prefs}
                 onChange={setPrefs}
                 stack={stack.stack}

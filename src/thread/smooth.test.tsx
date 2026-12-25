@@ -175,7 +175,7 @@ describe("running a task", () => {
     await fake.exit(0);
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "try the testing once more" } });
-    expect(screen.getByRole("button", { name: "Run the tests · no model" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "How this is sent: Run the tests" })).toBeTruthy();
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });

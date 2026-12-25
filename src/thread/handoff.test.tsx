@@ -68,24 +68,30 @@ describe("handing a thread to another stack", () => {
     return fake;
   }
 
-  const chip = () => screen.getByRole("button", { name: /^Runs on / });
+  const how = () => screen.getByRole("button", { name: /^How this is sent/ });
+  const open = async () => {
+    await act(async () => fireEvent.click(how()));
+    return screen.getByRole("menu", { name: "How this is sent" });
+  };
+  const runsOn = () => screen.getByRole("group", { name: "Runs on" });
 
   it("moves the thread's next runs to Ollama at any time, and keeps it for a reopened thread", async () => {
     const fake = await finishedThread(["gemma4:31b", "qwen3:4b"]);
-    expect(chip().textContent).toBe("Anthropic");
-    await act(async () => fireEvent.click(chip()));
-    const menu = screen.getByRole("menu", { name: "Hand this thread to" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-      "Your stack✓",
+    expect(how().textContent).toBe("Balanced");
+    await open();
+    expect(within(runsOn()).getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual([
+      "Your stackAnthropic✓",
       "On this computerOllama",
       "Claude checksOllama and Anthropic",
     ]);
-    await act(async () => fireEvent.click(within(menu).getByRole("menuitem", { name: /On this computer/ })));
-    expect(chip().textContent).toBe("Ollama");
+    await act(async () => fireEvent.click(within(runsOn()).getByRole("menuitemradio", { name: /On this computer/ })));
+    // Off the person's own stack there's no tier to name, so the box says who runs it.
+    expect(how().textContent).toBe("Ollama");
     expect(fake.calls.stacks).toEqual([{ thread: 1, stack: LOCAL }]);
-    // Off the person's own stack, no tier is picked.
-    const tiers = screen.getByRole("radiogroup", { name: "Quality" });
-    expect(within(tiers).queryByRole("radio", { checked: true })).toBeNull();
+    await open();
+    const tiers = screen.getByRole("group", { name: "Quality" });
+    expect(within(tiers).queryByRole("menuitemradio", { checked: true })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 
     const box = screen.getByRole("textbox", { name: /Message|Task|Ask/ });
     fireEvent.change(box, { target: { value: "Make the toggle say Yearly" } });
@@ -97,12 +103,11 @@ describe("handing a thread to another stack", () => {
 
   it("goes back to the person's own stack by its tier", async () => {
     const fake = await finishedThread(["gemma4:31b", "qwen3:4b"]);
-    await act(async () => fireEvent.click(chip()));
-    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /On this computer/ })));
-    await act(async () =>
-      fireEvent.click(within(screen.getByRole("radiogroup", { name: "Quality" })).getByRole("radio", { name: "Balanced" })),
-    );
-    expect(chip().textContent).toBe("Anthropic");
+    await open();
+    await act(async () => fireEvent.click(screen.getByRole("menuitemradio", { name: /On this computer/ })));
+    await open();
+    await act(async () => fireEvent.click(screen.getByRole("menuitemradio", { name: /^Balanced/ })));
+    expect(how().textContent).toBe("Balanced");
     expect(fake.calls.stacks.at(-1)?.stack).toEqual(STACKS.balanced);
   });
 
@@ -114,15 +119,26 @@ describe("handing a thread to another stack", () => {
     await act(async () => box.focus());
     // Past the moment just after the box opens, when a click is taken as the second press of a double click.
     await act(() => new Promise((done) => setTimeout(done, 550)));
-    await act(async () => fireEvent.click(chip()));
-    const item = screen.getByRole("menuitem", { name: /On this computer/ });
+    await open();
+    const item = screen.getByRole("menuitemradio", { name: /On this computer/ });
     await act(async () => item.focus());
     await act(async () => fireEvent.click(item, { detail: 1 }));
-    expect(chip().textContent).toBe("Ollama");
+    expect(how().textContent).toBe("Ollama");
+  });
+
+  it("offers no quality and no hand-off for a message that only opens the app", async () => {
+    await finishedThread(["gemma4:31b", "qwen3:4b"]);
+    fireEvent.change(screen.getAllByRole("textbox").at(-1)!, { target: { value: "run the dev server" } });
+    expect(how().textContent).toBe("Run it in Preview");
+    await open();
+    expect(screen.queryByRole("group", { name: "Quality" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Runs on" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Send as" })).toBeTruthy();
   });
 
   it("isn't offered with nothing else connected", async () => {
     await finishedThread(null);
-    expect(screen.queryByRole("button", { name: /^Runs on / })).toBeNull();
+    await open();
+    expect(screen.queryByRole("group", { name: "Runs on" })).toBeNull();
   });
 });

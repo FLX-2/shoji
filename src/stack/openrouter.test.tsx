@@ -35,6 +35,7 @@ describe("OpenRouter", () => {
     expect(fake.openrouter.connects).toBe(1);
     expect(screen.getByText(/Connected\. 2 models that can use tools, at OpenRouter's prices/)).toBeTruthy();
 
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Stack" }));
     fireEvent.click(screen.getByRole("button", { name: "Build model" }));
     const list = within(screen.getByRole("listbox"));
@@ -145,6 +146,7 @@ describe("OpenRouter", () => {
     });
     expect(screen.getByText(/1 is free, for about five tasks a day until you've bought \$10 of credit\./)).toBeTruthy();
 
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Stack" }));
     const presets = within(screen.getByRole("radiogroup", { name: "Preset" }));
     fireEvent.click(presets.getByRole("radio", { name: "Free on OpenRouter" }));

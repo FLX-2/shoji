@@ -2,13 +2,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { labelOf, PROVIDER_NAMES, type ProviderId } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
 import { useReaches } from "../stack/reach";
-import { modelName } from "../thread/fold";
 import {
-  LEADS,
   readMessage,
   ROUTE_NAMES,
   routeMark,
-  ROUTES,
   SEAT_NAMES,
   type Route,
   type RouteKind,
@@ -18,7 +15,8 @@ import { REPEATS, type Repeat, type Schedule } from "../schedule/schedule";
 import { ClipIcon } from "../shell/ClipIcon";
 import { SECTIONS } from "../shell/sections";
 import { Composer } from "../shell/Composer";
-import { below, Menu, SEPARATOR } from "../shell/Menu";
+import { below, Menu, SEPARATOR, type MenuAt } from "../shell/Menu";
+import { qualityGroup, routeGroup, routeSays, SendMenu } from "../shell/SendMenu";
 import type { SlashCommand } from "../shell/mention";
 import { costSoFar, fileName } from "../thread/useThread";
 import { TIERS, type Tier } from "../stack/tier";
@@ -41,14 +39,14 @@ interface HomeViewProps {
   /** The provider the stack needs that isn't connected, when one isn't. */
   unconnected?: ProviderId;
   onPickProject: () => void;
-  /** The projects Shoji knows, latest first, for the project chip's menu. */
+  /** The projects Shoji knows, latest first, for the project menu. */
   projects?: string[];
   onChooseProject?: (repo: string) => void;
-  /** A project's state in a few words, shown beside it in the chip's menu. */
+  /** A project's state in a few words, shown beside it in the menu. */
   projectSays?: (repo: string) => string | undefined;
   /** Shows the open project's folder in the file manager. */
   onRevealProject?: (repo: string) => void;
-  /** Takes a project off the chip's list; its threads stay. */
+  /** Takes a project off the menu's list; its threads stay. */
   onRemoveProject?: (repo: string) => void;
   onOpenSettings: () => void;
   /** New threads pause after the plan. */
@@ -78,12 +76,14 @@ interface HomeViewProps {
   /** Runs the task on each tier from Draft up to the one chosen, each in its own thread. Resolves to false
    *  when it didn't start. */
   onRace?: (task: string, attachments: string[], from?: string) => void | boolean | Promise<void | boolean>;
-  /** What earlier races in this project say, shown beside the race chip once it's on. */
+  /** What earlier races in this project say, shown beside Send once a race is on. */
   raceHint?: string | null;
   /** Shoji picks the route from the words. Off, a task takes the full route unless the person picks another. */
   routeForMe?: boolean;
   /** The stack a new thread runs on at this tier, which the route names its lead seat's model from. */
   stack?: Stack;
+  /** The person's own stack before the tier moves it, which the menu names each tier's builder from. */
+  base?: Stack;
   /** What the box starts with, when a task was brought back to it. */
   draft?: HomeDraft | null;
   /** Saves the task to run by itself on a schedule. */
@@ -134,6 +134,7 @@ export function HomeView({
   raceHint,
   routeForMe = true,
   stack,
+  base,
   onSchedule,
   onQueue,
   files,
@@ -158,9 +159,10 @@ export function HomeView({
   // A starter task the person picked, put in the box.
   const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
   const offer = firstRun && repo && hasKey ? starters : [];
-  const [choosing, setChoosing] = useState<{ x: number; y: number } | null>(null);
-  // The chip's menu asks which project to take off the list on a second page, in the same place.
-  const [removing, setRemoving] = useState<{ x: number; y: number } | null>(null);
+  const [adding, setAdding] = useState<MenuAt | null>(null);
+  const [choosing, setChoosing] = useState<MenuAt | null>(null);
+  // The menu asks which project to take off the list on a second page, in the same place.
+  const [removing, setRemoving] = useState<MenuAt | null>(null);
   const others = projects.filter((p) => p !== repo);
   const [attached, setAttached] = useState<string[]>(draft?.attachments ?? []);
   const [from, setFrom] = useState(draft?.from);
@@ -179,7 +181,6 @@ export function HomeView({
   const reaches = useReaches();
   const [typed, setTyped] = useState("");
   const [picked, setPicked] = useState<RouteKind | null>(null);
-  const [routeAt, setRouteAt] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     if (typed === "") setPicked(null);
   }, [typed]);
@@ -243,21 +244,6 @@ export function HomeView({
           }}
           onPasteImages={(images) => attach(Promise.all(images.map(onSavePasted)))}
           sendLabel={repeat === "next" ? "Put it in line" : repeat ? "Save to the schedule" : race ? "Start the race" : "Start now"}
-          sendAlso={
-            <button
-              type="button"
-              className="also"
-              aria-label="Schedule"
-              aria-pressed={repeat !== null}
-              title={repeat ? "Start it now instead" : "Run this task by itself on a schedule"}
-              onClick={() => setRepeat(repeat ? null : "weekdays")}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="8" />
-                <path d="M12 8v4l3 2" />
-              </svg>
-            </button>
-          }
           above={
             repeat ? (
               <div className="repeat">
@@ -345,108 +331,94 @@ export function HomeView({
             )
           }
         >
-          {/* What the task is and where it goes, on a line of its own, so the box keeps one height whichever
-              route it takes. Quality, the estimate and Send sit on the line under it. */}
-          <div className={repeat ? "picks inline" : "picks"}>
-            {!repeat && (
+          {repeat ? (
+            <button
+              type="button"
+              className="ctl icon"
+              aria-label="Don't schedule it"
+              title="Start it now instead"
+              onClick={() => setRepeat(null)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          ) : (
+            <>
               <button
                 type="button"
-                className="chip icon"
-                aria-label="Attach screenshots or files"
-                title="Attach screenshots or files. You can also paste a screenshot."
-                onClick={() => attach(onPickAttachments())}
+                className="ctl icon"
+                aria-label="More for this task"
+                aria-haspopup="menu"
+                aria-expanded={!!adding}
+                title="Attach files, check the plan first, race or schedule. You can also paste a screenshot."
+                onClick={(e) => setAdding(adding ? null : below(e.currentTarget))}
               >
-                <ClipIcon />
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
               </button>
-            )}
+              {adding && (
+                <Menu
+                  at={adding}
+                  label="More for this task"
+                  items={[
+                    { label: "Attach files…", run: () => attach(onPickAttachments()) },
+                    { label: "Schedule…", run: () => setRepeat("weekdays") },
+                    ...(route.kind === "task" ? [SEPARATOR] : []),
+                    ...(route.kind === "task" && !race
+                      ? [{ label: "Check the plan first", checked: planFirst, run: onTogglePlanFirst }]
+                      : []),
+                    ...(route.kind === "task" && onRace && racers.length > 0
+                      ? [{ label: raceLabel(racers), checked: race, run: () => setRacing(!racing) }]
+                      : []),
+                  ]}
+                  onClose={() => setAdding(null)}
+                />
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            className="ctl"
+            title={repo ?? undefined}
+            {...(others.length > 0 && onChooseProject && { "aria-haspopup": "menu" as const, "aria-expanded": !!choosing })}
+            onClick={(e) =>
+              others.length > 0 && onChooseProject ? setChoosing(choosing ? null : below(e.currentTarget)) : onPickProject()
+            }
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h6l2 2h10v11H3z" />
+            </svg>
+            {repo ? folderName(repo) : "Choose a project"}
+          </button>
+          {/* A race runs the task more than once, so it's said in the box while it's on. */}
+          {race && (
             <button
               type="button"
               className="chip"
-              title={repo ?? undefined}
-              {...(others.length > 0 && onChooseProject && { "aria-haspopup": "menu" as const, "aria-expanded": !!choosing })}
-              onClick={(e) =>
-                others.length > 0 && onChooseProject
-                  ? setChoosing(choosing ? null : below(e.currentTarget))
-                  : onPickProject()
-              }
+              aria-pressed="true"
+              onClick={() => setRacing(false)}
+              title="Runs this task on each tier at once. The cheapest that passes its checks and review wins, and the others stop once they can't. Press to run it once."
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 6h6l2 2h10v11H3z" />
-              </svg>
-              {repo ? folderName(repo) : "Choose a project"}
+              {raceLabel(racers)}
+              <span className="x" aria-hidden="true">
+                ×
+              </span>
             </button>
-            {!repeat && stack && (
-              <>
-                <button
-                  type="button"
-                  className={picked ? "chip route" : "chip route guessed"}
-                  aria-haspopup="menu"
-                  aria-expanded={!!routeAt}
-                  title={`${ROUTE_NAMES[route.kind].does}. Pick another route`}
-                  onClick={(e) => setRouteAt(routeAt ? null : below(e.currentTarget))}
-                >
-                  {routeMark(route, stack)}
-                  <svg viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="m3 4.5 3 3 3-3" />
-                  </svg>
-                </button>
-                {routeAt && (
-                  <Menu
-                    at={routeAt}
-                    label="Route this task"
-                    items={ROUTES.home.map((kind) => ({
-                      label: ROUTE_NAMES[kind].label,
-                      hint: kind === route.kind ? "✓" : kind === "checks" ? "" : modelName(stack[LEADS[kind]].model),
-                      run: () => setPicked(kind),
-                    }))}
-                    onClose={() => setRouteAt(null)}
-                  />
-                )}
-              </>
-            )}
-            {!repeat && route.kind === "task" && onRace && racers.length > 0 && (
-              <button
-                type="button"
-                className="chip"
-                aria-pressed={race}
-                onClick={() => setRacing(!racing)}
-                title="Run this task on each tier at once. The cheapest that passes its checks and review wins, and the others stop once they can't."
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 21V4M6 4h11l-2.5 4L17 12H6" />
-                </svg>
-                {raceLabel(racers)}
-              </button>
-            )}
-            {!repeat && route.kind === "task" && !race && (
-              <button
-                type="button"
-                className="chip"
-                aria-pressed={planFirst}
-                onClick={onTogglePlanFirst}
-                title="Pause after the plan, to build it or change it first"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  {planFirst ? <path d="M5 12l5 5 9-10" /> : <path d="M6 12h12" />}
-                </svg>
-                Check the plan first
-              </button>
-            )}
-          </div>
-          <div className="seg" role="radiogroup" aria-label="Quality">
-            {(Object.keys(TIERS) as Tier[]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={tier === id}
-                title={TIERS[id].does}
-                onClick={() => onTier(id)}
-              >
-                {TIERS[id].label}
-              </button>
-            ))}
-          </div>
+          )}
+          <SendMenu
+            says={[
+              ...(!repeat && stack ? [routeSays(route)] : []),
+              ...(race || route.kind === "answer" ? [] : [TIERS[tier].label]),
+            ]}
+            title={!repeat && stack ? `${routeMark(route, stack)}. ${ROUTE_NAMES[route.kind].does}` : TIERS[tier].does}
+            picked={picked !== null}
+            groups={[
+              ...(race || (!repeat && route.kind === "answer") ? [] : [qualityGroup(base, tier, onTier)]),
+              ...(!repeat && stack ? [routeGroup("home", route.kind, stack, setPicked)] : []),
+            ]}
+          />
           {/* The price shows once there's a task in the box, for the routes that change the work. A race says which
               tier has been winning, and the most all its entrants can spend together. */}
           {race && (raceHint || priced) && (
@@ -528,7 +500,7 @@ export function HomeView({
                 <code>@plan on sonnet</code>.
               </li>
               <li>
-                The chip under the box says which route Shoji will take: the full task, a quick change that skips the
+                The words beside Send say which route Shoji will take: the full task, a quick change that skips the
                 plan, or an answer that changes nothing. Pick another if it reads you wrong, or let a lead decide.
               </li>
               <li>

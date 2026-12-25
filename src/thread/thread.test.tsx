@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { CallRecord, RuntimeEvent, ThreadResult } from "../../runtime/src/events";
 import type { ModelId } from "../../runtime/src/models";
 import { DEFAULT_PRIVATE } from "../../runtime/src/private";
@@ -277,7 +277,8 @@ describe("a thread in the app", () => {
     const notes = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(notes, { target: { value: "Make the badge smaller" } });
     // The words read as a change, built on top of the work, and the box says so before it's sent.
-    expect(document.querySelector(".chip.route")?.textContent).toBe("Change · Build on Sonnet 5.5");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Change · Balanced");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Change · Build on Sonnet 5.5. ");
     await act(async () => {
       fireEvent.keyDown(notes, { key: "Enter" });
     });
@@ -354,12 +355,12 @@ describe("a thread in the app", () => {
         thread: 1,
       },
     ]);
-    expect(document.querySelector(".review")?.textContent).toBe("Committed a1b2c3d on shoji/thread");
+    expect(document.querySelector(".review .done")?.textContent).toBe("Committed a1b2c3d on shoji/thread");
     // The title bar says it too, as the sidebar does.
     expect(document.querySelector(".titlebar .stage")?.textContent).toBe("Committed");
     expect(document.querySelector(".receipt b")?.textContent).toBe("$0.12");
-    // The next steps sit in the box, which stays open: committed work can still change, in the same thread.
-    expect(document.querySelector(".composer .next")?.textContent).toBe("Push and open PRCarry on in a new thread");
+    // The next steps sit under the receipt, and the box stays open: committed work can still change, in the same thread.
+    expect([...document.querySelectorAll(".review .btn")].map((b) => b.textContent)).toEqual(["Push and open PR", "Carry on in a new thread"]);
     expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
     // Nothing is pushed until the person presses the button.
     expect(fake.calls.pushes).toEqual([]);
@@ -427,7 +428,8 @@ describe("a thread in the app", () => {
     await act(async () => fake.exit(0));
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "@review on opus: is the toggle keyboard friendly?" } });
-    expect(document.querySelector(".chip.route")?.textContent).toBe("Review again · Review on Opus 5.5");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Review again on Opus 5.5 · Balanced");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Review again · Review on Opus 5.5. ");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });
@@ -449,10 +451,14 @@ describe("a thread in the app", () => {
     await act(async () => fake.exit(0));
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "The badge looks too big" } });
-    expect(document.querySelector(".chip.route.guessed")?.textContent).toBe("Change · Build on Sonnet 5.5");
-    fireEvent.click(document.querySelector(".chip.route")!);
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Answer/ }));
-    expect(document.querySelector(".chip.route:not(.guessed)")?.textContent).toBe("Answer · Scout on Haiku 5.5");
+    const how = () => screen.getByRole("button", { name: /^How this is sent/ });
+    expect(how().textContent).toBe("Change · Balanced");
+    expect(how().title).toMatch(/^Change · Build on Sonnet 5\.5\. /);
+    fireEvent.click(how());
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^Answer/ }));
+    // An answer comes out the same on any tier, so none is named.
+    expect(how().textContent).toBe("Answer");
+    expect(how().className).toMatch(/picked/);
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });
@@ -466,7 +472,7 @@ describe("a thread in the app", () => {
     fake.exit(0);
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "go ahead" } });
-    expect(document.querySelector(".chip.route")?.textContent).toBe("Build it");
+    expect(document.querySelector(".ctl.how")?.textContent).toBe("Build it · Balanced");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });
@@ -503,14 +509,17 @@ describe("a thread in the app", () => {
     expect(fake.calls.starts[1]).toMatchObject({ changes: { notes: "Then add a FAQ" } });
   });
 
-  it("puts the next steps under the conversation when Settings takes them out of the box", async () => {
-    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", cap: 0.5, nextStepsInBox: false }));
+  it("keeps the next steps under the conversation, and only how it's sent in the box", async () => {
     const fake = await startThread();
     fake.emit(running("plan", "plan", OPUS), done("plan", "plan", OPUS, "1. Add a billing toggle."));
     fake.emit(result("planned", 0.04));
     fake.exit(0);
-    expect(document.querySelector(".composer .next")).toBeNull();
     expect(screen.getByRole("button", { name: "Build it" }).className).toBe("btn solid");
+    const box = document.querySelector<HTMLElement>(".composer")!;
+    expect(within(box).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "How this is sent: Balanced",
+      "Send",
+    ]);
   });
 
   it("puts the cost in the commit and the pull request when Settings says so", async () => {
@@ -560,7 +569,8 @@ describe("a thread in the app", () => {
 
     const notes = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(notes, { target: { value: "Keep the monthly price visible" } });
-    expect(document.querySelector(".chip.route")?.textContent).toBe("Rethink the plan · Plan on Opus 5.5");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Rethink the plan · Balanced");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Rethink the plan · Plan on Opus 5.5. ");
     await act(async () => {
       fireEvent.keyDown(notes, { key: "Enter" });
     });
@@ -636,7 +646,8 @@ describe("a thread in the app", () => {
   it("builds straight away when the plan check is off on Home", async () => {
     const fake = fakeBridge();
     render(<App bridge={fake.bridge} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Check the plan first" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More for this task" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Check the plan first/ }));
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).planFirst).toBe(false);
     const task = screen.getByRole("textbox", { name: "Task" });
     fireEvent.change(task, { target: { value: "Add a FAQ" } });
@@ -654,7 +665,7 @@ describe("a thread in the app", () => {
 
     expect(screen.getByText(/^Shoji stopped before the next step could take this thread past its limit/)).toBeTruthy();
     const keep = screen.getByRole("button", { name: "Keep going, up to $0.50 more" });
-    expect(keep.className).toBe("chip next lead");
+    expect(keep.className).toBe("btn solid");
     await act(async () => {
       fireEvent.click(keep);
     });
@@ -697,7 +708,7 @@ describe("a thread in the app", () => {
     expect(screen.getByText(/^The review found problems/)).toBeTruthy();
     expect(screen.getByText("· failed before the change too")).toBeTruthy();
     const fix = screen.getByRole("button", { name: "Fix it, up to $0.50 more" });
-    expect(fix.className).toBe("chip next lead");
+    expect(fix.className).toBe("btn solid");
     await act(async () => {
       fireEvent.click(fix);
     });
@@ -815,7 +826,7 @@ describe("a thread in the app", () => {
     fake.emit(running("plan", "plan", OPUS), done("plan", "plan", OPUS, "1. Add it."));
     fake.emit(running("build", "build", SONNET), result("failed", 0.1, { plan: "1. Add it.", diff: fake.project.diff }));
     await act(async () => fake.exit(1));
-    const leads = Array.from(document.querySelectorAll(".chip.next.lead")).map((b) => b.textContent);
+    const leads = Array.from(document.querySelectorAll(".review .btn.solid")).map((b) => b.textContent);
     expect(leads).toEqual(["Pick up where it stopped"]);
     // Committing a failed run's changes is a deliberate step, in the thread's menu, not a chip beside the lead.
     expect(screen.queryByRole("button", { name: "Accept and commit" })).toBeNull();

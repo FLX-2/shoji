@@ -53,7 +53,7 @@ The conversation shows each step as it runs, with its model, its work and what i
 - **Terminal:** your own shell, in the thread's copy of the project.
 - **Ask:** questions on the side, answered while a run works, that never steer it.
 
-The message box stays open the whole time, and Shoji sends each message where it fits. The route shows on a chip in the box before you send, and you can pick another.
+The message box stays open the whole time, and Shoji sends each message where it fits. The route shows beside Send before you send, and you can pick another.
 
 - **Write while it works.** Enter tells the working step at its next turn, without stopping the run. Alt+Enter keeps the message until the run ends.
 - **Ask a question.** Scout reads the code and answers in the thread, and nothing in the project changes.

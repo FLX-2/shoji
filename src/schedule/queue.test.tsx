@@ -42,7 +42,8 @@ describe("next in line", () => {
       fireEvent.keyDown(window, { key: "n", ctrlKey: true });
     });
     const box = screen.getByRole("textbox", { name: "Task" });
-    fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for this task" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Schedule…" }));
     fireEvent.click(screen.getByRole("radio", { name: "Next in line" }));
     expect(screen.getByText("Starts when nothing else runs, within today's limit")).toBeTruthy();
     expect(screen.queryByLabelText("Time")).toBeNull();

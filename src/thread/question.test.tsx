@@ -43,7 +43,7 @@ describe("asking about a thread's work", () => {
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "Does the toggle remember its choice?" } });
     // A question reads as one: Scout answers, and nothing changes.
-    expect(document.querySelector(".chip.route")?.textContent).toBe("Answer · Scout on Haiku 5.5");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toMatch(/^Answer · Scout on Haiku 5\.5\. /);
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });

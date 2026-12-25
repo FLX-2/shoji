@@ -25,8 +25,6 @@ export interface Prefs {
   queueFirst: boolean;
   /** Shoji picks the route for each message from its words. Off, the person picks it. */
   routeForMe: boolean;
-  /** The ways a thread's work moves on are chips in the box, rather than buttons under the conversation. */
-  nextStepsInBox: boolean;
   /** Darkroom, paper, or whichever the system uses. */
   theme: ThemeId;
   /** Interface motion: Full, Reduced (short fades only), Off (nothing moves, the background holds still), or
@@ -117,7 +115,6 @@ export const DEFAULT_PREFS: Prefs = {
   planFirst: true,
   queueFirst: false,
   routeForMe: true,
-  nextStepsInBox: true,
   theme: "dark",
   motion: "system",
   accent: "safelight",

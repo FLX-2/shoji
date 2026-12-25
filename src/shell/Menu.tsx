@@ -7,6 +7,8 @@ export interface MenuItem {
   hint?: string;
   /** Shown dimmer on the right in words, such as how a project stands. */
   note?: string;
+  /** Something that's on or off, which is ticked while it's on. In a group, one is on at a time. */
+  checked?: boolean;
   run: () => void;
   disabled?: boolean;
   /** A step that can't be undone asks first, in the menu itself: the question and the button that does it. */
@@ -15,12 +17,26 @@ export interface MenuItem {
 
 /** A line between groups of items. */
 export const SEPARATOR = "sep" as const;
-export type MenuEntry = MenuItem | typeof SEPARATOR;
+/** Choices of one kind under their name, in a menu that holds more than one kind. */
+export interface MenuGroup {
+  group: string;
+  items: MenuItem[];
+}
+export type MenuEntry = MenuItem | MenuGroup | typeof SEPARATOR;
+
+/** Where a menu opens. `top` is the upper edge of the button that opened it, so a menu with no room below opens
+ *  over the button rather than on it. */
+export interface MenuAt {
+  x: number;
+  y: number;
+  right?: boolean;
+  top?: number;
+}
 
 interface MenuProps {
   /** Where it opens: the pointer for a right-click, or under a button. `right` when it's placed by its right
    *  edge, as under a button, so it grows from that corner. */
-  at: { x: number; y: number; right?: boolean };
+  at: MenuAt;
   label: string;
   items: MenuEntry[];
   onClose: () => void;
@@ -37,11 +53,13 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
     const el = box.current;
     if (!el) return;
     const { width, height } = el.getBoundingClientRect();
-    const x = Math.max(8, Math.min(at.x, window.innerWidth - width - 8));
-    const y = at.y + height + 8 > window.innerHeight ? Math.max(8, at.y - height) : at.y;
+    // `under` can't know how wide the menu will be, so its right edge is put back in line here.
+    const left = at.right ? at.x + UNDER - width : at.x;
+    const x = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+    const y = at.y + height + 8 > window.innerHeight ? Math.max(8, (at.top ?? at.y) - height) : at.y;
     // Placed by its right edge, or pushed left by the window's, it grows from the corner nearest its trigger.
-    setPlace({ x, y, up: y < at.y, right: at.right || x < at.x });
-  }, [at.x, at.y, at.right, asking]);
+    setPlace({ x, y, up: y < at.y, right: at.right || x < left });
+  }, [at.x, at.y, at.right, at.top, asking]);
 
   useEffect(() => {
     const first = box.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
@@ -86,6 +104,27 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
     e.stopPropagation();
   };
 
+  const row = (item: MenuItem, oneOf = false) => (
+    <button
+      key={item.label}
+      type="button"
+      role={item.checked === undefined ? "menuitem" : oneOf ? "menuitemradio" : "menuitemcheckbox"}
+      aria-checked={item.checked}
+      disabled={item.disabled}
+      onClick={() => pick(item)}
+    >
+      {item.label}
+      {item.confirm && "…"}
+      {item.note && <span className="note">{item.note}</span>}
+      {item.hint && <kbd>{item.hint}</kbd>}
+      {item.checked !== undefined && (
+        <span className="tick" aria-hidden="true">
+          {item.checked && "✓"}
+        </span>
+      )}
+    </button>
+  );
+
   // On the page itself, so no frosted pane around the button that opened it can clip it.
   return createPortal(
     <div
@@ -115,19 +154,15 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
         items.map((item, i) =>
           item === SEPARATOR ? (
             <hr key={i} />
+          ) : "group" in item ? (
+            <div key={item.group} className="grp" role="group" aria-label={item.group}>
+              <span className="k" aria-hidden="true">
+                {item.group}
+              </span>
+              {item.items.map((one) => row(one, true))}
+            </div>
           ) : (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => pick(item)}
-            >
-              {item.label}
-              {item.confirm && "…"}
-              {item.note && <span className="note">{item.note}</span>}
-              {item.hint && <kbd>{item.hint}</kbd>}
-            </button>
+            row(item)
           ),
         )
       )}
@@ -136,14 +171,17 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
   );
 }
 
+/** How wide `under` takes a menu to be, which is the least it can be. */
+const UNDER = 200;
+
 /** Where a menu opens under a button at the end of its row, such as a ⋯: their right edges meet. */
-export function under(el: Element): { x: number; y: number; right: boolean } {
+export function under(el: Element): MenuAt {
   const r = el.getBoundingClientRect();
-  return { x: r.right - 200, y: r.bottom + 4, right: true };
+  return { x: r.right - UNDER, y: r.bottom + 4, right: true, top: r.top - 4 };
 }
 
-/** Where a menu opens under a chip that starts or sits along a row: their left edges meet. */
-export function below(el: Element): { x: number; y: number } {
+/** Where a menu opens under a button that starts or sits along a row: their left edges meet. */
+export function below(el: Element): MenuAt {
   const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.bottom + 4 };
+  return { x: r.left, y: r.bottom + 4, top: r.top - 4 };
 }

@@ -44,8 +44,6 @@ interface ComposerProps {
   initial?: string;
   /** Where the composer is, such as "task" or a thread, to keep what's written there and not sent. */
   draft?: string;
-  /** A second way to send, joined to Send's side, such as scheduling the task instead. */
-  sendAlso?: ReactNode;
   /** What Send says it does, when not just sending. */
   sendLabel?: string;
   /** A task to offer in the empty box, which Tab places. */
@@ -83,7 +81,6 @@ export function Composer({
   stopping,
   initial = "",
   draft,
-  sendAlso,
   sendLabel = "Send",
   suggestion,
   rests,
@@ -103,7 +100,7 @@ export function Composer({
     if (!rests || !opened) return;
     // It closes when a press or the focus lands outside it, not when the text loses the focus: on macOS a button
     // pressed inside it takes no focus, and closing under the pointer would move that button away.
-    // A menu opened from one of its chips is drawn outside it, but belongs to it: going there keeps it open, or the
+    // A menu opened from one of its controls is drawn outside it, but belongs to it: going there keeps it open, or the
     // menu's first pick would land while it opens again and be dropped.
     const outside = (e: Event) => {
       const target = e.target as Element | null;
@@ -337,7 +334,6 @@ export function Composer({
           </div>
         ) : (
           <div className="sends">
-            {sendAlso}
             <button type="submit" className="send" aria-label={sendLabel} title={sendLabel} disabled={!ready}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 19V5M5 12l7-7 7 7" />

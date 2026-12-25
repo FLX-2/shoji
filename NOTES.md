@@ -15,6 +15,19 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-25: Declutter: scroll bars, Settings and the message box
+
+Repeated: the owner had asked for calm, with every element earning its place, since October. The message box still grew by a chip with nearly every 0.7 feature.
+Generic: the scroll bars were the system's own.
+Missed:
+- Playwright hides scroll bars in its screenshots, so no picture taken for the revamp showed them. Pass `ignoreDefaultArgs: ["--hide-scrollbars"]` to see what Windows draws.
+- Every sweep had few threads, so the sidebar never scrolled. Seed enough that it does.
+- Nobody asked how each 0.7 chip looked beside the others. Each was judged in its own pull request.
+- The time field's clock was invisible in Light, since the field was told to draw itself dark. Seen only because this looked at the schedule row in both themes.
+- The new scroll bar takes 12px, which pushed a long conversation 6px out of line with the receipt and the box. The rig's threads were too short to scroll; the walk in the real app caught it.
+Too much: nothing.
+Asked for: a way out of Settings, icons there, and a lighter message box.
+
 ## 2026-12-25: Follow-ups that know what came before
 
 Repeated: nothing.
