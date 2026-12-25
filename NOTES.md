@@ -24,6 +24,7 @@ Missed:
 - Every sweep had few threads, so the sidebar never scrolled. Seed enough that it does.
 - Nobody asked how each 0.7 chip looked beside the others. Each was judged in its own pull request.
 - The time field's clock was invisible in Light, since the field was told to draw itself dark. Seen only because this looked at the schedule row in both themes.
+- The new scroll bar takes 12px, which pushed a long conversation 6px out of line with the receipt and the box. The rig's threads were too short to scroll; the walk in the real app caught it.
 Too much: nothing.
 Asked for: a way out of Settings, icons there, and a lighter message box.
 

@@ -26,7 +26,7 @@ async function home(prefs: object = {}) {
   /** Whether the + menu offers to check the plan. */
   const checksPlan = () => {
     fireEvent.click(screen.getByRole("button", { name: "More for this task" }));
-    const offered = screen.queryByRole("menuitem", { name: /Check the plan first/ }) !== null;
+    const offered = screen.queryByRole("menuitemcheckbox", { name: /Check the plan first/ }) !== null;
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     return offered;
   };

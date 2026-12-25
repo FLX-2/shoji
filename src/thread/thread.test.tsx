@@ -647,7 +647,7 @@ describe("a thread in the app", () => {
     const fake = fakeBridge();
     render(<App bridge={fake.bridge} />);
     fireEvent.click(await screen.findByRole("button", { name: "More for this task" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Check the plan first/ }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Check the plan first/ }));
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).planFirst).toBe(false);
     const task = screen.getByRole("textbox", { name: "Task" });
     fireEvent.change(task, { target: { value: "Add a FAQ" } });

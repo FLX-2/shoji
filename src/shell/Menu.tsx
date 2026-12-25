@@ -7,7 +7,7 @@ export interface MenuItem {
   hint?: string;
   /** Shown dimmer on the right in words, such as how a project stands. */
   note?: string;
-  /** One of a group's choices: whether it's the one on now, which is ticked. */
+  /** Something that's on or off, which is ticked while it's on. In a group, one is on at a time. */
   checked?: boolean;
   run: () => void;
   disabled?: boolean;
@@ -104,11 +104,11 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
     e.stopPropagation();
   };
 
-  const row = (item: MenuItem) => (
+  const row = (item: MenuItem, oneOf = false) => (
     <button
       key={item.label}
       type="button"
-      role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+      role={item.checked === undefined ? "menuitem" : oneOf ? "menuitemradio" : "menuitemcheckbox"}
       aria-checked={item.checked}
       disabled={item.disabled}
       onClick={() => pick(item)}
@@ -159,7 +159,7 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
               <span className="k" aria-hidden="true">
                 {item.group}
               </span>
-              {item.items.map(row)}
+              {item.items.map((one) => row(one, true))}
             </div>
           ) : (
             row(item)

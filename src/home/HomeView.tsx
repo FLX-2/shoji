@@ -367,10 +367,10 @@ export function HomeView({
                     { label: "Schedule…", run: () => setRepeat("weekdays") },
                     ...(route.kind === "task" ? [SEPARATOR] : []),
                     ...(route.kind === "task" && !race
-                      ? [{ label: "Check the plan first", ...(planFirst && { hint: "✓" }), run: onTogglePlanFirst }]
+                      ? [{ label: "Check the plan first", checked: planFirst, run: onTogglePlanFirst }]
                       : []),
                     ...(route.kind === "task" && onRace && racers.length > 0
-                      ? [{ label: raceLabel(racers), ...(race && { hint: "✓" }), run: () => setRacing(!racing) }]
+                      ? [{ label: raceLabel(racers), checked: race, run: () => setRacing(!racing) }]
                       : []),
                   ]}
                   onClose={() => setAdding(null)}

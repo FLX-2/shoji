@@ -128,12 +128,12 @@ describe("racing a task", () => {
     const task = await screen.findByRole("textbox", { name: "Task" });
     fireEvent.change(task, { target: { value: "Add an annual toggle to the pricing cards" } });
     fireEvent.click(screen.getByRole("button", { name: "More for this task" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Race Draft and Balanced" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Race Draft and Balanced" }));
     // Before Send, the most both threads can spend together: each has a limit of its own.
     expect(document.querySelector(".est")?.textContent).toBe("at most $1.00");
     // A race runs the full route on each tier, so there's no pausing after the plan.
     fireEvent.click(screen.getByRole("button", { name: "More for this task" }));
-    expect(screen.queryByRole("menuitem", { name: /Check the plan first/ })).toBeNull();
+    expect(screen.queryByRole("menuitemcheckbox", { name: /Check the plan first/ })).toBeNull();
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     // The race stays said in the box, and a press there takes it back.
     expect(screen.getByRole("button", { name: /^Race Draft and Balanced/ })).toBeTruthy();
