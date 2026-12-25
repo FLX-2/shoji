@@ -23,7 +23,7 @@ describe("Home's stack drawer", () => {
 
   it("rests as a bar that names the stack and says its route in a sentence", async () => {
     await home();
-    expect(screen.getByRole("button", { name: "Stack: Your stack" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stack: Balanced" })).toBeTruthy();
     expect(screen.getByText(describeStack(STACKS.balanced))).toBeTruthy();
     const toggle = screen.getByRole("button", { name: "Show steps" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -71,7 +71,7 @@ describe("Home's stack drawer", () => {
       render(<App bridge={fake.bridge} />);
     });
     fireEvent.click(await screen.findByRole("button", { name: "Show steps" }));
-    fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stack: Balanced" }));
     await act(async () => {
       fireEvent.click(await screen.findByRole("menuitem", { name: /On my Claude plan/ }));
     });
@@ -80,9 +80,31 @@ describe("Home's stack drawer", () => {
     expect(plan.querySelector(".agent")!.textContent).toBe("in Claude Code");
   });
 
+  it("calls a stack by one name, Stack's own, and offers the person's own once there is one", async () => {
+    const fake = await home();
+    const bar = () => screen.getByRole("button", { name: /^Stack: / });
+    const offered = () => screen.getAllByRole("menuitem").map((i) => i.textContent!.replace("✓", ""));
+    fireEvent.click(bar());
+    expect(offered()).toEqual(["Balanced", "Opus", "Haiku", "Edit in Stack"]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: /^Opus/ }));
+    });
+    expect(bar().textContent).toBe("Opus");
+    expect(parseLock(fake.files.stackLock!).versions.at(-1)!.stack).toEqual(STACKS.opus);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show steps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review model" }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("listbox", { name: "Review model" })).getByRole("option", { name: /Sonnet 5\.5/ }));
+    });
+    expect(bar().textContent).toBe("Your stack");
+    fireEvent.click(bar());
+    expect(offered()).toEqual(["Your stack", "Balanced", "Opus", "Haiku", "Edit in Stack"]);
+  });
+
   it("opens Stack from the stack's menu", async () => {
     await home();
-    fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stack: Balanced" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
     expect(await screen.findByRole("radio", { name: "Balanced" })).toBeTruthy();
   });

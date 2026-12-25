@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { MODELS, PROVIDER_NAMES, pricesListed, providerOf, type ModelId, type ProviderId } from "../runtime/src/models";
-import { ROLES, STACKS, type Stack } from "../runtime/src/stack";
-import { sameStack } from "./stack/lock";
+import { ROLES, STACKS, type Stack, type StackName } from "../runtime/src/stack";
+import { PRESETS, sameStack } from "./stack/lock";
 import { LimitAsk, type Ask } from "./budget/LimitAsk";
 import { spentOn } from "./budget/daily";
 import {
@@ -904,16 +904,22 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   // The box a new task is written in, on Home and in Threads when no thread is on show.
   // The person's own stack as it last was before a preset took its place, for the drawer's "Your stack".
+  // Claude's presets are there with an Anthropic key, and the one in use always, under the names Stack gives them.
+  const homePresets = [
+    ...(Object.keys(STACKS) as StackName[])
+      .filter((name) => anthropicKey || sameStack(STACKS[name], stack.stack))
+      .map((name) => ({ name: PRESETS[name], stack: STACKS[name] })),
+    ...presets,
+  ];
   const ownStack =
-    [...stack.lock.versions].reverse().find((v) => !presets.some((p) => sameStack(p.stack, v.stack)))?.stack ??
-    STACKS.balanced;
+    [...stack.lock.versions].reverse().find((v) => !homePresets.some((p) => sameStack(p.stack, v.stack)))?.stack ?? null;
   const taskProps: ComponentProps<typeof HomeView> = {
     drawer: (
       <StackDrawer
         stack={tierStack(stack.stack, tier)}
         base={stack.stack}
         own={ownStack}
-        presets={presets}
+        presets={homePresets}
         open={prefs.stepsOpen}
         onToggle={() => setPrefs((now) => ({ stepsOpen: !now.stepsOpen }))}
         onSave={(next) => {

@@ -43,7 +43,7 @@ describe("routing from Home", () => {
   it("takes the full route for a task, and checks the plan first", async () => {
     const { fake, type, send, mark, checksPlan } = await home();
     type("Add an annual toggle to the pricing cards");
-    expect(mark()).toEqual(["Full task · Balanced", "Full task · Plan on Opus 5.5"]);
+    expect(mark()).toEqual(["Full task · Standard", "Full task · Plan on Opus 5.5"]);
     expect(checksPlan()).toBe(true);
     await send();
     expect(fake.calls.starts[0].planOnly).toBe(true);
@@ -53,7 +53,7 @@ describe("routing from Home", () => {
   it("skips the plan for a small edit", async () => {
     const { fake, type, send, mark, checksPlan } = await home();
     type("Rename the Save button to Keep");
-    expect(mark()).toEqual(["Quick change · Balanced", "Quick change · Build on Sonnet 5.5"]);
+    expect(mark()).toEqual(["Quick change · Standard", "Quick change · Build on Sonnet 5.5"]);
     // A quick change has no plan to check.
     expect(checksPlan()).toBe(false);
     await send();
@@ -97,9 +97,9 @@ describe("routing from Home", () => {
     const { fake, type, send, mark, pick } = await home({ routeForMe: false });
     type("Rename the Save button to Keep");
     // Without guessing, every task takes the full route.
-    expect(mark()).toEqual(["Full task · Balanced", "Full task · Plan on Opus 5.5"]);
+    expect(mark()).toEqual(["Full task · Standard", "Full task · Plan on Opus 5.5"]);
     pick(/^Quick change/);
-    expect(mark()).toEqual(["Quick change · Balanced", "Quick change · Build on Sonnet 5.5"]);
+    expect(mark()).toEqual(["Quick change · Standard", "Quick change · Build on Sonnet 5.5"]);
     await send();
     expect(fake.calls.starts[0].quick).toBe(true);
   });
@@ -109,7 +109,7 @@ describe("routing from Home", () => {
     type("Is the pricing data cached?");
     expect(mark()[0]).not.toMatch(/^Lead decides/);
     pick(/^Lead decides/);
-    expect(mark()).toEqual(["Lead decides · Balanced", "Lead decides · Lead on Haiku 5.5"]);
+    expect(mark()).toEqual(["Lead decides · Standard", "Lead decides · Lead on Haiku 5.5"]);
     // A lead decides whether to plan, so there's no plan to check first.
     expect(checksPlan()).toBe(false);
     await send();
@@ -146,7 +146,7 @@ describe("routing from Home", () => {
   it("starts with a named seat on a named model, for that run only", async () => {
     const { fake, type, send, mark } = await home({ planFirst: false });
     type("@plan on sonnet: add a FAQ page");
-    expect(mark()).toEqual(["Full task on Sonnet 5.5 · Balanced", "Full task · Plan on Sonnet 5.5"]);
+    expect(mark()).toEqual(["Full task on Sonnet 5.5 · Standard", "Full task · Plan on Sonnet 5.5"]);
     await send();
     expect(fake.calls.starts[0]).toMatchObject({ task: "add a FAQ page", ask: "add a FAQ page" });
     expect(fake.calls.starts[0].stack).toEqual({

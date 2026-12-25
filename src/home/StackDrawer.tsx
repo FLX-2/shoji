@@ -11,9 +11,10 @@ interface StackDrawerProps {
   stack: Stack;
   /** The person's own stack, the one Stack edits and the drawer's picks change. */
   base: Stack;
-  /** The person's own stack as it last was before a preset took its place, which "Your stack" goes back to. */
-  own: Stack;
-  /** One-tap stacks on the providers the person has connected. */
+  /** The person's own stack as it last was before a preset took its place, which "Your stack" goes back to. Null when it was
+   *  never anything but a preset. */
+  own: Stack | null;
+  /** One-tap stacks: Claude's, and those on the providers the person has connected. */
   presets: ProviderPreset[];
   open: boolean;
   onToggle: () => void;
@@ -97,7 +98,7 @@ export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave,
           at={menuAt}
           label="Stack"
           items={[
-            { label: "Your stack", ...(!preset && { hint: "✓" }), run: () => onSave(own) },
+            ...(own ? [{ label: "Your stack", ...(!preset && { hint: "✓" }), run: () => onSave(own) }] : []),
             ...presets.map((p) => ({
               label: p.name,
               ...(p === preset && { hint: "✓" }),

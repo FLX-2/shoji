@@ -25,7 +25,7 @@ describe("a race", () => {
     expect(raceTiers("draft")).toEqual([]);
     expect(raceTiers("balanced")).toEqual(["draft", "balanced"]);
     expect(raceTiers("max")).toEqual(["draft", "balanced", "max"]);
-    expect(raceLabel(raceTiers("balanced"))).toBe("Race Draft and Balanced");
+    expect(raceLabel(raceTiers("balanced"))).toBe("Race Draft and Standard");
     expect(raceLabel(raceTiers("max"))).toBe("Race all three");
   });
 
@@ -62,7 +62,7 @@ describe("a race", () => {
 
   it("says how it went, and what the win saved", () => {
     const result = { winner: "draft" as const, costs: { draft: 0.03, balanced: 0.11 }, passed: ["draft" as const, "balanced" as const], stopped: [] };
-    expect(outcomeLine(result)).toBe("Draft won. It passed for $0.030, $0.080 less than Balanced.");
+    expect(outcomeLine(result)).toBe("Draft won. It passed for $0.030, $0.080 less than Standard.");
     expect(outcomeLine({ ...result, passed: ["draft"], stopped: ["balanced"] })).toBe("Draft won. It passed for $0.030.");
     expect(outcomeLine({ ...result, winner: null, passed: [] })).toBe("No tier passed its checks and review.");
   });
@@ -128,7 +128,7 @@ describe("racing a task", () => {
     const task = await screen.findByRole("textbox", { name: "Task" });
     fireEvent.change(task, { target: { value: "Add an annual toggle to the pricing cards" } });
     fireEvent.click(screen.getByRole("button", { name: "More for this task" }));
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Race Draft and Balanced" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Race Draft and Standard" }));
     // Before Send, the most both threads can spend together: each has a limit of its own.
     expect(document.querySelector(".est")?.textContent).toBe("at most $1.00");
     // A race runs the full route on each tier, so there's no pausing after the plan.
@@ -136,7 +136,7 @@ describe("racing a task", () => {
     expect(screen.queryByRole("menuitemcheckbox", { name: /Check the plan first/ })).toBeNull();
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     // The race stays said in the box, and a press there takes it back.
-    expect(screen.getByRole("button", { name: /^Race Draft and Balanced/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Race Draft and Standard/ })).toBeTruthy();
     await act(async () => {
       fireEvent.keyDown(task, { key: "Enter" });
     });
@@ -152,7 +152,7 @@ describe("racing a task", () => {
     const race = screen.getByRole("radiogroup", { name: "Race" });
     expect(Array.from(race.querySelectorAll("button")).map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-checked")])).toEqual([
       ["Draft, running, $0.00", "false"],
-      ["Balanced, running, $0.00", "true"],
+      ["Standard, running, $0.00", "true"],
     ]);
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).races[0].entrants).toEqual([
       { tier: "draft", thread: 1 },
@@ -167,10 +167,10 @@ describe("racing a task", () => {
       fireEvent.click(screen.getByRole("button", { name: "Agents" }));
     });
     const cards = [...document.querySelectorAll(".agents article")].map((c) => c.querySelector(".meta")?.textContent);
-    expect(cards.sort()).toEqual(["Balanced", "Draft"]);
+    expect(cards.sort()).toEqual(["Draft", "Standard"]);
   });
 
-  it("is won by Draft once it passes for less than Balanced has spent, and Balanced is stopped", async () => {
+  it("is won by Draft once it passes for less than Standard has spent, and Standard is stopped", async () => {
     const fake = await startRace();
     fake.emitTo(2, call(0.05));
     fake.emitTo(1, call(0.03), ready(0.03));
@@ -180,7 +180,7 @@ describe("racing a task", () => {
     });
     expect(fake.calls.stoppedRuns).toEqual([2]);
     expect(screen.getByText("Draft won. It passed for $0.030.")).toBeTruthy();
-    // Balanced is on show, and says who stopped it and why.
+    // Standard is on show, and says who stopped it and why.
     await act(async () => {
       fake.exitOf(2);
     });
@@ -233,7 +233,7 @@ describe("a raced thread's receipt", () => {
     const lines = await screen.findByRole("list", { name: "Race" });
     expect(Array.from(lines.querySelectorAll("li")).map((li) => li.textContent)).toEqual([
       "Draft · won$0.030",
-      "Balanced · stopped$0.050",
+      "Standard · stopped$0.050",
       "The race in all$0.080",
     ]);
     expect(screen.getByText("Draft won. It passed for $0.030.")).toBeTruthy();

@@ -277,7 +277,7 @@ describe("a thread in the app", () => {
     const notes = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(notes, { target: { value: "Make the badge smaller" } });
     // The words read as a change, built on top of the work, and the box says so before it's sent.
-    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Change · Balanced");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Change · Standard");
     expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Change · Build on Sonnet 5.5. ");
     await act(async () => {
       fireEvent.keyDown(notes, { key: "Enter" });
@@ -428,7 +428,7 @@ describe("a thread in the app", () => {
     await act(async () => fake.exit(0));
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "@review on opus: is the toggle keyboard friendly?" } });
-    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Review again on Opus 5.5 · Balanced");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Review again on Opus 5.5 · Standard");
     expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Review again · Review on Opus 5.5. ");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
@@ -452,7 +452,7 @@ describe("a thread in the app", () => {
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "The badge looks too big" } });
     const how = () => screen.getByRole("button", { name: /^How this is sent/ });
-    expect(how().textContent).toBe("Change · Balanced");
+    expect(how().textContent).toBe("Change · Standard");
     expect(how().title).toMatch(/^Change · Build on Sonnet 5\.5\. /);
     fireEvent.click(how());
     fireEvent.click(screen.getByRole("menuitemradio", { name: /^Answer/ }));
@@ -472,7 +472,7 @@ describe("a thread in the app", () => {
     fake.exit(0);
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "go ahead" } });
-    expect(document.querySelector(".ctl.how")?.textContent).toBe("Build it · Balanced");
+    expect(document.querySelector(".ctl.how")?.textContent).toBe("Build it · Standard");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });
@@ -517,7 +517,7 @@ describe("a thread in the app", () => {
     expect(screen.getByRole("button", { name: "Build it" }).className).toBe("btn solid");
     const box = document.querySelector<HTMLElement>(".composer")!;
     expect(within(box).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-      "How this is sent: Balanced",
+      "How this is sent: Standard",
       "Send",
     ]);
   });
@@ -569,7 +569,7 @@ describe("a thread in the app", () => {
 
     const notes = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(notes, { target: { value: "Keep the monthly price visible" } });
-    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Rethink the plan · Balanced");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Rethink the plan · Standard");
     expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Rethink the plan · Plan on Opus 5.5. ");
     await act(async () => {
       fireEvent.keyDown(notes, { key: "Enter" });

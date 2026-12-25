@@ -152,7 +152,7 @@ describe("the price of steps on a plan", () => {
     fake.agents.found = ["claude-code"];
     fake.ledger.push(...history);
     render(<App bridge={fake.bridge} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Stack: Your stack" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stack: Balanced" }));
     await act(async () => {
       fireEvent.click(await screen.findByRole("menuitem", { name: /On my Claude plan/ }));
     });
