@@ -130,9 +130,9 @@ describe("the thread list", () => {
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     expect(rows).toHaveLength(2);
-    // The name, how it stands, and its branch.
-    expect(rows[0]).toBe("Fix the footerNeeds workshoji/fix-the-footer");
-    expect(rows[1]).toBe("Add a FAQCommittedshoji/add-a-faq");
+    // The name, how it stands, its branch, and when it was last at work.
+    expect(rows[0]).toMatch(/^Fix the footerNeeds workshoji\/fix-the-footer\S+/);
+    expect(rows[1]).toMatch(/^Add a FAQCommittedshoji\/add-a-faq\S+/);
     // With nothing on show, Home takes a new task.
     expect(screen.getByRole("textbox", { name: "Task" })).toBeTruthy();
   });
@@ -172,7 +172,7 @@ describe("the thread list", () => {
     expect(within(list).getByText("Stopped")).toBeTruthy();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "New thread" }));
+      fireEvent.click(screen.getAllByRole("button", { name: "New thread" })[0]!);
     });
     await send("Fix the nav");
     fake.ledger.unshift(started(1, "Fix the nav"));
@@ -290,6 +290,40 @@ describe("the thread list", () => {
     expect(fake.calls.starts).toHaveLength(1);
     expect(fake.calls.starts[0]).toMatchObject({ changes: { thread: 2, kind: "question" } });
     expect(fake.calls.starts[0].cap).toBeCloseTo(0.5);
+  });
+
+  it("asks before going on with what's left of a thread's limit, once for the same money", async () => {
+    // $0.30 of its $1 is left, and the day has room for $0.20.
+    const fake = await openGivenMore(given([0.5, 0.55]), { dailyLimit: 0.2 });
+    await write("Move it below the fold");
+    const ask = screen.getByRole("alertdialog");
+    expect(ask.textContent).toContain("Carrying this thread on may spend up to $0.30");
+    expect(fake.calls.starts).toHaveLength(0);
+    // Not now leaves the message where it was, ready to send again.
+    await act(async () => {
+      fireEvent.click(within(ask).getByRole("button", { name: "Not now" }));
+    });
+    await write("Move it below the fold");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Start anyway" }));
+    });
+    expect(fake.calls.starts).toHaveLength(1);
+    fake.emit({ type: "result", result: { status: "ready", plan: "", diff: "", review: "", checks: [], cost: 0 } } as never);
+    await act(async () => fake.exit(0));
+    await write("And the footer too");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(fake.calls.starts).toHaveLength(2);
+  });
+
+  it("answers in a thread at its limit without raising the limit", async () => {
+    const fake = await openGivenMore(given([]));
+    await write("Why did the footer move?");
+    expect(fake.calls.starts[0].cap).toBeCloseTo(0.5);
+    fake.emit({ type: "result", result: { status: "answered", plan: "", diff: "", review: "", checks: [], cost: 0 } } as never);
+    await act(async () => fake.exit(0));
+    // The next change is still past the $0.70 limit, so it still says what it adds.
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Move it back" } });
+    expect(screen.getByText("Up to $0.50 more")).toBeTruthy();
   });
 
   it("runs threads side by side, each in its own copy, and stops only the one on show", async () => {

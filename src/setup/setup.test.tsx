@@ -72,7 +72,11 @@ describe("first-run setup", () => {
     expect(screen.getByText("Haiku 5.5 takes every step.")).toBeTruthy();
     expect(fake.calls.lockWrites).toEqual([]);
 
+    // Start is the filled button only once there's a project to start in.
+    const start = () => screen.getByRole("button", { name: "Start using Shoji" });
+    expect(start().classList.contains("solid")).toBe(false);
     await click("Open a folder…");
+    expect(start().classList.contains("solid")).toBe(true);
     expect(prefs().repo).toBe("/work/pricing-page");
     expect(screen.getByRole("button", { name: /pricing-page/ }).getAttribute("aria-pressed")).toBe("true");
     await click("Start using Shoji");

@@ -89,7 +89,11 @@ const runCost = (run: LedgerThread["runs"][number]) => run.calls.reduce((sum, ca
  */
 export function savedCap(record: LedgerThread): number | undefined {
   // An aside is held to a small part of what's left, and running the checks spends nothing, so the limit is read from the work's runs.
-  const last = record.runs.findLastIndex((run) => typeof run.cap === "number" && run.kind !== "aside" && run.kind !== "checks");
+  // A question may have been allowed a little more than was left, so it's read only when there's no other.
+  const capped = (skip: string[]) =>
+    record.runs.findLastIndex((run) => typeof run.cap === "number" && !skip.includes(run.kind));
+  const work = capped(["aside", "checks", "question"]);
+  const last = work < 0 ? capped(["aside", "checks"]) : work;
   if (last < 0) return undefined;
   const limit = record.runs.slice(0, last).reduce((sum, run) => sum + runCost(run), 0) + record.runs[last].cap!;
   // Adding calls back up leaves a sliver over or under, enough to show a $0.10 limit as $0.100.

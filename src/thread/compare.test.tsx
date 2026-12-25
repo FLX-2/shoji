@@ -102,7 +102,7 @@ describe("a run's pages before and after", () => {
     await fake.exit(0);
     // Folded, the turn keeps its pages before and after in view.
     expect(screen.getByText("Compared the pages before and after", { selector: ".sl" })).toBeTruthy();
-    expect(screen.getByText(/^Ready to accept/, { selector: ".outcome" })).toBeTruthy();
+    expect(document.querySelector(".outcome")?.textContent).toMatch(/^Ready to accept/);
   });
 
   it("says the review's look score on its line, and keeps the score out of its notes", async () => {
@@ -116,7 +116,7 @@ describe("a run's pages before and after", () => {
       { type: "step", step: "review", role: "review", model: "claude-haiku-5-5", status: "done", output },
     ];
     await fake.emit(build, look, built, ...review("VERDICT: FIX\nLOOK: 6/10\n1. The price wraps at 360px."));
-    expect(screen.getByText("The review asked for fixes · the look scored 6 of 10")).toBeTruthy();
+    expect(screen.getByText("The review asked for fixes · it gave the look 6 of 10")).toBeTruthy();
     expect(screen.queryByText(/LOOK:/)).toBeNull();
   });
 
@@ -135,7 +135,7 @@ describe("a run's pages before and after", () => {
     if (ready.type !== "result") throw new Error("not a result");
     await fake.emit({ type: "result", result: { ...ready.result, review: said, unseen: unseen(said) } });
     await fake.exit(0);
-    expect(screen.getByText(/^Ready to accept/, { selector: ".outcome" })).toBeTruthy();
+    expect(document.querySelector(".outcome")?.textContent).toMatch(/^Ready to accept/);
     expect(document.querySelector(".outcome.unwatched")?.textContent).toBe(
       "Review didn't see it running. The page never got past its loading screen. Try it yourself before you accept.",
     );

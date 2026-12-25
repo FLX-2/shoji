@@ -1,10 +1,23 @@
-import { useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { commentOn, isOn, type LineComment } from "./comments";
 import type { DiffLine, FileDiff, Hunk } from "./diff";
 import { highlight, languageOf } from "./syntax";
 import type { Changes } from "./useChanges";
+import { stop } from "../shell/focus";
 import { Menu, under } from "../shell/Menu";
 import { nothingIn, UNCOMMITTED, type DiffScope, type Scopes } from "./scope";
+
+/** What the person is part way through writing in Code, held by the thread so it's there when they come back to it:
+ *  files edited by hand and not saved, each with the text it started from, and a comment not added yet. */
+export interface CodeDrafts {
+  edits: Map<string, { text: string; from: string }>;
+  comment: { path: string; line: string; text: string } | null;
+}
+
+export const noDrafts = (): CodeDrafts => ({ edits: new Map(), comment: null });
+
+/** A line of a diff by name, since the diff is read afresh each time. */
+const lineKey = (line: DiffLine) => `${line.kind}:${line.old ?? ""}:${line.new ?? ""}:${line.text}`;
 
 interface CodeViewProps {
   changes: Changes | null;
@@ -31,6 +44,16 @@ interface CodeViewProps {
   /** The thread's other views, with the choice between them; left out when it has none. */
   scopes?: Scopes;
   onScope?: (scope: DiffScope) => void;
+  /** What to say of uncommitted work when there is none, where the thread knows why, such as a plan not built yet. */
+  nothing?: { title: string; line: string };
+  /** What's being written here, kept by the thread while Code is away. */
+  drafts?: CodeDrafts;
+  /** One began, changed or ended. */
+  onDrafts?: () => void;
+  /** Whether a file is open to edit or comments wait to go to Build, so what sends them on is the next move. */
+  onWriting?: (writing: boolean) => void;
+  /** Something is written in the thread's box, whose Send has the one filled button. */
+  quiet?: boolean;
 }
 
 /** The thread's Code: every changed file, its diff, and accept or revert for each. */
@@ -50,13 +73,27 @@ export function CodeView({
   scope = UNCOMMITTED,
   scopes,
   onScope,
+  nothing: why,
+  drafts: given,
+  onDrafts,
+  onWriting,
+  quiet,
 }: CodeViewProps) {
+  const [own] = useState(noDrafts);
+  const drafts = given ?? own;
+  const [, drawAgain] = useState(0);
   const editable = scope.kind === "uncommitted";
   const bar = scopes && onScope && <ScopeBar scope={scope} scopes={scopes} onScope={onScope} />;
   // chosen and onChoose come from the parent so the choice outlives this view.
   const files = changes?.files ?? [];
   const file = files.find((f) => f.path === chosen) ?? files[0];
   const list = useRef<HTMLElement>(null);
+  const [editing, setEditing] = useState(false);
+  const writing = editing || comments.length > 0;
+  useEffect(() => {
+    onWriting?.(writing);
+    return () => onWriting?.(false);
+  }, [onWriting, writing]);
 
   /** Up and down arrows select and focus the previous or next file, stopping at the ends. */
   const move = (e: React.KeyboardEvent) => {
@@ -71,7 +108,7 @@ export function CodeView({
   };
 
   if (changes && files.length === 0) {
-    const nothing = nothingIn(scope);
+    const nothing = (editable && why) || nothingIn(scope);
     return (
       <div className={bar ? "codeview scoped" : "codeview"}>
         {bar}
@@ -102,7 +139,9 @@ export function CodeView({
                 <span>{dirName(f.path)}</span>
               </span>
               <span className="fm">
-                {accepted ? (
+                {editable && drafts.edits.has(f.path) ? (
+                  "not saved"
+                ) : accepted ? (
                   "kept"
                 ) : f.binary ? (
                   "binary"
@@ -131,6 +170,13 @@ export function CodeView({
           comments={comments}
           onComments={onComments}
           onRead={() => onRead(file.path)}
+          onEditing={setEditing}
+          quiet={quiet}
+          drafts={drafts}
+          onDraft={() => {
+            drawAgain((n) => n + 1);
+            onDrafts?.();
+          }}
           {...(editable && onSave && { onSave: (text: string) => onSave(file.path, text) })}
         />
       )}
@@ -142,7 +188,7 @@ export function CodeView({
               Clear
             </button>
           )}
-          <button type="button" className="btn sm solid" disabled={!onComments} onClick={onSendComments}>
+          <button type="button" className={quiet || editing ? "btn sm" : "btn sm solid"} disabled={!onComments} onClick={onSendComments}>
             Send to Build
           </button>
         </div>
@@ -163,27 +209,60 @@ function FilePane(props: {
   onComments?: (comments: LineComment[]) => void;
   onRead: () => Promise<string>;
   onSave?: (text: string) => Promise<void>;
+  drafts: CodeDrafts;
+  /** An edit began or ended, for the list to say so. */
+  onDraft: () => void;
+  onEditing: (editing: boolean) => void;
+  quiet?: boolean;
 }) {
-  const { file, accepted, running, comments, onComments, onSave } = props;
+  const { file, accepted, running, comments, onComments, onSave, drafts, onDraft, onEditing, quiet } = props;
   const [confirming, setConfirming] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const busy = running ? "Wait for the run to finish" : undefined;
   // The file's text while the person edits it by hand, and why it couldn't be opened or saved.
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setText] = useState<string | null>((onSave && drafts.edits.get(file.path)?.text) ?? null);
+  const setEditing = (text: string | null, from = drafts.edits.get(file.path)?.from ?? "") => {
+    setText(text);
+    if (text === null || text === from) drafts.edits.delete(file.path);
+    else drafts.edits.set(file.path, { text, from });
+    onDraft();
+  };
+  const isEditing = editing !== null;
+  useEffect(() => {
+    onEditing(isEditing);
+    return () => onEditing(false);
+  }, [onEditing, isEditing]);
+  // The text the edit began from, to tell when the file has changed under it since.
+  const from = useRef(drafts.edits.get(file.path)?.from ?? "");
   const [editError, setEditError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const canEdit = !!onSave && !file.binary && file.status !== "deleted";
 
   const edit = () => {
     setEditError(null);
-    props.onRead().then(setEditing, (e) => setEditError(String(e)));
+    props.onRead().then(
+      (text) => {
+        from.current = text;
+        setEditing(text, text);
+      },
+      (e) => setEditError(String(e)),
+    );
   };
   const save = () => {
     if (editing === null || !onSave) return;
     setSaving(true);
-    onSave(editing)
+    setEditError(null);
+    props
+      .onRead()
+      .then((now) => {
+        // An edit can wait here while a run works on the same file. Saving over that takes a second press.
+        if (now === from.current) return onSave(editing);
+        from.current = now;
+        throw new Error("This file has changed since you started editing it. Save again to replace it with yours.");
+      })
       .then(
         () => setEditing(null),
-        (e) => setEditError(String(e)),
+        (e) => setEditError(String(e).replace(/^Error: /, "")),
       )
       .finally(() => setSaving(false));
   };
@@ -192,22 +271,56 @@ function FilePane(props: {
     <section className="diffpane" aria-label={file.path}>
       <header className="dh">
         <span className="path">{file.path}</span>
-        <span className="what">{STATUS[file.status]}</span>
+        {STATUS[file.status] && <span className="what">{STATUS[file.status]}</span>}
+        {/* Each set of buttons is its own, so the focus never passes from Save to the Revert that takes its place. */}
         <span className="acts">
-          {editing !== null ? (
-            <>
-              <button type="button" className="btn sm ghost" onClick={() => setEditing(null)}>
+          {editing !== null && dropping ? (
+            <Fragment key="dropping">
+              <span className="ask">Drop what you changed here?</span>
+              <button type="button" className="btn sm" autoFocus onClick={() => setDropping(false)}>
+                Keep editing
+              </button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  setDropping(false);
+                  setEditing(null);
+                }}
+              >
+                Drop it
+              </button>
+            </Fragment>
+          ) : editing !== null ? (
+            <Fragment key="editing">
+              <button type="button" className="btn sm ghost" onClick={() => (editing === from.current ? setEditing(null) : setDropping(true))}>
                 Cancel
               </button>
-              <button type="button" className="btn sm solid" disabled={saving || running} title={busy} onClick={save}>
+              <button type="button" className={quiet ? "btn sm" : "btn sm solid"} disabled={saving || running} title={busy} onClick={save}>
                 Save
               </button>
-            </>
+            </Fragment>
           ) : confirming ? (
-            <>
+            <Fragment key="confirming">
               <span className="ask">
                 {file.status === "added" ? "Delete this new file?" : "Discard this file's changes?"}
               </span>
+              {/* It stands where Revert stood and takes the focus, so neither a second press nor Enter throws the work away. */}
+              <button
+                type="button"
+                className="btn sm"
+                autoFocus
+                onClick={() => setConfirming(false)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape") return;
+                  // Esc backs out of the question, rather than closing the panel or stopping a run.
+                  e.stopPropagation();
+                  e.preventDefault();
+                  setConfirming(false);
+                }}
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 className="btn sm"
@@ -218,12 +331,9 @@ function FilePane(props: {
               >
                 {file.status === "added" ? "Delete" : "Discard"}
               </button>
-              <button type="button" className="btn sm ghost" onClick={() => setConfirming(false)}>
-                Cancel
-              </button>
-            </>
+            </Fragment>
           ) : (
-            <>
+            <Fragment key="actions">
               {canEdit && (
                 <button type="button" className="btn sm ghost" disabled={running} title={busy} onClick={edit}>
                   Edit
@@ -254,7 +364,7 @@ function FilePane(props: {
                   Keep
                 </button>
               )}
-            </>
+            </Fragment>
           )}
         </span>
       </header>
@@ -266,12 +376,17 @@ function FilePane(props: {
           spellCheck={false}
           autoFocus
           value={editing}
-          onChange={(e) => setEditing(e.target.value)}
+          onChange={(e) => setEditing(e.target.value, from.current)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
               e.preventDefault();
               save();
-            } else if (e.key === "Escape") setEditing(null);
+            } else if (e.key === "Escape") {
+              // Esc leaves an edit that has nothing in it, and never throws one away.
+              e.preventDefault();
+              if (editing === from.current) setEditing(null);
+              else setEditError("Not saved yet. Save it, or Cancel to drop it.");
+            }
           }}
         />
       ) : (
@@ -284,7 +399,7 @@ function FilePane(props: {
                 key={i}
                 hunk={hunk}
                 gap={i > 0}
-                notes={{ path: file.path, comments, ...(onComments && { onComments }) }}
+                notes={{ path: file.path, comments, drafts, ...(onComments && { onComments }) }}
                 language={languageOf(file.path)}
               />
             ))
@@ -300,6 +415,8 @@ interface Notes {
   comments: LineComment[];
   /** Without it, the lines show their comments but take no new ones. */
   onComments?: (comments: LineComment[]) => void;
+  /** Where a comment being written waits while Code is away. */
+  drafts?: CodeDrafts;
 }
 
 /** One stretch of change. `gap` marks the unchanged lines skipped since the last one. With `notes`,
@@ -316,7 +433,14 @@ export function HunkView({
   /** The language to colour the code as, from languageOf. */
   language?: string | null;
 }) {
-  const [drafting, setDrafting] = useState<DiffLine | null>(null);
+  const kept = notes?.drafts?.comment?.path === notes?.path ? notes?.drafts?.comment : undefined;
+  const [drafting, setDrafting] = useState<string | null>(
+    () => hunk.lines.map(lineKey).find((key) => key === kept?.line) ?? null,
+  );
+  const draft = (key: string | null, text = "") => {
+    setDrafting(key);
+    if (notes?.drafts) notes.drafts.comment = key && text ? { path: notes.path, line: key, text } : null;
+  };
   return (
     <div className="hunk">
       {gap && <div className="hk" aria-label="Unchanged lines" />}
@@ -332,7 +456,7 @@ export function HunkView({
                   type="button"
                   className="ln"
                   aria-label={`Comment on ${line.kind === "del" ? "removed " : ""}line ${number}`}
-                  onClick={() => setDrafting(line)}
+                  onClick={() => setDrafting(lineKey(line))}
                 >
                   {line.new ?? ""}
                 </button>
@@ -367,13 +491,17 @@ export function HunkView({
                 )}
               </div>
             ))}
-            {drafting === line && notes?.onComments && (
+            {drafting === lineKey(line) && notes?.onComments && (
               <Draft
                 label={`Comment on line ${number}`}
-                onCancel={() => setDrafting(null)}
+                start={kept?.line === lineKey(line) ? kept.text : ""}
+                onText={(text) => draft(lineKey(line), text)}
+                // Esc closes it with its words kept for the next press on the line, and Cancel drops them.
+                onClose={() => setDrafting(null)}
+                onCancel={() => draft(null)}
                 onAdd={(text) => {
                   notes.onComments!([...notes.comments, commentOn(notes.path, line, text)]);
-                  setDrafting(null);
+                  draft(null);
                 }}
               />
             )}
@@ -385,8 +513,23 @@ export function HunkView({
 }
 
 /** A comment being written under a line. Enter adds it; Shift+Enter adds a line; Escape drops it. */
-function Draft({ label, onAdd, onCancel }: { label: string; onAdd: (text: string) => void; onCancel: () => void }) {
-  const [text, setText] = useState("");
+function Draft({
+  label,
+  start,
+  onText,
+  onAdd,
+  onClose,
+  onCancel,
+}: {
+  label: string;
+  /** What was written before the person went elsewhere. */
+  start: string;
+  onText: (text: string) => void;
+  onAdd: (text: string) => void;
+  onClose: () => void;
+  onCancel: () => void;
+}) {
+  const [text, setText] = useState(start);
   const add = () => text.trim() && onAdd(text);
   return (
     <div className="lc draft">
@@ -396,7 +539,10 @@ function Draft({ label, onAdd, onCancel }: { label: string; onAdd: (text: string
         autoFocus
         rows={2}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          onText(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter" && !e.shiftKey) {
@@ -404,7 +550,7 @@ function Draft({ label, onAdd, onCancel }: { label: string; onAdd: (text: string
             add();
           } else if (e.key === "Escape") {
             e.preventDefault();
-            onCancel();
+            onClose();
           }
         }}
       />
@@ -432,7 +578,8 @@ function Bar({ file }: { file: FileDiff }) {
   );
 }
 
-const STATUS = { added: "new file", deleted: "deleted", modified: "changed" };
+/** What to say of a file beside its path. That it changed goes without saying. */
+const STATUS = { added: "new file", deleted: "deleted", modified: null };
 
 function baseName(path: string) {
   return path.split("/").pop();
@@ -456,7 +603,7 @@ function ScopeBar({
   const [menuAt, setMenuAt] = useState<ReturnType<typeof under> | null>(null);
   const commit = scope.kind === "commit" ? scopes.commits.find((c) => c.sha === scope.sha) : undefined;
   const pick = (kind: "uncommitted" | "turn" | "branch", label: string) => (
-    <button type="button" role="radio" aria-checked={scope.kind === kind} onClick={() => onScope({ kind })}>
+    <button type="button" role="radio" aria-checked={scope.kind === kind} tabIndex={stop(scope.kind === kind)} onClick={() => onScope({ kind })}>
       {label}
     </button>
   );
@@ -471,6 +618,7 @@ function ScopeBar({
             type="button"
             role="radio"
             aria-checked={!!commit}
+            tabIndex={stop(!!commit)}
             aria-haspopup="menu"
             aria-expanded={!!menuAt}
             aria-label={commit ? `Commit ${commit.short}` : "A commit"}

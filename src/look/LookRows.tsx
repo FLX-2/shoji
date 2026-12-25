@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { stop } from "../shell/focus";
 import { TEXT_SIZES, type Prefs } from "../settings/prefs";
 import { ACCENTS, type AccentId } from "./accent";
 import { MOTION_NAMES, type MotionId } from "./motion";
@@ -48,6 +49,7 @@ export function ThemeRow({ prefs, onChange }: RowProps) {
             type="button"
             role="radio"
             aria-checked={prefs.theme === id}
+            tabIndex={stop(prefs.theme === id)}
             onClick={() => onChange({ theme: id })}
           >
             <span className="pic" aria-hidden="true">
@@ -84,6 +86,7 @@ export function MotionRow({ prefs, onChange }: RowProps) {
             type="button"
             role="radio"
             aria-checked={prefs.motion === id}
+            tabIndex={stop(prefs.motion === id)}
             onClick={() => onChange({ motion: id })}
           >
             {MOTION_NAMES[id]}
@@ -109,6 +112,7 @@ export function AccentRow({ prefs, onChange }: RowProps) {
             role="radio"
             className="swc"
             aria-checked={prefs.accent === id}
+            tabIndex={stop(prefs.accent === id)}
             onClick={() => onChange({ accent: id })}
           >
             <i
@@ -137,6 +141,7 @@ export function DensityRow({ prefs, onChange }: RowProps) {
             type="button"
             role="radio"
             aria-checked={prefs.density === density}
+            tabIndex={stop(prefs.density === density)}
             onClick={() => onChange({ density })}
           >
             {density === "comfortable" ? "Comfortable" : "Compact"}
@@ -161,6 +166,7 @@ export function TextSizeRow({ prefs, onChange }: RowProps) {
             type="button"
             role="radio"
             aria-checked={prefs.textSize === size}
+            tabIndex={stop(prefs.textSize === size || (!TEXT_SIZES.includes(prefs.textSize) && size === 1))}
             onClick={() => onChange({ textSize: size })}
           >
             {Math.round(size * 100)}%
@@ -194,13 +200,13 @@ export function SwitchRow({
   );
 }
 
-/** Mono on paper: the darkest ink, z10 there. */
-const MONO_ON_PAPER = [18, 17, 15] as const;
+/** The accents that turn over on paper. Safelight takes the red tokens.css gives the Light theme, which a small dot
+ *  needs to be seen there, and Mono the darkest ink, z10. */
+const ON_PAPER: Partial<Record<AccentId, readonly number[]>> = { safelight: [210, 63, 31], mono: [18, 17, 15] };
 
 /** The accent as the CSS the app reads. */
 export function lookStyle(prefs: Prefs, theme: "dark" | "light" = "dark") {
-  // Mono is the lightest ink on the darkroom, so on paper it takes the darkest.
-  const rgb = (prefs.accent === "mono" && theme === "light" ? MONO_ON_PAPER : ACCENTS[prefs.accent].rgb).join(",");
+  const rgb = ((theme === "light" && ON_PAPER[prefs.accent]) || ACCENTS[prefs.accent].rgb).join(",");
   return {
     "--safe": `rgb(${rgb})`,
     "--safe-rgb": rgb,

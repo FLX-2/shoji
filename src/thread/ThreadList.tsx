@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { Name, endings } from "../shell/Name";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LedgerThread } from "../bridge";
 import { folderName } from "../home/HomeView";
 import { describeRepeat, describeWhen, nextDue, type Queued, type Schedule } from "../schedule/schedule";
+import { focusLost } from "../shell/focus";
 import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { threadTitle } from "./title";
 import { locale } from "../shell/locale";
@@ -29,8 +31,13 @@ export function threadStatus(record: LedgerThread): string {
   // as it was. When nothing but answers came back, the thread stands at the last one.
   const work = thread.runs.filter((run) => run.kind !== "question" && run.kind !== "checks");
   const last = (work.findLast((run) => run.status !== "answered") ?? work.at(-1))?.status;
+  if (last === "ready" && record.handEdited) return "Changed since review";
   return last === "answered" ? "Answered" : last ? STATUS[last] : "Running";
 }
+
+/** The run a thread's work stands at: its latest that wasn't only a question or a check. */
+export const workRun = (thread: LedgerThread) =>
+  thread.runs.findLast((run) => !["aside", "question", "checks"].includes(run.kind) && run.status !== "answered");
 
 /** Runs that change the work. */
 const CHANGING = new Set(["changes", "build", "rebuild"]);
@@ -53,6 +60,20 @@ export function when(at: number, now: Date): string {
   return day.toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
+/** The day a thread started, in the words people search by: "yesterday", "Wednesday", "last week", "December". */
+export function dayWords(at: number, now: Date): string {
+  const day = new Date(at);
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const ago = Math.ceil((midnight - at) / 86_400_000);
+  const monday = midnight - ((now.getDay() + 6) % 7) * 86_400_000;
+  return [
+    ago <= 0 ? "today" : ago === 1 ? "yesterday" : "",
+    at < monday && at >= monday - 7 * 86_400_000 ? "last week" : "",
+    ago < 7 ? day.toLocaleDateString(locale(), { weekday: "long" }) : "",
+    day.toLocaleDateString(locale(), { day: "numeric", month: "long" }),
+  ].join(" ");
+}
+
 /** Where a thread stands: what's working, what's waiting for the person, and the rest. */
 export type ThreadGroup = "Running" | "Needs you" | "Earlier";
 /** The list's groups: pinned threads first, whatever their state, then what waits on the person, what's
@@ -66,11 +87,10 @@ const LABEL: Record<(typeof GROUPS)[number], string> = {
   Earlier: "Settled",
 };
 
-function groupOf(status: string): ThreadGroup {
+export function groupOf(status: string): ThreadGroup {
   if (status === "Running") return "Running";
   // A run cut off by Shoji closing waits to be picked up.
-  if (status === "Ready to accept" || status === "Plan ready" || status === "Needs work" || status === "Cut off")
-    return "Needs you";
+  if (["Ready to accept", "Changed since review", "Plan ready", "Needs work", "Cut off"].includes(status)) return "Needs you";
   return "Earlier";
 }
 
@@ -150,6 +170,8 @@ interface ThreadListProps {
   /** The groups the person folded away, by name. */
   folded?: string[];
   onFold?: (group: string) => void;
+  /** Where to keep how far down the list was, for when the sidebar comes back. */
+  scroll?: { current: { top: number; shown?: string } };
 }
 
 /** A thread's name, edited in place: Enter keeps it, Escape or leaving lets it be. */
@@ -202,8 +224,43 @@ export function ThreadList({
   projectSays,
   folded = [],
   onFold,
+  scroll,
 }: ThreadListProps) {
   const now = new Date();
+  // Names that start alike show how they end.
+  const ends = useMemo(() => endings(threads.map(threadTitle), 24), [threads]);
+  // The list is where the person left it, and moves only to bring the thread on show into view.
+  const groups = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (groups.current && scroll) groups.current.scrollTop = scroll.current.top;
+  }, [scroll]);
+  // It follows that thread from group to group as it works, and when the window's height changes.
+  const shownIn = threads.find((t) => t.id === current);
+  const groupNow = shownIn && `${asking?.has(shownIn.id)} ${threadState(shownIn, running, asking).group}`;
+  const shownNowAt = `${current} ${groupNow}`;
+  useLayoutEffect(() => {
+    const show = () => groups.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
+    // A list that comes back with the same thread on show is left where the person had it.
+    if (scroll?.current.shown !== shownNowAt) show();
+    if (scroll) scroll.current.shown = shownNowAt;
+    if (typeof ResizeObserver === "undefined" || !groups.current) return;
+    let height = groups.current.clientHeight;
+    const sizes = new ResizeObserver(([at]) => {
+      if (at.target.clientHeight !== height) show();
+      height = at.target.clientHeight;
+    });
+    sizes.observe(groups.current);
+    return () => sizes.disconnect();
+  }, [shownNowAt, scroll]);
+  // A thread renamed in the list has the focus back on its row.
+  const named = useRef<number | null>(null);
+  useEffect(() => {
+    if (renaming !== null) named.current = renaming;
+    else if (named.current !== null) {
+      if (focusLost()) groups.current?.querySelector<HTMLElement>(`[data-row="${named.current}"]`)?.focus();
+      named.current = null;
+    }
+  }, [renaming]);
   const repos = [...new Set([...threads, ...schedules].map((t) => t.repo))];
   // A project that has no threads left lists every project again.
   const only = project && repos.includes(project) ? project : null;
@@ -221,8 +278,22 @@ export function ThreadList({
   const [menu, setMenu] = useState<{ id: number; at: { x: number; y: number } } | null>(null);
   const menuThread = menu && threads.find((t) => t.id === menu.id);
 
-  const row = ({ thread: t, status }: (typeof listed)[number]) => {
+  // The rows are one stop for Tab: the thread on show, or the first. The arrow keys move along them.
+  const inOrder = [
+    ...GROUPS.filter((g) => !folded.includes(g)).flatMap((g) =>
+      waitingFirst(
+        shownNow.filter((t) => (g === "Pinned" ? !!t.thread.pinned : !t.thread.pinned && t.group === g)),
+        (t) => t.thread.id,
+        asking,
+      ),
+    ),
+  ];
+  const stop = threads.some((t) => t.id === current) ? current : inOrder[0]?.thread.id;
+
+  const row = ({ thread: t, status, group }: (typeof listed)[number]) => {
     const title = threadTitle(t);
+    // What the row is cut short of, and when it was last at work.
+    const last = Math.max(t.startedAt, t.committedAt ?? 0, ...t.runs.map((run) => run.startedAt));
     return (
       <li
         key={t.id}
@@ -241,17 +312,27 @@ export function ThreadList({
         ) : (
           <button
             type="button"
-            title={title}
+            title={`${title}\n${folderName(t.repo)}, ${new Date(last).toLocaleString(locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`}
+            data-row={t.id}
+            tabIndex={t.id === stop ? 0 : -1}
             aria-current={t.id === current || undefined}
             onClick={() => t.id !== current && onOpen(t)}
             onKeyDown={(e) => {
               if (e.key === "F2" && onStartRename) {
                 e.preventDefault();
                 onStartRename(t);
+              } else if (e.key === "ArrowRight") {
+                // The ⋯ isn't a stop of its own, so every row isn't two.
+                const more = e.currentTarget.nextElementSibling;
+                if (!(more instanceof HTMLElement)) return;
+                e.preventDefault();
+                more.focus();
               }
             }}
           >
-            <b>{title}</b>
+            <b>
+              <Name text={title} end={ends.get(title)} />
+            </b>
             {/* Above the name: where it is, and how it stands or when it started. Under it: its branch. */}
             <span className="meta where">
               {projects > 1 && <span>{folderName(t.repo)}</span>}
@@ -266,19 +347,22 @@ export function ThreadList({
                   Running
                 </span>
               ) : (
-                <span className={status === "Committed" ? "good" : status === "Failed" ? "bad" : undefined}>
+                <span className={group === "Needs you" ? "waits" : status === "Failed" ? "bad" : undefined}>
                   {status}
                 </span>
               )}
             </span>
-            {t.branch && !t.discardedAt && (
-              <span className="meta br">
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
-                </svg>
-                <span>{t.branch}</span>
-              </span>
-            )}
+            <span className="meta br">
+              {t.branch && !t.discardedAt && (
+                <>
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+                  </svg>
+                  <span>{t.branch}</span>
+                </>
+              )}
+              <time dateTime={new Date(last).toISOString()}>{when(last, now)}</time>
+            </span>
             {unread?.has(t.id) && <i className="unread" role="img" aria-label="Unread" />}
           </button>
         )}
@@ -286,6 +370,16 @@ export function ThreadList({
           <button
             type="button"
             className="more"
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.key === "F2" && onStartRename) {
+                e.preventDefault();
+                onStartRename(t);
+              }
+              if (e.key !== "ArrowLeft") return;
+              e.preventDefault();
+              (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
+            }}
             aria-label={`More for "${title}"`}
             aria-haspopup="menu"
             aria-expanded={menu?.id === t.id}
@@ -306,13 +400,13 @@ export function ThreadList({
       className="tlist"
       aria-label="Threads"
       onKeyDown={(e) => {
-        // ↑ and ↓ move between the rows, past the folded groups.
-        const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        // ↑ and ↓ move between the rows, past the folded groups, and Home and End to the first and last.
+        const move = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[e.key];
         const target = e.target as HTMLElement;
         if (!move || !target.matches(".groups li > button:not(.more)")) return;
         const rows = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(".groups li > button:not(.more)")];
-        const next = rows[rows.indexOf(target as HTMLButtonElement) + move];
-        if (!next) return;
+        const next = rows[Math.min(Math.max(rows.indexOf(target as HTMLButtonElement) + move, 0), rows.length - 1)];
+        if (!next || next === target) return;
         e.preventDefault();
         next.focus();
       }}
@@ -410,7 +504,13 @@ export function ThreadList({
           </ul>
         </section>
       )}
-      <div className="groups">
+      <div
+        className="groups"
+        ref={groups}
+        onScroll={(e) => {
+          if (scroll) scroll.current.top = e.currentTarget.scrollTop;
+        }}
+      >
         {GROUPS.map((group) => {
           const shown = waitingFirst(
             shownNow.filter((t) => (group === "Pinned" ? !!t.thread.pinned : !t.thread.pinned && t.group === group)),
@@ -419,15 +519,17 @@ export function ThreadList({
           );
           if (!shown.length) return null;
           const open = !folded.includes(group);
+          // The thread on show has its row even in a folded group, so the list always says where the person is.
+          const here = open ? shown : shown.filter((t) => t.thread.id === current);
           return (
-            <section key={group} aria-label={LABEL[group]}>
+            <section key={group} aria-label={LABEL[group]} data-settled={group === "Earlier" || undefined} data-running={group === "Running" || undefined}>
               <h2 className="k">
                 <button type="button" className="fold" aria-expanded={open} onClick={() => onFold?.(group)}>
                   {LABEL[group]}
                   {!open && <span>{shown.length}</span>}
                 </button>
               </h2>
-              {open && <ul>{shown.map(row)}</ul>}
+              {here.length > 0 && <ul>{here.map(row)}</ul>}
             </section>
           );
         })}
@@ -441,7 +543,9 @@ export function ThreadList({
             >
               Archived <span>{archived.length}</span>
             </button>
-            {showArchived && <ul>{archived.map(row)}</ul>}
+            {(showArchived || archived.some((t) => t.thread.id === current)) && (
+              <ul>{(showArchived ? archived : archived.filter((t) => t.thread.id === current)).map(row)}</ul>
+            )}
           </section>
         )}
       </div>
@@ -450,13 +554,14 @@ export function ThreadList({
           at={picking}
           label="Show threads of"
           items={[
-            { label: "All projects", run: () => onProject(null) },
+            { label: "All projects", checked: !only, oneOf: true, run: () => onProject(null) },
             SEPARATOR,
             ...repos.map((repo) => {
               const note = projectSays?.(repo);
               return {
                 label: folderName(repo),
-                ...(repo === only && { hint: "✓" }),
+                checked: repo === only,
+                oneOf: true,
                 ...(note && { note }),
                 run: () => onProject(repo),
               };

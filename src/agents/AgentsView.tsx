@@ -3,6 +3,7 @@ import { folderName } from "../home/HomeView";
 import { labelOf } from "../../runtime/src/models";
 import { SECTIONS } from "../shell/sections";
 import { doingLabel, foldRun, formatCost, stepLabel } from "../thread/fold";
+import { savedCap } from "../thread/reopen";
 import { threadCost, type Thread } from "../thread/useThread";
 import { threadTitle } from "../thread/title";
 
@@ -21,6 +22,8 @@ interface AgentsViewProps {
   raced?: Map<number, string>;
   showCosts: boolean;
   onOpen: (record: LedgerThread) => void;
+  /** Opens the thread with its changes beside it. */
+  onReview?: (record: LedgerThread) => void;
   /** Opens the box for a new task, from the empty state. */
   onNew?: () => void;
   /** Acting on a card, without opening its thread. Accepting stays in the thread, where the changes are read. */
@@ -42,18 +45,28 @@ function doing(thread: Thread): { stage: string; target?: string } {
   };
 }
 
+/** The way into a thread from its card, named for what the person does there. */
+const WAY: Record<string, string> = {
+  Running: "Follow along",
+  "Plan ready": "Check the plan",
+  "Ready to accept": "Review and accept",
+  "Changed since review": "Review and accept",
+  "Needs work": "See what to fix",
+};
+
 /** Every thread that's running or needs the person, side by side, to follow several at once. */
-export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, onAnswer, onBuild }: AgentsViewProps) {
-  const waiting = agents.filter((a) => a.status !== "Running").length;
+export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen, onNew, onStop, onAnswer, onBuild }: AgentsViewProps) {
+  // One that asks to run a command waits for the person too, though its run hasn't ended.
+  const asks = (a: Agent) => !!a.live && foldRun(a.live.turns.at(-1)?.events ?? []).asking !== undefined;
+  const waiting = agents.filter((a) => a.status !== "Running" || asks(a)).length;
   const projects = new Set(agents.map((a) => a.record.repo)).size;
-  const firstWaiting = agents.findIndex(
-    (a) =>
-      a.status !== "Running" ||
-      (onAnswer && a.live && foldRun(a.live.turns.at(-1)?.events ?? []).asking !== undefined),
-  );
+  // The ones that wait for the person come first, as in the sidebar, and the first of them has the filled button.
+  const waits = (a: Agent) => a.status !== "Running" || asks(a);
+  const inOrder = [...agents.filter(asks), ...agents.filter((a) => waits(a) && !asks(a)), ...agents.filter((a) => !waits(a))];
+  const lead = inOrder.find(waits);
   return (
     <>
-      <div className="mh">
+      <div className="mh page">
         <h1>Agents</h1>
         {waiting > 0 && <span className="note">{waiting === 1 ? "1 needs you" : `${waiting} need you`}</span>}
       </div>
@@ -63,45 +76,56 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, on
           <p>{SECTIONS.agents.body}</p>
           {onNew && (
             <button type="button" className="btn sm" onClick={onNew}>
-              Start a task
+              New thread
             </button>
           )}
         </div>
       ) : (
         <div className="agents">
           <ul>
-            {agents.map(({ record, status, live }, i) => {
+            {inOrder.map((agent) => {
+              const { record, status, live } = agent;
               const running = status === "Running";
-              // One lead on the board: only the first card that waits for the person fills its button.
-              const lead = i === firstWaiting ? " solid" : "";
+              const solid = agent === lead ? "btn sm solid" : "btn sm";
               const now = running && live ? doing(live) : null;
               const asking = running && live ? foldRun(live.turns.at(-1)?.events ?? []) : null;
               const name = threadTitle(record);
+              // Work that ended with something to read; one cut off may have nothing yet.
+              const reviews = ["Ready to accept", "Changed since review", "Needs work"].includes(status);
               const cost = live
                 ? threadCost(live)
                 : record.runs.reduce((sum, run) => sum + run.calls.reduce((s, c) => s + c.cost, 0), 0);
+              // What it may cost at most, as its own page says, so the spend has something beside it.
+              const limit = live?.cap ?? savedCap(record);
               return (
                 <li key={record.id}>
                   <article aria-label={threadTitle(record)}>
                     <header>
-                      <h2>{threadTitle(record)}</h2>
+                      <h2>
+                        <button type="button" data-land onClick={() => onOpen(record)}>
+                          {threadTitle(record)}
+                        </button>
+                      </h2>
                       {/* Which ones need the person is said once, in the heading's count; a card only marks
-                          that it's running. */}
-                      {running && (
+                          that it's running. One that waits for an answer isn't. */}
+                      {running && asking?.asking === undefined && (
                         <span className="state">
                           <span className="dot" data-running aria-hidden="true" />
                           running
                         </span>
                       )}
                     </header>
-                    <p className="stage">{now ? now.stage : status}</p>
+                    <p className="stage">
+                      {now ? now.stage : status}
+                      {projects > 1 && <span>{folderName(record.repo)}</span>}
+                    </p>
                     {now?.target && <p className="target">{now.target}</p>}
                     <footer>
                       {asking?.asking !== undefined && onAnswer ? (
                         <>
                           <button
                             type="button"
-                            className={`btn sm${lead}`}
+                            className={solid}
                             aria-label={`Allow "${asking.asking}" for "${name}"`}
                             onClick={() => onAnswer(record, true)}
                           >
@@ -116,23 +140,25 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, on
                             Don't allow
                           </button>
                         </>
-                      ) : status === "Plan ready" && onBuild ? (
+                      ) : null}
+                      {/* A plan or a change is read before it's built or accepted, so reading it comes first. */}
+                      <button
+                        type="button"
+                        className={asking?.asking !== undefined ? "btn sm" : solid}
+                        onClick={() => (reviews ? onReview(record) : onOpen(record))}
+                      >
+                        {WAY[status] ?? "Open the thread"}
+                      </button>
+                      {status === "Plan ready" && onBuild && (
                         <button
                           type="button"
-                          className={`btn sm${lead}`}
+                          className="btn sm"
                           aria-label={`Build the plan of "${name}"`}
                           onClick={() => onBuild(record)}
                         >
                           Build it
                         </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className={running || (status === "Plan ready" && onBuild) ? "btn sm" : `btn sm${lead}`}
-                        onClick={() => onOpen(record)}
-                      >
-                        {running ? "Follow along" : status === "Plan ready" ? "Check the plan" : "Review changes"}
-                      </button>
+                      )}
                       {running && live && onStop && (
                         <button
                           type="button"
@@ -145,8 +171,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, on
                       )}
                       <span className="meta">
                         {raced?.has(record.id) && <span>{raced.get(record.id)}</span>}
-                        {projects > 1 && <span>{folderName(record.repo)}</span>}
-                        {showCosts && cost > 0 && <span>{formatCost(cost)}</span>}
+                        {showCosts && cost > 0 && <span>{formatCost(cost) + (limit ? ` of ${formatCost(limit)}` : " spent")}</span>}
                       </span>
                     </footer>
                   </article>

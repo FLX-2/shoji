@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import type { RuntimeEvent, ThreadResult } from "../../runtime/src/events";
 import App from "../App";
 import type { LedgerThread } from "../bridge";
+import { keepDraft } from "../shell/drafts";
 import { fakeBridge } from "../test/fakeBridge";
 
 const HAIKU = "claude-haiku-5-5";
@@ -72,7 +73,7 @@ describe("a thread that ended early", () => {
     fake.exit(0);
     expect(screen.queryByRole("textbox", { name: "Changes" })).toBeNull();
 
-    await click("Try again");
+    await click("Try again, up to $0.50");
     expect(fake.calls.starts.map((s) => s.task)).toEqual(["Add a FAQ", "Add a FAQ"]);
     expect(fake.calls.discarded).toEqual([1]);
   });
@@ -88,14 +89,27 @@ describe("a thread that ended early", () => {
     expect(fake.calls.starts).toHaveLength(1);
   });
 
+  it("keeps the task that was being written on Home when another one comes back to edit", async () => {
+    const fake = await startTask("Add a FAQ page");
+    fake.emit(result("failed", "", { reason: "Boom" }));
+    fake.exit(0);
+    // Written on Home while the thread ran.
+    keepDraft("task", "Fix the footer");
+    await click("Edit the task");
+    const box = () => (screen.getByRole("textbox", { name: "Task" }) as HTMLTextAreaElement).value;
+    expect(box()).toBe("Add a FAQ page");
+    await click("Put mine back");
+    expect(box()).toBe("Fix the footer");
+  });
+
   it("picks the work up where a run broke off after its plan", async () => {
     const fake = await startTask("Add a FAQ");
     fake.emit(result("failed", "1. Add faq.html.", { reason: "The connection dropped." }));
     fake.exit(0);
-    await click("Pick up where it stopped");
+    await click(/^Keep going, up to/);
     expect(fake.calls.starts).toHaveLength(2);
     expect(fake.calls.starts[1]).toMatchObject({
-      ask: "Pick up where it stopped",
+      ask: "Keep going",
       changes: { thread: 1, plan: "1. Add faq.html.", branch: "shoji/thread" },
     });
     expect(fake.calls.starts[1].changes?.notes).toMatch(/stopped before it finished/);
@@ -119,7 +133,9 @@ describe("a thread that ended early", () => {
     expect(fake.calls.starts[1]).toMatchObject({ task: "Style the FAQ", from: "shoji/thread" });
   });
 
-  it("offers a run Shoji closed during on Home, and picks it up from its plan", async () => {
+  it("offers a run Shoji closed during on Home when the sidebar is hidden, and picks it up from its plan", async () => {
+    const prefs = JSON.parse(localStorage.getItem("shoji.prefs") ?? "{}");
+    localStorage.setItem("shoji.prefs", JSON.stringify({ ...prefs, listHidden: true }));
     const fake = fakeBridge();
     const cut = record(7, "Add a FAQ");
     cut.runs[0].status = "interrupted";
@@ -137,10 +153,12 @@ describe("a thread that ended early", () => {
     await act(async () => {
       fireEvent.click(within(recent).getByRole("button", { name: /Add a FAQ/ }));
     });
-    expect(screen.getByText("Shoji closed before this run finished. The work it had done is kept.")).toBeTruthy();
-    await click("Pick up where it stopped");
+    expect(document.querySelector(".outcome")?.textContent).toMatch(
+      /^Shoji closed before this run finished\. The work it had done is kept\./,
+    );
+    await click(/^Keep going, up to/);
     expect(fake.calls.starts[0]).toMatchObject({
-      ask: "Pick up where it stopped",
+      ask: "Keep going",
       changes: { thread: 7, plan: "1. Add faq.html.", branch: "shoji/thread" },
     });
   });

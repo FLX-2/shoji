@@ -77,7 +77,7 @@ describe("handing a thread to another stack", () => {
 
   it("moves the thread's next runs to Ollama at any time, and keeps it for a reopened thread", async () => {
     const fake = await finishedThread(["gemma4:31b", "qwen3:4b"]);
-    expect(how().textContent).toBe("Balanced");
+    expect(how().textContent).toBe("Standard");
     await open();
     expect(within(runsOn()).getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual([
       "Your stackAnthropic✓",
@@ -106,8 +106,8 @@ describe("handing a thread to another stack", () => {
     await open();
     await act(async () => fireEvent.click(screen.getByRole("menuitemradio", { name: /On this computer/ })));
     await open();
-    await act(async () => fireEvent.click(screen.getByRole("menuitemradio", { name: /^Balanced/ })));
-    expect(how().textContent).toBe("Balanced");
+    await act(async () => fireEvent.click(screen.getByRole("menuitemradio", { name: /^Standard/ })));
+    expect(how().textContent).toBe("Standard");
     expect(fake.calls.stacks.at(-1)?.stack).toEqual(STACKS.balanced);
   });
 

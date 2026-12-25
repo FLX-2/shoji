@@ -25,8 +25,10 @@ describe("Starting free", () => {
     const fake = fakeBridge({ saved: false, fromEnv: false });
     render(<App bridge={fake.bridge} />);
     await screen.findByRole("region", { name: "Setup" });
-    expect(screen.getByText(/You can start without a key: Claude Code and Codex run on the plan you already have/)).toBeTruthy();
-    expect((screen.getByLabelText(/Daily limit/) as HTMLInputElement).value).toBe("1");
+    const free = within(screen.getByRole("group", { name: "For free" }));
+    for (const name of ["Ollama", "OpenRouter", "Gemini API key"]) expect(free.getByText(name)).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "On a plan you have" })).getByText("Your coding agents")).toBeTruthy();
+    expect((screen.getByLabelText(/Daily limit/) as HTMLInputElement).value).toBe("1.00");
     expect(screen.getByRole("button", { name: "Start using Shoji" })).toHaveProperty("disabled", true);
   });
 

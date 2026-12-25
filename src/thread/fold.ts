@@ -43,6 +43,10 @@ export interface StepView {
   /** What the step wrote: the brief, the plan, the builder's summary or the review. */
   output?: string;
   tools: ToolUse[];
+  /** The commands the person didn't let it run. */
+  refused?: string[];
+  /** The commands it asked for and the person allowed. */
+  allowed?: string[];
   checks?: CheckResult[];
   /** Set when the step moved up to a stronger model. */
   escalation?: { from: ModelId; to: ModelId; reason: string };
@@ -63,6 +67,8 @@ export interface RunView {
   cost: number;
   /** A command the run is waiting for the person to allow or turn down. */
   asking?: string;
+  /** Why it asks, in the step's own words, when it said. */
+  askingWhy?: string;
   /** Set when what it's asking about is an MCP tool, named as "server: tool", rather than a command. */
   askingTool?: boolean;
   /** MCP servers the run couldn't reach, and why. */
@@ -115,6 +121,7 @@ export function foldRun(events: RuntimeEvent[]): RunView {
   let cost = 0;
   let asking: string | undefined;
   let askingTool = false;
+  let askingWhy: string | undefined;
   let title: string | undefined;
   const unreached: { server: string; error: string }[] = [];
   let compare: RunView["compare"];
@@ -202,13 +209,22 @@ export function foldRun(events: RuntimeEvent[]): RunView {
       case "ask":
         asking = event.command;
         askingTool = !!event.tool;
+        askingWhy = event.why;
         break;
       case "mcp":
         if ("error" in event) unreached.push({ server: event.server, error: event.error });
         break;
-      case "answer":
+      case "answer": {
+        // The wait for the person is over, so the step isn't shown at what it did before it asked.
+        const step = asking === undefined ? undefined : last(event.step);
         asking = undefined;
+        if (step?.running) step.doing = { what: "thinking" };
+        if (step) {
+          const kind = event.allowed ? "allowed" : "refused";
+          step[kind] = [...(step[kind] ?? []), event.command];
+        }
         break;
+      }
       case "compare":
         compare =
           event.status === "running"
@@ -250,7 +266,7 @@ export function foldRun(events: RuntimeEvent[]): RunView {
     commands,
     ...(checking && { checking }),
     ...(checked && { checked }),
-    ...(asking !== undefined && { asking, ...(askingTool && { askingTool }) }),
+    ...(asking !== undefined && { asking, ...(askingTool && { askingTool }), ...(askingWhy && { askingWhy }) }),
     ...(unreached.length && { unreached }),
     ...(compare && { compare }),
     ...(title && { title }),

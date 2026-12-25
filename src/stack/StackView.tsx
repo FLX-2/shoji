@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { stop } from "../shell/focus";
 import { EFFORTS, isFound, labelOf, type ModelId, MODELS } from "../../runtime/src/models";
 import { ROLES, STACKS, type Role, type Seat, type Stack, type StackName } from "../../runtime/src/stack";
 import type { Bridge, LedgerThread, TrialRequest } from "../bridge";
@@ -47,6 +48,9 @@ interface StackViewProps {
   presets?: ProviderPreset[];
   /** The last test of a stack, and how to start one. */
   testing: StackTesting;
+  /** Picks not saved yet, kept by the caller so they're still there when the person comes back. */
+  draft?: Stack | null;
+  onDraft?: (draft: Stack | null) => void;
 }
 
 function when(at: number): string {
@@ -69,14 +73,20 @@ export function StackView({
   onSeeModels,
   presets = [],
   testing,
+  draft: given,
+  onDraft,
 }: StackViewProps) {
-  const [draft, setDraft] = useState<Stack | null>(null);
+  const [own, setOwn] = useState<Stack | null>(null);
+  const draft = onDraft ? (given ?? null) : own;
+  const setDraft = onDraft ?? setOwn;
   // Which role's model list Watching asked to open, and when.
   const [openPick, setOpenPick] = useState<{ role: Role; at: number } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const shown = draft ?? stack;
   const changed = changedRoles(stack, shown);
   const preset = presetOf(shown);
+  // A stack of the person's own is none of the presets, and Tab still stops at the first.
+  const other = !preset && !presets.some((p) => sameStack(shown, p.stack));
   const version = lock.versions.length + 1;
 
   const edit = (next: Stack) => setDraft(sameStack(next, stack) ? null : next);
@@ -120,7 +130,7 @@ export function StackView({
 
   return (
     <>
-      <div className="mh">
+      <div className={lock.versions.length ? "mh page" : "mh page capped"}>
         <h1>Stack</h1>
         <span className="r">
           <span className="note">Changes apply to the next thread</span>
@@ -136,21 +146,23 @@ export function StackView({
         </span>
       </div>
 
-      <div className="stack">
+      <div className={lock.versions.length ? "stack" : "stack fresh"}>
         <div className="smain">
           <section className="crew" aria-labelledby="crew-h">
             <div className="crewh">
               <div>
                 <h2 id="crew-h">Which model takes each step</h2>
-                <p>{describeStack(shown)}</p>
+                <p>Beside each model is its effort: how much it thinks before it answers. More effort costs more.</p>
               </div>
               <div className="seg" role="radiogroup" aria-label="Preset">
-                {(Object.keys(STACKS) as StackName[]).map((name) => (
+                {(Object.keys(STACKS) as StackName[]).map((name, i) => (
                   <button
                     key={name}
                     type="button"
                     role="radio"
                     aria-checked={preset === name}
+                    tabIndex={stop(preset === name || (other && i === 0))}
+                    data-land={preset === name || undefined}
                     onClick={() => edit(STACKS[name])}
                   >
                     {PRESETS[name]}
@@ -162,6 +174,7 @@ export function StackView({
                     type="button"
                     role="radio"
                     aria-checked={!preset && sameStack(shown, p.stack)}
+                    tabIndex={stop(!preset && sameStack(shown, p.stack))}
                     onClick={() => edit(p.stack)}
                   >
                     {p.name}
@@ -216,6 +229,7 @@ export function StackView({
                         type="button"
                         role="radio"
                         aria-checked={shown[role].effort === effort}
+                        tabIndex={stop(shown[role].effort === effort)}
                         onClick={() => seat(role, { effort })}
                       >
                         {EFFORT_NAMES[effort]}
@@ -245,10 +259,10 @@ export function StackView({
                 </p>
                 {draft && (
                   <span className="acts">
-                    <button type="button" className="btn sm ghost" onClick={() => setDraft(null)}>
+                    <button type="button" className="btn ghost" onClick={() => setDraft(null)}>
                       Discard
                     </button>
-                    <button type="button" className="btn sm solid" onClick={save}>
+                    <button type="button" className="btn solid" onClick={save}>
                       Save as version {version}
                     </button>
                   </span>
@@ -311,7 +325,7 @@ export function StackView({
           </section>
         </div>
 
-        <History lock={lock} current={stack} onUse={(s) => edit(s)} />
+        {lock.versions.length > 0 && <History lock={lock} current={stack} onUse={(s) => edit(s)} />}
       </div>
     </>
   );
@@ -380,43 +394,37 @@ function History({ lock, current, onUse }: { lock: StackLock; current: Stack; on
   return (
     <aside className="rpane spane" aria-label="History">
       <h2>stack.lock</h2>
-      {versions.length === 0 ? (
-        <p className="meta">Nothing saved yet. Saving writes your choice here, and keeps every earlier one.</p>
-      ) : (
-        <>
-          <pre className="lockfile">
-            {ROLES.map((role) => `${role.padEnd(8)}${current[role].model.padEnd(idWidth)}${current[role].effort}`).join(
-              "\n",
-            )}
-          </pre>
-          <ol className="versions" reversed>
-            {versions.reverse().map((v) => {
-              const preset = presetOf(v.stack);
-              const roles = v.before ? changedRoles(v.before, v.stack) : [];
-              return (
-                <li key={v.n} aria-current={v.n === lock.versions.length ? "true" : undefined}>
-                  <span className="vh">
-                    <b>Version {v.n}</b>
-                    <span className="meta">{when(v.at)}</span>
-                  </span>
-                  <span className="meta">
-                    {roles.length
-                      ? roles.map((role) => `${ROLE_NAMES[role].label} on ${seatLabel(v.stack[role])}`).join(". ")
-                      : preset
-                        ? `The ${PRESETS[preset]} stack`
-                        : describeStack(v.stack)}
-                  </span>
-                  {v.n !== lock.versions.length && !sameStack(v.stack, current) && (
-                    <button type="button" className="btn sm ghost" onClick={() => onUse(v.stack)}>
-                      Use again
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </>
-      )}
+      <pre className="lockfile">
+        {ROLES.map((role) => `${role.padEnd(8)}${current[role].model.padEnd(idWidth)}${current[role].effort}`).join(
+          "\n",
+        )}
+      </pre>
+      <ol className="versions" reversed>
+        {versions.reverse().map((v) => {
+          const preset = presetOf(v.stack);
+          const roles = v.before ? changedRoles(v.before, v.stack) : [];
+          return (
+            <li key={v.n} aria-current={v.n === lock.versions.length ? "true" : undefined}>
+              <span className="vh">
+                <b>Version {v.n}</b>
+                <span className="meta">{when(v.at)}</span>
+              </span>
+              <span className="meta">
+                {roles.length
+                  ? roles.map((role) => `${ROLE_NAMES[role].label} on ${seatLabel(v.stack[role])}`).join(". ")
+                  : preset
+                    ? `The ${PRESETS[preset]} stack`
+                    : describeStack(v.stack)}
+              </span>
+              {v.n !== lock.versions.length && !sameStack(v.stack, current) && (
+                <button type="button" className="btn sm ghost" onClick={() => onUse(v.stack)}>
+                  Use again
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </aside>
   );
 }

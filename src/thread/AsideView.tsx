@@ -12,13 +12,23 @@ export function AsideView({
   asides,
   onAsk,
   showCosts,
+  price,
+  draft,
 }: {
+  /** What a question is likely to cost and may at most, said under the box. */
+  price?: string;
   asides: Aside[];
   /** Sends a question. Resolves to false when it was held back, which keeps what was written. */
   onAsk: (question: string) => void | boolean | Promise<void | boolean>;
   showCosts: boolean;
+  /** Where a question being written waits while Ask is away. */
+  draft?: { ask: string };
 }) {
-  const [text, setText] = useState("");
+  const [text, setWritten] = useState(draft?.ask ?? "");
+  const setText = (now: string) => {
+    setWritten(now);
+    if (draft) draft.ask = now;
+  };
   const answering = isRunning(asides.at(-1));
   const log = useRef<HTMLDivElement>(null);
   const said = asides.reduce((n, a) => n + a.events.length, asides.length);
@@ -66,6 +76,8 @@ export function AsideView({
         <button type="submit" className="btn" disabled={!text.trim() || answering}>
           Ask
         </button>
+        {/* On a line of its own, always there, so the box doesn't move as it's written in. */}
+        {showCosts && price && <span className="cost">{price}</span>}
       </form>
     </div>
   );

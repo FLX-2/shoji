@@ -60,9 +60,15 @@ describe("Sign in with ChatGPT", () => {
     const fake = fakeBridge({ saved: false, fromEnv: false });
     render(<App bridge={fake.bridge} />);
     await screen.findByRole("region", { name: "Setup" });
-    expect(screen.getByText("Connect a provider to start")).toBeTruthy();
+    expect(screen.getByText("Connect one to start")).toBeTruthy();
     await click("Continue with ChatGPT");
     expect(screen.getByText("ChatGPT is connected")).toBeTruthy();
+    // No project yet, so the foot leads to that step.
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Choose a project" })));
+    expect(document.activeElement?.closest('[aria-label="Project"]')).toBeTruthy();
+    // Its own button leads now, in place of the one that brought the person here.
+    expect(screen.queryByRole("button", { name: "Choose a project" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open a folder…" }).className).toContain("solid");
 
     const stacks = within(screen.getByRole("radiogroup", { name: "Starting stack" }));
     expect(stacks.getAllByRole("radio").map((r) => r.textContent)).toEqual(["On my ChatGPT plan"]);

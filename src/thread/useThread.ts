@@ -27,6 +27,8 @@ export interface Turn {
   steers?: string[];
   /** The run's id in the ledger, which rewinding names. Missing before it starts. */
   entry?: number;
+  /** The run ends once its plan is written, for the person to read. */
+  stopsAtPlan?: boolean;
   /** The commit that held the thread's work when this turn began, which still holds it if the turn only answers. */
   committedBefore?: string;
 }
@@ -89,6 +91,8 @@ export interface StartHow {
   answer?: boolean;
   /** The stack for this run alone, as when the person named a model for it. */
   once?: Stack;
+  /** Dollars this run alone may take past the thread's limit, as an answer at a spent limit does. */
+  extra?: number;
 }
 
 /** Runs that change the work. One of these after a commit puts the thread back to work on its branch. */
@@ -119,6 +123,16 @@ export function threadCost(thread: Thread): number {
   );
 }
 
+/** The thread's latest work stopped because its next call could pass the limit. What little is left buys nothing, so
+ *  the way on is more to spend. */
+export function atLimit(thread: Thread): boolean {
+  const work = thread.turns
+    .filter((t) => t.kind !== "question" && t.kind !== "checks")
+    .map((t) => foldRun(t.events).result)
+    .findLast((result) => result?.status !== "answered");
+  return work?.status === "stopped" && !work.limit;
+}
+
 /** The commit's message: the task, then which models did the work, and with `withCost`, what it cost. */
 export function commitMessage(thread: Thread, withCost = false): string {
   const [subject, ...body] = thread.task.trim().split("\n");
@@ -144,6 +158,7 @@ const FIX = "The last run ended with work left to do. Fix what the review asked 
 const RESUME =
   "The last run was stopped before it finished. Carry on from where it stopped and finish the task, keeping the work that's already done.";
 
+/** What Keep going said on a run that broke off, before it had one name. Older threads still hold it. */
 const PICK_UP = "Pick up where it stopped";
 const GO_ON = "Keep going";
 const CARRY_ON_WITH = "Carry on with ";
@@ -252,7 +267,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     async (key: number, next: Thread, turn: Turn, changes?: ChangesRequest, planOnly?: boolean, how: StartHow = {}) => {
       const spent = threadCost(next);
       // What waits in line is read as it stands now, not as the caller saw the thread.
-      update(key, (t) => ({ ...next, queued: t.queued, turns: [...next.turns, turn] }));
+      update(key, (t) => ({ ...next, queued: t.queued, turns: [...next.turns, planOnly ? { ...turn, stopsAtPlan: true } : turn] }));
       starting.current++;
       try {
         const started = await bridge.startRun({
@@ -260,7 +275,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           task: next.context ? `${next.task}\n\n${next.context}` : next.task,
           stack: how.once ?? next.stack,
           // Running the checks spends nothing, so a thread at its limit can still do it.
-          cap: turn.kind === "checks" ? Math.max(next.cap - spent, 0.01) : next.cap - spent,
+          cap: turn.kind === "checks" ? Math.max(next.cap - spent, 0.01) : next.cap - spent + (how.extra ?? 0),
           changes,
           ask: turn.ask,
           ...(planOnly && { planOnly }),
@@ -388,9 +403,11 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
       const earlier = ["changes", "question", "replan"].includes(kind) ? earlierIn(thread.turns) : undefined;
       // Work after a commit carries on on the same branch, and waits to be committed again.
       const after = CHANGING.includes(kind) ? { committed: undefined } : {};
+      // A question costs a sliver, so what it's allowed on top is for its own run and the thread's limit stays.
+      const asks = kind === "question";
       run(
         key,
-        { ...thread, ...after, cap: thread.cap + extra },
+        { ...thread, ...after, cap: asks ? thread.cap : thread.cap + extra },
         { ask, kind, events: [], ...("committed" in after && thread.committed && { committedBefore: thread.committed }) },
         {
           thread: thread.id!,
@@ -404,7 +421,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           ...(baselines.length && { checkedBefore: true }),
         },
         kind === "replan",
-        once ? { once } : {},
+        { ...(once && { once }), ...(asks && { extra }) },
       );
     },
     [run],
@@ -441,16 +458,17 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   /** Raises the thread's limit by `extra` dollars and picks the work up where it stopped. */
   const keepGoing = useCallback((extra: number) => carryOn(GO_ON, KEEP_GOING, "changes", extra), [carryOn]);
 
-  /** Raises the thread's limit by `extra` dollars and works through what the last review asked for. */
+  /** Works through what the last review asked for, within what's left of the thread's limit, or with `extra` more
+   *  when none is left. */
   const fix = useCallback(
-    (extra: number) => carryOn(FIX_FOUND, fixNotes(thread?.turns ?? []), "changes", extra),
+    (extra = 0) => carryOn(FIX_FOUND, fixNotes(thread?.turns ?? []), "changes", extra),
     [thread, carryOn],
   );
 
   /** Picks the work up where a run stopped or broke off, within what's left of the thread's limit, or with
    *  `extra` more when none is left. */
   const resume = useCallback(
-    (extra = 0) => carryOn(PICK_UP, RESUME, "changes", extra),
+    (extra = 0) => carryOn(GO_ON, RESUME, "changes", extra),
     [carryOn],
   );
 
@@ -500,8 +518,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   const aside = useCallback(
     async (text: string, extra = 0) => {
       if (!shown || shown.thread.id === undefined) return;
-      const { key } = shown;
-      const thread = { ...shown.thread, cap: shown.thread.cap + extra };
+      const { key, thread } = shown;
       if (isRunning(thread.asides?.at(-1))) return;
       const at = thread.asides?.length ?? 0;
       // The latest plan, or while a run works, the one its Plan step has just written.
@@ -513,14 +530,14 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           })
           .findLast(Boolean) ?? "";
       const earlier = earlierIn(thread.turns);
-      update(key, (t) => ({ ...t, cap: thread.cap, asides: [...(t.asides ?? []), { ask: text, events: [] }] }));
+      update(key, (t) => ({ ...t, asides: [...(t.asides ?? []), { ask: text, events: [] }] }));
       starting.current++;
       try {
         const started = await bridge.startRun({
           repo: thread.repo,
           task: thread.task,
           stack: thread.stack,
-          cap: Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread))),
+          cap: Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread)) + extra),
           changes: {
             thread: thread.id!,
             notes: text,
@@ -638,6 +655,14 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     update(key, (t) => ({ ...t, committed: sha }));
   }, [bridge, shown, update]);
 
+  /** Takes the thread's last commit back, with its work waiting to be accepted again. */
+  const uncommit = useCallback(async () => {
+    if (shown?.thread.id === undefined) return;
+    const { key, thread } = shown;
+    await bridge.uncommitThread(thread.id!);
+    update(key, ({ committed: _, ...t }) => t);
+  }, [bridge, shown, update]);
+
   /** Shows a thread the app still holds, by its ledger id. False when it isn't held. */
   const showId = useCallback(
     (id: number) => {
@@ -694,6 +719,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     stop,
     answer,
     commit,
+    uncommit,
     rewind,
     open,
     showId,

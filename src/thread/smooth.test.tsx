@@ -91,6 +91,16 @@ describe("running a task", () => {
     expect(shown()).toBe("Code");
   });
 
+  it("goes back to what changed once the run ends, unless the person picked the tab", async () => {
+    const fake = await startThread();
+    await fake.emit(build, { type: "tool", step: "build", tool: "write_file", target: "src/Card.tsx" }, starts("npm test"));
+    await aMoment();
+    expect(shown()).toBe("Terminal");
+    await fake.emit(ends("npm test"), result("ready"));
+    await act(async () => fake.exit(0));
+    expect(shown()).toBe("Code");
+  });
+
   it("leaves the panel shut for a command that's over at once, and when that's switched off", async () => {
     const fake = await startThread();
     await fake.emit(build, starts("ls"), prints("a.ts\n"), ends("ls"));
@@ -200,20 +210,20 @@ describe("running a task", () => {
     });
     await fake.emit(result("failed"));
     await fake.exit(1);
-    await screen.findByRole("button", { name: "Pick up where it stopped" });
+    await screen.findByRole("button", { name: /^Keep going, up to/ });
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 
     // Build is told which request broke off, also when picking it up breaks off too.
     for (const _ of [1, 2]) {
       await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Pick up where it stopped" }));
+        fireEvent.click(screen.getByRole("button", { name: /^Keep going, up to/ }));
       });
       const { notes } = fake.calls.starts.at(-1)!.changes!;
       expect(notes).toMatch(/^The last run was stopped before it finished/);
       expect(notes).toMatch(/isn't finished:\nmake them rounder$/);
       await fake.emit(result("failed"));
       await fake.exit(1);
-      await screen.findByRole("button", { name: "Pick up where it stopped" });
+      await screen.findByRole("button", { name: /^Keep going, up to/ });
     }
   });
 

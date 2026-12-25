@@ -170,11 +170,6 @@
   fill: var(--z7);
 }
 
-.tslot .stage[data-asking] .dot.live {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--z9);
-}
-
 /* Floating surfaces open from where they're called, and close at once. A menu with no room below opens upward,
    from its bottom edge. */
 .menu {

@@ -6,6 +6,10 @@ import { fakeBridge } from "../test/fakeBridge";
 const sol = { model: "openai/gpt-6.1-sol", effort: "medium" };
 const SOL_STACK = { scout: sol, plan: sol, build: sol, review: sol };
 
+/** The models on the four rows, from the first step to the last. */
+const crew = () =>
+  ["Scout", "Plan", "Build", "Review"].map((role) => screen.getByRole("button", { name: `${role} model` }).textContent);
+
 describe("an OpenAI API key", () => {
   afterEach(() => {
     cleanup();
@@ -79,9 +83,9 @@ describe("an OpenAI API key", () => {
       "Claude checks",
     ]);
     fireEvent.click(presets.getByRole("radio", { name: "Claude checks" }));
-    expect(screen.getByText("gemma4:31b plans, builds and scouts and Haiku 5.5 reviews.")).toBeTruthy();
+    expect(crew()).toEqual(["gemma4:31b", "gemma4:31b", "gemma4:31b", "Haiku 5.5"]);
     fireEvent.click(presets.getByRole("radio", { name: "OpenAI" }));
     expect(presets.getByRole("radio", { name: "OpenAI" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("GPT-6.1 Sol plans, GPT-6.1 Terra builds, and GPT-6 Luna scouts and reviews.")).toBeTruthy();
+    expect(crew()).toEqual(["GPT-6 Luna", "GPT-6.1 Sol", "GPT-6.1 Terra", "GPT-6 Luna"]);
   });
 });

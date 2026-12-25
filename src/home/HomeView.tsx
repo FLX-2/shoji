@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { stop } from "../shell/focus";
 import { labelOf, PROVIDER_NAMES, type ProviderId } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
 import { useReaches } from "../stack/reach";
@@ -101,8 +102,10 @@ interface HomeViewProps {
   commands: SlashCommand[];
   /** Earlier threads a task can mention with @, to carry their plan and review into it. */
   threads?: { id: number; title: string }[];
-  /** The project's threads that are running or wait for the person, latest first. */
+  /** Every project's threads that are running or wait for the person, as Agents lists them. */
   recent?: { thread: LedgerThread; status: string }[];
+  /** The sidebar lists those threads beside this page, so it doesn't list them again. */
+  listed?: boolean;
   /** What the threads open in this window have cost so far, by ledger id. */
   spent?: Map<number, number>;
   /** No thread has run yet, so Home says how Shoji works. */
@@ -115,8 +118,22 @@ interface HomeViewProps {
   heading?: string;
   /** Tasks Scout's notes suggest for a first try in this project. */
   starters?: string[];
-  /** What hangs from the box's lower edge: the stack drawer. */
-  drawer?: ReactNode;
+  /** What hangs from the box's lower edge: the stack drawer, for the route the task in the box will take. */
+  drawer?: (route: Route, racers?: Tier[]) => ReactNode;
+  /** What the box holds besides its words, kept here while the person is in another place. */
+  kept?: { current: Pick<HomeDraft, "attachments" | "from"> | null };
+}
+
+/** What sending the task will do before Shoji next stops for the person, and what it leaves alone until then. */
+function whatHappens(route: RouteKind | "race", planFirst: boolean, project: string, racers: string[] = []): string {
+  if (route === "race") {
+    const on = racers.length > 2 ? `${racers.slice(0, -1).join(", ")} and ${racers.at(-1)}` : racers.join(" and ");
+    return `Builds it on ${on} at once, without stopping at the plan. The cheapest to pass its checks and review wins, and nothing is committed until you accept it.`;
+  }
+  if (route === "answer") return `Reads ${project} and answers. Nothing changes.`;
+  if (route === "task" && planFirst) return `Stops once there's a plan. Nothing in ${project} changes until you say build it.`;
+  const how = route === "quick" ? "Builds straight away, with no plan," : route === "led" ? "Works" : "Plans and builds without stopping,";
+  return `${how} in its own copy of ${project}. Nothing is committed until you accept it.`;
 }
 
 /** Start: pick a project and describe a change. */
@@ -146,6 +163,7 @@ export function HomeView({
   commands,
   threads,
   recent = [],
+  listed = false,
   spent,
   firstRun = false,
   onOpenThread = () => {},
@@ -160,6 +178,7 @@ export function HomeView({
   onRemoveProject,
   starters = [],
   drawer,
+  kept,
 }: HomeViewProps) {
   // A starter task the person picked, put in the box.
   const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
@@ -169,8 +188,11 @@ export function HomeView({
   // The menu asks which project to take off the list on a second page, in the same place.
   const [removing, setRemoving] = useState<MenuAt | null>(null);
   const others = projects.filter((p) => p !== repo);
-  const [attached, setAttached] = useState<string[]>(draft?.attachments ?? []);
-  const [from, setFrom] = useState(draft?.from);
+  const [attached, setAttached] = useState<string[]>(kept?.current?.attachments ?? draft?.attachments ?? []);
+  const [from, setFrom] = useState(kept?.current ? kept.current.from : draft?.from);
+  useEffect(() => {
+    if (kept) kept.current = { attachments: attached, ...(from && { from }) };
+  }, [kept, attached, from]);
   const [attachProblem, setAttachProblem] = useState<string | null>(null);
   const attach = async (paths: Promise<string[]>) => {
     try {
@@ -199,13 +221,15 @@ export function HomeView({
   const [time, setTime] = useState("09:00");
   const [day, setDay] = useState(() => new Date().getDay());
   // What the task in the box is likely to cost; undefined when there's nothing to price.
-  const priced = !!price && !repeat && typed.trim() !== "" && ["task", "quick", "led"].includes(route.kind);
+  const priced = !!price && !repeat && typed.trim() !== "" && ["task", "quick", "led", "answer"].includes(route.kind);
   const guessed = priced ? price.of(typed, route) : undefined;
   const free = priced && price.free(route);
   // A race runs the task on every tier up to the one chosen, so there's one only above Draft, for a full task.
   const [racing, setRacing] = useState(false);
   const racers = raceTiers(tier);
-  const race = racing && !!onRace && !repeat && route.kind === "task" && racers.length > 0;
+  // Words that read as a quick change don't undo a race the person asked for.
+  const full = route.kind === "task" || (racing && route.kind === "quick" && picked === null);
+  const race = racing && !!onRace && !repeat && full && racers.length > 0;
 
   return (
     <div className="home">
@@ -259,6 +283,7 @@ export function HomeView({
                       type="button"
                       role="radio"
                       aria-checked={repeat === "next"}
+                      tabIndex={stop(repeat === "next")}
                       title="Once, when no other thread is running"
                       onClick={() => setRepeat("next")}
                     >
@@ -271,6 +296,7 @@ export function HomeView({
                       type="button"
                       role="radio"
                       aria-checked={repeat === id}
+                      tabIndex={stop(repeat === id)}
                       onClick={() => setRepeat(id)}
                     >
                       {REPEATS[id]}
@@ -375,7 +401,7 @@ export function HomeView({
                     ...(route.kind === "task" && !race
                       ? [{ label: "Check the plan first", checked: planFirst, run: onTogglePlanFirst }]
                       : []),
-                    ...(route.kind === "task" && onRace && racers.length > 0
+                    ...(full && onRace && racers.length > 0
                       ? [{ label: raceLabel(racers), checked: race, run: () => setRacing(!racing) }]
                       : []),
                   ]}
@@ -415,14 +441,14 @@ export function HomeView({
           )}
           <SendMenu
             says={[
-              ...(!repeat && stack ? [routeSays(route)] : []),
+              ...(!repeat && stack ? [routeSays(race ? { kind: "task" } : route)] : []),
               ...(race || route.kind === "answer" ? [] : [TIERS[tier].label]),
             ]}
             title={!repeat && stack ? `${routeMark(route, stack)}. ${ROUTE_NAMES[route.kind].does}` : TIERS[tier].does}
             picked={picked !== null}
             groups={[
               ...(race || (!repeat && route.kind === "answer") ? [] : [qualityGroup(base, tier, onTier)]),
-              ...(!repeat && stack ? [routeGroup("home", route.kind, stack, setPicked)] : []),
+              ...(!repeat && stack ? [routeGroup("home", race ? "task" : route.kind, setPicked)] : []),
             ]}
           />
           {/* The price shows once there's a task in the box, for the routes that change the work. A race says which
@@ -438,7 +464,7 @@ export function HomeView({
             </span>
           )}
         </Composer>
-        {drawer}
+        {drawer?.(repeat || race ? { kind: "task" } : route, race ? racers : undefined)}
         {choosing && onChooseProject && (
           <Menu
             at={choosing}
@@ -448,7 +474,8 @@ export function HomeView({
                 const note = p === repo ? undefined : projectSays?.(p);
                 return {
                   label: folderName(p),
-                  ...(p === repo && { hint: "✓" }),
+                  checked: p === repo,
+                  oneOf: true,
                   ...(note && { note }),
                   run: () => onChooseProject(p),
                 };
@@ -496,13 +523,20 @@ export function HomeView({
           </p>
         ) : !repo ? (
           <p className="hint">Choose a project folder. It must be a git repository.</p>
+        ) : typed.trim() !== "" && repeat ? (
+          <p className="hint">
+            {repeat === "next" ? "Plans" : "Each run plans"} and builds without stopping, in its own copy of {folderName(repo)}
+            {price ? `, and may spend up to ${formatCost(price.most)}` : ""}. Nothing is committed until you accept it.
+          </p>
+        ) : typed.trim() !== "" ? (
+          <p className="hint">{whatHappens(race ? "race" : route.kind, planFirst, folderName(repo), racers.map((t) => TIERS[t].label))}</p>
         ) : null}
         {firstRun && repo && hasKey && !shown && (
           <section className="firstrun" aria-label="How Shoji works">
             <p>{SECTIONS.home.body}</p>
             <ul>
               <li>
-                <kbd>@</kbd> mentions a file, so the plan reads it in full, or hands the task to one seat, as in{" "}
+                <kbd>@</kbd> mentions a file, so the plan reads it in full, or hands the task to one step, as in{" "}
                 <code>@plan on sonnet</code>.
               </li>
               <li>
@@ -534,7 +568,7 @@ export function HomeView({
             )}
           </section>
         )}
-        {recent.length > 0 && (
+        {!listed && recent.length > 0 && (
           <section className="recent" aria-labelledby="recent-h">
             <h2 id="recent-h" className="k">
               Pick up where you left off
@@ -562,6 +596,7 @@ export function HomeView({
                           aria-hidden="true"
                         />
                         <span>{status}</span>
+                        {thread.repo !== repo && <span>{folderName(thread.repo)}</span>}
                         {showCosts && cost > 0 && <span>{formatCost(cost)}</span>}
                       </span>
                     </button>

@@ -322,6 +322,8 @@ export interface LedgerThread {
   archivedAt?: number | null;
   /** When the person threw the thread's work away: its copy and branch are gone. */
   discardedAt?: number | null;
+  /** The person put back or edited its files after its last review. The app's own note; the ledger doesn't hold it. */
+  handEdited?: boolean;
   runs: LedgerRun[];
 }
 
@@ -437,6 +439,9 @@ export const bridge = {
   /** Commits all of the thread's work on its branch and returns the commit's short hash. */
   commitThread: (repo: string, branch: string, message: string, thread: number) =>
     invoke<string>("commit_thread", { repo, branch, message, thread }),
+  /** Takes back the thread's last commit and keeps its work in the thread's copy. Fails once it has been pushed. Only
+   *  the person's button calls it. */
+  uncommitThread: (thread: number) => invoke<void>("uncommit_thread", { thread }),
   /** Pushes a committed thread's branch to the project's remote and opens the page for a pull request. Only the
    *  person's button calls it. */
   /** `body` fills in the pull request's description, where the host takes one from the link. */

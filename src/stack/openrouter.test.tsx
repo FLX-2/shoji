@@ -15,6 +15,10 @@ const openModels = async () => {
   await act(async () => {});
 };
 
+/** The models on the four rows, from the first step to the last. */
+const crew = () =>
+  ["Scout", "Plan", "Build", "Review"].map((role) => screen.getByRole("button", { name: `${role} model` }).textContent);
+
 describe("OpenRouter", () => {
   afterEach(() => {
     cleanup();
@@ -151,6 +155,6 @@ describe("OpenRouter", () => {
     const presets = within(screen.getByRole("radiogroup", { name: "Preset" }));
     fireEvent.click(presets.getByRole("radio", { name: "Free on OpenRouter" }));
     expect(presets.getByRole("radio", { name: "Free on OpenRouter" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("Vendor: Small (free) takes every step.")).toBeTruthy();
+    expect(crew()).toEqual(Array(4).fill("Vendor: Small (free)"));
   });
 });

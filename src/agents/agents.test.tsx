@@ -32,7 +32,7 @@ describe("Agents", () => {
     expect(screen.getByRole("heading", { name: "Nothing running" })).toBeTruthy();
   });
 
-  it("shows running threads with their step first, then the ones that need you", async () => {
+  it("shows the threads that need you first, then the running ones with their step", async () => {
     localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", planFirst: false }));
     const fake = fakeBridge();
     fake.ledger.push(thread(5, "Fix the footer", "needs-work"), thread(6, "Old", "ready"));
@@ -56,15 +56,15 @@ describe("Agents", () => {
       fireEvent.click(screen.getByRole("button", { name: "Agents" }));
     });
     const cards = screen.getAllByRole("article");
-    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["Add a FAQ", "Fix the footer"]);
-    expect(cards[0].textContent).toContain("Making the change · Sonnet 5.5");
-    expect(cards[0].textContent).toContain("src/Faq.tsx");
-    expect(cards[1].textContent).toContain("Needs work");
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["Fix the footer", "Add a FAQ"]);
+    expect(cards[1].textContent).toContain("Making the change · Sonnet 5.5");
+    expect(cards[1].textContent).toContain("src/Faq.tsx");
+    expect(cards[0].textContent).toContain("Needs work");
     expect(screen.getByText("1 needs you")).toBeTruthy();
 
     fake.logs[5] = [];
     await act(async () => {
-      fireEvent.click(within(cards[1]).getByRole("button", { name: "Review changes" }));
+      fireEvent.click(within(cards[0]).getByRole("button", { name: "See what to fix" }));
     });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Fix the footer");
   });
@@ -107,6 +107,8 @@ describe("Agents", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Agents" }));
     });
+    // One filled button on the board: the first that moves work on from here.
+    expect([...document.querySelectorAll(".agents .solid")].map((b) => b.textContent)).toEqual(["Allow"]);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: 'Allow "pnpm add marked" for "Add a FAQ"' }));
     });

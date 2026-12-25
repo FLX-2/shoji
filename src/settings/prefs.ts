@@ -82,6 +82,8 @@ export interface Prefs {
   /** How each thread stood when the person last looked at it, by ledger id, to mark the ones with news. Unset
    *  until the ledger is first read, when every thread then counts as seen. */
   seen?: Record<number, string>;
+  /** Threads whose files the person changed by hand, each with the run whose work that was. */
+  handEdited?: Record<number, number>;
   /** Where the person was when Shoji closed, to open there again: the section, and the thread on show. */
   place?: { section: SectionId; thread?: number };
   /** Home's stack drawer shows the five steps. */

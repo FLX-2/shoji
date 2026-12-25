@@ -38,6 +38,8 @@ interface ComposerProps {
   seats?: { name: string; detail: string }[];
   /** Told what's in the box as it changes, so what's around it can follow, as the route does. */
   onText?: (text: string) => void;
+  /** What an empty box sends, when what was picked needs no words, as running the tests does. */
+  wordless?: string;
   /** The run was asked to stop and hasn't yet. */
   stopping?: boolean;
   /** Text to start with, such as a task brought back to edit. */
@@ -89,12 +91,13 @@ export function Composer({
   queueFirst,
   seats,
   onText,
+  wordless,
 }: ComposerProps) {
   const [text, setText] = useState(() => initial || (draft ? draftFor(draft) : ""));
   const form = useRef<HTMLFormElement>(null);
   // Opened by the focus, and kept open by anything written. The styles only draw it resting in a short window.
   const [opened, setOpened] = useState(false);
-  const openedAt = useRef(0);
+  const openedAt = useRef(-Infinity);
   const resting = !!rests && !opened && text === "";
   useEffect(() => {
     if (!rests || !opened) return;
@@ -118,9 +121,21 @@ export function Composer({
     if (draft) keepDraft(draft, text);
   }, [draft, text]);
   useEffect(() => onText?.(text), [onText, text]);
+  // Words put back to be changed are added to at their end.
+  useEffect(() => {
+    if (initial && autoFocus) box.current?.setSelectionRange(initial.length, initial.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // While a run works, what's written can go to the step that's working, or wait for the run's end.
   const whileRunning = !!onStop && !!(onSteer || onQueue);
-  const ready = text.trim() !== "" && !blocked && (!onStop || whileRunning);
+  const ready = (text.trim() !== "" || (!!wordless && !onStop)) && !blocked && (!onStop || whileRunning);
+  // Send takes Stop's place once the run has ended. A second press meant for Stop mustn't send what's written.
+  const stopGone = useRef(-Infinity);
+  const hadStop = useRef(!!onStop);
+  if (hadStop.current !== !!onStop) {
+    hadStop.current = !!onStop;
+    if (!onStop) stopGone.current = performance.now();
+  }
   const box = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
   const [caret, setCaret] = useState(0);
@@ -180,7 +195,7 @@ export function Composer({
   };
   const send = async (other = false) => {
     if (!ready) return;
-    const sent = text.trim();
+    const sent = text.trim() || (wordless ?? "");
     if (whileRunning) {
       // Enter does one, Alt+Enter the other; with only one of them, both keys do it.
       const steer = onSteer && (!onQueue || other === !!queueFirst);
@@ -206,7 +221,8 @@ export function Composer({
       ref={form}
       className={hero ? "composer hero" : resting ? "composer resting" : "composer"}
       onFocus={(e) => {
-        if (!rests || opened) return;
+        // Put there by the app rather than the person, it stays one line until it's written in or pressed.
+        if (!rests || opened || form.current?.dataset.quiet !== undefined) return;
         // Only the text opens it under the pointer. A choice that takes the focus as it's pressed, as buttons do on
         // Windows and Linux, was already in view, so that press is the person's own pick.
         if ((e.target as Element) === box.current) openedAt.current = performance.now();
@@ -215,7 +231,9 @@ export function Composer({
       // Opening moves the choices under the pointer, where the text was. The second press of a double click
       // mustn't pick one of them.
       onClickCapture={(e) => {
-        if (e.detail > 0 && e.target !== box.current && performance.now() - openedAt.current < 500) {
+        const early = (at: number) => performance.now() - at < 500;
+        const onSend = !!(e.target as Element).closest?.(".send:not(.stop)");
+        if (e.detail > 0 && e.target !== box.current && (early(openedAt.current) || (onSend && early(stopGone.current)))) {
           e.preventDefault();
           e.stopPropagation();
         }
@@ -240,6 +258,11 @@ export function Composer({
           setCaret(e.target.selectionStart);
         }}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+        onPointerDown={() => {
+          if (!rests || opened) return;
+          openedAt.current = performance.now();
+          setOpened(true);
+        }}
         onPaste={(e) => {
           const images = [...e.clipboardData.files].filter((file) => file.type.startsWith("image/"));
           if (!onPasteImages || !images.length) return;
@@ -311,7 +334,8 @@ export function Composer({
       <div className="row">
         {children}
         {onStop ? (
-          <div className="sends">
+          // Keys of their own: were Stop's button reused for Send, the press that stopped the run would also send.
+          <div key="stop" className="sends">
             <button
               type="button"
               className="send stop"
@@ -333,7 +357,7 @@ export function Composer({
             )}
           </div>
         ) : (
-          <div className="sends">
+          <div key="send" className="sends">
             <button type="submit" className="send" aria-label={sendLabel} title={sendLabel} disabled={!ready}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 19V5M5 12l7-7 7 7" />

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Composer } from "./Composer";
 
@@ -77,6 +78,24 @@ describe("a composer that rests", () => {
     fireEvent.focus(box);
     fireEvent.click(screen.getByRole("button", { name: "Ask a question" }), { detail: 0 });
     expect(picked).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't send what's written with the press that stops the run", async () => {
+    // Stop's button goes and Send comes while the press is still under way: the browser then acts on what it finds.
+    const onSend = vi.fn();
+    function Running() {
+      const [on, setOn] = useState(true);
+      return <Composer label="Changes" placeholder="" onSend={onSend} onQueue={() => {}} {...(on && { onStop: () => setOn(false) })} />;
+    }
+    render(<Running />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Changes" }), { target: { value: "Make it green" } });
+    const stop = screen.getByRole("button", { name: /^Stop/ });
+    fireEvent.click(stop, { detail: 1 });
+    expect(stop.isConnected).toBe(false);
+    // Nor with a second press in the same place.
+    fireEvent.click(screen.getByRole("button", { name: /^Send/ }), { detail: 2 });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Changes" }).value).toBe("Make it green");
   });
 
   it("never rests unless it is asked to", () => {

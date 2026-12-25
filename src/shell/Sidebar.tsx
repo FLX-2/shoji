@@ -16,6 +16,13 @@ interface SidebarProps {
 /** The places Shoji's sidebar opens, in order. Home is the first tab in the title bar; Settings sits at the foot. */
 const PLACES: SectionId[] = ["receipts", "stack", "agents"];
 
+/** What each place holds, said on hover, since a name alone can't. */
+const HOLDS: Partial<Record<SectionId, string>> = {
+  receipts: "What each thread cost, and which models it used",
+  stack: "Which model takes each step",
+  agents: "Every thread that's running or needs you, side by side",
+};
+
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d={d} />
@@ -36,6 +43,7 @@ export function Sidebar({ current, onSelect, onNew, newKey, children, foot }: Si
           <button
             key={id}
             type="button"
+            title={HOLDS[id]}
             aria-current={id === current ? "page" : undefined}
             onClick={() => onSelect(id)}
           >
@@ -49,12 +57,11 @@ export function Sidebar({ current, onSelect, onNew, newKey, children, foot }: Si
         <button
           type="button"
           className="gear"
-          aria-label="Settings"
-          title="Settings"
           aria-current={current === "settings" ? "page" : undefined}
           onClick={() => onSelect("settings")}
         >
           <Icon d={SECTIONS.settings.icon} />
+          Settings
         </button>
         {foot}
       </div>

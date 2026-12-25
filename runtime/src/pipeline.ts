@@ -151,7 +151,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   const permissionNow = () => (typeof input.permission === "function" ? input.permission() : (input.permission ?? "ask"));
   const askAbout = (name: string) =>
     input.ask || permissionNow() !== "ask"
-      ? async (command: string, tool?: boolean) => {
+      ? async (command: string, tool?: boolean, why?: string) => {
           const permission = permissionNow();
           const known = answers.get(command);
           if (known !== undefined) return known;
@@ -162,7 +162,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
             return true;
           }
           if (!input.ask) return false;
-          emit({ type: "ask", step: name, command, ...(tool && { tool }) });
+          emit({ type: "ask", step: name, command, ...(tool && { tool }), ...(why && { why }) });
           const allowed = await input.ask(command);
           emit({ type: "answer", step: name, command, allowed });
           answers.set(command, allowed);

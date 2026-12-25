@@ -132,7 +132,7 @@ describe("the tier on Home", () => {
     await act(async () => {});
 
     const how = () => screen.getByRole("button", { name: /^How this is sent/ });
-    expect(how().textContent).toBe("Full task · Balanced");
+    expect(how().textContent).toBe("Full task · Standard");
     // Nothing to price until there's a task in the box.
     expect(document.querySelector(".composer .est")).toBeNull();
     const box = screen.getByRole("textbox", { name: "Task" });
@@ -142,7 +142,7 @@ describe("the tier on Home", () => {
     // Each tier says who would build on it.
     expect(within(screen.getByRole("group", { name: "Quality" })).getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual([
       "DraftHaiku builds",
-      "BalancedSonnet builds✓",
+      "StandardSonnet builds✓",
       "MaxOpus builds",
     ]);
     fireEvent.click(screen.getByRole("menuitemradio", { name: /^Max/ }));

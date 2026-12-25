@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { stop } from "../shell/focus";
 import { labelOf, MODELS, providerOf } from "../../runtime/src/models";
 import { chargesNothing } from "../receipts/receipts";
 import { STACKS, type Stack, type StackName } from "../../runtime/src/stack";
@@ -85,13 +86,28 @@ export function SetupView(props: SetupViewProps) {
   const runs = presets.some((p) => sameStack(choice, p.stack));
   const picked = anthropic || runs ? choice : (presets[0]?.stack ?? choice);
 
+  // One filled button at a time: a key being typed is saved first, and Start waits for a provider and a project.
+  const [typing, setTyping] = useState(false);
+  const page = useRef<HTMLElement>(null);
+  // Whether the project step has come into view, where its own button leads and the foot's has done its job.
+  const [atProject, setAtProject] = useState(false);
+  useEffect(() => {
+    const step = page.current?.querySelector('[aria-label="Project"] .acts');
+    if (!step || typeof IntersectionObserver === "undefined") return;
+    // Clear of the foot, which stays over the page's end.
+    const seen = new IntersectionObserver(([at]) => setAtProject(at.isIntersecting), { rootMargin: "0px 0px -60px" });
+    seen.observe(step);
+    return () => seen.disconnect();
+  }, []);
+  const ready = connected && !!props.prefs.repo;
+
   const start = async () => {
     if (!sameStack(picked, props.stack)) await props.onSaveStack(picked);
     props.onDone();
   };
 
   return (
-    <section className="setup" aria-label="Setup">
+    <section className="setup" aria-label="Setup" ref={page}>
       <div className="su">
         <div className="suw">
           <Mark className="sumk" large />
@@ -101,7 +117,11 @@ export function SetupView(props: SetupViewProps) {
             the models and pay the provider directly. Shoji itself is free.
           </p>
         </div>
-        <Models bridge={props.bridge} status={props.keyStatus} onKeyChanged={props.onKeyChanged} ollama={props.ollama}
+        <Models
+          lead={!ready}
+          onTyping={setTyping}
+          bridge={props.bridge}
+          status={props.keyStatus} onKeyChanged={props.onKeyChanged} ollama={props.ollama}
           agents={props.agents}
           local={props.local}
           chatgpt={props.chatgpt}
@@ -120,6 +140,7 @@ export function SetupView(props: SetupViewProps) {
           test={connected ? <TestRow stack={picked} repo={props.prefs.repo} testing={props.testing} /> : null}
         />
         <Project
+          lead={connected && !ready && atProject && !typing}
           bridge={props.bridge}
           repo={props.prefs.repo}
           starters={props.prefs.starters}
@@ -130,7 +151,9 @@ export function SetupView(props: SetupViewProps) {
           onWriteNotes={(repo) => props.onWriteNotes(repo, picked)}
         />
         <div className="suf">
-          <span className="note">{names.length ? `${and(names)} ${names.length > 1 ? "are" : "is"} connected` : "Connect a provider to start"}</span>
+          <span className="note">{names.length
+              ? `${and(names)} ${names.length > 1 ? "are" : "is"} connected`
+              : "Connect one to start"}</span>
           <span className="sp" />
           <button
             type="button"
@@ -140,7 +163,22 @@ export function SetupView(props: SetupViewProps) {
           >
             Report a problem
           </button>
-          <button type="button" className="btn solid" disabled={!connected} onClick={start}>
+          {/* Connected with no project yet: the next step is further down, so the foot leads to it. */}
+          {connected && !ready && !atProject && (
+            <button
+              type="button"
+              className={typing ? "btn" : "btn solid"}
+              onClick={() => {
+                const step = page.current?.querySelector<HTMLElement>('[aria-label="Project"]');
+                step?.scrollIntoView?.({ block: "center" });
+                setAtProject(true);
+                step?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+              }}
+            >
+              Choose a project
+            </button>
+          )}
+          <button type="button" className={ready && !typing ? "btn solid" : "btn"} disabled={!connected} onClick={start}>
             Start using Shoji
           </button>
         </div>
@@ -150,6 +188,8 @@ export function SetupView(props: SetupViewProps) {
 }
 
 function Models({
+  lead,
+  onTyping,
   bridge,
   status,
   onKeyChanged,
@@ -162,6 +202,10 @@ function Models({
   prefs,
   onChange,
 }: {
+  /** Connecting is still the next move, so the way to do it can be filled. */
+  lead: boolean;
+  /** Whether a key is in the field, not saved yet. */
+  onTyping: (typing: boolean) => void;
   bridge: Bridge;
   status: KeyStatus | null;
   onKeyChanged: () => Promise<void>;
@@ -177,6 +221,8 @@ function Models({
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const saved = !!status?.saved;
+  const typing = !saved && key.trim() !== "";
+  useEffect(() => onTyping(typing), [typing, onTyping]);
   const attempt = (work: Promise<void>) =>
     work.then(onKeyChanged).then(
       () => setError(null),
@@ -188,9 +234,8 @@ function Models({
       <div className="suhd">
         <h3>Connect your models</h3>
         <p>
-          Connect any of them. You can start without a key: Claude Code and Codex run on the plan you already have,
-          ChatGPT on your Plus or Pro plan, Ollama on this computer, and OpenRouter and Gemini have free models with
-          daily limits. Keys stay in your system keychain. You can change these later in Settings.
+          One is enough to start, and a plan you already pay for is the quickest. Keys stay in your system keychain,
+          and you can change all of this later in Settings.
         </p>
       </div>
       {status?.fromEnv && !saved && (
@@ -202,12 +247,16 @@ function Models({
               keeps it in your keychain from then on.
             </span>
           </div>
-          <button type="button" className="btn sm solid" onClick={() => attempt(bridge.useShellKey())}>
+          <button type="button" className={lead && !typing ? "btn sm solid" : "btn sm"} onClick={() => attempt(bridge.useShellKey())}>
             Use it
           </button>
         </div>
       )}
-      <div className="card">
+      <Group title="On a plan you have">
+        <AgentsRow agents={agents} setup />
+        <ChatGPTRow chatgpt={chatgpt} onManageUsage={() => void bridge.chatgptManageUsage().catch(() => {})} setup />
+      </Group>
+      <Group title="With an API key">
         <div className="srow">
           <div>
             <b>Anthropic</b>
@@ -240,20 +289,30 @@ function Models({
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
               />
-              <button type="submit" className="btn sm" disabled={!key.trim()}>
+              <button type="submit" className={typing ? "btn sm solid" : "btn sm"} disabled={!typing}>
                 Connect
               </button>
             </form>
           )}
         </div>
-        <AgentsRow agents={agents} setup />
-        <ChatGPTRow chatgpt={chatgpt} onManageUsage={() => void bridge.chatgptManageUsage().catch(() => {})} setup />
+      </Group>
+      <Group title="For free">
         <OllamaRow ollama={ollama} setup />
         <LocalRow local={local} setup />
         <OpenRouterRow openrouter={openrouter} />
         <GeminiRow gemini={gemini} tier={prefs.geminiTier} onTier={(geminiTier) => onChange({ geminiTier })} />
-      </div>
+      </Group>
     </section>
+  );
+}
+
+/** Providers that ask the same of the person, under what that is. */
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="sgroup" role="group" aria-label={title}>
+      <h4 className="k">{title}</h4>
+      <div className="card">{children}</div>
+    </div>
   );
 }
 
@@ -286,6 +345,8 @@ function StackStep({
   test: ReactNode;
 }) {
   const preset = presetOf(choice);
+  // A stack that is none of the presets still leaves Tab a stop at the first.
+  const other = !preset && !presets.some((p) => sameStack(choice, p.stack));
   return (
     <section className="sup" aria-label="Stack">
       <div className="suhd">
@@ -295,31 +356,35 @@ function StackStep({
           asking, and you can change any of them in Stack.
         </p>
       </div>
-      <div className="seg" role="radiogroup" aria-label="Starting stack">
-        {anthropic &&
-          (Object.keys(STACKS) as StackName[]).map((name) => (
+      {(anthropic || presets.length > 0) && (
+        <div className="seg" role="radiogroup" aria-label="Starting stack">
+          {anthropic &&
+            (Object.keys(STACKS) as StackName[]).map((name, i) => (
+              <button
+                key={name}
+                type="button"
+                role="radio"
+                aria-checked={preset === name}
+                tabIndex={stop(preset === name || (other && i === 0))}
+                onClick={() => onChoose(STACKS[name])}
+              >
+                {PRESETS[name]}
+              </button>
+            ))}
+          {presets.map((p) => (
             <button
-              key={name}
+              key={p.name}
               type="button"
               role="radio"
-              aria-checked={preset === name}
-              onClick={() => onChoose(STACKS[name])}
+              aria-checked={!preset && sameStack(choice, p.stack)}
+              tabIndex={stop((!preset && sameStack(choice, p.stack)) || (other && !anthropic && p === presets[0]))}
+              onClick={() => onChoose(p.stack)}
             >
-              {PRESETS[name]}
+              {p.name}
             </button>
           ))}
-        {presets.map((p) => (
-          <button
-            key={p.name}
-            type="button"
-            role="radio"
-            aria-checked={!preset && sameStack(choice, p.stack)}
-            onClick={() => onChoose(p.stack)}
-          >
-            {p.name}
-          </button>
-        ))}
-      </div>
+        </div>
+      )}
       <p className="note">{describeStack(choice)}</p>
       {test}
       <div className="card">
@@ -402,6 +467,7 @@ function TestRow({ stack, repo, testing }: { stack: Stack; repo: string | null; 
 type Check = { repo: string; problem: string | null; notGit?: boolean } | null;
 
 function Project({
+  lead,
   bridge,
   repo,
   starters,
@@ -411,6 +477,8 @@ function Project({
   notes,
   onWriteNotes,
 }: {
+  /** Choosing a project is the next move, and this step is in view. */
+  lead: boolean;
   bridge: Bridge;
   repo: string | null;
   /** First tasks offered on Home, by project folder. */
@@ -477,7 +545,7 @@ function Project({
       <div className="suhd">
         <h3>Open a project</h3>
         <p>
-          Shoji works in a git repository on this computer. It commits only when you accept, and never pushes.
+          Shoji works in a git repository on this computer. It commits only when you accept, and pushes only when you say so.
           {found.length > 0 && " Projects you worked on in Claude Code or Codex are listed too."}
         </p>
       </div>
@@ -500,7 +568,7 @@ function Project({
       <div className="acts">
         <button
           type="button"
-          className="btn sm"
+          className={lead && folders.length === 0 ? "btn sm solid" : "btn sm"}
           onClick={async () => {
             const path = await bridge.pickProject();
             if (path) choose(path);

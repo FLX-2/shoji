@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { stop } from "../shell/focus";
 import type { ComparedPage, ComparedShot } from "../../runtime/src/compare";
 import { serverRunning, type Server } from "./useServers";
 import { isPicked, pickedName, type Picked } from "./pick";
@@ -44,6 +45,10 @@ interface PreviewViewProps {
   proxy: (url: string) => Promise<string>;
   /** Set while the work can take changes: sends what the person wrote about a picked element to Build. */
   onPick?: (picked: Picked, note: string) => void;
+  /** Whether a note about a picked element is written, so sending it is the next move. */
+  onWriting?: (writing: boolean) => void;
+  /** Something is written in the thread's box, whose Send has the one filled button. */
+  quiet?: boolean;
 }
 
 /** The project's own dev server, at a phone's, a tablet's and a laptop's width. */
@@ -67,6 +72,8 @@ export function PreviewView({
   readShot,
   proxy,
   onPick,
+  onWriting,
+  quiet,
 }: PreviewViewProps) {
   const serving = serverRunning(server);
   const url = serving && server?.url ? server.url : saved;
@@ -100,6 +107,11 @@ export function PreviewView({
   const [picked, setPicked] = useState<Picked | null>(null);
   const [note, setNote] = useState("");
   const [pickError, setPickError] = useState<string | null>(null);
+  const noting = note.trim() !== "";
+  useEffect(() => {
+    onWriting?.(noting);
+    return () => onWriting?.(false);
+  }, [onWriting, noting]);
   const through = proxied?.url === url ? proxied.at : null;
   const canPick = !!onPick && local && !comparing;
   useEffect(() => {
@@ -217,10 +229,10 @@ export function PreviewView({
       <div className="pvbar">
         {compare && (
           <div className="seg" role="radiogroup" aria-label="Show">
-            <button type="button" role="radio" aria-checked={!comparing} onClick={() => setMode("live")}>
+            <button type="button" role="radio" aria-checked={!comparing} tabIndex={stop(!comparing)} onClick={() => setMode("live")}>
               Live
             </button>
-            <button type="button" role="radio" aria-checked={comparing} onClick={() => setMode("compare")}>
+            <button type="button" role="radio" aria-checked={comparing} tabIndex={stop(!!comparing)} onClick={() => setMode("compare")}>
               Before and after
             </button>
           </div>
@@ -228,7 +240,7 @@ export function PreviewView({
         {comparing && compare.pages.length > 1 && (
           <div className="seg" role="radiogroup" aria-label="Page">
             {compare.pages.map((p, i) => (
-              <button key={p.path} type="button" role="radio" aria-checked={shown === p} onClick={() => setPage(i)}>
+              <button key={p.path} type="button" role="radio" aria-checked={shown === p} tabIndex={stop(shown === p)} onClick={() => setPage(i)}>
                 {p.path}
               </button>
             ))}
@@ -282,7 +294,7 @@ export function PreviewView({
         )}
         <div className="seg" role="radiogroup" aria-label="Width">
           {WIDTHS.map((w) => (
-            <button key={w} type="button" role="radio" aria-checked={width === w} onClick={() => setWidth(w)}>
+            <button key={w} type="button" role="radio" aria-checked={width === w} tabIndex={stop(width === w)} onClick={() => setWidth(w)}>
               {w} px
             </button>
           ))}
@@ -305,8 +317,9 @@ export function PreviewView({
           </div>
         ) : answering === false && !serving ? (
           <div className="note">
+            <h2>{server?.exit ? "The dev server stopped" : "Nothing to preview yet"}</h2>
             <p>
-              {server?.exit ? "The dev server stopped. " : ""}Nothing answers at {url}. Start the dev server in this
+              Nothing answers at {url}. Start the dev server in this
               thread's copy of the project, or change the address to one that's running.
             </p>
             {server?.error && <p role="alert">{server.error}</p>}
@@ -374,7 +387,7 @@ export function PreviewView({
               <button type="button" className="btn sm ghost" onClick={unpick}>
                 Cancel
               </button>
-              <button type="submit" className="btn sm solid" disabled={!note.trim()}>
+              <button type="submit" className={quiet ? "btn sm" : "btn sm solid"} disabled={!noting}>
                 Send to Build
               </button>
             </form>

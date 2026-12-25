@@ -10,7 +10,7 @@ interface MoneyRowProps {
 
 /** A setting in dollars. The field keeps what's typed, so "0.0" can become "0.05"; only a positive amount is saved. */
 export function MoneyRow({ id, label, description, value, onChange }: MoneyRowProps) {
-  const [typed, setTyped] = useState(String(value));
+  const [typed, setTyped] = useState(value.toFixed(2));
   return (
     <div className="srow">
       <label htmlFor={id}>
@@ -29,7 +29,7 @@ export function MoneyRow({ id, label, description, value, onChange }: MoneyRowPr
             setTyped(e.target.value);
             if (Number(e.target.value) > 0) onChange(Number(e.target.value));
           }}
-          onBlur={() => setTyped(String(value))}
+          onBlur={() => setTyped(value.toFixed(2))}
         />
       </div>
     </div>

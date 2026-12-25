@@ -38,6 +38,6 @@ describe("app shell", () => {
     const buttons = Array.from(titlebar.querySelectorAll("button")).map(
       (b) => b.getAttribute("aria-label") ?? b.textContent,
     );
-    expect(buttons).toEqual(["Home", "New tab", "SearchCtrl K", "Minimize", "Maximize", "Close"]);
+    expect(buttons).toEqual(["Hide the sidebar", "Home", "New thread", "Search", "Minimize", "Maximize", "Close"]);
   });
 });

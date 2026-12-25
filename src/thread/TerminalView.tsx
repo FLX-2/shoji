@@ -16,6 +16,8 @@ interface TerminalViewProps {
   onResize: (cols: number, rows: number) => void;
   /** Motion is off, so the cursor doesn't blink. */
   still: boolean;
+  /** Set while the arrow keys go along the panel's tabs, when the shell doesn't take the focus from them. */
+  passing?: { current: boolean };
 }
 
 /** The colours of the Zone tokens, which the terminal can't read as CSS variables. */
@@ -32,7 +34,7 @@ function theme() {
 }
 
 /** The person's own shell in the thread's copy of the project. It keeps running while they look elsewhere. */
-export function TerminalView({ session, history, follow, onOpen, onInput, onResize, still }: TerminalViewProps) {
+export function TerminalView({ session, history, follow, onOpen, onInput, onResize, still, passing }: TerminalViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const fit = useRef<FitAddon | null>(null);
@@ -59,6 +61,13 @@ export function TerminalView({ session, history, follow, onOpen, onInput, onResi
     terminal.write(history());
     term.current = terminal;
     fit.current = fitter;
+    // Going to another tab, thread, view of the panel or Settings works from the shell too. Its own keys, such as
+    // Ctrl+K and Ctrl+W, stay its own.
+    terminal.attachCustomKeyEventHandler(
+      (e) =>
+        !((e.ctrlKey || e.metaKey) && ["Tab", "1", "2", "3", "4", "5", ","].includes(e.key)) &&
+        !(e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")),
+    );
     const typed = terminal.onData((data) => handlers.current.onInput(data));
     // The theme can turn over while the terminal is open.
     const turned =
@@ -81,7 +90,7 @@ export function TerminalView({ session, history, follow, onOpen, onInput, onResi
             handlers.current.onResize(terminal.cols, terminal.rows);
           });
     observer?.observe(el);
-    terminal.focus();
+    if (!passing?.current) terminal.focus();
     return () => {
       observer?.disconnect();
       turned?.disconnect();

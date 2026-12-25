@@ -1,14 +1,24 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useFocusBack } from "./focus";
+import { Name } from "./Name";
 
 export interface MenuItem {
   label: string;
+  /** How its name ends, where others start alike: see Name. */
+  end?: string;
   /** Shown dimmer on the right, such as a shortcut. */
   hint?: string;
   /** Shown dimmer on the right in words, such as how a project stands. */
   note?: string;
+  /** Its note matters more than the others': the place it leads to waits for the person. */
+  needs?: boolean;
+  /** A small mark before its name. */
+  mark?: ReactNode;
   /** Something that's on or off, which is ticked while it's on. In a group, one is on at a time. */
   checked?: boolean;
+  /** Outside a group, it's one of a few of which one is on, such as the project in use. */
+  oneOf?: boolean;
   run: () => void;
   disabled?: boolean;
   /** A step that can't be undone asks first, in the menu itself: the question and the button that does it. */
@@ -39,14 +49,18 @@ interface MenuProps {
   at: MenuAt;
   label: string;
   items: MenuEntry[];
+  /** A list of places, one of which the person is in: it starts there, keeps each name to a line, and scrolls
+   *  under its button rather than cover the bar the button is in. */
+  places?: boolean;
   onClose: () => void;
 }
 
 /** A short list of actions, from a right-click or a ⋯ button. Arrow keys move, Enter picks, Escape closes. */
-export function Menu({ at, label, items, onClose }: MenuProps) {
+export function Menu({ at, label, items, places, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
+  const from = useFocusBack();
 
   // Kept inside the window: it opens up or left when there's no room below or to the right.
   useLayoutEffect(() => {
@@ -56,14 +70,16 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
     // `under` can't know how wide the menu will be, so its right edge is put back in line here.
     const left = at.right ? at.x + UNDER - width : at.x;
     const x = Math.max(8, Math.min(left, window.innerWidth - width - 8));
-    const y = at.y + height + 8 > window.innerHeight ? Math.max(8, (at.top ?? at.y) - height) : at.y;
+    const y = !places && at.y + height + 8 > window.innerHeight ? Math.max(8, (at.top ?? at.y) - height) : at.y;
     // Placed by its right edge, or pushed left by the window's, it grows from the corner nearest its trigger.
     setPlace({ x, y, up: y < at.y, right: at.right || x < left });
   }, [at.x, at.y, at.right, at.top, asking]);
 
   useEffect(() => {
-    const first = box.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
-    first?.focus();
+    // A step that can't be undone starts on Keep, so a second Enter is never enough.
+    const buttons = [...(box.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+    const picked = places && buttons.find((b) => b.getAttribute("aria-checked") === "true");
+    (asking ? buttons[0] : picked || buttons[0])?.focus();
   }, [asking]);
 
   useEffect(() => {
@@ -84,8 +100,13 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
   const pick = (item: MenuItem) => {
     if (item.disabled) return;
     if (item.confirm && asking !== item) return setAsking(item);
+    // A choice about the message in a box goes back to its words, so Enter sends it rather than opening this again.
+    // So does one made in the drawer that hangs from the box.
+    const box = from.current?.closest("form.composer") ?? (from.current?.closest(".drawer") && document.querySelector(".home form.composer"));
+    const words = box?.querySelector("textarea");
     onClose();
     item.run();
+    words?.focus({ preventScroll: true });
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -104,16 +125,18 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
     e.stopPropagation();
   };
 
-  const row = (item: MenuItem, oneOf = false) => (
+  const row = (item: MenuItem, oneOf = false, at?: number) => (
     <button
-      key={item.label}
+      key={at === undefined ? item.label : `${at}-${item.label}`}
       type="button"
-      role={item.checked === undefined ? "menuitem" : oneOf ? "menuitemradio" : "menuitemcheckbox"}
+      role={item.checked === undefined ? "menuitem" : oneOf || item.oneOf ? "menuitemradio" : "menuitemcheckbox"}
       aria-checked={item.checked}
       disabled={item.disabled}
+      data-needs={item.needs || undefined}
       onClick={() => pick(item)}
     >
-      {item.label}
+      {item.mark}
+      {places ? <span className="name"><Name text={item.label} end={item.end} /></span> : item.label}
       {item.confirm && "…"}
       {item.note && <span className="note">{item.note}</span>}
       {item.hint && <kbd>{item.hint}</kbd>}
@@ -129,12 +152,12 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
   return createPortal(
     <div
       ref={box}
-      className="menu"
+      className={places ? "menu places" : "menu"}
       role="menu"
       aria-label={label}
       data-up={place.up || undefined}
       data-from={place.right ? "right" : undefined}
-      style={{ left: place.x, top: place.y }}
+      style={{ left: place.x, top: place.y, ...(places && { maxHeight: `calc(100vh - ${place.y + 8}px)` }) }}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -142,11 +165,11 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
         <div className="ask" role="group" aria-label={asking.confirm.ask}>
           <p>{asking.confirm.ask}</p>
           <div>
+            <button type="button" className="btn sm" role="menuitem" onClick={() => setAsking(null)}>
+              Cancel
+            </button>
             <button type="button" className="btn sm" role="menuitem" onClick={() => pick(asking)}>
               {asking.confirm.yes}
-            </button>
-            <button type="button" className="btn sm ghost" role="menuitem" onClick={() => setAsking(null)}>
-              Keep
             </button>
           </div>
         </div>
@@ -159,7 +182,7 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
               <span className="k" aria-hidden="true">
                 {item.group}
               </span>
-              {item.items.map((one) => row(one, true))}
+              {item.items.map((one, i) => row(one, true, i))}
             </div>
           ) : (
             row(item)

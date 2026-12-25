@@ -1,19 +1,25 @@
 import { useState } from "react";
-import { PROVIDER_NAMES, providerOf, type ModelId } from "../../runtime/src/models";
+import { labelOf, PROVIDER_NAMES, providerOf, type ModelId } from "../../runtime/src/models";
 import type { Role, Stack } from "../../runtime/src/stack";
 import { below, Menu, SEPARATOR } from "../shell/Menu";
 import { ModelPick } from "../stack/ModelPick";
 import type { ProviderPreset } from "../stack/presets";
 import { describeStack, sameStack } from "../stack/lock";
+import type { RouteKind } from "../thread/route";
 
 interface StackDrawerProps {
   /** The stack a new thread runs on at the chosen quality, which the bar says in words. */
   stack: Stack;
+  /** How the task in the box will be sent, so the bar and the steps say who runs it, not who would on the full route. */
+  route?: RouteKind;
+  /** The stacks a race runs the task on, by the quality each stands for. Set while one is on. */
+  racing?: { name: string; stack: Stack }[];
   /** The person's own stack, the one Stack edits and the drawer's picks change. */
   base: Stack;
-  /** The person's own stack as it last was before a preset took its place, which "Your stack" goes back to. */
-  own: Stack;
-  /** One-tap stacks on the providers the person has connected. */
+  /** The person's own stack as it last was before a preset took its place, which "Your stack" goes back to. Null when it was
+   *  never anything but a preset. */
+  own: Stack | null;
+  /** One-tap stacks: Claude's, and those on the providers the person has connected. */
   presets: ProviderPreset[];
   open: boolean;
   onToggle: () => void;
@@ -24,7 +30,7 @@ interface StackDrawerProps {
 
 /** The five steps, as the drawer shows them: Check is the project's own tests, which no model runs. */
 const STEPS: { label: string; role: Role | null; icon: string }[] = [
-  { label: "Read", role: "scout", icon: "M4 5.5c2.5-1 5-1 8 1 3-2 5.5-2 8-1V19c-2.5-1-5-1-8 1-3-2-5.5-2-8-1zM12 6.5V20" },
+  { label: "Scout", role: "scout", icon: "M4 5.5c2.5-1 5-1 8 1 3-2 5.5-2 8-1V19c-2.5-1-5-1-8 1-3-2-5.5-2-8-1zM12 6.5V20" },
   { label: "Plan", role: "plan", icon: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" },
   { label: "Build", role: "build", icon: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" },
   { label: "Check", role: null, icon: "M4 7l5 5-5 5M12 18h8" },
@@ -37,6 +43,20 @@ const Icon = ({ d }: { d: string }) => (
   </svg>
 );
 
+/** The steps a route runs, for the two that leave some out. An answer is Scout's alone. */
+const RUNS: Partial<Record<RouteKind, Role[]>> = { quick: ["build", "review"], answer: ["scout"] };
+
+/** The route in a sentence: who does what, on the models it will run on. */
+function says(stack: Stack, route: RouteKind): string {
+  if (route === "answer") return `${labelOf(stack.scout.model)} reads the project and answers.`;
+  if (route === "led") return `${labelOf(stack.scout.model)} leads, and calls the others when it needs them.`;
+  return describeStack(stack, RUNS[route]);
+}
+
+/** A race's runs differ in who builds, so that's what the bar says. */
+const raceSays = (racing: { name: string; stack: Stack }[]) =>
+  `${racing.map((r) => `${labelOf(r.stack.build.model)} builds ${r.name}`).join(", ")}.`;
+
 /** Who the stack's models run on, as "Anthropic" or "Anthropic and Ollama". */
 function runsOn(stack: Stack): string {
   const names = [...new Set(Object.values(stack).map((seat) => PROVIDER_NAMES[providerOf(seat.model)]))];
@@ -47,10 +67,11 @@ function runsOn(stack: Stack): string {
  * The stack under Home's box, joined to its lower edge: a bar that names the stack and says its route in a
  * sentence, and opens like a drawer onto the five steps, each with its model to change.
  */
-export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave, onOpenStack }: StackDrawerProps) {
+export function StackDrawer({ stack, route = "task", racing, base, own, presets, open, onToggle, onSave, onOpenStack }: StackDrawerProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const preset = presets.find((p) => sameStack(p.stack, base));
   const name = preset?.name ?? "Your stack";
+  const runs = RUNS[route];
   const pick = (role: Role, model: ModelId) => onSave({ ...base, [role]: { ...base[role], model } });
   return (
     <div className="drawer" data-open={open || undefined}>
@@ -69,7 +90,7 @@ export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave,
             <path d="m3 4.5 3 3 3-3" />
           </svg>
         </button>
-        <span className="says">{open ? `Runs on ${runsOn(stack)}` : describeStack(stack)}</span>
+        <span className="says">{open ? `Runs on ${runsOn(stack)}` : racing ? raceSays(racing) : says(stack, route)}</span>
         <button type="button" className="toggle" aria-expanded={open} aria-controls="home-steps" onClick={onToggle}>
           {open ? "Hide steps" : "Show steps"}
           <svg viewBox="0 0 12 12" aria-hidden="true">
@@ -80,7 +101,7 @@ export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave,
       <div className="under" id="home-steps" hidden={!open}>
         <ul className="panes" aria-label="Steps">
           {STEPS.map(({ label, role, icon }) => (
-            <li key={label}>
+            <li key={label} data-skipped={(runs && (role ? !runs.includes(role) : route === "answer")) || undefined}>
               <Icon d={icon} />
               <span className="step">{label}</span>
               {role ? (
@@ -97,10 +118,11 @@ export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave,
           at={menuAt}
           label="Stack"
           items={[
-            { label: "Your stack", ...(!preset && { hint: "✓" }), run: () => onSave(own) },
+            ...(own ? [{ label: "Your stack", checked: !preset, oneOf: true, run: () => onSave(own) }] : []),
             ...presets.map((p) => ({
               label: p.name,
-              ...(p === preset && { hint: "✓" }),
+              checked: p === preset,
+              oneOf: true,
               run: () => onSave(p.stack),
             })),
             SEPARATOR,

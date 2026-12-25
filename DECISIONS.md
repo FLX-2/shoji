@@ -73,6 +73,21 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-25: What the three audits changed, and the names they settled
+
+Area: interaction
+Compared: each round's version against the one before it, as A and B, by new auditors who weren't told which was newer. Navigation took seven rounds, hierarchy nine, and one whole task six. The lines each role scores against were written before round one and didn't change.
+Chosen: the last version of each, where every auditor gave 8 or higher. What a person will notice, all of it the auditors' faults answered by Claude and not picked by the owner, and all of it easy to change back:
+- Names. The quality is Standard, because Balanced is also the name of a stack; Home names stacks as Stack does. Receipts says Committed where it said Accepted. The first step is Scout everywhere. The page of running threads is Agents everywhere.
+- Finding the way. A lifted fill marks the page or thread on show. The sidebar's button sits in the title bar. Ctrl+Tab goes to the next tab and Alt+arrows to the next thread. Settings says its name at the foot of the sidebar, and the day's spend beside it opens Receipts. In small windows Receipts' projects fold into a menu.
+- What comes first. White is for what needs the person and grey for what's settled, so a committed thread's tick is grey. Green stays on "passed". The outcome is one bold sentence at the end of the thread, over its receipt and its buttons.
+- Money before the press. Every button that spends says how much more it may. Any press that could pass the daily limit asks first, and a yes covers that amount for the day.
+- Asks. A command ask says why Build wants it, what it adds and what a no means. In the box, a plain yes allows it, a question goes to the side panel, and anything else is a no with its reason.
+- Taking it back. "Undo the commit" takes back the last commit and keeps the work, until the branch is pushed. Cancel asks before it drops an edit to a file.
+Rejected: an average, which hides a low score behind a high one. Stopping at three rounds, the kit's rule: the owner asked for rounds until the app passes. Hierarchy's round eight had tripped the kit's other stop, when only two of six preferred the newer version; its changes came back in round nine with that round's faults fixed (`round-8.md`). Undoing a commit after a push, which would rewrite what others may have.
+Evidence: `evidence/audits/navigation/`, `evidence/audits/hierarchy/`, `evidence/audits/whole-task/` (roles, every round's scores, before and after); `evidence/proof/audit-0.7/`.
+Follow-up: the auditors are models that saw the app's front end over recorded answers, so an 8 is theirs, not what people think of it. What they still found is in each last round's table. The website says "Draft, Balanced, Max" until its next update.
+
 ## 2026-12-25: A model's name takes another line rather than being cut
 
 Area: layout

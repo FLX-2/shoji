@@ -6,7 +6,8 @@ export type Tier = "draft" | "balanced" | "max";
 
 export const TIERS: Record<Tier, { label: string; does: string }> = {
   draft: { label: "Draft", does: "Build and Review each move down one model" },
-  balanced: { label: "Balanced", does: "Every role runs on your stack" },
+  // Not "Balanced", which is a stack: one word for one thing.
+  balanced: { label: "Standard", does: "Every role runs on your stack" },
   max: { label: "Max", does: "Build runs on the Plan model" },
 };
 

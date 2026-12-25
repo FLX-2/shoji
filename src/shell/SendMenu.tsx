@@ -3,7 +3,7 @@ import { labelOf } from "../../runtime/src/models";
 import type { Stack } from "../../runtime/src/stack";
 import { tierStack, TIERS, type Tier } from "../stack/tier";
 import { modelName } from "../thread/fold";
-import { LEADS, ROUTE_NAMES, ROUTES, type Place, type Route, type RouteKind } from "../thread/route";
+import { ROUTE_NAMES, ROUTES, type Place, type Route, type RouteKind } from "../thread/route";
 import { Menu, SEPARATOR, under, type MenuAt, type MenuEntry, type MenuGroup } from "./Menu";
 
 /** The tiers, each with the model that would build on it from the person's own stack. */
@@ -19,13 +19,13 @@ export function qualityGroup(base: Stack | undefined, tier: Tier | null, onTier:
   };
 }
 
-/** The routes a place offers, each with the model that leads it. */
-export function routeGroup(place: Place, route: RouteKind | undefined, stack: Stack, onRoute: (kind: RouteKind) => void): MenuGroup {
+/** The routes a place offers, each with what it does in a few words. */
+export function routeGroup(place: Place, route: RouteKind | undefined, onRoute: (kind: RouteKind) => void): MenuGroup {
   return {
     group: "Send as",
     items: ROUTES[place].map((kind) => ({
       label: ROUTE_NAMES[kind].label,
-      note: kind === "checks" ? "no model" : modelName(stack[LEADS[kind]].model),
+      note: ROUTE_NAMES[kind].note,
       checked: kind === route,
       run: () => onRoute(kind),
     })),
