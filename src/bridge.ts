@@ -90,6 +90,10 @@ export interface RunRequest {
   mcpServers?: { mcpServers: Record<string, Omit<McpServer, "name">> };
   /** The project's dev command, when Build may start it to look at pages. */
   devCommand?: string;
+  /** With `devCommand`: where the dev server already answers, when Preview has it up for this thread. */
+  devUrl?: string;
+  /** Build can ask for the dev server to be started for the person, which the app does once the run ends. */
+  canServe?: boolean;
   /** With `devCommand`: Review sees the pages Build looked at, before and after, and scores the look. */
   lookReview?: boolean;
   /** What the person asked for, as the thread shows it, kept so a reopened thread shows it again. */
@@ -165,6 +169,10 @@ export interface Carried {
   mcpServers?: McpServer[];
   /** The dev command Build may start in a project to look at its pages, or "" when it doesn't look. */
   devCommandFor?: (repo: string) => string;
+  /** Whether Preview can start a project's dev server. */
+  canServe?: (repo: string) => boolean;
+  /** Where a thread's dev server answers, when Preview has it up. */
+  servedAt?: (thread: number) => string | undefined;
   /** Review sees the pages Build looked at and scores the look. */
   lookReview?: boolean;
   /** How much a thread's runs do without asking. */
@@ -202,13 +210,15 @@ export function carrying(bridge: Bridge, carried: () => Carried): Bridge {
   return {
     ...bridge,
     startRun: (request) => {
-      const { mcpServers, devCommandFor, lookReview, permission } = carried();
+      const { mcpServers, devCommandFor, lookReview, permission, canServe, servedAt } = carried();
       const devCommand = devCommandFor?.(request.repo);
+      const devUrl = request.changes && servedAt?.(request.changes.thread);
       return bridge.startRun({
         ...add(request),
         ...(permission && permission !== "ask" && { permission }),
         ...(mcpServers?.length && { mcpServers: serversJson(mcpServers) }),
-        ...(devCommand && { devCommand, ...(lookReview && { lookReview }) }),
+        ...(devCommand && { devCommand, ...(lookReview && { lookReview }), ...(devUrl && { devUrl }) }),
+        ...(canServe?.(request.repo) && { canServe: true }),
       });
     },
     startTrial: (request) => bridge.startTrial(add(request)),

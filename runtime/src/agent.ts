@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { isAgentModel } from "./agents";
 import type { Mcp } from "./mcp";
 import type { Meter } from "./meter";
-import type { Preview } from "./preview";
+import { OPEN_PREVIEW, type Preview, PREVIEW_OPENS, STARTS_SERVER } from "./preview";
 import type { Skills } from "./skills";
 import { steerNote, type Steering } from "./steer";
 import type { Role, Seat } from "./stack";
@@ -73,6 +73,8 @@ export interface AgentRun {
   skills?: Skills;
   /** The project's pages, which a role with the look_at_page tool can see. */
   preview?: Preview;
+  /** Asks the app to start the dev server for the person once the run ends, for a role with the open_preview tool. */
+  openPreview?: () => void;
   /** What the person writes while the step works. It's read at each turn, and once more before the step answers. */
   steering?: Steering;
   /** Called with what the person wrote, once the step has taken it in. */
@@ -110,6 +112,7 @@ export async function runAgent(run: AgentRun): Promise<string> {
     mcp,
     skills,
     preview,
+    openPreview,
     steering,
     onSteer,
     wrapUp = run.role !== "build",
@@ -125,6 +128,10 @@ export async function runAgent(run: AgentRun): Promise<string> {
     if (preview?.owns(name)) {
       onTool?.(name, input);
       return preview.look(input.path, input.width);
+    }
+    if (name === OPEN_PREVIEW.name && openPreview) {
+      openPreview();
+      return PREVIEW_OPENS;
     }
     if (skills?.owns(name)) {
       onTool?.(name, input);
@@ -142,6 +149,8 @@ export async function runAgent(run: AgentRun): Promise<string> {
     }
     if (name === "run_command" && run.command) {
       const command = withoutTrim(input.command ?? "");
+      if (openPreview && STARTS_SERVER.test(command) && !allowedCommands.includes(command))
+        return "Error: a server doesn't end, so it can't be run as a command. If the person asked to run or see the app, use open_preview.";
       if (!allowedCommands.includes(command) && !runsFreely?.(command)) {
         // Shown as run only once the person allows it.
         if (!ask) return `Error: only these commands can run: ${allowedCommands.join(", ") || "none"}.`;

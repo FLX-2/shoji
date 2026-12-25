@@ -2,9 +2,10 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Browser, findBrowser } from "../src/browser";
+import { compareBeforeAndAfter } from "../src/compare";
 import type { RuntimeEvent } from "../src/events";
 import { runThread } from "../src/pipeline";
-import { localUrl, NO_PREVIEW, type Preview, previewFor } from "../src/preview";
+import { localUrl, NO_PREVIEW, type Preview, previewFor, STARTS_SERVER } from "../src/preview";
 import type { ModelRequest } from "../src/provider";
 import { STACKS } from "../src/stack";
 import { Workspace } from "../src/workspace";
@@ -41,7 +42,7 @@ describe.skipIf(!browser)("looking at a page in a headless browser", () => {
       const seen = await preview.look("/pricing", "768");
       expect(Array.isArray(seen)).toBe(true);
       const [text, image] = seen as [{ type: "text"; text: string }, { type: "image"; source: { data: string } }];
-      expect(text.text).toMatch(/^http:\/\/localhost:\d+\/pricing at 768px wide\. Title: Pricing\n/);
+      expect(text.text).toMatch(/^\/pricing at 768px wide\. Title: Pricing\n/);
       expect(text.text).toContain("- console.error: price missing");
       expect(image.source.data.startsWith("iVBORw0KGgo")).toBe(true);
       // A second look uses the same server.
@@ -116,5 +117,120 @@ describe("Build looking at its work", () => {
     expect(events).toContainEqual({ type: "tool", step: "build", tool: "look_at_page", target: "/ at 360px", at: expect.any(Number) });
     const sawImage = provider.requests.some((r) => JSON.stringify(r.messages).includes('"media_type":"image/png"'));
     expect(sawImage).toBe(true);
+  });
+});
+
+/** A dev server that always takes the port in port.txt, as Vite does with strictPort. */
+const FIXED = `
+const port = Number(require("fs").readFileSync("port.txt", "utf8"));
+require("http").createServer((req, res) => { res.setHeader("content-type", "text/html"); res.end("<title>Fixed</title>"); })
+  .on("error", () => { console.error("Error: Port " + port + " is already in use"); process.exit(1); })
+  .listen(port, () => console.log("Local: http://localhost:" + port + "/"));
+`;
+
+/** A browser that only fetches the page, for what doesn't need a picture. */
+const fetching = async () =>
+  ({
+    look: async (url: string) => ({ title: (await (await fetch(url)).text()).match(/<title>(.*)</)![1], png: "iVBORw0KGgo", problems: [] }),
+    close: async () => {},
+  }) as unknown as Browser;
+
+const portFree = async () => {
+  const { createServer } = await import("node:net");
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, () => resolve()));
+  const { port } = server.address() as { port: number };
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+};
+
+describe("a dev server the person has up", () => {
+  it("is looked at as it is and left running", async () => {
+    const port = await portFree();
+    const root = tempRepo({ "server.js": FIXED, "port.txt": String(port) });
+    const theirs = previewFor(root, "node server.js", fetching);
+    await theirs.look("/", "1280");
+    const url = `http://localhost:${port}/`;
+    // Starting another would fail, since the port is fixed.
+    const build = previewFor(root, "node server.js", fetching, url);
+    try {
+      expect(JSON.stringify(await build.look("/", "360"))).toContain("Title: Fixed");
+      expect(await build.rest()).toBe(false);
+      await build.close();
+      expect((await fetch(url)).status).toBe(200);
+    } finally {
+      await theirs.close();
+    }
+    // Closing waits for the server to go, so the next one can have its port.
+    await expect(fetch(url)).rejects.toThrow();
+  });
+
+  it("is started again when it has gone", async () => {
+    const port = await portFree();
+    const root = tempRepo({ "server.js": FIXED, "port.txt": String(port) });
+    const build = previewFor(root, "node server.js", fetching, `http://localhost:${port}/`);
+    expect(JSON.stringify(await build.look("/", "360"))).toContain("Title: Fixed");
+    await build.close();
+  });
+
+  it("makes way for the page as it was before, in a project whose port is fixed, unless it's the person's", async () => {
+    const port = await portFree();
+    const root = tempRepo({ "server.js": FIXED, "port.txt": String(port) });
+    const dir = fs.mkdtempSync(`${root}-shots`);
+    const own = previewFor(root, "node server.js", fetching);
+    await own.look("/", "1280");
+    const compared = await compareBeforeAndAfter({ root, devCommand: "node server.js", after: own, launch: fetching, dir });
+    expect(compared.problem).toBeUndefined();
+    expect(compared.pages[0].shots.every((s) => s.before && s.after)).toBe(true);
+
+    await own.look("/", "1280");
+    const build = previewFor(root, "node server.js", fetching, `http://localhost:${port}/`);
+    await build.look("/", "1280");
+    const theirs = await compareBeforeAndAfter({ root, devCommand: "node server.js", after: build, launch: fetching, dir });
+    expect(theirs.problem).toContain("the dev server you have running holds it");
+    await own.close();
+  });
+});
+
+describe("Build asked to run the app", () => {
+  const go = async (canServe: boolean) => {
+    const provider = new ScriptedProvider((request) => {
+      const last = request.messages.at(-1)!;
+      return Array.isArray(last.content) ? reply([{ text: "It opens in Preview." }]) : reply([{ tool: "open_preview", input: {} }]);
+    });
+    const events: RuntimeEvent[] = [];
+    const result = await runThread({
+      task: "Make the greeting say hello to Shoji.",
+      stack: STACKS.balanced,
+      provider,
+      workspace: new Workspace(tempRepo({ "src/hello.js": "export default 'hello';\n" })),
+      checks: [CHECK],
+      cap: 1,
+      checkedBefore: true,
+      changes: { plan: "Say hello.", notes: "get the thing going so I can poke at it" },
+      canServe,
+      emit: (e) => events.push(e),
+    });
+    return { provider, events, result };
+  };
+
+  it("has the app open it once the run ends, with no checks or review of work that didn't change", async () => {
+    const { provider, events, result } = await go(true);
+    expect(events).toContainEqual({ type: "preview", step: "changes" });
+    expect(result.status).toBe("answered");
+    expect(provider.requests.map(roleOf)).toEqual(["builder", "builder"]);
+    expect(JSON.stringify(provider.requests[1].messages)).toContain("stays up until the person stops it");
+  });
+
+  it("is pointed there when Build tries to start a server as a command", async () => {
+    for (const c of ["npm run dev", "pnpm dev", "npm run dev -- --port 1421", "yarn start", "npx vite", "vite preview", "npm run tauri dev"])
+      expect(STARTS_SERVER.test(c), c).toBe(true);
+    for (const c of ["npm run build", "npx vite build", "npm run devtools", "pnpm test", "npm run dev:types", "echo npm run dev"])
+      expect(STARTS_SERVER.test(c), c).toBe(false);
+  });
+
+  it("isn't offered where nothing can show it", async () => {
+    const { provider } = await go(false);
+    expect(provider.requests[0].tools?.map((t) => t.name)).not.toContain("open_preview");
   });
 });

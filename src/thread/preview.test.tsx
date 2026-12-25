@@ -108,6 +108,85 @@ describe("Preview in a thread", () => {
     expect(screen.queryByTitle(/^Preview at/)).toBeNull();
   });
 
+  const project = () => {
+    const fake = fakeBridge();
+    fake.project.files = ["package.json", "pnpm-lock.yaml", "src/App.tsx"];
+    return fake;
+  };
+  const say = async (text: string) => {
+    const box = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: text } });
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+  };
+
+  it("runs the dev server from a message, with no model, and the next run looks at the one that's up", async () => {
+    const fake = project();
+    await openPreview(fake);
+    await fake.exit(0);
+    await say("can you run the dev server so i can see it");
+    expect(fake.calls.starts).toHaveLength(1);
+    expect(fake.calls.servers).toEqual([{ dir: "/data/worktrees/thread", command: "pnpm dev" }]);
+    await fake.serverSays(1, "  Local:   http://localhost:1421/");
+    expect(screen.getByTitle("Preview at 1280 px").getAttribute("src")).toBe("http://localhost:1421/");
+    // Asked again, it's only shown.
+    await say("open the app");
+    expect(fake.calls.servers).toHaveLength(1);
+
+    await say("Make the heading blue");
+    // Asked in other words, Build has it shown again.
+    fireEvent.click(screen.getByRole("tab", { name: /^Code/ }));
+    expect(screen.queryByTitle(/^Preview at/)).toBeNull();
+    await fake.emit({ type: "preview", step: "changes" });
+    await fake.exit(0);
+    expect(screen.getByTitle("Preview at 1280 px")).toBeTruthy();
+    expect(fake.calls.servers).toHaveLength(1);
+    expect(fake.calls.starts[1]).toMatchObject({ canServe: true, devCommand: "pnpm dev", devUrl: "http://localhost:1421/" });
+  });
+
+  it("shows the running app over a before and after that was open", async () => {
+    const fake = project();
+    await openPreview(fake);
+    await fake.emit({
+      type: "compare",
+      status: "done",
+      pages: [{ path: "/", shots: [{ width: 1280, before: "/shots/b.png", after: "/shots/a.png" }] }],
+    } as never);
+    await fake.exit(0);
+    expect(screen.getByRole("radio", { name: "Before and after" }).getAttribute("aria-checked")).toBe("true");
+    await say("run the dev server");
+    await fake.serverSays(1, "  Local:   http://localhost:1421/");
+    expect(screen.getByRole("radio", { name: "Live" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTitle("Preview at 1280 px").getAttribute("src")).toBe("http://localhost:1421/");
+  });
+
+  it("keeps showing the running app when a comparison has no before to show", async () => {
+    const fake = project();
+    await openPreview(fake);
+    await fake.exit(0);
+    await say("run the dev server");
+    await fake.serverSays(1, "  Local:   http://localhost:1421/");
+    await say("Make the heading blue");
+    await fake.emit({
+      type: "compare",
+      status: "done",
+      pages: [{ path: "/", shots: [{ width: 1280, after: "/shots/a.png" }] }],
+      problem: "Couldn't show the pages as they were before.",
+    } as never);
+    expect(screen.getByRole("radio", { name: "Live" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("starts the dev server Build asked for once its run has ended, and leaves it up", async () => {
+    const fake = project();
+    await openPreview(fake);
+    await fake.emit({ type: "preview", step: "build" });
+    expect(fake.calls.servers).toHaveLength(0);
+    await fake.exit(0);
+    expect(fake.calls.servers).toEqual([{ dir: "/data/worktrees/thread", command: "pnpm dev" }]);
+    expect(fake.calls.stoppedServers).toEqual([]);
+  });
+
   it("starts the dev server in the thread's copy and shows the address it prints", async () => {
     answering = false;
     const fake = fakeBridge();

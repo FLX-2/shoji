@@ -30,6 +30,22 @@ describe("routing a message", () => {
     expect(guessRoute("run the tests", "home")).toBe("task");
   });
 
+  it("runs the app in Preview when that's all a message asks", () => {
+    const reading = { place: "work" as const, can: () => true, reaches: () => true };
+    for (const said of [
+      "run the dev server",
+      "Can you run the dev server?",
+      "start the app please",
+      "launch the site",
+      "spin up localhost:1421",
+      "ok run the dev server so i can see the changes",
+      "open the preview",
+    ])
+      expect(readMessage(said, reading), said).toEqual({ move: "preview" });
+    for (const said of ["open the settings page when the app starts", "run the app and fix the header", "start the server on port 3000 by default", "show the site title in the header", "run the tests"])
+      expect(readMessage(said, reading), said).not.toEqual({ move: "preview" });
+  });
+
   it("reads a short next step said in words as its chip, only where it can happen", () => {
     expect(readMessage("looks good, commit it", reading("work", ["commit"]))).toEqual({ move: "commit" });
     expect(readMessage("Build it.", reading("planned", ["build"]))).toEqual({ move: "build" });
