@@ -57,7 +57,12 @@ interface HomeViewProps {
   onTier: (tier: Tier) => void;
   /** What a task is likely to cost at this tier, from the person's own receipts, and the most its limit allows.
    *  Missing when costs are hidden. */
-  price?: { of: (task: string, quick: boolean) => PriceGuess | null; most: number };
+  price?: {
+    of: (task: string, route: Route) => PriceGuess | null;
+    /** Whether no step of it charges an API key. */
+    free: (route: Route) => boolean;
+    most: number;
+  };
   /** Why the last task couldn't start in this folder, if it couldn't. */
   problem?: string | null;
   /** Asks for screenshots or files to attach, and resolves to their paths. */
@@ -195,7 +200,8 @@ export function HomeView({
   const [day, setDay] = useState(() => new Date().getDay());
   // What the task in the box is likely to cost; undefined when there's nothing to price.
   const priced = !!price && !repeat && typed.trim() !== "" && ["task", "quick", "led"].includes(route.kind);
-  const guessed = priced ? price.of(typed, route.kind === "quick") : undefined;
+  const guessed = priced ? price.of(typed, route) : undefined;
+  const free = priced && price.free(route);
   // A race runs the task on every tier up to the one chosen, so there's one only above Draft, for a full task.
   const [racing, setRacing] = useState(false);
   const racers = raceTiers(tier);
@@ -422,13 +428,13 @@ export function HomeView({
           {/* The price shows once there's a task in the box, for the routes that change the work. A race says which
               tier has been winning, and the most all its entrants can spend together. */}
           {race && (raceHint || priced) && (
-            <span className="est" title={priced ? raceSays(price!.most, racers.length) : undefined}>
-              {[raceHint, priced && priceLine(null, price!.most * racers.length)].filter(Boolean).join(" · ")}
+            <span className="est" title={priced ? (free ? priceSays(null, 0, { free }) : raceSays(price!.most, racers.length)) : undefined}>
+              {[raceHint, priced && priceLine(null, price!.most * racers.length, free)].filter(Boolean).join(" · ")}
             </span>
           )}
           {!race && guessed !== undefined && (
-            <span className="est" title={priceSays(guessed, price!.most)}>
-              {priceLine(guessed, price!.most)}
+            <span className="est" title={priceSays(guessed, price!.most, { free })}>
+              {priceLine(guessed, price!.most, free)}
             </span>
           )}
         </Composer>

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { seatModelLabel } from "../../runtime/src/agents";
+import { seatAgentLabel } from "../../runtime/src/agents";
 import { labelOf, type ModelId, MODELS, PROVIDER_NAMES, providerOf } from "../../runtime/src/models";
 import { useReaches } from "./reach";
 
@@ -206,7 +206,17 @@ export function ModelPick({
           else show();
         }}
       >
-        <span className="tile">{MODELS[value] ? seatModelLabel(value) : value}</span>
+        <span className="tile">
+          <span>
+            {MODELS[value] ? labelOf(value) : value}
+            {seatAgentLabel(value) && (
+              <>
+                {" "}
+                <span className="agent">{seatAgentLabel(value)}</span>
+              </>
+            )}
+          </span>
+        </span>
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M3 4.5l3 3 3-3" />
         </svg>

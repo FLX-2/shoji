@@ -417,9 +417,11 @@
   }
 }
 
-/* Home's drawer opens like a shoji panel on its track: the panes slide down from under the bar, one after another. */
+/* Home's drawer opens like a shoji panel on its track: the panes slide down from under the bar, one after another.
+   Nothing is held at the end ("backwards", not "both"): a pane that keeps its transform stacks on its own, and the
+   next one then draws over an open list of models. */
 .drawer[data-open] .panes > li {
-  animation: drawerPane var(--d-arrive) var(--e-out) both;
+  animation: drawerPane var(--d-arrive) var(--e-out) backwards;
   animation-delay: calc(var(--arrive-stagger) * var(--i, 0) * 0.66);
 }
 
