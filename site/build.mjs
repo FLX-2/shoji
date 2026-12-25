@@ -48,7 +48,7 @@ const title = `${cfg.name} · ${cfg.tagline.replace(/\.$/, "")}`;
 const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const url = new URL(process.env.SITE_URL || (vercel ? `https://${vercel}` : cfg.url)).href.replace(/\/?$/, "/");
 const card = `${url}img/share.jpg`;
-const description = `${cfg.name} is a free desktop app for building software with AI. Opus plans, Sonnet builds, Haiku reviews, and every task leaves a receipt.`;
+const description = `${cfg.name} is a free desktop app for building software with AI. Use a Claude or ChatGPT plan you already have, or your own key. Each step gets the model that suits it, and every task leaves a receipt.`;
 
 const out = join(here, "dist");
 rmSync(out, { recursive: true, force: true });
@@ -73,7 +73,7 @@ writeFileSync(join(out, "index.html"), `<!doctype html>
 <meta property="og:image:height" content="627">
 <meta property="og:image:alt" content="The ${cfg.word} wordmark behind the app's window, in red-orange light.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#060505">
+<meta name="theme-color" content="#0a0a0a">
 ${head}
 </head>
 <body>

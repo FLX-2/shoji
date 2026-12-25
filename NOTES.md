@@ -29,6 +29,17 @@ Missed:
 Too much: nothing.
 Asked for: nothing.
 
+## 2026-12-25: The website and README show 0.7
+
+Repeated: nothing.
+Generic: the website still had small tracked capitals in monospace and gradient headings, which the owner had already called "AI" and the revamp had thrown out of the app.
+Missed:
+- The release shipped with the website and README still showing the old look. Nothing in the release steps asks for new screens.
+- Taking the screens found two layouts that no proof had covered at 1280 px: with "On my Claude plan", Home's open steps run their model names over each other, and Stack squeezes each step's description into a narrow column. Both are in 0.7.0. The plan's proof was taken at 1440, before the revamp.
+- The page said private files never go to any model. Codex has no setting for that, and only the guide said so.
+Too much: nothing.
+Asked for: the owner had to ask for the release's material.
+
 ## 2026-12-25: Review sees the running app, or says it didn't
 
 Repeated: nothing in this thread.
