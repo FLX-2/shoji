@@ -79,6 +79,7 @@ import { pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { focusLost, land, stop } from "../shell/focus";
+import { StateMark } from "../shell/Tabs";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
 import { clearedNote, contextShare, contextTitle, tokensShort } from "./context";
@@ -692,6 +693,7 @@ export function ThreadView({
   const [commitError, setCommitError] = useState<string | null>(null);
   // A file edited by hand and not saved wouldn't be in the commit, so accepting shows it first.
   const [held, setHeld] = useState<string | null>(null);
+  const [panelWriting, setPanelWriting] = useState(false);
   const holdsEdit = () => {
     const [path] = drafts.edits.keys();
     if (path === undefined) return false;
@@ -968,6 +970,8 @@ export function ThreadView({
   // The ways the work moves on from here, as buttons under the receipt. Once something is written, sending it is
   // the next move, so only Send is filled.
   const writing = typed.trim() !== "";
+  // The same goes for a file being edited beside the conversation, or a note for Build waiting there.
+  const quiet = writing || panelWriting;
   const nextStep = (
     label: string,
     run: () => void,
@@ -976,7 +980,7 @@ export function ThreadView({
       <button
         key={also.key ?? label}
         type="button"
-        className={also.lead && !writing ? "btn solid" : "btn"}
+        className={also.lead && !quiet ? "btn solid" : "btn"}
         onClick={run}
         disabled={also.disabled}
       >
@@ -1066,7 +1070,8 @@ export function ThreadView({
               ...(resumable
                 ? [
                     nextStep(
-                      `Pick up where it stopped${spentOut ? `, up to ${formatCost(more)} more` : ""}`,
+                      // After a plan's own limit, dollars aren't what holds it back.
+                      `Pick up where it stopped${limited && !spentOut ? "" : `, up to ${formatCost(spentOut ? more : thread.cap - spent)} more`}`,
                       onResume,
                       {
                         lead: !(limited && routes.length),
@@ -1219,11 +1224,12 @@ export function ThreadView({
                       className={arrived && stageMoves ? "said arrive" : "said"}
                       data-handoff={(arrived && stageKey.startsWith("step-") && stageKey !== "step-0") || undefined}
                     >
-                      {/* Red only while this thread itself runs, whatever the others do. */}
-                      <span
-                        className={running && lastRun.asking === undefined ? "dot live" : "dot"}
-                        aria-hidden="true"
-                      />
+                      {/* Red only while this thread itself runs, whatever the others do. After that, its tab's mark. */}
+                      {running && lastRun.asking === undefined ? (
+                        <span className="dot live" aria-hidden="true" />
+                      ) : (
+                        <StateMark status={typeof stage === "string" ? stage : ""} waiting={running} />
+                      )}
                       <span className="words">{stage}</span>
                     </span>
                   )}
@@ -1351,7 +1357,7 @@ export function ThreadView({
             key={lastRun.asking}
             command={lastRun.asking}
             tool={!!lastRun.askingTool}
-            quiet={writing}
+            quiet={quiet}
             step={now ? ROLE_NAMES[now.role].label : undefined}
             project={fileName(thread.repo)}
             {...(permission && { permission })}
@@ -1710,6 +1716,8 @@ export function ThreadView({
                     })}
                     comments={comments}
                     drafts={drafts}
+                    onWriting={setPanelWriting}
+                    quiet={writing}
                     onDrafts={() => setHeld((path) => (path && drafts.edits.has(path) ? path : null))}
                     {...(canChange && { onComments: setComments })}
                     onSendComments={() => {
@@ -1758,6 +1766,8 @@ export function ThreadView({
                 {tab === "preview" && (
                   <PreviewView
                     url={previewUrl}
+                    onWriting={setPanelWriting}
+                    quiet={writing}
                     onUrl={onPreviewUrl}
                     freshness={String(ended)}
                     server={server}

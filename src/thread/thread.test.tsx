@@ -845,7 +845,7 @@ describe("a thread in the app", () => {
     fake.emit(running("build", "build", SONNET), result("failed", 0.1, { plan: "1. Add it.", diff: fake.project.diff }));
     await act(async () => fake.exit(1));
     const leads = Array.from(document.querySelectorAll(".review .btn.solid")).map((b) => b.textContent);
-    expect(leads).toEqual(["Pick up where it stopped"]);
+    expect(leads).toEqual(["Pick up where it stopped, up to $0.40 more"]);
     // Committing a failed run's changes is a deliberate step, in the thread's menu, not a chip beside the lead.
     expect(screen.queryByRole("button", { name: "Accept and commit" })).toBeNull();
   });

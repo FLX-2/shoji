@@ -175,6 +175,9 @@ describe("going from place to place", () => {
     await click(button("Review changes"));
     await click(button("Edit"));
     fireEvent.change(box("Edit a.css"), { target: { value: "mine" } });
+    // One filled button at a time: while the file is edited, that's Save.
+    expect(button("Save").className).toContain("solid");
+    expect(button("Accept and commit").className).not.toContain("solid");
     await click(button("Accept and commit"));
     expect(screen.getByText("Save your edit to a.css first, or cancel it.")).toBeTruthy();
     expect(fake.calls.commits).toHaveLength(0);

@@ -824,18 +824,6 @@
   color: var(--z10);
 }
 
-.tslot .stage:is([data-outcome="planned"], [data-outcome="needs-work"]) .dot {
-  background: var(--z10);
-}
-
-.tslot .stage[data-outcome="ready"] .dot {
-  background: var(--good);
-}
-
-.tslot .stage[data-outcome="failed"] .dot {
-  background: var(--bad);
-}
-
 /* A race's entrants under the thread's title: each is a thread of its own, and the one on show is lifted. */
 .race {
   display: flex;
@@ -5476,11 +5464,11 @@ button.rrow:focus-visible {
 }
 
 /* What's settled steps back, so the threads that need the person or still run are read first. */
-.side .tlist section[data-settled] li b {
+.side .tlist section:is([data-settled], [data-running]) li b {
   color: var(--z8);
 }
 
-.side .tlist section[data-settled] button[aria-current="true"] b,
+.side .tlist section:is([data-settled], [data-running]) button[aria-current="true"] b,
 .side .tlist button[aria-current="true"] b {
   color: var(--z10);
 }
@@ -5538,9 +5526,13 @@ button.rrow:focus-visible {
   text-overflow: ellipsis;
 }
 
-.side .tlist .meta .waits,
-.side .tlist .meta .run {
+.side .tlist .meta .waits {
   color: var(--z9);
+}
+
+/* What runs needs nothing from the person. Its red dot says enough. */
+.side .tlist .meta .run {
+  color: var(--z7);
 }
 
 .side .tlist .meta .run {
@@ -5731,9 +5723,15 @@ button.rrow:focus-visible {
 }
 
 .agents .stage {
+  display: flex;
+  gap: 10px;
   margin: 0;
   font-size: var(--t-md);
   color: var(--z8);
+}
+
+.agents .stage span {
+  color: var(--z6);
 }
 
 .agents .target {

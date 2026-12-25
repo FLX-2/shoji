@@ -45,6 +45,10 @@ interface PreviewViewProps {
   proxy: (url: string) => Promise<string>;
   /** Set while the work can take changes: sends what the person wrote about a picked element to Build. */
   onPick?: (picked: Picked, note: string) => void;
+  /** Whether a note about a picked element is written, so sending it is the next move. */
+  onWriting?: (writing: boolean) => void;
+  /** Something is written in the thread's box, whose Send has the one filled button. */
+  quiet?: boolean;
 }
 
 /** The project's own dev server, at a phone's, a tablet's and a laptop's width. */
@@ -68,6 +72,8 @@ export function PreviewView({
   readShot,
   proxy,
   onPick,
+  onWriting,
+  quiet,
 }: PreviewViewProps) {
   const serving = serverRunning(server);
   const url = serving && server?.url ? server.url : saved;
@@ -101,6 +107,11 @@ export function PreviewView({
   const [picked, setPicked] = useState<Picked | null>(null);
   const [note, setNote] = useState("");
   const [pickError, setPickError] = useState<string | null>(null);
+  const noting = note.trim() !== "";
+  useEffect(() => {
+    onWriting?.(noting);
+    return () => onWriting?.(false);
+  }, [onWriting, noting]);
   const through = proxied?.url === url ? proxied.at : null;
   const canPick = !!onPick && local && !comparing;
   useEffect(() => {
@@ -376,7 +387,7 @@ export function PreviewView({
               <button type="button" className="btn sm ghost" onClick={unpick}>
                 Cancel
               </button>
-              <button type="submit" className="btn sm solid" disabled={!note.trim()}>
+              <button type="submit" className={quiet ? "btn sm" : "btn sm solid"} disabled={!noting}>
                 Send to Build
               </button>
             </form>

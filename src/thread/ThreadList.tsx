@@ -518,7 +518,7 @@ export function ThreadList({
           // The thread on show has its row even in a folded group, so the list always says where the person is.
           const here = open ? shown : shown.filter((t) => t.thread.id === current);
           return (
-            <section key={group} aria-label={LABEL[group]} data-settled={group === "Earlier" || undefined}>
+            <section key={group} aria-label={LABEL[group]} data-settled={group === "Earlier" || undefined} data-running={group === "Running" || undefined}>
               <h2 className="k">
                 <button type="button" className="fold" aria-expanded={open} onClick={() => onFold?.(group)}>
                   {LABEL[group]}

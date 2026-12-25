@@ -449,7 +449,8 @@ export function ReceiptsView({
                     onClick={() => pickProject(p.repo)}
                   >
                     <b>{p.repo ? folderName(p.repo) : "All projects"}</b>
-                    <span className="meta">{formatCost(p.spent)}</span>
+                    {/* The whole month's is the first figure beside this. */}
+                    {p.repo && <span className="meta">{formatCost(p.spent)}</span>}
                   </button>
                 </li>
               ))}

@@ -150,7 +150,10 @@ export function StackView({
         <div className="smain">
           <section className="crew" aria-labelledby="crew-h">
             <div className="crewh">
-              <h2 id="crew-h">Which model takes each step</h2>
+              <div>
+                <h2 id="crew-h">Which model takes each step</h2>
+                <p>Beside each model is its effort: how much it thinks before it answers. More effort costs more.</p>
+              </div>
               <div className="seg" role="radiogroup" aria-label="Preset">
                 {(Object.keys(STACKS) as StackName[]).map((name, i) => (
                   <button

@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { commentOn, isOn, type LineComment } from "./comments";
 import type { DiffLine, FileDiff, Hunk } from "./diff";
 import { highlight, languageOf } from "./syntax";
@@ -50,6 +50,10 @@ interface CodeViewProps {
   drafts?: CodeDrafts;
   /** One began, changed or ended. */
   onDrafts?: () => void;
+  /** Whether a file is open to edit or comments wait to go to Build, so what sends them on is the next move. */
+  onWriting?: (writing: boolean) => void;
+  /** Something is written in the thread's box, whose Send has the one filled button. */
+  quiet?: boolean;
 }
 
 /** The thread's Code: every changed file, its diff, and accept or revert for each. */
@@ -72,6 +76,8 @@ export function CodeView({
   nothing: why,
   drafts: given,
   onDrafts,
+  onWriting,
+  quiet,
 }: CodeViewProps) {
   const [own] = useState(noDrafts);
   const drafts = given ?? own;
@@ -82,6 +88,12 @@ export function CodeView({
   const files = changes?.files ?? [];
   const file = files.find((f) => f.path === chosen) ?? files[0];
   const list = useRef<HTMLElement>(null);
+  const [editing, setEditing] = useState(false);
+  const writing = editing || comments.length > 0;
+  useEffect(() => {
+    onWriting?.(writing);
+    return () => onWriting?.(false);
+  }, [onWriting, writing]);
 
   /** Up and down arrows select and focus the previous or next file, stopping at the ends. */
   const move = (e: React.KeyboardEvent) => {
@@ -158,6 +170,8 @@ export function CodeView({
           comments={comments}
           onComments={onComments}
           onRead={() => onRead(file.path)}
+          onEditing={setEditing}
+          quiet={quiet}
           drafts={drafts}
           onDraft={() => {
             drawAgain((n) => n + 1);
@@ -174,7 +188,7 @@ export function CodeView({
               Clear
             </button>
           )}
-          <button type="button" className="btn sm solid" disabled={!onComments} onClick={onSendComments}>
+          <button type="button" className={quiet || editing ? "btn sm" : "btn sm solid"} disabled={!onComments} onClick={onSendComments}>
             Send to Build
           </button>
         </div>
@@ -198,8 +212,10 @@ function FilePane(props: {
   drafts: CodeDrafts;
   /** An edit began or ended, for the list to say so. */
   onDraft: () => void;
+  onEditing: (editing: boolean) => void;
+  quiet?: boolean;
 }) {
-  const { file, accepted, running, comments, onComments, onSave, drafts, onDraft } = props;
+  const { file, accepted, running, comments, onComments, onSave, drafts, onDraft, onEditing, quiet } = props;
   const [confirming, setConfirming] = useState(false);
   const busy = running ? "Wait for the run to finish" : undefined;
   // The file's text while the person edits it by hand, and why it couldn't be opened or saved.
@@ -210,6 +226,11 @@ function FilePane(props: {
     else drafts.edits.set(file.path, { text, from });
     onDraft();
   };
+  const isEditing = editing !== null;
+  useEffect(() => {
+    onEditing(isEditing);
+    return () => onEditing(false);
+  }, [onEditing, isEditing]);
   // The text the edit began from, to tell when the file has changed under it since.
   const from = useRef(drafts.edits.get(file.path)?.from ?? "");
   const [editError, setEditError] = useState<string | null>(null);
@@ -257,7 +278,7 @@ function FilePane(props: {
               <button type="button" className="btn sm ghost" onClick={() => setEditing(null)}>
                 Cancel
               </button>
-              <button type="button" className="btn sm solid" disabled={saving || running} title={busy} onClick={save}>
+              <button type="button" className={quiet ? "btn sm" : "btn sm solid"} disabled={saving || running} title={busy} onClick={save}>
                 Save
               </button>
             </Fragment>

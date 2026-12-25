@@ -111,7 +111,10 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                         </span>
                       )}
                     </header>
-                    <p className="stage">{now ? now.stage : status}</p>
+                    <p className="stage">
+                      {now ? now.stage : status}
+                      {projects > 1 && <span>{folderName(record.repo)}</span>}
+                    </p>
                     {now?.target && <p className="target">{now.target}</p>}
                     <footer>
                       {asking?.asking !== undefined && onAnswer ? (
@@ -164,7 +167,6 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                       )}
                       <span className="meta">
                         {raced?.has(record.id) && <span>{raced.get(record.id)}</span>}
-                        {projects > 1 && <span>{folderName(record.repo)}</span>}
                         {showCosts && cost > 0 && <span>{formatCost(cost)} spent</span>}
                       </span>
                     </footer>

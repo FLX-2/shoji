@@ -36,30 +36,34 @@ const needsYou = ({ status, waiting }: TabItem) => waiting || groupOf(status) ==
  *  rest is quiet: a red dot while it runs, a grey tick once it's committed, a cross when it failed, and a small
  *  square when it was stopped. */
 function Mark({ tab }: { tab: TabItem }) {
-  const { status, waiting } = tab;
-  if (waiting) return <span className="tm full" role="img" aria-label={says(tab)} />;
-  if (status === "Plan ready" || status === "Cut off")
-    return <span className="tm ring" role="img" aria-label={says(tab)} />;
+  return <StateMark status={tab.status} waiting={tab.waiting} label={says(tab)} />;
+}
+
+/** The mark alone, also beside the stage in the title bar. Without a label it stands by words that say the same. */
+export function StateMark({ status, waiting, label }: { status: string; waiting?: boolean; label?: string }) {
+  const named = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
+  if (waiting) return <span className="tm full" {...named} />;
+  if (status === "Plan ready" || status === "Cut off") return <span className="tm ring" {...named} />;
   if (status === "Needs work")
     return (
-      <svg className="tm" viewBox="0 0 16 16" role="img" aria-label={status}>
+      <svg className="tm" viewBox="0 0 16 16" {...named}>
         <path d="M8 3v6M8 12.6v.1" />
       </svg>
     );
-  if (status === "Running") return <span className="tm run" role="img" aria-label="Running" />;
+  if (status === "Running") return <span className="tm run" {...named} />;
   if (status === "Ready to accept" || status === "Committed")
     return (
-      <svg className={status === "Committed" ? "tm done" : "tm good"} viewBox="0 0 16 16" role="img" aria-label={status}>
+      <svg className={status === "Committed" ? "tm done" : "tm good"} viewBox="0 0 16 16" {...named}>
         <path d="m3.5 8.5 3 3 6-7" />
       </svg>
     );
   if (status === "Failed")
     return (
-      <svg className="tm bad" viewBox="0 0 16 16" role="img" aria-label="Failed">
+      <svg className="tm bad" viewBox="0 0 16 16" {...named}>
         <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" />
       </svg>
     );
-  if (status === "Stopped") return <span className="tm halt" role="img" aria-label="Stopped" />;
+  if (status === "Stopped") return <span className="tm halt" {...named} />;
   return null;
 }
 
@@ -110,6 +114,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
   // Of the threads out of sight that wait for the person, the one with a question comes first.
   const hidden = open.filter((t) => needsYou(t) && away.split(",").includes(String(t.id)));
   const first = hidden.find((t) => t.waiting) ?? hidden[0];
+  const marks = first ? [first, ...hidden.filter((t) => t !== first)].slice(0, 3) : [];
   // Once more when the frame is drawn: the thread on show puts its own controls beside the tabs a moment after
   // them, and the strip is narrower then.
   useLayoutEffect(() => {
@@ -211,11 +216,11 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
           aria-label={first ? `All open threads, ${hidden.length} out of sight ${hidden.length > 1 ? "need" : "needs"} you` : "All open threads"}
           aria-haspopup="menu"
           aria-expanded={!!listAt}
-          title={first ? `${first.title} · ${says(first)}` : `All ${open.length} open threads`}
+          title={first ? hidden.map((t) => `${t.title} · ${says(t)}`).join("\n") : `All ${open.length} open threads`}
           onClick={(e) => setListAt(listAt ? null : below(e.currentTarget))}
         >
-          {first && <Mark tab={first} />}
-          {open.length}
+          {/* The marks of the ones out of sight that need the person, or how many are open when none does. */}
+          {first ? marks.map((tab) => <Mark key={tab.id} tab={tab} />) : open.length}
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M4.5 6.5 8 10l3.5-3.5" />
           </svg>
