@@ -72,6 +72,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-25: A follow-up is given the last few messages and the last check output, not the whole thread
+
+Area: architecture
+Compared: follow-ups with and without the conversation, live on Haiku 5.5, in three cases: "do the second one" after an answer that listed two ideas, "what does that error mean" after a failed check, and an unrelated change after an earlier ask had been made and taken back.
+Chosen: the latest six messages, up to 1,500 characters each, for questions, changes and new plans. Questions and changes also get the last check output, up to 3,000 characters from each of three failing checks. Review gets the messages only, since it has fresh check results of its own. The prompt says that earlier asks have been dealt with.
+Rejected: the whole conversation, because every follow-up would cost more as a thread grows. A summary written by a model, because it would add a call before each follow-up. Neither was built.
+Evidence: `evidence/measurements/follow-ups-2026-12-25.md`, `evidence/proof/smooth-run/follow-up-remembers.jpg`.
+Follow-up: a thing said more than six messages ago is not passed on, apart from the task and the plan.
+
 ## 2026-12-25: The open tab in the title bar is a lifted tile, and a tab under the pointer fills
 
 Area: look

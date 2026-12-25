@@ -15,6 +15,16 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-25: Follow-ups that know what came before
+
+Repeated: nothing.
+Generic: nothing.
+Missed:
+- Every follow-up in the test suite made sense on its own, so none showed that a follow-up couldn't see the message before it. Reading the log of the owner's own run did.
+- Clear old data finds a run's files by a fixed list of names. A new file beside the log would have been left behind for good, and only reading that list showed it.
+Too much: nothing.
+Asked for: nothing in words. The owner's follow-ups pointed back at errors Shoji had just shown.
+
 ## 2026-12-25: Make running a task feel smooth
 
 Repeated: the owner raised the title bar's open tab twice before a fix reached a build.

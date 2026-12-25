@@ -448,6 +448,9 @@ struct Changes {
     /// side, which can go while the work runs and never joins the conversation.
     #[serde(default)]
     kind: Option<String>,
+    /// The conversation before this message and how the checks last came out, as the runtime reads it.
+    #[serde(default)]
+    earlier: Option<serde_json::Value>,
     /// Checks that failed before the thread's first build, which these changes leave alone.
     #[serde(default)]
     failing_before: Vec<String>,
@@ -591,6 +594,12 @@ fn start_run(
         let plan = runs.join(format!("{stamp}-plan.md"));
         fs::write(&plan, &changes.plan).map_err(|e| e.to_string())?;
         args.extend(["--plan-file".into(), plan.display().to_string()]);
+        // In a file, since Windows holds a command line to 32,767 characters.
+        if let Some(said) = &changes.earlier {
+            let earlier = runs.join(format!("{stamp}-earlier.json"));
+            fs::write(&earlier, said.to_string()).map_err(|e| e.to_string())?;
+            args.extend(["--earlier-file".into(), earlier.display().to_string()]);
+        }
         // Joined with = so a command can't be read as a flag of its own.
         args.extend(changes.failing_before.iter().map(|command| format!("--failing-before={command}")));
         args.extend(changes.failing_tests_before.iter().map(|name| format!("--failing-test-before={name}")));

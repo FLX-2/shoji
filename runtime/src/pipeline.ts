@@ -11,6 +11,7 @@ import type { CheckResult, Emit, ThreadResult } from "./events";
 import type { Comparison } from "./compare";
 import { diffOf, discardWork } from "./git";
 import { projectInstructions, projectNotes } from "./instructions";
+import { type Earlier, lastChecks, saidBefore } from "./earlier";
 import { holdToLook, lookBlocks } from "./look";
 import { BudgetExceeded, Meter, RefusedError } from "./meter";
 import * as prompts from "./prompts";
@@ -63,6 +64,8 @@ export interface ThreadInput {
   reviewAgain?: { plan: string; notes?: string };
   /** Only run the checks on the work already in the project and say how they came out. No model is called. */
   checksOnly?: { plan: string };
+  /** For changes and a new plan: the conversation before them, and how the checks last came out. */
+  earlier?: Earlier;
   /** Checks that failed before the thread's first build. A changes run can't see the project as it
    *  was, so it's told. */
   failingBefore?: string[];
@@ -307,7 +310,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   const lookingTools = [...READ_TOOLS, ...skills.tools, ...mcp.readOnly];
 
   const asked = changes
-    ? `\n\nThe work so far is already in the project. The person asked for these changes:\n${changes.notes}`
+    ? `${saidBefore(input.earlier)}\n\nThe work so far is already in the project. The person asked for these changes:\n${changes.notes}`
     : input.reviewAgain?.notes
       ? `\n\nThe work is already in the project. The person asked for this review:\n${input.reviewAgain.notes}`
       : "";
@@ -393,7 +396,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     if (!changes || !(input.checkedBefore || failingBefore.size)) await lookBefore(firstStep);
     const commandsNote = checksNote();
     const serverNote = input.canServe && isAgentModel(stack.build.model) ? `\n\n${prompts.NO_SERVER}` : "";
-    const buildPrompt = `Task: ${task}${guide}${skills.note}\n\nPlan:\n${state.plan}${commandsNote}${asked}${serverNote}`;
+    const buildPrompt = `Task: ${task}${guide}${skills.note}\n\nPlan:\n${state.plan}${commandsNote}${changes ? lastChecks(input.earlier) : ""}${asked}${serverNote}`;
     const buildStep = firstStep;
     // What a message asks can turn out to be a question, which Build answers and Shoji leaves at that.
     const mayAnswer = !!changes || !!input.quick;
@@ -684,7 +687,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   /** An earlier plan and what the person asked to change in it. */
   function replanNotes(): string {
     return replan
-      ? `\n\nAn earlier plan for this task:\n${replan.plan}\n\nThe person read it and asked for these changes to the plan:\n${replan.notes}`
+      ? `${saidBefore(input.earlier)}\n\nAn earlier plan for this task:\n${replan.plan}\n\nThe person read it and asked for these changes to the plan:\n${replan.notes}`
       : "";
   }
 
