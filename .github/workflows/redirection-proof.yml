@@ -15,7 +15,7 @@ jobs:
           rustc --edition 2024 --test src-tauri/src/redirection.rs -o t.exe && ./t.exe --test-threads=1
       - name: A guarded parent opens the app, as the installer does
         run: |
-          mkdir proof && cd proof
+          mkdir guardproof && cd guardproof
           cat > app.rs <<'R'
           #[path = "../src-tauri/src/redirection.rs"]
           mod redirection;
