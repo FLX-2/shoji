@@ -246,7 +246,7 @@ export function ReceiptsView({
           >
             <div className="rrow head" role="row">
               <span role="columnheader">Task</span>
-              {projects && <span role="columnheader">Project</span>}
+              {projects && <span role="columnheader" className="where">Project</span>}
               <span role="columnheader">Models</span>
               <span role="columnheader">Outcome</span>
               <span role="columnheader" className="n">
@@ -266,7 +266,7 @@ export function ReceiptsView({
                   {threadTitle(t)}
                 </span>
                 {projects && (
-                  <span role="cell" title={t.repo || undefined}>
+                  <span role="cell" className="where" title={t.repo || undefined}>
                     {folderName(t.repo)}
                   </span>
                 )}
@@ -289,7 +289,7 @@ export function ReceiptsView({
   if (named.length < 2) return content;
   const total = byProject.reduce((sum, p) => sum + p.spent, 0);
   return (
-    <div className="split">
+    <div className="split byproject">
       <nav className="tlist" aria-label="Projects">
         <div className="mh">
           <h2 className="title">Projects</h2>

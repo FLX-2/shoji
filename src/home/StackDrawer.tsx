@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PROVIDER_NAMES, providerOf, type ModelId } from "../../runtime/src/models";
 import type { Role, Stack } from "../../runtime/src/stack";
-import { Menu, SEPARATOR, under } from "../shell/Menu";
+import { below, Menu, SEPARATOR } from "../shell/Menu";
 import { ModelPick } from "../stack/ModelPick";
 import type { ProviderPreset } from "../stack/presets";
 import { describeStack, sameStack } from "../stack/lock";
@@ -62,7 +62,7 @@ export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave,
           aria-label={`Stack: ${name}`}
           aria-haspopup="menu"
           aria-expanded={!!menuAt}
-          onClick={(e) => setMenuAt(menuAt ? null : under(e.currentTarget))}
+          onClick={(e) => setMenuAt(menuAt ? null : below(e.currentTarget))}
         >
           {name}
           <svg viewBox="0 0 12 12" aria-hidden="true">

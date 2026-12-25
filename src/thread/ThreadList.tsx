@@ -273,7 +273,7 @@ export function ThreadList({
                 <svg viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
                 </svg>
-                {t.branch}
+                <span>{t.branch}</span>
               </span>
             )}
             {unread?.has(t.id) && <i className="unread" role="img" aria-label="Unread" />}

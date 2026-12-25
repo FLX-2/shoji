@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { RuntimeEvent, ThreadResult } from "../../runtime/src/events";
 import App from "../App";
@@ -72,6 +72,8 @@ describe("asking on the side", () => {
 
   it("answers while the run works, without steering it or joining the conversation", async () => {
     const fake = fakeBridge();
+    const ledgerThreads = vi.spyOn(fake.bridge, "ledgerThreads");
+    const ledgerReads = () => ledgerThreads.mock.calls.length;
     await startWorking(fake);
     const box = await openAsk();
     expect(screen.getByText("Ask on the side")).toBeTruthy();
@@ -97,11 +99,14 @@ describe("asking on the side", () => {
     // The work's events still reach the conversation, and the aside's reach Ask.
     fake.emitTo(1, { type: "tool", step: "build", tool: "edit_file", target: "src/Pricing.tsx" });
     fake.emitTo(2, ...answer("The prices are in `src/prices.ts`."));
+    const readsBefore = ledgerReads();
     await act(async () => fake.exitOf(2));
 
     const pane = document.querySelector(".asides")!;
     expect(pane.textContent).toContain("The prices are in src/prices.ts.");
     expect(pane.querySelector(".asm")?.textContent).toBe("Haiku · $0.0012");
+    // What it cost reaches today's spend and the receipt's figures, read again from the ledger as it ends.
+    expect(ledgerReads()).toBeGreaterThan(readsBefore);
     // The conversation has only the task, and the run is still at work.
     const conversation = document.querySelector(".tcol")!;
     expect(conversation.textContent).not.toContain("Which file holds the prices?");
@@ -172,5 +177,8 @@ describe("a thread read back with asides", () => {
     // Ready stays ready, and the limit is the work's, not the aside's small one.
     expect(threadStatus(record())).toBe("Ready to accept");
     expect(savedCap(record())).toBe(1);
+    const slivers = [0.0011, 0.0022, 0.0033].map((cost, id) => ({ ...record().runs[0], id, cap: undefined, calls: [{ ...record().runs[0].calls[0], cost }] }));
+    const last = { ...record().runs[0], id: 9, cap: 0.1 - 0.0011 - 0.0022 - 0.0033, calls: [] };
+    expect(savedCap({ ...record(), runs: [...slivers, last] })).toBe(0.1);
   });
 });

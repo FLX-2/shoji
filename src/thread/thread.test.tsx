@@ -355,6 +355,8 @@ describe("a thread in the app", () => {
       },
     ]);
     expect(document.querySelector(".review")?.textContent).toBe("Committed a1b2c3d on shoji/thread");
+    // The title bar says it too, as the sidebar does.
+    expect(document.querySelector(".titlebar .stage")?.textContent).toBe("Committed");
     expect(document.querySelector(".receipt b")?.textContent).toBe("$0.12");
     // The next steps sit in the box, which stays open: committed work can still change, in the same thread.
     expect(document.querySelector(".composer .next")?.textContent).toBe("Push and open PRCarry on in a new thread");

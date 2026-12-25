@@ -9,15 +9,14 @@
   let box = null;
   // The element last picked stays outlined while the person writes about it.
   let held = null;
+  // How far Shoji shrinks the page, so the outline stays as thick on screen however small the page is drawn.
+  let scale = 1;
 
   const outline = () => {
     if (box) return box;
     box = document.createElement("div");
-    // Two rings, light over dark, so the outline shows on any page.
     box.style.cssText =
-      "position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;" +
-      "border:2px solid rgba(255,255,255,0.95);box-shadow:0 0 0 1px rgba(0,0,0,0.7),inset 0 0 0 1px rgba(0,0,0,0.7);" +
-      "display:none";
+      "position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;display:none";
     document.documentElement.appendChild(box);
     return box;
   };
@@ -25,6 +24,10 @@
   const show = (el) => {
     const r = el.getBoundingClientRect();
     const b = outline();
+    // Two rings, light over dark, so the outline shows on any page.
+    const px = (n) => `${n / scale}px`;
+    b.style.border = `${px(2)} solid rgba(255,255,255,0.95)`;
+    b.style.boxShadow = `0 0 0 ${px(1)} rgba(0,0,0,0.7),inset 0 0 0 ${px(1)} rgba(0,0,0,0.7)`;
     b.style.display = "block";
     b.style.left = `${r.left}px`;
     b.style.top = `${r.top}px`;
@@ -96,6 +99,7 @@
   addEventListener("message", (e) => {
     if (e.source !== shoji || !e.data || e.data.shoji !== "pick") return;
     on = !!e.data.on;
+    scale = e.data.scale > 0 ? e.data.scale : 1;
     document.documentElement.style.cursor = on ? "crosshair" : "";
     if (!e.data.hold) held = null;
     if (held) show(held);

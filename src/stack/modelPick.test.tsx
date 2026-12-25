@@ -118,6 +118,28 @@ describe("choosing a role's model", () => {
     );
   });
 
+  it("opens up when the button sits near the window's lower edge, and only as tall as fits", () => {
+    const at = (top: number) => {
+      const spy = vi
+        .spyOn(HTMLButtonElement.prototype, "getBoundingClientRect")
+        .mockReturnValue({ top, bottom: top + 24 } as DOMRect);
+      renderPick(<ModelPick label="Build model" value="claude-sonnet-5-5" onPick={vi.fn()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Build model" }));
+      const list = screen.getByRole("listbox");
+      const placed = { up: list.parentElement!.dataset.up, tall: list.style.maxHeight };
+      spy.mockRestore();
+      cleanup();
+      return placed;
+    };
+    // jsdom's window is 768 tall.
+    expect(at(100)).toEqual({ up: undefined, tall: "300px" });
+    expect(at(700)).toEqual({ up: "true", tall: "300px" });
+    // Halfway in a short window, neither side has room for all of it.
+    vi.stubGlobal("innerHeight", 480);
+    expect(at(200)).toEqual({ up: undefined, tall: "168px" });
+    vi.unstubAllGlobals();
+  });
+
   it("keeps a built-in model the catalog leaves out", () => {
     applyCatalog({ updated: "2027-03-01", models: {} });
     expect(Object.keys(BUILT_IN).every((id) => modelGroups().some((g) => g.ids.includes(id)))).toBe(true);
