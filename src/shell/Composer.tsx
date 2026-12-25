@@ -206,7 +206,8 @@ export function Composer({
       ref={form}
       className={hero ? "composer hero" : resting ? "composer resting" : "composer"}
       onFocus={(e) => {
-        if (!rests || opened) return;
+        // Put there by the app rather than the person, it stays one line until it's written in or pressed.
+        if (!rests || opened || form.current?.dataset.quiet !== undefined) return;
         // Only the text opens it under the pointer. A choice that takes the focus as it's pressed, as buttons do on
         // Windows and Linux, was already in view, so that press is the person's own pick.
         if ((e.target as Element) === box.current) openedAt.current = performance.now();
@@ -240,6 +241,11 @@ export function Composer({
           setCaret(e.target.selectionStart);
         }}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+        onPointerDown={() => {
+          if (!rests || opened) return;
+          openedAt.current = performance.now();
+          setOpened(true);
+        }}
         onPaste={(e) => {
           const images = [...e.clipboardData.files].filter((file) => file.type.startsWith("image/"));
           if (!onPasteImages || !images.length) return;

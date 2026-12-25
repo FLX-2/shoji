@@ -34,6 +34,16 @@ button {
   isolation: isolate;
 }
 
+/* Where the person is, in the sidebar and the tabs: far enough from the fill under the pointer to tell the two
+   apart. On paper it's the lifted tile. */
+.app {
+  --here: rgba(var(--ink-rgb), 0.1);
+}
+
+[data-theme="light"] .app {
+  --here: var(--lifted);
+}
+
 .app > * {
   position: relative;
   z-index: 1;
@@ -67,7 +77,6 @@ button {
   background: var(--safe);
 }
 
-/* Title bar. On macOS the window's own buttons sit in the left gap. */
 /* Title bar: the lockup, then Home and the open threads as tabs, then the branch and Search. */
 .titlebar {
   display: flex;
@@ -79,7 +88,7 @@ button {
 }
 
 .titlebar .lockup {
-  margin-right: 12px;
+  margin-right: 8px;
 }
 
 .titlebar .tsep {
@@ -96,10 +105,25 @@ button {
   gap: 2px;
   min-width: 0;
   flex: 0 1 auto;
-  /* Tabs that don't fit are cut at the sides. The room above and below keeps a tab's edge and shadow whole. */
-  overflow: hidden;
+}
+
+/* The open threads between Home and +, which always show. The ones that don't fit scroll, with no bar: the list
+   beside + names them all. The room around them keeps a tab's edge and shadow whole. */
+.tabs .strip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   padding: 3px 1px;
   margin: 0 -1px;
+}
+
+.tabs .strip::-webkit-scrollbar {
+  display: none;
 }
 
 .tabs button {
@@ -115,10 +139,12 @@ button {
 }
 
 .tabs .tab {
+  position: relative;
   height: 30px;
   display: inline-flex;
   align-items: center;
-  min-width: 0;
+  /* Room for a mark, the first words of its name and its close. */
+  min-width: 116px;
   max-width: 220px;
   border-radius: var(--r-ctl);
   color: var(--z6);
@@ -139,12 +165,14 @@ button {
 .tabs .tab[data-on],
 .tabs .tab.home[aria-selected="true"] {
   color: var(--z10);
-  background: var(--lifted);
+  background: var(--here);
   box-shadow: var(--lifted-edge);
 }
 
 .tabs .tab.home {
   width: 34px;
+  min-width: 34px;
+  flex: none;
   justify-content: center;
 }
 
@@ -158,12 +186,13 @@ button {
 }
 
 .tab > button:first-child {
+  flex: 1;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
   height: 100%;
-  padding: 0 4px 0 10px;
+  padding: 0 10px;
 }
 
 .tab .tt {
@@ -172,11 +201,13 @@ button {
   white-space: nowrap;
 }
 
-/* A tab's close shows on the tab on show, and on hover. */
+/* A tab's close shows on the tab on show, and on hover. Elsewhere the name has its room. */
 .tab .x {
+  position: absolute;
+  right: 6px;
+  top: 6px;
   width: 18px;
   height: 18px;
-  margin-right: 6px;
   display: grid;
   place-items: center;
   border-radius: var(--r-tile);
@@ -188,6 +219,11 @@ button {
 .tab:hover .x,
 .tab .x:focus-visible {
   visibility: visible;
+}
+
+.tab[data-on]:not(.home) > button:first-child,
+.tab:hover:not(.home) > button:first-child {
+  padding-right: 28px;
 }
 
 .tab .x:hover {
@@ -443,7 +479,7 @@ svg.tm {
   stroke-linecap: round;
 }
 
-.find kbd {
+.titlebar .find kbd {
   margin-left: 6px;
   font-family: var(--mono);
   font-size: var(--t-micro);
@@ -480,6 +516,40 @@ svg.tm {
 ::-webkit-scrollbar-thumb:active {
   border-width: 3px;
   background-color: rgba(var(--ink-rgb), 0.36);
+}
+
+/* When the title bar is short of room, the branch's name goes first, then Search's word, and last the brand's: the
+   tabs keep their names. The branch still says its name on hover, and in the thread's row. */
+@media (max-width: 1480px) {
+  .titlebar .branch {
+    max-width: 180px;
+  }
+
+  .titlebar[data-many] .bname,
+  .titlebar[data-many] .find > :is(.fw, kbd) {
+    display: none;
+  }
+}
+
+@media (max-width: 1120px) {
+  .titlebar .bname,
+  .titlebar .find > :is(.fw, kbd) {
+    display: none;
+  }
+
+  .titlebar .right {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 900px) {
+  .titlebar .lockup .word {
+    display: none;
+  }
+
+  .titlebar .tslot .stage {
+    max-width: 132px;
+  }
 }
 
 /* Body: the sidebar, and the main stage. The sidebar grows a little in big windows, to a cap. */
@@ -528,10 +598,12 @@ svg.tm {
   background: rgba(var(--ink-rgb), 0.04);
 }
 
+/* Where the person is: lifted, as the tab on show is, so it never reads as a row the pointer is on. */
 .side .places button[aria-current="page"],
 .side .foot .gear[aria-current="page"] {
   color: var(--z10);
-  background: var(--z3);
+  background: var(--here);
+  box-shadow: var(--lifted-edge);
 }
 
 .side .places button:focus-visible,
@@ -562,20 +634,37 @@ svg.tm {
   margin-top: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px 8px 8px;
+  gap: 4px;
+  padding: 8px;
   border-top: 1px solid var(--hair);
   font-size: var(--t-sm);
   color: var(--z6);
 }
 
 .side .foot .gear {
-  padding: 6px;
+  padding: 6px 8px;
 }
 
 .side .foot .today {
+  all: unset;
+  cursor: pointer;
   margin-left: auto;
+  padding: 6px 8px;
+  border-radius: var(--r-ctl);
   white-space: nowrap;
+  transition:
+    color var(--d-feedback) linear,
+    background-color var(--d-feedback) linear;
+}
+
+.side .foot .today:hover {
+  color: var(--z9);
+  background: rgba(var(--ink-rgb), 0.04);
+}
+
+.side .foot .today:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: -2px;
 }
 
 .side .foot b {
@@ -585,6 +674,10 @@ svg.tm {
 }
 
 /* Main stage: the flat ground. */
+.main:focus {
+  outline: none;
+}
+
 .main {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFocusBack } from "./focus";
 
 export interface MenuItem {
   label: string;
@@ -47,6 +48,7 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
+  useFocusBack();
 
   // Kept inside the window: it opens up or left when there's no room below or to the right.
   useLayoutEffect(() => {
@@ -62,8 +64,9 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
   }, [at.x, at.y, at.right, at.top, asking]);
 
   useEffect(() => {
-    const first = box.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
-    first?.focus();
+    // A step that can't be undone starts on Keep, so a second Enter is never enough.
+    const buttons = [...(box.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+    (asking ? buttons.at(-1) : buttons[0])?.focus();
   }, [asking]);
 
   useEffect(() => {
@@ -104,9 +107,9 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
     e.stopPropagation();
   };
 
-  const row = (item: MenuItem, oneOf = false) => (
+  const row = (item: MenuItem, oneOf = false, at?: number) => (
     <button
-      key={item.label}
+      key={at === undefined ? item.label : `${at}-${item.label}`}
       type="button"
       role={item.checked === undefined ? "menuitem" : oneOf ? "menuitemradio" : "menuitemcheckbox"}
       aria-checked={item.checked}
@@ -159,7 +162,7 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
               <span className="k" aria-hidden="true">
                 {item.group}
               </span>
-              {item.items.map((one) => row(one, true))}
+              {item.items.map((one, i) => row(one, true, i))}
             </div>
           ) : (
             row(item)

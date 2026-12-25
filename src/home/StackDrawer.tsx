@@ -24,7 +24,7 @@ interface StackDrawerProps {
 
 /** The five steps, as the drawer shows them: Check is the project's own tests, which no model runs. */
 const STEPS: { label: string; role: Role | null; icon: string }[] = [
-  { label: "Read", role: "scout", icon: "M4 5.5c2.5-1 5-1 8 1 3-2 5.5-2 8-1V19c-2.5-1-5-1-8 1-3-2-5.5-2-8-1zM12 6.5V20" },
+  { label: "Scout", role: "scout", icon: "M4 5.5c2.5-1 5-1 8 1 3-2 5.5-2 8-1V19c-2.5-1-5-1-8 1-3-2-5.5-2-8-1zM12 6.5V20" },
   { label: "Plan", role: "plan", icon: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" },
   { label: "Build", role: "build", icon: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" },
   { label: "Check", role: null, icon: "M4 7l5 5-5 5M12 18h8" },

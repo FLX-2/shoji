@@ -130,9 +130,9 @@ describe("the thread list", () => {
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     expect(rows).toHaveLength(2);
-    // The name, how it stands, and its branch.
-    expect(rows[0]).toBe("Fix the footerNeeds workshoji/fix-the-footer");
-    expect(rows[1]).toBe("Add a FAQCommittedshoji/add-a-faq");
+    // The name, how it stands, its branch, and when it was last at work.
+    expect(rows[0]).toMatch(/^Fix the footerNeeds workshoji\/fix-the-footer\S+/);
+    expect(rows[1]).toMatch(/^Add a FAQCommittedshoji\/add-a-faq\S+/);
     // With nothing on show, Home takes a new task.
     expect(screen.getByRole("textbox", { name: "Task" })).toBeTruthy();
   });
@@ -172,7 +172,7 @@ describe("the thread list", () => {
     expect(within(list).getByText("Stopped")).toBeTruthy();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "New thread" }));
+      fireEvent.click(screen.getAllByRole("button", { name: "New thread" })[0]!);
     });
     await send("Fix the nav");
     fake.ledger.unshift(started(1, "Fix the nav"));

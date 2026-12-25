@@ -101,7 +101,7 @@ interface HomeViewProps {
   commands: SlashCommand[];
   /** Earlier threads a task can mention with @, to carry their plan and review into it. */
   threads?: { id: number; title: string }[];
-  /** The project's threads that are running or wait for the person, latest first. */
+  /** Every project's threads that are running or wait for the person, as Agents lists them. */
   recent?: { thread: LedgerThread; status: string }[];
   /** What the threads open in this window have cost so far, by ledger id. */
   spent?: Map<number, number>;
@@ -117,6 +117,8 @@ interface HomeViewProps {
   starters?: string[];
   /** What hangs from the box's lower edge: the stack drawer. */
   drawer?: ReactNode;
+  /** What the box holds besides its words, kept here while the person is in another place. */
+  kept?: { current: Pick<HomeDraft, "attachments" | "from"> | null };
 }
 
 /** Start: pick a project and describe a change. */
@@ -160,6 +162,7 @@ export function HomeView({
   onRemoveProject,
   starters = [],
   drawer,
+  kept,
 }: HomeViewProps) {
   // A starter task the person picked, put in the box.
   const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
@@ -169,8 +172,11 @@ export function HomeView({
   // The menu asks which project to take off the list on a second page, in the same place.
   const [removing, setRemoving] = useState<MenuAt | null>(null);
   const others = projects.filter((p) => p !== repo);
-  const [attached, setAttached] = useState<string[]>(draft?.attachments ?? []);
-  const [from, setFrom] = useState(draft?.from);
+  const [attached, setAttached] = useState<string[]>(kept?.current?.attachments ?? draft?.attachments ?? []);
+  const [from, setFrom] = useState(kept?.current ? kept.current.from : draft?.from);
+  useEffect(() => {
+    if (kept) kept.current = { attachments: attached, ...(from && { from }) };
+  }, [kept, attached, from]);
   const [attachProblem, setAttachProblem] = useState<string | null>(null);
   const attach = async (paths: Promise<string[]>) => {
     try {
@@ -562,6 +568,7 @@ export function HomeView({
                           aria-hidden="true"
                         />
                         <span>{status}</span>
+                        {thread.repo !== repo && <span>{folderName(thread.repo)}</span>}
                         {showCosts && cost > 0 && <span>{formatCost(cost)}</span>}
                       </span>
                     </button>

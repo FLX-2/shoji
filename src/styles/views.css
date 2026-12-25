@@ -783,6 +783,8 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  /* Clear of the tabs' + when they fill the bar. */
+  margin-left: 10px;
 }
 
 .tslot:empty {
@@ -908,6 +910,16 @@
   outline-offset: -2px;
 }
 
+.ptoggle[hidden] {
+  display: grid;
+  visibility: hidden;
+}
+
+/* The sidebar's own, beside the brand, on the side it opens. */
+.stoggle {
+  margin-right: 8px;
+}
+
 .ptoggle svg {
   width: 16px;
   height: 16px;
@@ -974,6 +986,39 @@
   box-sizing: border-box;
   padding: 0 12px;
   border-bottom: 1px solid var(--hair);
+}
+
+/* Over the conversation the panel closes from its own corner. */
+.pclose {
+  all: unset;
+  cursor: pointer;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: var(--r-tile);
+  color: var(--z7);
+}
+
+.pclose:hover {
+  color: var(--z10);
+  background: rgba(var(--ink-rgb), 0.05);
+}
+
+.pclose:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: -2px;
+}
+
+.pclose svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
 }
 
 .tph .cnt {
@@ -1899,6 +1944,26 @@
   grid-template-columns: clamp(180px, 15vw, 252px) minmax(0, 1fr);
 }
 
+/* In a small window they fold into a menu beside the month, so the figures and the receipts are read whole. */
+.byproject .mh .filter {
+  display: none;
+}
+
+@media (max-width: 1160px) {
+  .split.byproject {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split.byproject > .tlist {
+    display: none;
+  }
+
+  .byproject .mh .filter {
+    display: flex;
+    margin: 0;
+  }
+}
+
 .side {
   min-height: 0;
   display: flex;
@@ -1960,18 +2025,14 @@
 }
 
 .side li button[aria-current="page"] {
-  background: var(--z3);
+  background: var(--here);
+  box-shadow: var(--lifted-edge);
   color: var(--z10);
 }
 
 .side li button:focus-visible {
   outline: 2px solid var(--z10);
   outline-offset: -2px;
-}
-
-.side .foot {
-  padding: 12px 16px;
-  border-top: 1px solid var(--hair2);
 }
 
 /* Settings' icons line up with Back's above them. */
@@ -2004,6 +2065,11 @@
   align-items: center;
   padding: 13px 16px;
   border-top: 1px solid var(--hair2);
+}
+
+/* The setting Search was asked for. */
+.srow[data-found] {
+  background: rgba(var(--ink-rgb), 0.05);
 }
 
 .srow:first-child {
@@ -3350,6 +3416,25 @@
   cursor: default;
 }
 
+.daily li button {
+  all: unset;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.daily li button:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: 1px;
+}
+
+/* The day picked keeps its bar; the others step back. */
+.daily li[data-off] span {
+  opacity: 0.45;
+}
+
 .daily li span {
   width: 100%;
   min-height: 1px;
@@ -3409,7 +3494,7 @@
 .rrow {
   all: unset;
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) 72px;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 0.9fr) 56px minmax(0, 1.2fr) minmax(0, 1.1fr) 64px;
   gap: var(--s-4);
   align-items: center;
   padding: 10px 10px;
@@ -3419,7 +3504,7 @@
 }
 
 .rtable.one .rrow {
-  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1fr) 72px;
+  grid-template-columns: minmax(0, 2.4fr) 56px minmax(0, 1.2fr) minmax(0, 1.1fr) 64px;
 }
 
 /* Beside the projects in a small window: the project's column goes, since the list names it and the receipt says
@@ -3427,11 +3512,41 @@
 @container (max-width: 620px) {
   .rtable .rrow,
   .rtable.one .rrow {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 104px 64px;
+    grid-template-columns: minmax(0, 1.8fr) 48px 108px 56px;
     gap: var(--s-3);
   }
 
+  .rtable .rrow .models,
   .rtable .rrow .where {
+    display: none;
+  }
+}
+
+/* The smallest window with larger text: the figures and the list keep their right edge. */
+@media (max-width: 880px) {
+  .receipts {
+    grid-template-columns: minmax(0, 1fr) 236px;
+  }
+
+  .rmain {
+    padding: 20px 16px 24px;
+    gap: 24px;
+  }
+
+  .figures div {
+    padding: 12px;
+  }
+
+  .receipts .rpane {
+    padding: 20px 16px;
+  }
+
+  .rtable .rrow,
+  .rtable.one .rrow {
+    grid-template-columns: minmax(0, 1fr) 92px 48px;
+  }
+
+  .rtable .rrow .on {
     display: none;
   }
 }
@@ -3565,6 +3680,7 @@ button.rrow:focus-visible {
 .rpane .share {
   margin: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
 }
@@ -4601,6 +4717,13 @@ button.rrow:focus-visible {
   white-space: nowrap;
 }
 
+.search .more {
+  margin: 0;
+  padding: 4px 10px 2px;
+  font-size: var(--t-sm);
+  color: var(--z6);
+}
+
 .search .none {
   margin: 0;
   padding: 18px 16px;
@@ -5204,7 +5327,12 @@ button.rrow:focus-visible {
 }
 
 .side .tlist .groups li > button:not(.more)[aria-current="true"] {
-  background: var(--z3);
+  background: var(--here);
+  box-shadow: var(--lifted-edge);
+}
+
+.side .tlist .groups li > button:not(.more)[aria-current="true"] .meta {
+  color: var(--z7);
 }
 
 .side .tlist .groups li > button:not(.more):disabled {
@@ -5259,6 +5387,14 @@ button.rrow:focus-visible {
   align-items: center;
   gap: 6px;
   font-family: var(--mono);
+}
+
+/* When it was last at work, at the end of the branch's line. */
+.side .tlist .meta.br time {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 
 .side .tlist .meta.br svg {
@@ -5415,6 +5551,23 @@ button.rrow:focus-visible {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--s-3);
+}
+
+.agents h2 button {
+  all: unset;
+  cursor: pointer;
+}
+
+.agents h2 button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.agents h2 button:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: 2px;
+  border-radius: var(--r-tile);
 }
 
 .agents h2 {
@@ -5765,7 +5918,7 @@ input.rename {
 }
 
 /* The thread list's project filter, beside its title, and its groups that fold on their heading. */
-.tlist .mh .filter {
+.mh .filter {
   all: unset;
   cursor: pointer;
   display: flex;
@@ -5783,19 +5936,19 @@ input.rename {
   text-overflow: ellipsis;
 }
 
-.tlist .mh .filter:hover,
-.tlist .mh .filter[aria-expanded="true"] {
+.mh .filter:hover,
+.mh .filter[aria-expanded="true"] {
   color: var(--z10);
   background: rgba(var(--ink-rgb), 0.04);
 }
 
-.tlist .mh .filter:focus-visible,
+.mh .filter:focus-visible,
 .tlist .groups .k .fold:focus-visible {
   outline: 2px solid var(--z10);
   outline-offset: 1px;
 }
 
-.tlist .mh .filter svg {
+.mh .filter svg {
   flex: none;
   width: 12px;
   height: 12px;

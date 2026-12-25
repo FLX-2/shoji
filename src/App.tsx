@@ -20,7 +20,7 @@ import { lookStyle } from "./look/LookRows";
 import { useTheme } from "./look/theme";
 import { useCount, useMotion } from "./look/motion";
 import { useTrays } from "./look/trays";
-import { ReceiptsView } from "./receipts/ReceiptsView";
+import { type ReceiptsKept, ReceiptsView } from "./receipts/ReceiptsView";
 import { useSchedules } from "./schedule/useSchedules";
 import { TEXT_SIZES, usePrefs } from "./settings/prefs";
 import { readMcpServers, SETTINGS_PAGES, type SettingsPage, SettingsView } from "./settings/SettingsView";
@@ -41,7 +41,9 @@ import { tierOf, tierStack, TIERS, type Tier } from "./stack/tier";
 import { noCharge, routePrice, taskPrice } from "./stack/price";
 import type { Route } from "./thread/route";
 import { stackFor } from "./thread/route";
+import { SETTINGS_ROWS } from "./settings/find";
 import { keyLabel } from "./settings/shortcuts";
+import { arrowsInTray, focusLost, land } from "./shell/focus";
 import { SEPARATOR } from "./shell/Menu";
 import { useStack } from "./stack/useStack";
 import { testLines, testProgress, useStackTest } from "./stack/useStackTest";
@@ -69,11 +71,11 @@ import { riskOf } from "../runtime/src/risk";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
 import { DEFAULT_PREVIEW } from "./thread/PreviewView";
 import { reopen, workThreads } from "./thread/reopen";
-import { listOrder, threadState } from "./thread/ThreadList";
+import { listOrder, threadState, when } from "./thread/ThreadList";
 import { AgentsView } from "./agents/AgentsView";
 import { projectsFrom, projectSays } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
-import { ThreadView } from "./thread/ThreadView";
+import { type ThreadKept, ThreadView } from "./thread/ThreadView";
 import { isRunning, threadCost, useThreads } from "./thread/useThread";
 import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
 import { guessCommand, serverRunning, useServers } from "./thread/useServers";
@@ -90,6 +92,16 @@ async function folderProblem(bridge: Bridge, repo: string): Promise<string | nul
   }
 }
 
+/** The places Search goes to, with the other words people have for what's in them. Threads isn't one: a thread is
+ *  opened by its name, and a new one by New thread. */
+const PLACES: { id: SectionId; terms: string }[] = [
+  { id: "home", terms: "start new thread task project" },
+  { id: "receipts", terms: "cost costs price spend spent spending money bill history saved csv export" },
+  { id: "stack", terms: "model models seats which scout plan build review reviewer planner builder effort trial preset" },
+  { id: "agents", terms: "running working waiting needs you approve accept all threads board" },
+  { id: "settings", terms: "preferences options setup configure" },
+];
+
 const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 
 function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
@@ -100,12 +112,41 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // Shoji opens where the person left it: the same place, and the thread that was on show.
   const [section, setSection] = useState<SectionId>(() => prefs.place?.section ?? "home");
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("look");
+  // The one setting Search was asked for, marked on its page until the person goes on.
+  const [settingAt, setSettingAt] = useState<string | null>(null);
+  const openSettings = (page: SettingsPage, at: string | null = null) => {
+    setSettingsPage(page);
+    setSettingAt(at);
+    setSection("settings");
+  };
   // Closing Settings goes back to what was on show before it opened.
   const beforeSettings = useRef<SectionId>(prefs.place?.thread !== undefined ? "threads" : "home");
   useEffect(() => {
     if (section !== "settings") beforeSettings.current = section;
   }, [section]);
-  const closeSettings = () => setSection(beforeSettings.current);
+  const closeSettings = () => {
+    setSettingAt(null);
+    setSection(beforeSettings.current);
+    // Opened from its button in the sidebar, it goes back to it; otherwise to the box, where the person was.
+    arrive(fromGear.current ? ".side .foot .gear" : undefined);
+  };
+  const fromGear = useRef(false);
+
+  // Where the focus goes once a place shows. By itself it only takes a focus that was lost: what held it went with
+  // the place before. A move from the keyboard, or from Search, always lands where the new place starts.
+  const landing = useRef<{ on?: string } | null>(null);
+  const [arrived, setArrived] = useState(0);
+  const arrive = (on?: string) => {
+    landing.current = { ...(on && { on }) };
+    setArrived((n) => n + 1);
+  };
+
+  // How each place was left, for as long as the window is open, so coming back to it is coming back to the same spot.
+  const threadsKept = useRef(new Map<number, ThreadKept>());
+  const receiptsKept = useRef<ReceiptsKept | null>(null);
+  const taskKept = useRef<Pick<HomeDraft, "attachments" | "from"> | null>(null);
+  const listTop = useRef(0);
+  const [stackDraft, setStackDraft] = useState<Stack | null>(null);
   const catalog = useModelCatalog(prefs.updateModels);
   const ollama = useOllama(given);
   const codingAgents = useAgents(given);
@@ -308,6 +349,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     live.filter((t) => foldRun(t.turns.at(-1)!.events).asking !== undefined).flatMap((t) => (t.id === undefined ? [] : [t.id])),
   );
   const asking = askingIds.size;
+  const askingKey = [...askingIds].join();
   // What each thread open in this window has cost so far, read from its runs, so every place that shows a thread's
   // cost says one amount.
   const spent = new Map(threads.flatMap((t) => (t.id === undefined ? [] : [[t.id, threadCost(t)] as const])));
@@ -481,6 +523,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const bringHome = (repo: string, draft: HomeDraft) => {
     setPrefs({ repo });
     setStartProblem(null);
+    taskKept.current = null;
     setHomeDraft((now) => ({ ...draft, n: (now?.n ?? 0) + 1 }));
     setSection("home");
   };
@@ -492,6 +535,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   useEffect(() => setSwapNext(false), [shownKey]);
   const openRecord = async (record: LedgerThread, stay = false) => {
     if (!stay) setSection("threads");
+    // A thread the list leaves out, since it shows another project's, brings every project back.
+    if (!stay && prefs.listProject && prefs.listProject !== record.repo) setPrefs({ listProject: null });
     if (record.id === thread?.id) return;
     if (!stay) setSwapNext(true);
     if (showId(record.id)) return;
@@ -517,6 +562,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     setToBuild(record.id);
     open(await reopen(bridge, record, prefs.cap));
   };
+
+  // Opens a thread on what it changed, from Agents.
+  const [changesOf, setChangesOf] = useState<number | null>(null);
+  const changesShown = useCallback(() => setChangesOf(null), []);
 
   // Receipts opened on one thread's receipt, from the thread.
   const [receiptFor, setReceiptFor] = useState<number | null>(null);
@@ -559,6 +608,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     const at = tabThreads.findIndex((t) => t.id === id);
     const rest = tabThreads.filter((t) => t.id !== id);
     setPrefs({ tabs: rest.map((t) => t.id) });
+    arrive();
     const shown = section === "threads" && (opening?.id ?? thread?.id) === id;
     if (!shown) return;
     const next = rest[Math.min(at, rest.length - 1)];
@@ -581,10 +631,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // A project removed from the list stays away until it's open or a thread starts in it again.
   const projects = useMemo(
     () =>
-      projectsFrom(keptThreads, liveIds, prefs.repo).filter(
+      projectsFrom(keptThreads, liveIds, prefs.repo, askingIds).filter(
         (p) => p.repo === prefs.repo || !(p.last <= (prefs.hiddenProjects[p.repo] ?? -1)),
       ),
-    [keptThreads, liveIdsKey, prefs.repo, prefs.hiddenProjects],
+    [keptThreads, liveIdsKey, askingKey, prefs.repo, prefs.hiddenProjects],
   );
   const openProject = (repo: string) => {
     setPrefs({ repo });
@@ -603,13 +653,14 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     });
   };
   const projectSaysOf = (repo: string) => projectSays(projects.find((p) => p.repo === repo), new Date());
+  // Every project's, as Agents and the sidebar count them, so the number is one number.
   const recent = useMemo(
     () =>
       keptThreads
-        .filter((t) => t.repo === prefs.repo)
-        .map((thread) => ({ thread, ...threadState(thread, liveIds) }))
-        .filter((t) => t.group !== "Earlier"),
-    [keptThreads, liveIdsKey, prefs.repo],
+        .map((thread) => ({ thread, ...threadState(thread, liveIds, askingIds) }))
+        .filter((t) => t.group !== "Earlier")
+        .map((t) => ({ ...t, status: askingIds.has(t.thread.id) ? "Waiting for you" : t.status })),
+    [keptThreads, liveIdsKey, askingKey],
   );
 
   // A short note after an action, with Undo when it can be undone.
@@ -672,10 +723,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
           label: newsIsIn(__APP_VERSION__) === "stack" ? "Open Stack" : "See them",
           run: () => {
             if (newsIsIn(__APP_VERSION__) === "stack") setSection("stack");
-            else {
-              setSettingsPage("models");
-              setSection("settings");
-            }
+            else openSettings("models");
             setNote(null);
           },
         },
@@ -736,25 +784,35 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       id: `thread-${t.id}`,
       group: "Threads",
       label: threadTitle(t),
-      detail: `${t.archivedAt ? "Archived" : threadState(t, liveIds).status} · ${folderName(t.repo)}`,
-      run: () => openRecord(t),
+      detail: `${t.archivedAt ? "Archived" : askingIds.has(t.id) ? "Waiting for you" : threadState(t, liveIds).status} · ${folderName(t.repo)} · ${when(t.startedAt, new Date())}`,
+      terms: `${t.branch} ${t.task} thread`,
+      run: () => {
+        openRecord(t).catch(failed);
+        arrive();
+      },
     })),
     ...projects.map((p) => ({
       id: `project-${p.repo}`,
       group: "Projects",
       label: folderName(p.repo),
       detail: p.repo,
+      terms: "project folder new thread",
       run: () => {
+        arrive();
         setPrefs({ repo: p.repo });
         setStartProblem(null);
         setSection("home");
       },
     })),
-    ...(Object.keys(SECTIONS) as SectionId[]).map((id) => ({
+    ...PLACES.map(({ id, terms }) => ({
       id: `section-${id}`,
       group: "Go to",
       label: SECTIONS[id].label,
-      run: () => setSection(id),
+      terms,
+      run: () => {
+        setSection(id);
+        arrive();
+      },
     })),
     ...SETTINGS_PAGES.map((page) => ({
       id: `settings-${page.id}`,
@@ -762,8 +820,20 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       label: page.label,
       detail: `Settings · ${page.group}`,
       run: () => {
-        setSettingsPage(page.id);
-        setSection("settings");
+        openSettings(page.id);
+        arrive();
+      },
+    })),
+    // Each setting by its own name, once something is typed: with nothing typed the pages are enough.
+    ...SETTINGS_ROWS.map((row) => ({
+      id: `setting-${row.page}-${row.label}`,
+      group: "Settings",
+      label: row.label,
+      detail: SETTINGS_PAGES.find((p) => p.id === row.page)!.label,
+      terms: row.terms,
+      run: () => {
+        openSettings(row.page, row.label);
+        arrive(".srow[data-found] :is(button, input, textarea)");
       },
     })),
   ];
@@ -840,10 +910,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     projectSays: projectSaysOf,
     onRevealProject: (repo: string) => void bridge.revealFolder(repo).catch(failed),
     onRemoveProject: removeProject,
-    onOpenSettings: () => {
-      setSettingsPage("models");
-      setSection("settings");
-    },
+    onOpenSettings: () => openSettings("models"),
+    kept: taskKept,
     problem: startProblem,
     planFirst: prefs.planFirst,
     onTogglePlanFirst: () => setPrefs({ planFirst: !prefs.planFirst }),
@@ -877,6 +945,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       if (problem) return false;
       const context = await mentionedContext(task);
       return withinDay("This thread", prefs.cap, () => {
+        taskKept.current = null;
         setSection("threads");
         setHomeDraft(null);
         const tiered = tierStack(stack.stack, tier);
@@ -898,6 +967,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       const tiers = raceTiers(tier);
       // Each entrant may spend up to the per-thread limit, so the day is asked about for all of them at once.
       return withinDay("This race", prefs.cap * tiers.length, () => {
+        taskKept.current = null;
         setSection("threads");
         setHomeDraft(null);
         const id = crypto.randomUUID();
@@ -980,6 +1050,16 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     const at = pool.findIndex((t) => t.id === thread?.id);
     const next = at < 0 ? (by > 0 ? pool[0] : pool.at(-1)) : pool[(at + by + pool.length) % pool.length];
     if (next && next.id !== thread?.id) openRecord(next).catch(failed);
+    if (next) arrive();
+  };
+  // Along the title bar's tabs, Home first, as their order shows.
+  const stepTabs = (by: number) => {
+    const stops = [null, ...tabThreads.map((t) => t.id)];
+    const at = section === "home" ? 0 : section === "threads" && thread ? stops.indexOf(thread.id ?? -1) : -1;
+    const next = stops[at < 0 ? (by > 0 ? 0 : stops.length - 1) : (at + by + stops.length) % stops.length];
+    if (next === null) setSection("home");
+    else openTab(next);
+    arrive();
   };
   const nextNeedingYou = () =>
     stepThreads(1, (t) => askingIds.has(t.id) || threadState(t, liveIds).group === "Needs you");
@@ -994,10 +1074,23 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     !threadRunning &&
     !thread.committed &&
     foldRun(thread.turns.at(-1)?.events ?? []).result?.status === "planned";
-  const openShortcuts = () => {
-    setSettingsPage("shortcuts");
-    setSection("settings");
-  };
+  const openShortcuts = () => openSettings("shortcuts");
+
+  // The focus follows the person to the place on show: see `arrive`.
+  const placeKey = `${section}:${section === "threads" ? `${opening ? "opening" : ""}${opening?.id ?? thread?.id ?? shownKey ?? "new"}` : ""}:${inSetup}`;
+  const landedOnce = useRef(false);
+  useEffect(() => {
+    const to = landing.current;
+    landing.current = null;
+    // Shoji opens with the cursor in Home's box, and leaves a thread it opens on alone.
+    const first = !landedOnce.current;
+    landedOnce.current = true;
+    if (first && section !== "home") return;
+    if (!to && !focusLost()) return;
+    const on = to?.on ? document.querySelector<HTMLElement>(to.on) : null;
+    if (on) on.focus({ preventScroll: true });
+    else land();
+  }, [placeKey, arrived]);
 
   onKey.current = (e) => {
     const mod = isMac ? e.metaKey : e.ctrlKey;
@@ -1010,13 +1103,33 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     if (inSetup) return;
     if (e.key === "Tab" && e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
-      stepThreads(e.shiftKey ? -1 : 1);
+      stepTabs(e.shiftKey ? -1 : 1);
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      stepThreads(e.key === "ArrowDown" ? 1 : -1);
+      return;
+    }
+    // A shell keeps Ctrl+W, which takes back a word there.
+    if (e.key.toLowerCase() === "w" && e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+      if ((e.target as Element).closest?.(".terminal")) return;
+      e.preventDefault();
+      if (section === "threads" && thread?.id !== undefined) closeTab(thread.id);
+      return;
+    }
+    if (!e.defaultPrevented && arrowsInTray(e)) return e.preventDefault();
+    // The box to write in has the focus, and an empty one has nowhere to page to: the conversation has.
+    if ((e.key === "PageUp" || e.key === "PageDown") && (e.target as Element).closest?.(".convo form.composer")) {
+      const view = document.querySelector(".convo > .scroll");
+      e.preventDefault();
+      view?.scrollBy({ top: (e.key === "PageUp" ? -0.85 : 0.85) * view.clientHeight });
       return;
     }
     if (e.key === "Escape") {
       // Esc stops the thread on show, unless it's closing something else or there's writing in the box.
       const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      const busy = document.querySelector('[role="dialog"], [role="menu"]');
+      const busy = document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]');
       if (e.defaultPrevented || busy || (field && (e.target as HTMLInputElement).value !== "")) return;
       if (section === "threads" && threadRunning) {
         e.preventDefault();
@@ -1040,9 +1153,20 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       k: () => setSearching((open) => !open),
       // Hides the thread list, or shows it again, for more room for the thread.
       b: () => setPrefs((now) => ({ listHidden: !now.listHidden })),
-      n: newTask,
-      ",": () => (section === "settings" ? closeSettings() : setSection("settings")),
-      "/": openShortcuts,
+      n: () => {
+        newTask();
+        arrive();
+      },
+      ",": () => {
+        if (section === "settings") return closeSettings();
+        fromGear.current = false;
+        openSettings(settingsPage);
+        arrive();
+      },
+      "/": () => {
+        openShortcuts();
+        arrive();
+      },
     };
     if (!keys[key]) return;
     e.preventDefault();
@@ -1052,11 +1176,19 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   // What ⌘K can do, besides finding: the actions on show elsewhere, the likeliest first, with their keys.
   const actionItems = (): SearchItem[] => {
-    const act = (id: string, label: string, run: () => void, keys?: string[], detail?: string): SearchItem => ({
+    const act = (
+      id: string,
+      label: string,
+      run: () => void,
+      keys?: string[],
+      detail?: string,
+      terms?: string,
+    ): SearchItem => ({
       id: `act-${id}`,
       group: "Actions",
       label,
       run,
+      ...(terms && { terms }),
       ...(keys && { keys: keys.map((k) => keyLabel(k, isMac)) }),
       ...(detail && { detail }),
     });
@@ -1072,24 +1204,59 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     return [
       ...(onShow && threadRunning ? [act("stop", "Stop this thread", stop, ["Esc"], onShow)] : []),
       ...(onShow && canBuild ? [act("build", "Build the plan", build, undefined, onShow)] : []),
-      act("new", "New task", newTask, ["mod", "N"]),
-      act("next", "Next thread that needs you", nextNeedingYou, ["mod", "Shift", "A"]),
+      ...(onShow && thread?.id !== undefined && !thread.discarded
+        ? [
+            act(
+              "changes",
+              thread.committed ? "See changes" : "Review changes",
+              () => setChangesOf(thread.id!),
+              ["mod", "2"],
+              onShow,
+              "code diff files edits what changed review",
+            ),
+          ]
+        : []),
+      act(
+        "new",
+        "New thread",
+        () => {
+          newTask();
+          arrive();
+        },
+        ["mod", "N"],
+        undefined,
+        "task start tab",
+      ),
+      act("next", "Next thread that needs you", nextNeedingYou, ["mod", "Shift", "A"], undefined, "waiting review accept approve"),
       ...threadActions,
       act("list", prefs.listHidden ? "Show the sidebar" : "Hide the sidebar", () =>
-        setPrefs({ listHidden: !prefs.listHidden }), ["mod", "B"]),
+        setPrefs({ listHidden: !prefs.listHidden }), ["mod", "B"], undefined, "thread list threads panel"),
       act(
         "plan",
         prefs.planFirst ? "Stop checking the plan first" : "Check the plan first",
         () => setPrefs({ planFirst: !prefs.planFirst }),
         undefined,
-        "For new tasks",
+        "For new threads",
+        "approve approval pause",
       ),
       ...(Object.keys(TIERS) as Tier[])
         .filter((id) => id !== tier)
-        .map((id) => act(`tier-${id}`, `Quality: ${TIERS[id].label}`, () => setTier(id), undefined, "For the next task")),
+        .map((id) => act(`tier-${id}`, `Quality: ${TIERS[id].label}`, () => setTier(id), undefined, "For the next thread", "tier models")),
       act("bigger", "Larger text", () => resize(1), ["mod", "+"]),
       act("smaller", "Smaller text", () => resize(-1), ["mod", "-"]),
-      act("shortcuts", "Keyboard shortcuts", openShortcuts, ["mod", "/"]),
+      act(
+        "shortcuts",
+        "Keyboard shortcuts",
+        () => {
+          openShortcuts();
+          arrive();
+        },
+        ["mod", "/"],
+        undefined,
+        "keys hotkeys help",
+      ),
+      act("setup", "Run setup again", () => setInSetup(true), undefined, undefined, "first run welcome connect help"),
+      act("report", "Report a problem", () => reportProblem(), undefined, undefined, "bug help support feedback"),
     ];
   };
 
@@ -1103,13 +1270,27 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       data-models={prefs.showModels ? undefined : "hidden"}
       style={lookStyle(prefs, theme)}
     >
-      <header className="titlebar solid" data-tauri-drag-region>
+      <header className="titlebar solid" data-many={tabThreads.length > 4 || undefined} data-tauri-drag-region>
         <span className="lockup" data-tauri-drag-region>
           <Mark />
-          shoji
+          <span className="word">shoji</span>
         </span>
         {!inSetup && (
           <>
+            {/* Settings has its own list in the sidebar's place, which stays. */}
+            <button
+              type="button"
+              className="ptoggle stoggle"
+              hidden={section === "settings"}
+              aria-label={prefs.listHidden ? "Show the sidebar" : "Hide the sidebar"}
+              title={`${prefs.listHidden ? "Show the sidebar" : "Hide the sidebar"} (${isMac ? "⌘B" : "Ctrl+B"})`}
+              onClick={() => setPrefs((now) => ({ listHidden: !now.listHidden }))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="2" y="3" width="12" height="10" rx="1.5" />
+                <path d="M6 3v10" />
+              </svg>
+            </button>
             <span className="tsep" aria-hidden="true" />
             <Tabs
               open={tabThreads}
@@ -1129,6 +1310,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             <button
               type="button"
               className="find"
+              aria-label="Search"
               title={`Search (${isMac ? "⌘K" : "Ctrl+K"})`}
               onClick={() => setSearching(true)}
             >
@@ -1136,7 +1318,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 <circle cx="7" cy="7" r="4.25" />
                 <path d="m10.25 10.25 3 3" />
               </svg>
-              Search
+              <span className="fw">Search</span>
               <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>
             </button>
           )}
@@ -1181,14 +1363,25 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
           {!prefs.listHidden && section !== "settings" && (
             <Sidebar
               current={section}
-              onSelect={setSection}
+              onSelect={(id) => {
+                fromGear.current = id === "settings";
+                if (id === "settings") {
+                  openSettings(settingsPage);
+                  arrive();
+                } else setSection(id);
+              }}
               onNew={newTask}
               newKey={isMac ? "⌘N" : "Ctrl N"}
               foot={
                 prefs.showCosts && (
-                  <span className="today" title="Spent today across every thread and trial, against your daily limit">
-                    today <LiveCost dollars={spentToday} known={ledgerRead} settled /> of {formatCost(prefs.dailyLimit)}
-                  </span>
+                  <button
+                    type="button"
+                    className="today"
+                    title="Spent today across every thread and trial, against your daily limit. Opens Receipts."
+                    onClick={() => setSection("receipts")}
+                  >
+                    <LiveCost dollars={spentToday} known={ledgerRead} settled /> of {formatCost(prefs.dailyLimit)} today
+                  </button>
                 )
               }
             >
@@ -1236,6 +1429,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onProject={(repo) => setPrefs({ listProject: repo })}
                 projectSays={projectSaysOf}
                 folded={prefs.foldedGroups}
+                scroll={listTop}
                 onFold={(group) =>
                   setPrefs((now) => ({
                     foldedGroups: now.foldedGroups.includes(group)
@@ -1252,7 +1446,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               )}
             </Sidebar>
           )}
-          <main className="main">
+          <main className="main" tabIndex={-1}>
             {/* A screen that can't be drawn leaves the rest of the window working, and a move elsewhere clears it. */}
             <Crash
               at={`${section}:${thread?.id ?? ""}:${opening?.id ?? ""}`}
@@ -1288,6 +1482,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 bridge={bridge}
                 onNew={newTask}
                 races={prefs.races}
+                kept={receiptsKept}
+                asking={askingIds}
+                onOpenThread={(t) => void openRecord(t).catch(failed)}
                 {...(receiptFor !== null && { open: receiptFor })}
               />
             ) : section === "stack" ? (
@@ -1304,6 +1501,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 ledger={ledger}
                 presets={presets}
                 testing={testing}
+                draft={stackDraft}
+                onDraft={setStackDraft}
                 seenModels={prefs.seenModels ?? Object.keys(MODELS)}
                 onSeeModels={(models) =>
                   setPrefs({ seenModels: [...new Set([...(prefs.seenModels ?? Object.keys(MODELS)), ...models])] })
@@ -1328,6 +1527,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                   <ThreadView
                     key={shownKey ?? "new"}
                     swap={swapNext}
+                    kept={threadsKept.current}
+                    showChanges={thread.id !== undefined && changesOf === thread.id}
+                    onShown={changesShown}
                     bridge={bridge}
                     thread={thread}
                     {...(raceHere && {
@@ -1465,8 +1667,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                           label: "Settings",
                           run: () => {
                             setNote(null);
-                            setSettingsPage("tools");
-                            setSection("settings");
+                            openSettings("tools");
                           },
                         },
                       });
@@ -1512,6 +1713,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 raced={raced}
                 showCosts={prefs.showCosts}
                 onOpen={openRecord}
+                onReview={(r) => {
+                  setChangesOf(r.id);
+                  openRecord(r).catch(failed);
+                }}
                 onNew={newTask}
                 onStop={(r) => elsewhere.stop(r.id)}
                 onAnswer={(r, allow) => elsewhere.answer(r.id, allow, prefs.permission)}
@@ -1520,7 +1725,11 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             ) : section === "settings" ? (
               <SettingsView
                 page={settingsPage}
-                onPage={setSettingsPage}
+                onPage={(page) => {
+                  setSettingAt(null);
+                  setSettingsPage(page);
+                }}
+                at={settingAt}
                 onClose={closeSettings}
                 prefs={prefs}
                 onChange={setPrefs}

@@ -38,7 +38,7 @@ const planned: RuntimeEvent[] = [
 const list = () => screen.getByRole("navigation", { name: "Threads" });
 const go = async (section: string) =>
   act(async () => {
-    fireEvent.click(screen.queryByRole("tab", { name: section }) ?? screen.getByRole("button", { name: section }));
+    fireEvent.click(screen.queryByRole("tab", { name: section }) ?? screen.getAllByRole("button", { name: section })[0]!);
   });
 
 async function launch(...threads: LedgerThread[]) {
@@ -183,7 +183,9 @@ describe("moving around", () => {
   it("offers a way on from an empty Agents", async () => {
     await launch();
     await go("Agents");
-    await go("Start a task");
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("main")).getByRole("button", { name: "New thread" }));
+    });
     expect(screen.getByRole("heading", { name: "New thread" })).toBeTruthy();
   });
 

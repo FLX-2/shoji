@@ -58,7 +58,7 @@ describe("search", () => {
     const box = screen.getByRole("combobox", { name: /^Search/ });
     fireEvent.change(box, { target: { value: "foot" } });
     const options = screen.getAllByRole("option");
-    expect(options.map((o) => o.textContent)).toEqual(["Fix the footerCommitted · pricing-page"]);
+    expect(options[0].textContent).toMatch(/^Fix the footerCommitted · pricing-page · /);
     expect(options[0].getAttribute("aria-selected")).toBe("true");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });

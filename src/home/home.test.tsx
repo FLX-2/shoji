@@ -58,10 +58,10 @@ describe("Home", () => {
 
     fireEvent.click(screen.getByRole("menuitem", { name: /^docs-site/ }));
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).repo).toBe("/work/docs-site");
-    // Several threads waiting are one line, which opens Agents to look after them.
+    // Several threads waiting are one line, which opens Agents to look after them. It counts every project, as Agents does.
     const recent = screen.getByRole("region", { name: "Pick up where you left off" });
     const line = within(recent).getByRole("button");
-    expect(line.querySelector("b")!.textContent).toBe("2 threads need you");
+    expect(line.querySelector("b")!.textContent).toBe("3 threads need you");
     await act(async () => {
       fireEvent.click(line);
     });

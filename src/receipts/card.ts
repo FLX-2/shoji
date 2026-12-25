@@ -52,7 +52,7 @@ export function cardOf(thread: LedgerThread): Card {
   );
   return {
     title: threadTitle(thread),
-    meta: `${folderName(thread.repo)} · ${thread.committed ? "Accepted" : outcome(thread)}`,
+    meta: `${folderName(thread.repo)} · ${outcome(thread)}`,
     lines: lines.slice(0, MOST_LINES),
     more: Math.max(0, lines.length - MOST_LINES),
     total: dollars(r.total),

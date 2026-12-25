@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -77,6 +78,7 @@ import { clock, RunLog } from "./RunLog";
 import { pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
+import { focusLost } from "../shell/focus";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
 import { clearedNote, contextShare, contextTitle, tokensShort } from "./context";
@@ -240,6 +242,11 @@ interface ThreadViewProps {
   /** Set while the person edits the thread's name here, which is only when the sidebar, where it's named, is hidden. */
   renaming?: boolean;
   onRenamed?: (title: string | null) => void;
+  /** How each thread was left, by ledger id, for this one to open as it was. */
+  kept?: Map<number, ThreadKept>;
+  /** Asked to open on its changes, as from Agents. It's told once that has been done. */
+  showChanges?: boolean;
+  onShown?: () => void;
 }
 
 /** The side panel's tabs. */
@@ -259,6 +266,33 @@ const PANES: { id: Pane; label: string; key: string }[] = [
   { id: "terminal", label: "Terminal", key: "4" },
   { id: "ask", label: "Ask", key: "5" },
 ];
+
+/** How the person left a thread, kept while they're in another place: the side panel with its file and view, the turn
+ *  they closed it in, and how far up the conversation was, or null at its end. */
+export interface ThreadKept {
+  panel: Panel;
+  closedIn: number;
+  file: string | null;
+  scope: DiffScope | null;
+  top: { current: number | null };
+}
+
+/** Below this width the side panel lies over the conversation, as in views.css. */
+const NARROW = "(max-width: 1199px)";
+
+function useNarrow(): boolean {
+  const query = typeof window.matchMedia === "function" ? window.matchMedia(NARROW) : null;
+  const [narrow, setNarrow] = useState(!!query?.matches);
+  useEffect(() => {
+    const now = typeof window.matchMedia === "function" ? window.matchMedia(NARROW) : null;
+    const change = () => setNarrow(!!now?.matches);
+    now?.addEventListener?.("change", change);
+    return () => now?.removeEventListener?.("change", change);
+  }, []);
+  return narrow;
+}
+/** Everything a committed thread changed. */
+const BRANCH: DiffScope = { kind: "branch" };
 /** Before a thread is in the ledger, or once its work is thrown away, there is nothing to ask about on the side. */
 const PANES_WITHOUT_ASK = PANES.filter((p) => p.id !== "ask");
 
@@ -354,7 +388,12 @@ export function ThreadView({
   menu,
   renaming,
   onRenamed,
+  kept,
+  showChanges,
+  onShown,
 }: ThreadViewProps) {
+  // How it was left, read once: from here on this view is what keeps it.
+  const [left] = useState(() => (thread.id === undefined ? undefined : kept?.get(thread.id)));
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   // Held from the first render: a thread the person opened swaps in once, and later renders don't change that.
   const [swapped] = useState(swap);
@@ -440,17 +479,27 @@ export function ThreadView({
       current = false;
     };
   }, [talking, bridge, place, putAway, thread.repo]);
-  const scroller = useFollow(thread);
+  const scroller = useFollow(thread, left?.top.current ?? null);
   // The side panel with Code, Preview and Terminal. It opens on Code until another tab is picked.
-  const [panel, setPanel] = useState<Panel>({ open: false, tab: "code" });
+  const [panel, setPanel] = useState<Panel>(left?.panel ?? { open: false, tab: "code" });
+  // In a narrow window it lies over the conversation: one thing at a time, and Esc puts it away.
+  const narrow = useNarrow();
+  const over = narrow && panel.open;
   // The turn in which the person last closed the panel: until the next turn, it doesn't open by itself.
-  const closedIn = useRef(-1);
+  const closedIn = useRef(left?.closedIn ?? -1);
+  // The person opened the panel or another of its tabs, so the focus goes there, and back when it closes.
+  const goIn = useRef(false);
+  const cameFrom = useRef<Element | null>(null);
   const turnCount = thread.turns.length;
   const changePanel = useCallback(
     (change: SetStateAction<Panel>) =>
       setPanel((now) => {
         const next = typeof change === "function" ? change(now) : change;
         if (now.open && !next.open) closedIn.current = turnCount;
+        if (next.open && (!now.open || next.tab !== now.tab)) {
+          goIn.current = true;
+          if (!now.open) cameFrom.current = document.activeElement;
+        }
         return next;
       }),
     [turnCount],
@@ -459,9 +508,44 @@ export function ThreadView({
   const panes = onAside && thread.id !== undefined && !thread.discarded ? PANES : PANES_WITHOUT_ASK;
   const tab = panes.some((p) => p.id === panel.tab) ? panel.tab : "code";
   usePanelKeys(changePanel, panes);
+  useEffect(() => {
+    if (panel.open) {
+      if (!goIn.current) return;
+      goIn.current = false;
+      // The terminal takes the focus itself.
+      const at = document.querySelector<HTMLElement>('#side-panel .tph [aria-selected="true"]');
+      if (tab !== "terminal" && !document.activeElement?.closest("#side-panel-view")) at?.focus({ preventScroll: true });
+    } else if (cameFrom.current) {
+      const back = cameFrom.current;
+      cameFrom.current = null;
+      if (!focusLost()) return;
+      if (back instanceof HTMLElement && back.isConnected && back !== document.body) back.focus({ preventScroll: true });
+      else document.querySelector<HTMLElement>('[aria-controls="side-panel"]')?.focus();
+    }
+  }, [panel.open, tab]);
+  const closePanel = useCallback(() => changePanel((now) => ({ ...now, open: false })), [changePanel]);
+  useEffect(() => {
+    if (!over) return;
+    const onKey = (e: KeyboardEvent) => {
+      const at = e.target as HTMLElement;
+      const writing = (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) && at.value !== "";
+      if (e.key !== "Escape" || e.defaultPrevented || writing || at.closest?.(".terminal")) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      e.preventDefault();
+      closePanel();
+    };
+    // Before the app's own Esc, which would stop the run.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [over, closePanel]);
+  useEffect(() => {
+    if (!showChanges) return;
+    changePanel({ open: true, tab: "code" });
+    onShown?.();
+  }, [showChanges, onShown, changePanel]);
   const [panelWidth, setPanelWidth] = usePanelWidth();
   // Held here so the chosen file outlives closing Code.
-  const [chosenFile, setChosenFile] = useState<string | null>(null);
+  const [chosenFile, setChosenFile] = useState<string | null>(left?.file ?? null);
   const openFile = (path: string) => {
     setChosenFile(path);
     changePanel({ open: true, tab: "code" });
@@ -474,8 +558,10 @@ export function ThreadView({
   const liveLooks = liveTools.filter((t) => t.tool === "look_at_page").length;
   // Opens by itself while closed, and moves on with the work while nobody has picked a tab in it. A tab the person
   // chose is never pulled away, and it doesn't open again in a turn where they closed it.
+  // Over the conversation it never opens by itself: it would cover what the person is reading.
+  const holds = narrow && !panel.open;
   const follow = (tab: Pane, file?: string) => {
-    if (!autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
+    if (holds || !autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
     if (file) setChosenFile(file);
     setPanel({ open: true, tab, follows: true });
   };
@@ -493,7 +579,7 @@ export function ThreadView({
   // A test run that takes a moment shows live in Terminal. One that's over at once, such as a listing, doesn't.
   const followRun = useRef(() => {});
   followRun.current = () => {
-    if (!autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
+    if (holds || !autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
     setTermOf("shoji");
     follow("terminal");
   };
@@ -531,6 +617,7 @@ export function ThreadView({
       : 0;
   useOnRise(compared, () => {
     if (
+      holds ||
       !autoPanel ||
       closedIn.current === turnCount ||
       (panel.open && !panel.follows && panel.tab !== "preview") ||
@@ -558,12 +645,19 @@ export function ThreadView({
   );
   const fileCount = changes?.files.length ?? 0;
   // Code can also show the last turn, the whole branch or one commit, for a thread with a copy of its own.
-  const [scope, setScope] = useState<DiffScope>(UNCOMMITTED);
-  useEffect(() => setScope(UNCOMMITTED), [thread.id]);
+  // Until the person picks a view, it's what isn't committed, or the branch once everything is.
+  const [scope, setScope] = useState<DiffScope | null>(left?.scope ?? null);
   const changeVersion = `${ended}-${liveEdits.length}-${codeOpen}-${thread.committed}`;
   const scopes = useScopes(bridge, thread.workdir && codeOpen && thread.id !== undefined ? thread.id : null, changeVersion);
-  const shownScope = stillThere(scope, scopes) ? scope : UNCOMMITTED;
+  const shownScope =
+    scope && stillThere(scope, scopes) ? scope : thread.committed && scopes?.commits.length ? BRANCH : UNCOMMITTED;
+  // A committed thread's views are read when Code opens; until they are, there's nothing to say about its changes.
+  const readingScopes = !!thread.committed && !!thread.workdir && codeOpen && scopes === null;
   const scoped = useChanges(bridge, null, changeVersion, shownScope, thread.id);
+  useEffect(() => {
+    if (thread.id === undefined) return;
+    kept?.set(thread.id, { panel, closedIn: closedIn.current, file: chosenFile, scope, top: scroller.top });
+  }, [kept, thread.id, panel, chosenFile, scope, scroller.top]);
   // Settles once the project has been read, so what waits on it shows as it is when the thread opens.
   const settled = useSettled(changes !== null || error !== null);
   // Comments on lines of the diff, kept across views until they go to Build.
@@ -968,6 +1062,10 @@ export function ThreadView({
                 : []),
             ];
 
+  // The way from the conversation to what changed, for as long as the panel isn't showing it.
+  const canSee =
+    !running && !thread.discarded && !codeOpen && (thread.committed ? !!thread.workdir && !!thread.branch : fileCount > 0);
+
   // What the person wrote to the running step that no step has read yet, and what waits for the run to end.
   const steers = last?.steers ?? [];
   const waiting = running ? steers.slice(lastRun.heard) : [];
@@ -1054,12 +1152,14 @@ export function ThreadView({
     <Arrivals.Provider value={settled}>
     <section
       className="thread"
+      // Beside a panel that lies over it, the conversation takes no presses: one there puts the panel away.
+      onMouseDown={(e) => over && e.target === e.currentTarget && closePanel()}
       {...(panel.open &&
         panelWidth !== null && {
           style: { gridTemplateColumns: panelColumns(panelWidth) },
         })}
     >
-      <div className="convo">
+      <div className="convo" inert={over}>
         <h1 className="sr">{title}</h1>
         {renaming && onRenamed && (
           <div className="renaming">
@@ -1173,6 +1273,7 @@ export function ThreadView({
                   last={i === thread.turns.length - 1}
                   live={running && i === thread.turns.length - 1}
                   waiting={planned && i === thread.turns.length - 1}
+                  open={i === workAt && !thread.committed}
                   {...(i === workAt && redoable && { redo: redoFor, onRedo })}
                   onOpenFile={openFile}
                   onCompare={(page) => openCompare(i, page)}
@@ -1252,6 +1353,7 @@ export function ThreadView({
             )}
             <div className={arrived && calm ? "review arrive end i2" : "review"}>
               {nextSteps}
+              {canSee && nextStep(thread.committed ? "See changes" : "Review changes", () => changePanel({ open: true, tab: "code" }))}
               {thread.committed && (
                 <span className="done">
                   {pull ? (
@@ -1502,6 +1604,19 @@ export function ThreadView({
                     </button>
                   ))}
                 </div>
+                {over && (
+                  <button
+                    type="button"
+                    className="pclose"
+                    aria-label="Close the side panel"
+                    title="Close the side panel (Esc)"
+                    onClick={closePanel}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" />
+                    </svg>
+                  </button>
+                )}
               </div>
               <div
                 className="tpv"
@@ -1511,11 +1626,13 @@ export function ThreadView({
               >
                 {tab === "code" && (
                   <CodeView
-                    changes={shownScope.kind === "uncommitted" ? changes : scoped.changes}
+                    changes={readingScopes ? null : shownScope.kind === "uncommitted" ? changes : scoped.changes}
                     error={shownScope.kind === "uncommitted" ? error : scoped.error}
                     scope={shownScope}
                     {...(hasScopes(scopes) && { scopes, onScope: setScope })}
                     running={running}
+                    {...(planned && { nothing: { title: "Nothing built yet", line: "The plan is waiting for you. What it changes will show here." } })}
+                    {...(running && { nothing: { title: "No changes yet", line: "They show here as Build makes them." } })}
                     chosen={chosenFile}
                     onChoose={setChosenFile}
                     onAccept={(path) => act(bridge.acceptFile(place, path))}
@@ -1715,7 +1832,10 @@ function TurnView({
   onReport,
   onEditFrom,
   last,
+  open,
 }: {
+  /** What came out of this turn still waits for the person to accept it. */
+  open: boolean;
   /** The thread's latest turn. */
   last: boolean;
   /** Puts this turn's ask in the box to edit; sending it rewinds the thread to before this turn. */
@@ -1839,7 +1959,7 @@ function TurnView({
               without it. {u.error}
             </p>
           ))}
-          <Outcome turn={turn} run={run} live={live} onReport={onReport} />
+          <Outcome turn={turn} run={run} live={live} open={open} onReport={onReport} />
         </div>
       </div>
     </>
@@ -1848,7 +1968,7 @@ function TurnView({
 
 /** A step's name on a folded turn's route line. */
 const SHORT: Record<string, string> = {
-  scout: "Read",
+  scout: "Scout",
   plan: "Plan",
   build: "Build",
   changes: "Build",
@@ -2466,8 +2586,11 @@ function Outcome({
   turn,
   run,
   live,
+  open,
   onReport,
 }: {
+  /** The work still waits to be accepted, so it says so. */
+  open: boolean;
   turn: Turn;
   run: RunView;
   live: boolean;
@@ -2493,11 +2616,12 @@ function Outcome({
       ? "You stopped this thread."
       : turn.exit?.error || "The runtime quit before it finished.";
   else if (result.status === "ready")
-    text = result.reason
-      ? `Ready to accept. ${result.reason}`
-      : result.checks.length
-        ? "Ready to accept. The checks pass and the review approved the change."
-        : "Ready to accept. The review approved the change. This project has no checks to run.";
+    text =
+      (open ? "Ready to accept. " : "") +
+      (result.reason ||
+        (result.checks.length
+          ? "The checks pass and the review approved the change."
+          : "The review approved the change. This project has no checks to run."));
   else if (result.status === "needs-work")
     text =
       result.reason ??
@@ -2582,11 +2706,16 @@ function useOnRise(value: number, onRise: () => void) {
 }
 
 /** Keeps the conversation at its end while new work arrives, unless the person scrolled up. */
-function useFollow(thread: Thread) {
+function useFollow(thread: Thread, from: number | null) {
   const ref = useRef<HTMLDivElement>(null);
-  const atEnd = useRef(true);
+  const atEnd = useRef(from === null);
+  // Where the person is, or null at the end. It starts where they left it.
+  const at = useRef<number | null>(from);
   // The person scrolled up, away from the end, so Latest can bring them back.
-  const [away, setAway] = useState(false);
+  const [away, setAway] = useState(from !== null);
+  useLayoutEffect(() => {
+    if (ref.current && at.current !== null) ref.current.scrollTop = at.current;
+  }, []);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -2598,6 +2727,7 @@ function useFollow(thread: Thread) {
         atEnd.current = true;
       else if (el.scrollTop < top) atEnd.current = false;
       top = el.scrollTop;
+      at.current = atEnd.current ? null : top;
       setAway(!atEnd.current);
     };
     el.addEventListener("scroll", onScroll);
@@ -2625,7 +2755,7 @@ function useFollow(thread: Thread) {
     setAway(false);
     el.scrollTo?.({ top: el.scrollHeight, behavior: travels() ? "smooth" : "auto" });
   }, []);
-  return { ref, away, toEnd };
+  return { ref, away, toEnd, top: at };
 }
 
 /** The parts that are set, with a dot between each. */

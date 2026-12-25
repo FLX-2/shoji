@@ -11,7 +11,7 @@ import { GeminiRow } from "./GeminiRow";
 import type { Gemini } from "../stack/gemini";
 import { OllamaRow } from "./OllamaRow";
 import { LocalRow } from "./LocalRow";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type McpServer, parseMcpServers } from "../../runtime/src/mcpConfig";
 import { DEFAULT_PRIVATE } from "../../runtime/src/private";
 import type { Stack } from "../../runtime/src/stack";
@@ -38,6 +38,8 @@ import type { Prefs } from "./prefs";
 interface SettingsViewProps {
   page: SettingsPage;
   onPage: (page: SettingsPage) => void;
+  /** The setting to open on, by its name, when Search was asked for one. */
+  at?: string | null;
   /** Closes Settings, back to what was on show before it opened. */
   onClose: () => void;
   prefs: Prefs;
@@ -138,6 +140,7 @@ function Group({ id, title, children }: { id: string; title: string; children: R
 export function SettingsView({
   page,
   onPage,
+  at,
   onClose,
   prefs,
   onChange,
@@ -163,6 +166,17 @@ export function SettingsView({
   onClearOldData,
 }: SettingsViewProps) {
   const shown = SETTINGS_PAGES.find((p) => p.id === page) ?? SETTINGS_PAGES[0];
+  // The setting Search was asked for: brought into view and marked, until another page or setting is opened.
+  const pane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!at) return;
+    const name = [...(pane.current?.querySelectorAll(".srow b") ?? [])].find((b) => b.textContent?.startsWith(at));
+    const row = name?.closest<HTMLElement>(".srow");
+    if (!row) return;
+    row.dataset.found = "";
+    row.scrollIntoView?.({ block: "center" });
+    return () => void delete row.dataset.found;
+  }, [at, page]);
   return (
     <div className="split">
       <aside className="side solid">
@@ -183,6 +197,7 @@ export function SettingsView({
                     <button
                       type="button"
                       aria-current={p.id === shown.id ? "page" : undefined}
+                      data-land={p.id === shown.id || undefined}
                       onClick={() => onPage(p.id)}
                     >
                       <Icon d={p.icon} />
@@ -199,12 +214,12 @@ export function SettingsView({
           <button
             type="button"
             className="gear"
-            aria-label="Settings"
             title="Close Settings"
             aria-current="page"
             onClick={onClose}
           >
             <Icon d={SECTIONS.settings.icon} />
+            Settings
           </button>
           <button
             type="button"
@@ -223,7 +238,7 @@ export function SettingsView({
           <h1>{shown.label}</h1>
           {"note" in shown && <span className="note">{shown.note}</span>}
         </div>
-        <div className="settings">
+        <div className="settings" ref={pane}>
           <div className="swrap">
             {shown.id === "shortcuts" ? (
               <Shortcuts />

@@ -214,7 +214,7 @@ describe("receipts", () => {
   });
 
   it("names how a thread ended", () => {
-    expect(outcome(thread(1, "t", [run("task", "ready", [])], { committed: "a1" }))).toBe("Accepted");
+    expect(outcome(thread(1, "t", [run("task", "ready", [])], { committed: "a1" }))).toBe("Committed");
     expect(outcome(thread(1, "t", [run("task", "ready", [])]))).toBe("Ready to accept");
     expect(outcome(thread(1, "t", [run("task", "ready", [])], { discardedAt: 1 }))).toBe("Not accepted");
     expect(outcome(thread(1, "t", [run("task", "stopped", [])]))).toBe("Stopped");
@@ -229,7 +229,7 @@ describe("receipts", () => {
       "started,task,project,branch,stack,outcome,commit,requests for changes,cost,one-model estimate,one model",
     );
     expect(row).toContain('"Say ""hi"", then"');
-    expect(row).toContain(",Accepted,a1,0,");
+    expect(row).toContain(",Committed,a1,0,");
     expect(row.endsWith(",0.0700,Opus 5.5")).toBe(true);
   });
 });
@@ -259,7 +259,7 @@ describe("the Receipts view", () => {
 
     const pane = screen.getByRole("complementary", { name: "Receipt" });
     expect(within(pane).getByText("Escape closes the box")).toBeTruthy();
-    expect(within(pane).getByText(/Accepted as b2c3d4e/)).toBeTruthy();
+    expect(within(pane).getByText(/Committed as b2c3d4e/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("row", { name: /Add formatCost tests/ }));
     expect(within(pane).getByText("Add formatCost tests")).toBeTruthy();
@@ -300,10 +300,25 @@ describe("the Receipts view", () => {
     expect(screen.getAllByRole("row")).toHaveLength(3);
     fireEvent.click(within(projects).getByRole("button", { name: /^docs/ }));
     expect(screen.getAllByRole("row").map((r) => r.textContent)).toEqual([
-      "TaskModelsOutcomeCost",
+      "TaskStartedModelsOutcomeCost",
       expect.stringMatching(/^Fix the docs nav/),
     ]);
     expect(within(screen.getByRole("complementary", { name: "Receipt" })).getByText("Fix the docs nav")).toBeTruthy();
+  });
+
+  it("lists one day's threads when its bar is pressed, and the month's again when it's let go", async () => {
+    const OTHER = new Date(2026, 9, 12, 9).getTime();
+    await openReceipts([
+      thread(2, "On the 20th", [run("task", "ready", routed())]),
+      thread(1, "On the 12th", [run("task", "ready", routed().map((c) => ({ ...c, at: OTHER })))], { startedAt: OTHER }),
+    ]);
+    const tasks = () => screen.getAllByRole("row").slice(1).map((r) => r.querySelector(".task")!.textContent);
+    expect(tasks()).toEqual(["On the 20th", "On the 12th"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Only 12 Oct/ }));
+    expect(tasks()).toEqual(["On the 12th"]);
+    expect(within(screen.getByRole("complementary", { name: "Receipt" })).getByText("On the 12th")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show every day" }));
+    expect(tasks()).toEqual(["On the 20th", "On the 12th"]);
   });
 
   it("says when a thread never reached a model", async () => {
@@ -383,7 +398,7 @@ describe("the Receipts view", () => {
       );
       expect(cardOf(t)).toMatchObject({
         title: "Fix the basket total",
-        meta: "pricing-page · Accepted",
+        meta: "pricing-page · Committed",
         lines: [
           ["Scout · gemma4:31b", "On this computer"],
           ["Plan · gemma4:31b", "On this computer"],

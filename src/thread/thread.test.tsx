@@ -360,7 +360,7 @@ describe("a thread in the app", () => {
     expect(document.querySelector(".titlebar .stage")?.textContent).toBe("Committed");
     expect(document.querySelector(".receipt b")?.textContent).toBe("$0.12");
     // The next steps sit under the receipt, and the box stays open: committed work can still change, in the same thread.
-    expect([...document.querySelectorAll(".review .btn")].map((b) => b.textContent)).toEqual(["Push and open PR", "Carry on in a new thread"]);
+    expect([...document.querySelectorAll(".review .btn")].map((b) => b.textContent)).toEqual(["Push and open PR", "Carry on in a new thread", "See changes"]);
     expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
     // Nothing is pushed until the person presses the button.
     expect(fake.calls.pushes).toEqual([]);

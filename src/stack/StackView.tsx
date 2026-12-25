@@ -47,6 +47,9 @@ interface StackViewProps {
   presets?: ProviderPreset[];
   /** The last test of a stack, and how to start one. */
   testing: StackTesting;
+  /** Picks not saved yet, kept by the caller so they're still there when the person comes back. */
+  draft?: Stack | null;
+  onDraft?: (draft: Stack | null) => void;
 }
 
 function when(at: number): string {
@@ -69,8 +72,12 @@ export function StackView({
   onSeeModels,
   presets = [],
   testing,
+  draft: given,
+  onDraft,
 }: StackViewProps) {
-  const [draft, setDraft] = useState<Stack | null>(null);
+  const [own, setOwn] = useState<Stack | null>(null);
+  const draft = onDraft ? (given ?? null) : own;
+  const setDraft = onDraft ?? setOwn;
   // Which role's model list Watching asked to open, and when.
   const [openPick, setOpenPick] = useState<{ role: Role; at: number } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);

@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Bridge, LedgerThread } from "../bridge";
 import { folderName } from "../home/HomeView";
+import { focusLost } from "../shell/focus";
+import { Menu, below, type MenuAt } from "../shell/Menu";
 import { SECTIONS } from "../shell/sections";
 import { formatCost } from "../thread/fold";
 import {
   baselineName,
+  callsOf,
   dailySpend,
   isTest,
+  isWork,
   modelLabel,
   modelsUsed,
   monthName,
@@ -56,8 +60,24 @@ function dollars(amount: number, places: 2 | 3): string {
   return amount > 0 && amount < smallest / 2 ? `<$${smallest.toFixed(places)}` : `$${amount.toFixed(places)}`;
 }
 
+/** The day alone, for a column of them. */
+function dayOf(at: number): string {
+  return new Date(at).toLocaleDateString(locale(), { day: "numeric", month: "short" });
+}
+
 function when(at: number): string {
   return new Date(at).toLocaleString(locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+/** How Receipts was left: the month, the project, the day and the receipt picked, how far down it was, and the
+ *  threads as they were read, so coming back shows it at once. */
+export interface ReceiptsKept {
+  threads: LedgerThread[];
+  month: string | null;
+  project: string | null;
+  day: number | null;
+  chosen: number | null;
+  top: number;
 }
 
 /** What each month cost, what routing saved against one model, and a receipt for every thread. `onNew` opens the
@@ -67,20 +87,34 @@ export function ReceiptsView({
   onNew,
   open: first,
   races = [],
+  kept,
+  asking,
+  onOpenThread,
 }: {
   bridge: Bridge;
   onNew?: () => void;
   open?: number;
   /** Tasks raced on several tiers, for a raced thread's receipt to say how its race went. */
   races?: Race[];
+  /** Where to keep how the page was left, and take it up from. */
+  kept?: { current: ReceiptsKept | null };
+  /** The ledger ids of running threads that wait for the person to answer. */
+  asking?: Set<number>;
+  /** Opens a receipt's thread. */
+  onOpenThread?: (thread: LedgerThread) => void;
 }) {
-  const [threads, setThreads] = useState<LedgerThread[] | null>(null);
+  const left = kept?.current;
+  const [threads, setThreads] = useState<LedgerThread[] | null>(left?.threads ?? null);
   const [error, setError] = useState<string | null>(null);
-  const [month, setMonth] = useState<string | null>(null);
-  const [chosen, setChosen] = useState<number | null>(null);
+  const [month, setMonth] = useState<string | null>(left?.month ?? null);
+  const [chosen, setChosen] = useState<number | null>(left?.chosen ?? null);
+  // The day of the month whose threads alone are listed.
+  const [day, setDay] = useState<number | null>(left?.day ?? null);
+  // In a small window the projects are a menu, open here.
+  const [picking, setPicking] = useState<MenuAt | null>(null);
   const [exported, setExported] = useState<string | null>(null);
   // The project to show alone, or null for all of them.
-  const [project, setProject] = useState<string | null>(null);
+  const [project, setProject] = useState<string | null>(left?.project ?? null);
 
   useEffect(() => {
     bridge
@@ -91,6 +125,9 @@ export function ReceiptsView({
         if (asked) {
           setMonth(monthOf(asked.startedAt));
           setChosen(asked.id);
+          // Whatever else was picked here before would hide it.
+          setProject(null);
+          setDay(null);
         }
       })
       .catch((e) => setError(String(e)));
@@ -106,7 +143,33 @@ export function ReceiptsView({
   );
   const summary = useMemo(() => (mine && shown ? summarize(mine, shown) : null), [mine, shown]);
   const days = useMemo(() => (mine && shown ? dailySpend(mine, shown) : []), [mine, shown]);
-  const open = summary?.threads.find((t) => t.id === chosen) ?? summary?.threads[0];
+  const listed = useMemo(
+    () =>
+      day === null
+        ? (summary?.threads ?? [])
+        : (mine ?? []).filter((t) => callsOf(t).some((c) => monthOf(c.at) === shown && new Date(c.at).getDate() === day + 1)),
+    [summary, mine, day, shown],
+  );
+  const open = listed.find((t) => t.id === chosen) ?? listed[0];
+
+  // Left and come back to as it was, how far down it was included.
+  const pane = useRef<HTMLDivElement>(null);
+  const top = useRef(left?.top ?? 0);
+  useEffect(() => {
+    if (kept && threads) kept.current = { threads, month, project, day, chosen, top: top.current };
+  }, [kept, threads, month, project, day, chosen]);
+  const read = !!threads;
+  useLayoutEffect(() => {
+    if (!read) return;
+    if (pane.current) pane.current.scrollTop = top.current;
+    if (first === undefined) return;
+    // Asked for one receipt: its row is in view and in focus, so the arrows go on from it.
+    const row = pane.current?.querySelector<HTMLElement>("button.rrow[aria-current]");
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [read, first]);
+  useEffect(() => {
+    if (read && focusLost()) pane.current?.querySelector<HTMLElement>("[data-land]")?.focus({ preventScroll: true });
+  }, [read]);
 
   const header = (children?: ReactNode) => (
     <div className="mh">
@@ -130,7 +193,7 @@ export function ReceiptsView({
               <p>{SECTIONS.receipts.body}</p>
               {onNew && (
                 <button type="button" className="btn sm" onClick={onNew}>
-                  Start a task
+                  New thread
                 </button>
               )}
             </div>
@@ -141,10 +204,21 @@ export function ReceiptsView({
   }
 
   const at = all.indexOf(shown);
+  const turnTo = (to: string) => {
+    setMonth(to);
+    setDay(null);
+  };
   const baselines = new Set(summary.threads.map(baselineName));
   // The Project column earns its place only when the month spans more than one project.
   // A stack test run with no project open belongs to none.
   const projects = new Set(summary.threads.map((t) => t.repo).filter(Boolean)).size > 1;
+  // The month's whole spend is under All projects, with what no project was open for.
+  const named = byProject.filter((p) => p.repo);
+  const choices = [{ repo: null, spent: byProject.reduce((sum, p) => sum + p.spent, 0) }, ...named];
+  const pickProject = (repo: string | null) => {
+    setProject(repo);
+    setChosen(null);
+  };
   const exportCsv = () => {
     setExported(null);
     bridge
@@ -163,7 +237,7 @@ export function ReceiptsView({
               className="step"
               aria-label="Earlier month"
               disabled={at === all.length - 1}
-              onClick={() => setMonth(all[at + 1])}
+              onClick={() => turnTo(all[at + 1])}
             >
               ‹
             </button>
@@ -173,11 +247,40 @@ export function ReceiptsView({
               className="step"
               aria-label="Later month"
               disabled={at === 0}
-              onClick={() => setMonth(all[at - 1])}
+              onClick={() => turnTo(all[at - 1])}
             >
               ›
             </button>
           </div>
+          {named.length > 1 && (
+            <button
+              type="button"
+              className="filter"
+              aria-label="Show receipts of"
+              aria-haspopup="menu"
+              aria-expanded={!!picking}
+              title="Show one project's receipts, or every project's"
+              onClick={(e) => setPicking(picking ? null : below(e.currentTarget))}
+            >
+              {picked ? folderName(picked) : "All projects"}
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4.5 6.5 8 10l3.5-3.5" />
+              </svg>
+            </button>
+          )}
+          {picking && (
+            <Menu
+              at={picking}
+              label="Show receipts of"
+              items={choices.map((p) => ({
+                label: p.repo ? folderName(p.repo) : "All projects",
+                note: formatCost(p.spent),
+                checked: p.repo === picked,
+                run: () => pickProject(p.repo),
+              }))}
+              onClose={() => setPicking(null)}
+            />
+          )}
           <span className="r">
             {exported && <span className="note">{exported}</span>}
             <button type="button" className="btn sm" onClick={exportCsv}>
@@ -188,7 +291,14 @@ export function ReceiptsView({
       )}
 
       <div className="receipts">
-        <div className="rmain">
+        <div
+          className="rmain"
+          ref={pane}
+          onScroll={(e) => {
+            top.current = e.currentTarget.scrollTop;
+            if (kept?.current) kept.current.top = top.current;
+          }}
+        >
           <dl className="figures">
             <div>
               <dt>Spent</dt>
@@ -237,32 +347,45 @@ export function ReceiptsView({
             </div>
           </dl>
 
-          <DailyChart days={days} month={shown} />
+          <DailyChart days={days} month={shown} day={day} onDay={setDay} />
 
           <div
             className={projects ? "rtable" : "rtable one"}
             role="table"
             aria-label={`Threads in ${monthName(shown)}`}
+            onKeyDown={(e) => {
+              // ↑ and ↓ move through the receipts, showing each.
+              const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+              const rows = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button.rrow")];
+              const next = by && rows[rows.indexOf(e.target as HTMLButtonElement) + by];
+              if (!next) return;
+              e.preventDefault();
+              next.focus();
+              next.click();
+            }}
           >
             <div className="rrow head" role="row">
               <span role="columnheader">Task</span>
               {projects && <span role="columnheader" className="where">Project</span>}
-              <span role="columnheader">Models</span>
+              <span role="columnheader" className="on">Started</span>
+              <span role="columnheader" className="models">Models</span>
               <span role="columnheader">Outcome</span>
               <span role="columnheader" className="n">
                 Cost
               </span>
             </div>
-            {summary.threads.map((t) => (
+            {listed.map((t) => (
               <button
                 type="button"
                 key={t.id}
                 role="row"
                 className="rrow"
                 aria-current={t === open ? "true" : undefined}
+                data-land={t === open || undefined}
+                tabIndex={t === open ? 0 : -1}
                 onClick={() => setChosen(t.id)}
               >
-                <span role="cell" className="task">
+                <span role="cell" className="task" title={threadTitle(t)}>
                   {threadTitle(t)}
                 </span>
                 {projects && (
@@ -270,8 +393,13 @@ export function ReceiptsView({
                     {folderName(t.repo)}
                   </span>
                 )}
-                <span role="cell">{modelsUsed(t).join(" · ")}</span>
-                <span role="cell">{outcome(t)}</span>
+                <span role="cell" className="on" title={when(t.startedAt)}>
+                  {dayOf(t.startedAt)}
+                </span>
+                <span role="cell" className="models" title={modelsUsed(t).join(", ")}>
+                  {modelsUsed(t).join(" · ")}
+                </span>
+                <span role="cell">{asking?.has(t.id) ? "Waiting for you" : outcome(t)}</span>
                 <span role="cell" className="n">
                   {formatCost(threadSpend(t))}
                 </span>
@@ -280,14 +408,18 @@ export function ReceiptsView({
           </div>
         </div>
 
-        {open && <ReceiptPane thread={open} race={raceOf(races, open.id)} />}
+        {open && (
+          <ReceiptPane
+            thread={open}
+            race={raceOf(races, open.id)}
+            waiting={asking?.has(open.id)}
+            {...(onOpenThread && isWork(open) && { onOpenThread: () => onOpenThread(open) })}
+          />
+        )}
       </div>
     </>
   );
-  // The month's whole spend is under All projects, with what no project was open for.
-  const named = byProject.filter((p) => p.repo);
   if (named.length < 2) return content;
-  const total = byProject.reduce((sum, p) => sum + p.spent, 0);
   return (
     <div className="split byproject">
       <nav className="tlist" aria-label="Projects">
@@ -296,17 +428,14 @@ export function ReceiptsView({
         </div>
         <div className="groups">
           <ul>
-            {[{ repo: null, spent: total }, ...named].map((p) => (
+            {choices.map((p) => (
               <li key={p.repo ?? ""}>
                 <button
                   type="button"
                   className="spend"
                   title={p.repo ?? undefined}
                   aria-current={p.repo === picked || undefined}
-                  onClick={() => {
-                    setProject(p.repo);
-                    setChosen(null);
-                  }}
+                  onClick={() => pickProject(p.repo)}
                 >
                   <b>{p.repo ? folderName(p.repo) : "All projects"}</b>
                   <span className="meta">{formatCost(p.spent)}</span>
@@ -321,9 +450,22 @@ export function ReceiptsView({
   );
 }
 
-/** What each day of the month cost, as bars; pointing at one says its day and amount. */
-function DailyChart({ days, month }: { days: number[]; month: string }) {
-  const [pointed, setPointed] = useState<number | null>(null);
+/** What each day of the month cost, as bars. Pointing at one says its day and amount, and pressing it lists that
+ *  day's threads alone, until it's pressed again. The bars are one stop for Tab, and the arrow keys move along them. */
+function DailyChart({
+  days,
+  month,
+  day,
+  onDay,
+}: {
+  days: number[];
+  month: string;
+  day: number | null;
+  onDay: (day: number | null) => void;
+}) {
+  const [over, setPointed] = useState<number | null>(null);
+  const pointed = over ?? day;
+  const last = days.findLastIndex((cost) => cost > 0);
   const most = Math.max(...days);
   const now = new Date();
   const today = monthOf(now.getTime()) === month ? now.getDate() - 1 : -1;
@@ -343,16 +485,46 @@ function DailyChart({ days, month }: { days: number[]; month: string }) {
             {dayName(pointed)} <span className="n">{formatCost(days[pointed])}</span>
           </>
         )}
+        {day !== null && (
+          <button type="button" className="link" onClick={() => onDay(null)}>
+            Show every day
+          </button>
+        )}
       </figcaption>
-      <ol aria-label={`What each day of ${monthName(month)} cost`}>
+      <ol
+        aria-label={`What each day of ${monthName(month)} cost`}
+        onKeyDown={(e) => {
+          const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          const bars = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+          const next = by && bars[bars.indexOf(e.target as HTMLButtonElement) + by];
+          if (!next) return;
+          e.preventDefault();
+          next.focus();
+        }}
+      >
         {days.map((cost, i) => (
           <li
             key={i}
             aria-label={`${dayName(i)}: ${formatCost(cost)}`}
             data-today={i === today || undefined}
+            data-off={(day !== null && day !== i) || undefined}
             onMouseEnter={() => setPointed(i)}
           >
-            <span style={{ height: `${(cost / most) * 100}%` }} />
+            {cost > 0 ? (
+              <button
+                type="button"
+                aria-pressed={i === day}
+                aria-label={`Only ${dayName(i)}, ${formatCost(cost)}`}
+                tabIndex={i === (day ?? last) ? 0 : -1}
+                onFocus={() => setPointed(i)}
+                onBlur={() => setPointed(null)}
+                onClick={() => onDay(i === day ? null : i)}
+              >
+                <span style={{ height: `${(cost / most) * 100}%` }} />
+              </button>
+            ) : (
+              <span />
+            )}
           </li>
         ))}
       </ol>
@@ -364,7 +536,18 @@ function DailyChart({ days, month }: { days: number[]; month: string }) {
   );
 }
 
-function ReceiptPane({ thread, race }: { thread: LedgerThread; race?: Race }) {
+function ReceiptPane({
+  thread,
+  race,
+  waiting,
+  onOpenThread,
+}: {
+  thread: LedgerThread;
+  race?: Race;
+  /** Its run waits for the person to answer. */
+  waiting?: boolean;
+  onOpenThread?: () => void;
+}) {
   const r = receipt(thread);
   const [shared, setShared] = useState<string | null>(null);
   useEffect(() => setShared(null), [thread.id]);
@@ -457,19 +640,26 @@ function ReceiptPane({ thread, race }: { thread: LedgerThread; race?: Race }) {
         </>
       )}
       <p className="meta">
-        {thread.committed ? `Accepted as ${thread.committed} on ${thread.branch}` : outcome(thread)}
+        {thread.committed ? `Committed as ${thread.committed} on ${thread.branch}` : waiting ? "Waiting for you" : outcome(thread)}
         {changes > 0 && ` · ${changes} ${changes === 1 ? "request" : "requests"} for changes`}
       </p>
-      {r.lines.length > 0 && !tested && (
+      {(onOpenThread || (r.lines.length > 0 && !tested)) && (
         <p className="share">
-          <button
-            type="button"
-            className="btn sm"
-            title="A picture of this receipt, drawn on this computer: the task, each step's model and cost, and the total"
-            onClick={share}
-          >
-            Copy as image
-          </button>
+          {onOpenThread && (
+            <button type="button" className="btn sm" onClick={onOpenThread}>
+              Open the thread
+            </button>
+          )}
+          {r.lines.length > 0 && !tested && (
+            <button
+              type="button"
+              className="btn sm"
+              title="A picture of this receipt, drawn on this computer: the task, each step's model and cost, and the total"
+              onClick={share}
+            >
+              Copy as image
+            </button>
+          )}
           {shared && (
             <span className="note" role="status">
               {shared}

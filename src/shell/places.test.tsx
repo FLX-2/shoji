@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import App from "../App";
+import type { LedgerThread } from "../bridge";
+import { SETTINGS_ROWS } from "../settings/find";
+import { fakeBridge } from "../test/fakeBridge";
+import { found, type SearchItem } from "./Search";
+
+const thread = (id: number, task: string, status: LedgerThread["runs"][number]["status"], more: Partial<LedgerThread> = {}): LedgerThread => ({
+  id,
+  task,
+  repo: "/work/pricing-page",
+  branch: `shoji/thread-${id}`,
+  workdir: `/data/worktrees/thread-${id}`,
+  stack: "balanced",
+  startedAt: Date.now() - id * 1000,
+  committed: null,
+  committedAt: null,
+  runs: [{ id: id * 10, kind: "task", startedAt: Date.now() - id * 1000, status, calls: [] }],
+  ...more,
+});
+
+async function launch(...threads: LedgerThread[]) {
+  const fake = fakeBridge();
+  fake.ledger.push(...threads);
+  await act(async () => void render(<App bridge={fake.bridge} />));
+  return fake;
+}
+
+const press = async (key: string, more: Partial<KeyboardEventInit> = {}, on: Element | Window = window) =>
+  act(async () => void fireEvent.keyDown(on, { key, ...more }));
+const click = async (el: Element) =>
+  act(async () => {
+    (el as HTMLElement).focus();
+    fireEvent.click(el);
+  });
+const button = (name: string | RegExp) => screen.getAllByRole("button", { name })[0]!;
+const row = (name: RegExp) => within(screen.getByRole("navigation", { name: "Threads" })).getAllByRole("button", { name })[0]!;
+const box = (name = "Message") => screen.getByRole("textbox", { name });
+
+describe("going from place to place", () => {
+  beforeEach(() => localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", planFirst: false })));
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it("starts with the cursor in Home's box, and puts it in a new thread's", async () => {
+    await launch(thread(1, "Fix the footer", "needs-work"));
+    expect(document.activeElement).toBe(box("Task"));
+    await click(row(/^Fix the footer/));
+    await press("n", { ctrlKey: true });
+    expect(document.activeElement).toBe(box("Task"));
+  });
+
+  it("gives the focus back when Search or a menu closes, and lands it where Search went", async () => {
+    await launch(thread(1, "Fix the footer", "needs-work"));
+    await click(row(/^Fix the footer/));
+    await click(button("Thread actions"));
+    await press("Escape", {}, document.activeElement!);
+    expect(document.activeElement).toBe(button("Thread actions"));
+
+    await press("k", { ctrlKey: true });
+    const search = screen.getByRole("combobox");
+    await press("Tab", {}, search);
+    expect(document.activeElement).toBe(search);
+    await press("Escape", {}, search);
+    expect(document.activeElement).toBe(button("Thread actions"));
+
+    await press("k", { ctrlKey: true });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "budget daily" } });
+    await press("Enter", {}, screen.getByRole("combobox"));
+    expect(screen.getByRole("heading", { level: 1, name: "Spending" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("spinbutton", { name: /^Daily limit/ }));
+    await press("Escape", {}, window);
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("keeps a thread's side panel and its view while the person is elsewhere", async () => {
+    const fake = fakeBridge();
+    fake.ledger.push(thread(1, "Fix the footer", "needs-work"), thread(2, "Add a FAQ", "ready"));
+    await act(async () => void render(<App bridge={fake.bridge} />));
+    await click(row(/^Fix the footer/));
+    await press("3", { ctrlKey: true });
+    expect(screen.getByRole("tab", { name: "Preview" }).getAttribute("aria-selected")).toBe("true");
+    await click(button("Receipts"));
+    await click(row(/^Add a FAQ/));
+    expect(screen.queryByRole("complementary", { name: "Side panel" })).toBeNull();
+    await click(row(/^Fix the footer/));
+    expect(screen.getByRole("tab", { name: "Preview" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps Stack's picks that aren't saved", async () => {
+    await launch();
+    await click(button("Stack"));
+    await click(screen.getAllByRole("radio").find((r) => r.getAttribute("aria-checked") === "false")!);
+    const said = document.querySelector(".savebar")!.textContent;
+    await click(button("Agents"));
+    await click(button("Stack"));
+    expect(document.querySelector(".savebar")!.textContent).toBe(said);
+  });
+
+  it("goes from a receipt to its thread, and from Agents to its changes", async () => {
+    const fake = await launch(thread(1, "Fix the footer", "needs-work"));
+    fake.project.diff = "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n";
+    await click(button("Receipts"));
+    await click(button("Open the thread"));
+    expect(screen.getByRole("heading", { level: 1, name: "Fix the footer" })).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "Side panel" })).toBeNull();
+    await click(button("Agents"));
+    await click(button("Review changes"));
+    expect(screen.getByRole("navigation", { name: "Changed files" })).toBeTruthy();
+  });
+
+  it("opens a committed thread's Code on its branch, not on nothing", async () => {
+    const fake = await launch(thread(1, "Fix the footer", "ready", { committed: "abc1234", committedAt: Date.now() }));
+    fake.project.scopes = { turn: false, commits: [{ sha: "a".repeat(40), short: "aaaaaaa", subject: "Fix the footer", at: 1 }] };
+    fake.project.scoped = { branch: "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n" };
+    await click(row(/^Fix the footer/));
+    await click(button("See changes"));
+    expect(screen.getByRole("radio", { name: "Branch" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("navigation", { name: "Changed files" }).textContent).toContain("a.css");
+  });
+
+  it("shows the sidebar again from the title bar, and every project when a thread of another is opened", async () => {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", listProject: "/work/pricing-page" }));
+    await launch(thread(1, "Fix the footer", "needs-work"), thread(2, "Write docs", "ready", { repo: "/work/docs" }));
+    await click(button("Hide the sidebar"));
+    expect(screen.queryByRole("navigation", { name: "Threads" })).toBeNull();
+    await click(button("Show the sidebar"));
+    expect(screen.queryByRole("button", { name: /^Write docs/ })).toBeNull();
+    await press("k", { ctrlKey: true });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "write docs" } });
+    await press("Enter", {}, screen.getByRole("combobox"));
+    expect(row(/^Write docs/).getAttribute("aria-current")).toBe("true");
+  });
+
+  it("is one stop for Tab in the list and in the tabs, with the arrows inside", async () => {
+    await launch(thread(1, "Fix the footer", "needs-work"), thread(2, "Add a FAQ", "ready"));
+    await click(row(/^Add a FAQ/));
+    const rows = [...document.querySelectorAll<HTMLElement>(".tlist [data-row]")];
+    expect(rows.map((r) => r.tabIndex)).toEqual([-1, 0]);
+    await press("ArrowRight", {}, rows[1]);
+    expect(document.activeElement).toBe(button('More for "Add a FAQ"'));
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.tabIndex)).toEqual([-1, 0]);
+    tabs[1].focus();
+    await press("ArrowLeft", {}, tabs[1]);
+    expect(document.activeElement).toBe(tabs[0]);
+  });
+});
+
+describe("what Search finds", () => {
+  const item = (group: string, label: string, more: Partial<SearchItem> = {}): SearchItem => ({ id: label, group, label, run: () => {}, ...more });
+
+  it("finds by other words, puts a name before them, and says what it left out", () => {
+    const items = [
+      item("Actions", "Larger text", { terms: "limit" }),
+      ...Array.from({ length: 9 }, (_, i) => item("Threads", `Thread ${i}`)),
+      item("Settings", "Daily limit", { terms: "budget" }),
+    ];
+    expect(found(items, "limit").items.map((i) => i.label)).toEqual(["Daily limit", "Larger text"]);
+    expect(found(items, "budget").items.map((i) => i.label)).toEqual(["Daily limit"]);
+    expect(found(items, "").more).toEqual(new Map([["Threads", 3]]));
+    expect(found(items, "thread").items).toHaveLength(9);
+  });
+
+  it("names every setting as its page does", async () => {
+    await launch();
+    await click(button("Settings"));
+    const pages = { look: "Look", interface: "Interface", models: "Models and keys", spending: "Spending", threads: "How threads run", tools: "Tools and commands", data: "Data", shortcuts: "Shortcuts" };
+    for (const [page, name] of Object.entries(pages)) {
+      await click(within(screen.getByRole("navigation", { name: "Settings pages" })).getByRole("button", { name }));
+      const onPage = [...document.querySelectorAll(".srow b")].map((b) => b.textContent!);
+      const named = SETTINGS_ROWS.filter((r) => r.page === page).map((r) => r.label);
+      for (const label of named) expect(onPage.some((b) => b.startsWith(label)), `${label} on ${name}`).toBe(true);
+      // And the other way: a row added to a page is findable too. Stack is a place of its own.
+      if (page !== "shortcuts")
+        for (const b of onPage) expect(b === "Stack" || named.some((label) => b.startsWith(label)), `${b} in find.ts`).toBe(true);
+    }
+  });
+});

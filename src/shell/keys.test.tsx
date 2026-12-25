@@ -54,13 +54,13 @@ describe("the keyboard", () => {
     expect(screen.getByRole("region", { name: "Anywhere" })).toBeTruthy();
   });
 
-  it("steps through threads with Ctrl+Tab, and to the next that needs you", async () => {
+  it("steps through the list with Alt and the arrows, and to the next that needs you", async () => {
     await launch(thread(1, "Fix the footer", "needs-work"), thread(2, "Add a FAQ", "failed"), thread(3, "Write docs", "ready"));
-    await press("Tab", { ctrlKey: true });
+    await press("ArrowDown", { altKey: true });
     expect(shown()).toBe("Fix the footer");
-    await press("Tab", { ctrlKey: true });
+    await press("ArrowDown", { altKey: true });
     expect(shown()).toBe("Write docs");
-    await press("Tab", { ctrlKey: true, shiftKey: true });
+    await press("ArrowUp", { altKey: true });
     expect(shown()).toBe("Fix the footer");
     // Add a FAQ failed, so it's under Earlier and doesn't need the person.
     await press("A", { ctrlKey: true, shiftKey: true });
@@ -73,6 +73,22 @@ describe("the keyboard", () => {
     first.focus();
     await press("ArrowDown", {}, first);
     expect(document.activeElement).toBe(within(list()).getByRole("button", { name: /^Write docs/ }));
+  });
+
+  it("goes along the open tabs with Ctrl+Tab, Home first, and closes the one on show with Ctrl+W", async () => {
+    await launch(thread(1, "Fix the footer", "needs-work"), thread(2, "Add a FAQ", "failed"), thread(3, "Write docs", "ready"));
+    const tab = () => screen.getByRole("tab", { selected: true });
+    for (const name of [/^Fix the footer/, /^Add a FAQ/])
+      await act(async () => void fireEvent.click(within(list()).getByRole("button", { name })));
+    await press("Tab", { ctrlKey: true });
+    expect(tab().getAttribute("aria-label")).toBe("Home");
+    await press("Tab", { ctrlKey: true });
+    expect(tab().textContent).toBe("Fix the footer");
+    await press("w", { ctrlKey: true });
+    expect(screen.queryByRole("tab", { name: /Fix the footer/ })).toBeNull();
+    expect(tab().textContent).toBe("Add a FAQ");
+    // What's next has the focus, not nothing.
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Message" }));
   });
 
   it("stops a running thread with Esc when the box is empty", async () => {

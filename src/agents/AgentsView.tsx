@@ -21,6 +21,8 @@ interface AgentsViewProps {
   raced?: Map<number, string>;
   showCosts: boolean;
   onOpen: (record: LedgerThread) => void;
+  /** Opens the thread with its changes beside it. */
+  onReview?: (record: LedgerThread) => void;
   /** Opens the box for a new task, from the empty state. */
   onNew?: () => void;
   /** Acting on a card, without opening its thread. Accepting stays in the thread, where the changes are read. */
@@ -43,13 +45,13 @@ function doing(thread: Thread): { stage: string; target?: string } {
 }
 
 /** Every thread that's running or needs the person, side by side, to follow several at once. */
-export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, onAnswer, onBuild }: AgentsViewProps) {
-  const waiting = agents.filter((a) => a.status !== "Running").length;
+export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen, onNew, onStop, onAnswer, onBuild }: AgentsViewProps) {
+  // One that asks to run a command waits for the person too, though its run hasn't ended.
+  const asks = (a: Agent) => !!a.live && foldRun(a.live.turns.at(-1)?.events ?? []).asking !== undefined;
+  const waiting = agents.filter((a) => a.status !== "Running" || asks(a)).length;
   const projects = new Set(agents.map((a) => a.record.repo)).size;
   const firstWaiting = agents.findIndex(
-    (a) =>
-      a.status !== "Running" ||
-      (onAnswer && a.live && foldRun(a.live.turns.at(-1)?.events ?? []).asking !== undefined),
+    (a) => a.status !== "Running" || (!!onAnswer && asks(a)),
   );
   return (
     <>
@@ -63,7 +65,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, on
           <p>{SECTIONS.agents.body}</p>
           {onNew && (
             <button type="button" className="btn sm" onClick={onNew}>
-              Start a task
+              New thread
             </button>
           )}
         </div>
@@ -77,6 +79,8 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, on
               const now = running && live ? doing(live) : null;
               const asking = running && live ? foldRun(live.turns.at(-1)?.events ?? []) : null;
               const name = threadTitle(record);
+              // Work that ended with something to read; one cut off may have nothing yet.
+              const reviews = status === "Ready to accept" || status === "Needs work";
               const cost = live
                 ? threadCost(live)
                 : record.runs.reduce((sum, run) => sum + run.calls.reduce((s, c) => s + c.cost, 0), 0);
@@ -84,10 +88,14 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, on
                 <li key={record.id}>
                   <article aria-label={threadTitle(record)}>
                     <header>
-                      <h2>{threadTitle(record)}</h2>
+                      <h2>
+                        <button type="button" onClick={() => onOpen(record)}>
+                          {threadTitle(record)}
+                        </button>
+                      </h2>
                       {/* Which ones need the person is said once, in the heading's count; a card only marks
-                          that it's running. */}
-                      {running && (
+                          that it's running. One that waits for an answer isn't. */}
+                      {running && asking?.asking === undefined && (
                         <span className="state">
                           <span className="dot" data-running aria-hidden="true" />
                           running
@@ -129,9 +137,9 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onNew, onStop, on
                       <button
                         type="button"
                         className={running || (status === "Plan ready" && onBuild) ? "btn sm" : `btn sm${lead}`}
-                        onClick={() => onOpen(record)}
+                        onClick={() => (reviews ? onReview(record) : onOpen(record))}
                       >
-                        {running ? "Follow along" : status === "Plan ready" ? "Check the plan" : "Review changes"}
+                        {running ? "Follow along" : status === "Plan ready" ? "Check the plan" : reviews ? "Review changes" : "Open the thread"}
                       </button>
                       {running && live && onStop && (
                         <button

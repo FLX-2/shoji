@@ -1,0 +1,44 @@
+import type { SettingsPage } from "./SettingsView";
+
+/** One setting, as Search finds it: its name on its page, and the other words people have for it. */
+export interface SettingEntry {
+  page: SettingsPage;
+  label: string;
+  terms: string;
+}
+
+/** Every setting by name, so Search can open its page on its row. A test holds each name to the row it names. */
+export const SETTINGS_ROWS: SettingEntry[] = [
+  { page: "look", label: "Theme", terms: "dark light paper darkroom colour color appearance mode" },
+  { page: "look", label: "Interface motion", terms: "animation reduce effects" },
+  { page: "look", label: "Accent", terms: "colour color red" },
+  { page: "look", label: "Density", terms: "compact comfortable spacing" },
+  { page: "look", label: "Text size", terms: "font zoom larger smaller bigger scale" },
+  { page: "interface", label: "Costs", terms: "price money spend spending hide show" },
+  { page: "interface", label: "Model names", terms: "hide show" },
+  { page: "interface", label: "Open the side panel by itself", terms: "code preview auto follow" },
+  { page: "interface", label: "Tell me when a thread needs me", terms: "notifications notify alert badge" },
+  { page: "models", label: "Anthropic API key", terms: "claude sign in token credentials provider" },
+  { page: "models", label: "OpenAI API key", terms: "gpt token credentials provider" },
+  { page: "models", label: "OpenRouter", terms: "api key free models provider" },
+  { page: "models", label: "Gemini API key", terms: "google free tier token credentials provider" },
+  { page: "models", label: "Your coding agents", terms: "claude code codex plan subscription provider" },
+  { page: "models", label: "ChatGPT", terms: "sign in plan subscription openai provider" },
+  { page: "models", label: "Ollama", terms: "local models free offline provider" },
+  { page: "models", label: "LM Studio and llama.cpp", terms: "local models server offline provider" },
+  { page: "spending", label: "Limit per thread", terms: "cap budget money cost price most at most spending" },
+  { page: "spending", label: "Daily limit", terms: "cap budget money cost price day today spending" },
+  { page: "threads", label: "Check the plan first", terms: "pause approve approval before building" },
+  { page: "threads", label: "Pick the route for me", terms: "send as answer quick task" },
+  { page: "threads", label: "Enter steers a running step", terms: "queue message while running" },
+  { page: "tools", label: "MCP servers", terms: "tools integrations connect" },
+  { page: "tools", label: "Let Build look at pages", terms: "browser screenshot preview headless" },
+  { page: "tools", label: "Let Review judge the look", terms: "design screenshot score reviewer visual" },
+  { page: "tools", label: "Commands", terms: "permission permissions allow ask approve approval auto risky terminal shell run" },
+  { page: "data", label: "Private files", terms: "secrets env ignore privacy hidden" },
+  { page: "data", label: "Cost in commits and pull requests", terms: "git price receipt message" },
+  { page: "data", label: "Keep models current", terms: "prices list download update" },
+  { page: "data", label: "Check for updates", terms: "version upgrade new release" },
+  { page: "data", label: "Diagnostics", terms: "bug report problem support help version" },
+  { page: "data", label: "Old data", terms: "clear storage disk space delete clean" },
+];

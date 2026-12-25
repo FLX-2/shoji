@@ -35,7 +35,7 @@ describe("Home's stack drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show steps" }));
     const steps = screen.getByRole("list", { name: "Steps" });
     expect(within(steps).getAllByRole("listitem").map((li) => li.querySelector(".step")!.textContent)).toEqual([
-      "Read",
+      "Scout",
       "Plan",
       "Build",
       "Check",

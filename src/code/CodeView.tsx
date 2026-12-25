@@ -31,6 +31,8 @@ interface CodeViewProps {
   /** The thread's other views, with the choice between them; left out when it has none. */
   scopes?: Scopes;
   onScope?: (scope: DiffScope) => void;
+  /** What to say of uncommitted work when there is none, where the thread knows why, such as a plan not built yet. */
+  nothing?: { title: string; line: string };
 }
 
 /** The thread's Code: every changed file, its diff, and accept or revert for each. */
@@ -50,6 +52,7 @@ export function CodeView({
   scope = UNCOMMITTED,
   scopes,
   onScope,
+  nothing: why,
 }: CodeViewProps) {
   const editable = scope.kind === "uncommitted";
   const bar = scopes && onScope && <ScopeBar scope={scope} scopes={scopes} onScope={onScope} />;
@@ -71,7 +74,7 @@ export function CodeView({
   };
 
   if (changes && files.length === 0) {
-    const nothing = nothingIn(scope);
+    const nothing = (editable && why) || nothingIn(scope);
     return (
       <div className={bar ? "codeview scoped" : "codeview"}>
         {bar}

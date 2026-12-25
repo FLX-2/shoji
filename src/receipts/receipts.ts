@@ -217,7 +217,7 @@ export function receipt(thread: LedgerThread): Receipt {
 
 /** How a thread ended, in a word or two. */
 export function outcome(thread: LedgerThread): string {
-  if (accepted(thread)) return "Accepted";
+  if (accepted(thread)) return "Committed";
   if (isTrial(thread)) return thread.runs[0].status === null ? "Running" : "Trial";
   if (isNotes(thread)) {
     const status = thread.runs[0].status;

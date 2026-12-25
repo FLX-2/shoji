@@ -12,7 +12,12 @@ export interface Project {
 }
 
 /** Every project the person has worked in, the open one included, latest first. */
-export function projectsFrom(threads: LedgerThread[], running: Set<number>, open: string | null): Project[] {
+export function projectsFrom(
+  threads: LedgerThread[],
+  running: Set<number>,
+  open: string | null,
+  asking?: Set<number>,
+): Project[] {
   const projects = new Map<string, Project>();
   const of = (repo: string) => {
     if (!projects.has(repo)) projects.set(repo, { repo, running: 0, waiting: 0, last: 0 });
@@ -21,7 +26,7 @@ export function projectsFrom(threads: LedgerThread[], running: Set<number>, open
   if (open) of(open);
   for (const thread of threads) {
     const project = of(thread.repo);
-    const { group } = threadState(thread, running);
+    const { group } = threadState(thread, running, asking);
     if (group === "Running") project.running++;
     if (group === "Needs you") project.waiting++;
     project.last = Math.max(project.last, thread.startedAt);

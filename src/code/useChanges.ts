@@ -18,20 +18,23 @@ export function useChanges(
   scope: DiffScope = UNCOMMITTED,
   thread?: number,
 ) {
-  const [changes, setChanges] = useState<Changes | null>(null);
+  // Kept with the view they were read for, so another view never shows them while its own are on the way.
+  const [read, setRead] = useState<{ of: string; changes: Changes } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sha = scope.kind === "commit" ? scope.sha : undefined;
+  const of = `${scope.kind}:${sha ?? ""}`;
+  const changes = read?.of === of ? read.changes : null;
 
   const reload = useCallback(() => {
-    const read =
+    const asked =
       scope.kind === "uncommitted" || thread === undefined
         ? repo === null
           ? Promise.resolve({ diff: "", accepted: [] as string[] })
           : bridge.changes(repo)
         : bridge.scopedDiff(thread, scope.kind, sha).then((diff) => ({ diff, accepted: [] as string[] }));
-    return read.then(
+    return asked.then(
       (c) => {
-        setChanges({ files: parseDiff(c.diff), accepted: new Set(c.accepted) });
+        setRead({ of, changes: { files: parseDiff(c.diff), accepted: new Set(c.accepted) } });
         setError(null);
       },
       (e) => setError(String(e)),
@@ -68,7 +71,7 @@ export function useScopes(bridge: Bridge, thread: number | null, version: unknow
     let live = true;
     bridge.diffScopes(thread).then(
       (s) => live && setScopes(s),
-      () => live && setScopes(null),
+      () => live && setScopes({ turn: false, commits: [] }),
     );
     return () => {
       live = false;

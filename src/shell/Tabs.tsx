@@ -1,3 +1,6 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Menu, below, type MenuAt } from "./Menu";
+
 /** An open thread, as its tab shows it. */
 export interface TabItem {
   id: number;
@@ -20,10 +23,15 @@ interface TabsProps {
   onNew: () => void;
 }
 
-/** How a tab says where its thread stands: a red dot while it runs, a ring while it waits for the person, a tick
- *  when it's ready or committed, a cross when it failed. Nothing for the rest. */
-function Mark({ status, waiting }: { status: string; waiting: boolean }) {
-  if (waiting) return <span className="tm ring" role="img" aria-label="Waiting for you" />;
+/** What a tab's thread is, in words: where it stands, or that it waits. */
+const says = ({ status, waiting }: TabItem) => (waiting ? "Waiting for you" : status);
+
+/** How a tab says where its thread stands: a red dot while it runs, a ring while it waits for the person's word, a
+ *  tick when it's ready or committed, a cross when it failed. Nothing for the rest. */
+function Mark({ tab }: { tab: TabItem }) {
+  const { status, waiting } = tab;
+  if (waiting || status === "Plan ready" || status === "Needs work")
+    return <span className="tm ring" role="img" aria-label={says(tab)} />;
   if (status === "Running") return <span className="tm run" role="img" aria-label="Running" />;
   if (status === "Ready to accept" || status === "Committed")
     return (
@@ -40,50 +48,145 @@ function Mark({ status, waiting }: { status: string; waiting: boolean }) {
   return null;
 }
 
-/** Home, then each open thread as a tab, in the title bar. Middle-click closes a tab, as in a browser. */
+/** Home, then each open thread as a tab, in the title bar. Home and + always show; the threads between them scroll
+ *  when they don't fit, with a list of them all. Middle-click closes a tab, as in a browser. The tabs are one stop
+ *  for Tab, and the arrow keys move along them. */
 export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: TabsProps) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState(false);
+  const [listAt, setListAt] = useState<MenuAt | null>(null);
+
+  // The tab on show is always whole in view.
+  const show = useCallback(() => {
+    const el = strip.current;
+    if (!el) return;
+    setOver(el.scrollWidth > el.clientWidth + 1);
+    const on = el.querySelector<HTMLElement>("[data-on]");
+    if (!on) return;
+    if (on.offsetLeft < el.scrollLeft) el.scrollLeft = on.offsetLeft;
+    else if (on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)
+      el.scrollLeft = on.offsetLeft + on.offsetWidth - el.clientWidth;
+  }, []);
+  const names = open.map((t) => t.title).join("\n");
+  useLayoutEffect(show, [show, current, names, over]);
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined" || !strip.current) return;
+    const sizes = new ResizeObserver(show);
+    sizes.observe(strip.current);
+    return () => sizes.disconnect();
+  }, [show]);
+
+  const picked = open.some((t) => t.id === current);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const at = all.indexOf(e.target as HTMLButtonElement);
+    if (at < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "ArrowRight") all[(at + 1) % all.length].focus();
+    else if (e.key === "ArrowLeft") all[(at - 1 + all.length) % all.length].focus();
+    else if (e.key === "Home") all[0].focus();
+    else if (e.key === "End") all[all.length - 1].focus();
+    else if (e.key === "Delete" && at > 0) onClose(open[at - 1].id);
+    else return;
+    e.preventDefault();
+  };
+
   return (
-    <div className="tabs" role="tablist" aria-label="Open threads">
+    <div className="tabs" role="tablist" aria-label="Open threads" onKeyDown={onKeyDown}>
       <button
         type="button"
         role="tab"
         className="tab home"
         aria-label="Home"
+        title="Home"
         aria-selected={home}
+        tabIndex={picked ? -1 : 0}
         onClick={onHome}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />
         </svg>
       </button>
-      {open.map(({ id, title, status, waiting }) => {
-        const on = id === current;
-        return (
-          <div key={id} className="tab" data-on={on || undefined}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={on}
-              title={title}
-              onClick={() => !on && onOpen(id)}
-              onAuxClick={(e) => e.button === 1 && onClose(id)}
-            >
-              <Mark status={status} waiting={waiting} />
-              <span className="tt">{title}</span>
-            </button>
-            <button type="button" className="x" aria-label={`Close "${title}"`} onClick={() => onClose(id)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" />
-              </svg>
-            </button>
-          </div>
-        );
-      })}
-      <button type="button" className="add" aria-label="New tab" title="New thread" onClick={onNew}>
+      {open.length > 0 && (
+        <div
+          className="strip"
+          role="presentation"
+          ref={strip}
+          onWheel={(e) => {
+            if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
+          }}
+        >
+          {open.map((tab) => {
+            const { id, title } = tab;
+            const on = id === current;
+            return (
+              <div key={id} className="tab" role="presentation" data-on={on || undefined}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  tabIndex={on ? 0 : -1}
+                  title={`${title} · ${says(tab)}`}
+                  onClick={() => !on && onOpen(id)}
+                  onAuxClick={(e) => e.button === 1 && onClose(id)}
+                >
+                  <Mark tab={tab} />
+                  <span className="tt">{title}</span>
+                </button>
+                <button
+                  type="button"
+                  className="x"
+                  tabIndex={-1}
+                  aria-label={`Close "${title}"`}
+                  title="Close (Ctrl+W). The thread stays in the list."
+                  onClick={() => onClose(id)}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" />
+                  </svg>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {over && (
+        <button
+          type="button"
+          className="add all"
+          aria-label="All open threads"
+          aria-haspopup="menu"
+          aria-expanded={!!listAt}
+          title={`All ${open.length} open threads`}
+          onClick={(e) => setListAt(listAt ? null : below(e.currentTarget))}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4.5 6.5 8 10l3.5-3.5" />
+          </svg>
+        </button>
+      )}
+      <button type="button" className="add" aria-label="New thread" title="New thread" onClick={onNew}>
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M8 3.5v9M3.5 8h9" />
         </svg>
       </button>
+      {listAt && (
+        <Menu
+          at={listAt}
+          label="All open threads"
+          items={[
+            {
+              group: "Open threads",
+              items: open.map((tab) => ({
+                label: tab.title,
+                note: says(tab),
+                checked: tab.id === current,
+                run: () => tab.id !== current && onOpen(tab.id),
+              })),
+            },
+          ]}
+          onClose={() => setListAt(null)}
+        />
+      )}
     </div>
   );
 }
