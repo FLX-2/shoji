@@ -214,3 +214,46 @@ describe("running only the checks", () => {
     expect(result.reason).toContain("failed the same way before any of this thread's work");
   });
 });
+
+describe("what a check says about old failures", () => {
+  const RED = "\u001b[31m";
+  const OFF = "\u001b[39m";
+  /** Prints as Vitest does, in colour whatever it's told, and names a second test once the greeting breaks. */
+  const COLOURED = `node -e "const f = (n) => console.log('\\u001b[41m\\u001b[1m FAIL \\u001b[22m\\u001b[49m ' + n); f('old.test.js'); if (require('fs').readFileSync('src/hello.js','utf8').includes('broken')) f('greeting.test.js'); process.exit(1)"`;
+
+  it("reads the failing tests through the colours, so one the work broke is still caught", async () => {
+    const provider = team((r) => JSON.stringify(r.messages).includes("Fix what's wrong"));
+    const { result, events } = await go(provider, { checks: [COLOURED] });
+    expect(result.failingTestsBefore).toEqual(["FAIL old.test.js"]);
+    const built = events.find((e) => e.type === "checks" && e.step === "build");
+    expect(built?.type === "checks" && built.results[0]).toMatchObject({ newFailures: ["FAIL greeting.test.js"] });
+    expect(result.status).toBe("ready");
+    expect(result.checks[0]).toMatchObject({ failedBefore: true, failing: ["FAIL old.test.js"] });
+    expect(result.checks[0].unsure).toBeUndefined();
+  });
+
+  it("keeps what a command printed without its colours", async () => {
+    const said = await runCommand(tempRepo(HELLO), `node -e "console.log(process.argv[1])" "${RED}one${OFF}"`);
+    expect(said.output.trim()).toBe("one");
+  });
+
+  it("says it can't tell when the check names no failures, before or after", async () => {
+    const { result } = await go(team(() => true), { checks: [`node -e "process.exit(1)"`] });
+    expect(result.checks[0]).toMatchObject({ failedBefore: true, unsure: true });
+    expect(result.reason).toContain("so Shoji can't tell whether this change broke anything more there");
+  });
+
+  it("looks again when an earlier run knew the check failed but not which tests, before anything counts as old", async () => {
+    const provider = team((r) => JSON.stringify(r.messages).includes("Fix what's wrong"));
+    // What a thread kept from before Shoji could read the names.
+    const { result, events } = await go(provider, {
+      checks: [COLOURED],
+      checkedBefore: true,
+      failingBefore: [COLOURED],
+      changes: { plan: "Say hello.", notes: "Say it to Shoji." },
+    });
+    const built = events.find((e) => e.type === "checks" && e.step === "changes");
+    expect(built?.type === "checks" && built.results[0]).toMatchObject({ newFailures: ["FAIL greeting.test.js"] });
+    expect(result.status).toBe("ready");
+  });
+});

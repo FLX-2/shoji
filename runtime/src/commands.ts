@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import type { CheckResult } from "./events";
 import { failingIn } from "./failures";
+import { plain } from "./teller";
 
 const QUIET_MS = 5 * 60_000;
 const LONGEST_MS = 30 * 60_000;
@@ -74,6 +75,7 @@ export function runCommand(root: string, command: string, hear?: Hear, quietMs =
         hear?.(`\n${why}\n`);
       }
       const ok = status === 0 && !why;
+      output = plain(output);
       // Read from the whole output, since the kept end may not reach the first failures.
       const failing = ok ? [] : failingIn(output);
       const result: CheckResult = {

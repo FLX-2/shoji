@@ -192,4 +192,16 @@ describe("running a task", () => {
     // The work stands where it stood.
     expect(document.querySelector(".stage")?.textContent).toContain("Needs work");
   });
+
+  it("doesn't call a check old when it can't tell what fails in it", async () => {
+    const fake = await startThread();
+    const checks = [
+      { command: "npm test", ok: true, output: "" },
+      { command: "cargo test", ok: false, output: "error: no lock file", failedBefore: true, unsure: true },
+    ];
+    const done = result("ready", "1. Add it.") as Extract<RuntimeEvent, { type: "result" }>;
+    await fake.emit(build, built("Added it."), { type: "checks", step: "build", results: checks }, { type: "result", result: { ...done.result, checks } });
+    await fake.exit(0);
+    expect(document.querySelector(".review .sum")?.textContent).toContain("1 check passed, 1 couldn't be compared");
+  });
 });

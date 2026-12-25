@@ -31,6 +31,9 @@ export interface CheckResult {
   program?: string;
   /** The check failed before Shoji changed anything too, so it isn't the thread's to fix. */
   failedBefore?: boolean;
+  /** With `failedBefore`: its output doesn't name what fails, then or now, so whether the work broke anything more
+   *  there can't be told. */
+  unsure?: boolean;
   /** The tests or errors its output names as failing, when Shoji can read them. */
   failing?: string[];
   /** In a check that failed before Shoji started, the failures that are new since then. */

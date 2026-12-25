@@ -172,7 +172,7 @@ function describe(event: RuntimeEvent): string | null {
       return event.results
         .map(
           (c) =>
-            `  ${c.ok ? "passed" : c.failedBefore ? "failed, as it did before" : c.newFailures ? `failed, newly: ${c.newFailures.join(", ")}` : "failed"}: ${c.command}`,
+            `  ${c.ok ? "passed" : c.unsure ? "failed, and failed before too, but it doesn't name what fails" : c.failedBefore ? "failed, as it did before" : c.newFailures ? `failed, newly: ${c.newFailures.join(", ")}` : "failed"}: ${c.command}`,
         )
         .join("\n");
     case "baseline":

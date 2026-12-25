@@ -6,6 +6,9 @@ const THEN_CHARS = 400;
 
 const COLOURS = new RegExp(String.raw`\u001b\[[0-9;?]*[A-Za-z]`, "g");
 
+/** What a command printed as plain text. Some print colours even when they're told not to. */
+export const plain = (text: string) => text.replace(COLOURS, "").replace(/\r\n?/g, "\n");
+
 /** Gathers what a command prints and tells it in batches, in plain text. */
 export function teller(tell: (text: string) => void) {
   let waiting = "";
@@ -14,7 +17,7 @@ export function teller(tell: (text: string) => void) {
   const flush = () => {
     clearTimeout(timer);
     timer = undefined;
-    const text = waiting.replace(COLOURS, "").replace(/\r\n?/g, "\n");
+    const text = plain(waiting);
     waiting = "";
     if (!text) return;
     tell(told > MOST_CHARS && text.length > THEN_CHARS ? `…${text.slice(-THEN_CHARS)}` : text);
