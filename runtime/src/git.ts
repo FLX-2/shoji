@@ -27,6 +27,15 @@ export function diffOf(root: string, hidden: (file: string) => boolean = () => f
   return git(root, ["diff", "--no-color", ...NOT_LOCKFILES, ...left]).stdout;
 }
 
+/** Whether the branch still stands where it was made, so a diff holds everything the thread did. The branch's own
+ *  log, which git starts when the branch is made, says where that was; without it the answer is no. */
+export function nothingCommitted(root: string): boolean {
+  const branch = git(root, ["symbolic-ref", "--quiet", "HEAD"]).stdout.trim();
+  if (!branch) return false;
+  const made = git(root, ["reflog", "show", "--format=%H", branch, "--"]).stdout.trim().split("\n").at(-1);
+  return !!made && made === git(root, ["rev-parse", "HEAD"]).stdout.trim();
+}
+
 /** What one commit changed, against its parent, in the same form as diffOf. */
 export function commitDiff(root: string, commit: string): string {
   return git(root, ["diff", "--no-color", "--no-renames", `${commit}^`, commit, ...NOT_LOCKFILES]).stdout;

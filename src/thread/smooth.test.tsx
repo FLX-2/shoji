@@ -202,6 +202,19 @@ describe("running a task", () => {
     await fake.exit(1);
     await screen.findByRole("button", { name: "Pick up where it stopped" });
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+
+    // Build is told which request broke off, also when picking it up breaks off too.
+    for (const _ of [1, 2]) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Pick up where it stopped" }));
+      });
+      const { notes } = fake.calls.starts.at(-1)!.changes!;
+      expect(notes).toMatch(/^The last run was stopped before it finished/);
+      expect(notes).toMatch(/isn't finished:\nmake them rounder$/);
+      await fake.emit(result("failed"));
+      await fake.exit(1);
+      await screen.findByRole("button", { name: "Pick up where it stopped" });
+    }
   });
 
   it("only runs the tests when that's all the person asked, and says how they came out", async () => {

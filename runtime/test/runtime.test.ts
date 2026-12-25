@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -174,6 +175,33 @@ describe("thread pipeline", () => {
     expect(steps).toEqual(["changes", "review"]);
     const build = provider.requests.find((r) => roleOf(r) === "builder")!;
     expect(build.messages[0].content).toContain("asked for these changes:\nSay hello to Shoji.");
+    // The thread's task can be a question answered long ago, and undone work leaves no trace in the diff.
+    expect(build.messages[0].content).toContain("Do what the person asked for last");
+    const review = provider.requests.find((r) => roleOf(r) === "reviewer")!;
+    expect(review.messages[0].content).toContain("that is how a finished removal looks");
+  });
+
+  it("doesn't tell Review a missing removal is finished once the thread has committed", async () => {
+    const root = tempRepo({ "src/hello.js": "export default 'hello';\n" });
+    const git = (...args: string[]) =>
+      spawnSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: root });
+    git("checkout", "-q", "-b", "shoji/greeting");
+    fs.writeFileSync(path.join(root, "src/hello.js"), "export default 'hello!';\n");
+    git("commit", "-q", "-a", "-m", "Louder");
+    const provider = team(() => true);
+    await runThread({
+      task: "Make the greeting louder.",
+      stack: STACKS.balanced,
+      provider,
+      workspace: new Workspace(root),
+      checks: [CHECK],
+      cap: 1,
+      changes: { plan: "Add a mark.", notes: "Take the mark out again and greet Shoji." },
+      emit: () => {},
+    });
+    const review = provider.requests.find((r) => roleOf(r) === "reviewer")!;
+    expect(review.messages[0].content).toContain("Take the mark out again");
+    expect(review.messages[0].content).not.toContain("that is how a finished removal looks");
   });
 
   it("moves the build up to the plan model after checks fail twice", async () => {

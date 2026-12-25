@@ -9,7 +9,7 @@ import { runCommand } from "./commands";
 import { removeCopy, scratchCopy } from "./copy";
 import type { CheckResult, Emit, ThreadResult } from "./events";
 import type { Comparison } from "./compare";
-import { diffOf, discardWork } from "./git";
+import { diffOf, discardWork, nothingCommitted } from "./git";
 import { projectInstructions, projectNotes } from "./instructions";
 import { type Earlier, lastChecks, saidBefore } from "./earlier";
 import { holdToSeen, lookBlocks, LOOKED_THE_SAME, sentence, type Shown, unseenIn } from "./look";
@@ -321,8 +321,10 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     step("review", "review", stack.review, async () => {
       if (recheck) await check("review");
       const diff = diffOf(workspace.root, (file) => workspace.isPrivate(file));
+      // Once the thread has committed, the diff starts from that commit, and taking committed work out does show.
+      const undone = changes && nothingCommitted(workspace.root) ? `\n\n${prompts.WHOLE_DIFF}` : "";
       const prompt = withAttachments(
-        reviewPrompt(task + asked + toldBefore("review") + guide, diff, state.checks, state.report),
+        reviewPrompt(task + asked + undone + toldBefore("review") + guide, diff, state.checks, state.report),
         input.attachments,
       );
       const ask = async (content: string | Anthropic.ContentBlockParam[]) =>
@@ -437,7 +439,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       "build",
       stack.build,
       prompts.BUILD,
-      mayAnswer ? `${buildPrompt}\n\n${prompts.ONLY_ASKED}` : buildPrompt,
+      mayAnswer ? `${buildPrompt}\n\n${changes ? prompts.ONLY_ASKED_SINCE : prompts.ONLY_ASKED}` : buildPrompt,
       builderTools,
     );
     // Neither did one that only asked to see the app, which leaves nothing to check.

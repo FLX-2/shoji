@@ -144,6 +144,34 @@ const FIX = "The last run ended with work left to do. Fix what the review asked 
 const RESUME =
   "The last run was stopped before it finished. Carry on from where it stopped and finish the task, keeping the work that's already done.";
 
+const PICK_UP = "Pick up where it stopped";
+const GO_ON = "Keep going";
+const CARRY_ON_WITH = "Carry on with ";
+const FIX_FOUND = "Fix what the review found";
+
+/** What a run that works through the last review is told, with what the review said. */
+function fixNotes(turns: Turn[]): string {
+  const review = turns.map((t) => foldRun(t.events).result?.review).findLast(Boolean);
+  return review ? `${FIX}\n\nThe review said:\n${reviewNotes(review)}` : FIX;
+}
+
+/** What a run that picks up a broken-off one is told: `notes`, and the request that was under way with anything the
+ *  person added while it ran. The thread's own task isn't named, since every run is given that anyway. */
+function pickUpNotes(notes: string, turns: Turn[]): string {
+  const added: string[] = [];
+  for (let i = turns.length - 1; i > 0; i--) {
+    const turn = turns[i];
+    if (["question", "review", "checks"].includes(turn.kind)) continue;
+    if (foldRun(turn.events).result?.status === "answered") continue;
+    added.unshift(...(turn.steers ?? []));
+    // Picking up is no request of its own: what it carried on with came before it.
+    if (turn.ask === PICK_UP || turn.ask === GO_ON || turn.ask.startsWith(CARRY_ON_WITH)) continue;
+    if (turn.kind === "changes") added.unshift(turn.ask === FIX_FOUND ? fixNotes(turns.slice(0, i)) : turn.ask);
+    break;
+  }
+  return added.length ? `${notes}\n\nIt was working on this request, which isn't finished:\n${added.join("\n\n")}` : notes;
+}
+
 /** A thread the app holds, under a key of its own, since a new thread has no ledger id until its run starts. */
 export interface Held {
   key: number;
@@ -366,7 +394,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
         { ask, kind, events: [], ...("committed" in after && thread.committed && { committedBefore: thread.committed }) },
         {
           thread: thread.id!,
-          notes,
+          notes: notes === RESUME || notes === KEEP_GOING ? pickUpNotes(notes, thread.turns) : notes,
           plan,
           branch: thread.branch ?? "",
           ...(kind !== "changes" && { kind }),
@@ -411,26 +439,18 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   );
 
   /** Raises the thread's limit by `extra` dollars and picks the work up where it stopped. */
-  const keepGoing = useCallback((extra: number) => carryOn("Keep going", KEEP_GOING, "changes", extra), [carryOn]);
+  const keepGoing = useCallback((extra: number) => carryOn(GO_ON, KEEP_GOING, "changes", extra), [carryOn]);
 
   /** Raises the thread's limit by `extra` dollars and works through what the last review asked for. */
   const fix = useCallback(
-    (extra: number) => {
-      const review = thread?.turns.map((t) => foldRun(t.events).result?.review).findLast(Boolean);
-      carryOn(
-        "Fix what the review found",
-        review ? `${FIX}\n\nThe review said:\n${reviewNotes(review)}` : FIX,
-        "changes",
-        extra,
-      );
-    },
+    (extra: number) => carryOn(FIX_FOUND, fixNotes(thread?.turns ?? []), "changes", extra),
     [thread, carryOn],
   );
 
   /** Picks the work up where a run stopped or broke off, within what's left of the thread's limit, or with
    *  `extra` more when none is left. */
   const resume = useCallback(
-    (extra = 0) => carryOn("Pick up where it stopped", RESUME, "changes", extra),
+    (extra = 0) => carryOn(PICK_UP, RESUME, "changes", extra),
     [carryOn],
   );
 
@@ -439,7 +459,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   const carryOnWith = useCallback(
     (stack: Stack, name: string, extra = 0) => {
       if (!shown) return;
-      carryOnHeld({ ...shown, thread: { ...shown.thread, stack } }, `Carry on with ${name}`, RESUME, "changes", extra);
+      carryOnHeld({ ...shown, thread: { ...shown.thread, stack } }, `${CARRY_ON_WITH}${name}`, RESUME, "changes", extra);
     },
     [shown, carryOnHeld],
   );
@@ -590,7 +610,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
         if (live !== undefined) await bridge.answerAsk(live, allow, permission);
       },
       build: (id: number) => carryOnHeld(byId(id), "Build it", "", "build"),
-      keepGoing: (id: number, extra: number) => carryOnHeld(byId(id), "Keep going", KEEP_GOING, "changes", extra),
+      keepGoing: (id: number, extra: number) => carryOnHeld(byId(id), GO_ON, KEEP_GOING, "changes", extra),
     }),
     [bridge, byId, liveRunOf, updateLast, carryOnHeld],
   );

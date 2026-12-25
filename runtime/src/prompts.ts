@@ -8,6 +8,13 @@ When the message only asks a question, such as how something works or how to tes
 /** What Build is told when it may be handed a question rather than a change. */
 export const ONLY_ASKED = `If what the person wrote last only asks something and asks for no change, change nothing and run nothing. Start your reply with a line "ANSWER:" and answer them directly and briefly, in plain words.`;
 
+/** What Review is told about the diff of a follow-up, where undoing earlier work leaves no trace. True only while
+ *  the thread has committed nothing. */
+export const WHOLE_DIFF = `The diff compares the project before this conversation began with how it is now, so it holds all the work so far, not only the last request's. Something added earlier in the conversation and taken out again isn't in it at all, and that is how a finished removal looks. If it were still there, the diff would show it as added.`;
+
+/** The same for a message that follows on in a thread, whose task can itself be a question answered long ago. */
+export const ONLY_ASKED_SINCE = `The task at the top is how the thread began. Do what the person asked for last, after "The person asked for these changes", even when that task was a question. Only if that last request itself just asks something and asks for no change, change nothing and run nothing: start your reply with a line "ANSWER:" and answer it directly and briefly, in plain words.`;
+
 /** For Build on one of the person's own agents, which can't be given the open_preview tool. */
 export const NO_SERVER = `Don't start the project's dev server: it would stop when you finish. If the person asks to run or see the app, tell them to write "run the dev server" here, which opens it in Preview beside this conversation.`;
 
