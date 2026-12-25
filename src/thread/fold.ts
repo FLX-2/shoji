@@ -74,6 +74,8 @@ export interface RunView {
   /** Set while checks run between the steps: which one is going, and whether it looks at the project as it was
    *  before the work. */
   checking?: { command?: string; before?: boolean; at: number };
+  /** How the checks came out in a run that only ran them. */
+  checked?: CheckResult[];
   /** The name Scout gave the task, on its brief's TITLE: line. */
   title?: string;
   /** How many of the person's steers a step has taken in so far. */
@@ -119,6 +121,7 @@ export function foldRun(events: RuntimeEvent[]): RunView {
   let heard = 0;
   const commands: CommandView[] = [];
   let checking: RunView["checking"];
+  let checked: CheckResult[] | undefined;
 
   for (const event of events) {
     switch (event.type) {
@@ -183,6 +186,7 @@ export function foldRun(events: RuntimeEvent[]): RunView {
       case "checks": {
         const step = last(event.step);
         if (step) step.checks = event.results;
+        else checked = event.results;
         checking = undefined;
         break;
       }
@@ -245,6 +249,7 @@ export function foldRun(events: RuntimeEvent[]): RunView {
     heard,
     commands,
     ...(checking && { checking }),
+    ...(checked && { checked }),
     ...(asking !== undefined && { asking, ...(askingTool && { askingTool }) }),
     ...(unreached.length && { unreached }),
     ...(compare && { compare }),
@@ -308,9 +313,8 @@ export function doingLabel(doing: Doing): string {
 }
 
 /** What the checks between two steps are doing, in a few words. */
-export function checkingLabel({ command, before }: NonNullable<RunView["checking"]>): string {
-  if (before) return "Checking the project as it was before";
-  return command ? `Running ${command}` : "Running the checks";
+export function checkingLabel({ before }: NonNullable<RunView["checking"]>): string {
+  return before ? "Checking the project before the change" : "Running the checks";
 }
 
 /** A model's short name, as the conversation shows it beside each step. */

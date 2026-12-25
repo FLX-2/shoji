@@ -100,7 +100,7 @@ export interface RunRequest {
 
 /** How a run carries a thread on: changes to the work, building the plan or building it again from the start,
  *  reviewing the work again, a new plan, or a question. */
-export type CarryOn = "changes" | "build" | "rebuild" | "review" | "replan" | "question";
+export type CarryOn = "changes" | "build" | "rebuild" | "review" | "checks" | "replan" | "question";
 
 export interface ChangesRequest {
   /** The thread's id in the ledger. */

@@ -21,6 +21,15 @@ describe("routing a message", () => {
     expect(guessRoute("Can you make it blue?", "work")).toBe("change");
   });
 
+  it("only runs the tests when that's all a message asks", () => {
+    for (const said of ["try the testing once more", "Run the tests again", "ok, run all the tests please", "rerun the checks", "can you run the test suite?", "test it again"])
+      expect(guessRoute(said, "work"), said).toBe("checks");
+    for (const said of ["run the tests and fix what fails", "add tests for the toggle", "test it on mobile and make it fit", "write the tests again"])
+      expect(guessRoute(said, "work"), said).toBe("change");
+    // Before there's work, there's nothing of the thread's to test.
+    expect(guessRoute("run the tests", "home")).toBe("task");
+  });
+
   it("reads a short next step said in words as its chip, only where it can happen", () => {
     expect(readMessage("looks good, commit it", reading("work", ["commit"]))).toEqual({ move: "commit" });
     expect(readMessage("Build it.", reading("planned", ["build"]))).toEqual({ move: "build" });

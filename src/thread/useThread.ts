@@ -230,7 +230,8 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
           repo: next.repo,
           task: next.context ? `${next.task}\n\n${next.context}` : next.task,
           stack: how.once ?? next.stack,
-          cap: next.cap - spent,
+          // Running the checks spends nothing, so a thread at its limit can still do it.
+          cap: turn.kind === "checks" ? Math.max(next.cap - spent, 0.01) : next.cap - spent,
           changes,
           ask: turn.ask,
           ...(planOnly && { planOnly }),
@@ -395,6 +396,9 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     (ask: string, extra = 0, once?: Stack) => carryOn(ask, ask, "review", extra, once),
     [carryOn],
   );
+
+  /** Runs the checks on the work as it is, calling no model. */
+  const runChecks = useCallback((ask: string) => carryOn(ask, "", "checks"), [carryOn]);
 
   /** Makes the changes a pull request came back with: `ask` is what the thread shows, `notes` what Build reads. */
   const fixPull = useCallback(
@@ -641,6 +645,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     start,
     requestChanges,
     reviewAgain,
+    runChecks,
     steer,
     queue,
     unqueue,

@@ -163,3 +163,54 @@ describe("the project's own checks", () => {
     expect(fs.existsSync(path.join(touched.root, "src-tauri/src/main.rs"))).toBe(true);
   });
 });
+
+describe("asking about commands", () => {
+  const runs = (commands: string[]) =>
+    new ScriptedProvider((request, index) => {
+      const turn = request.messages.filter((m) => m.role === "assistant").length;
+      if (roleOf(request) === "builder" && turn < commands.length)
+        return reply([{ tool: "run_command", input: { command: commands[turn] } }]);
+      return team(() => true).answer(request, index);
+    });
+
+  it("runs tests without asking, and asks about the rest", async () => {
+    const asked: string[] = [];
+    await go(runs(["npm test", "echo hello"]), {
+      quick: true,
+      checks: [UNBROKEN],
+      ask: async (command) => {
+        asked.push(command);
+        return true;
+      },
+    });
+    expect(asked).toEqual(["echo hello"]);
+  });
+
+  it("stops asking for the rest of the run once the person says so, except about risky ones", async () => {
+    let permission: "ask" | "auto" = "ask";
+    const asked: string[] = [];
+    await go(runs(["echo one", "echo two", "git push origin main"]), {
+      quick: true,
+      checks: [UNBROKEN],
+      permission: () => permission,
+      ask: async (command) => {
+        asked.push(command);
+        permission = "auto";
+        return command.startsWith("echo");
+      },
+    });
+    expect(asked).toEqual(["echo one", "git push origin main"]);
+  });
+});
+
+describe("running only the checks", () => {
+  it("calls no model, and tells an old failure from a new one", async () => {
+    const provider = team(() => true);
+    const old = `node -e "console.log('FAIL src/old.test.js'); process.exit(1)"`;
+    const { result } = await go(provider, { checks: [UNBROKEN, old], checkedBefore: true, checksOnly: { plan: "Say hello." } });
+    expect(provider.requests).toHaveLength(0);
+    expect(result).toMatchObject({ status: "answered", plan: "Say hello.", cost: 0 });
+    expect(result.checks.map((c) => !!c.failedBefore)).toEqual([false, true]);
+    expect(result.reason).toContain("failed the same way before any of this thread's work");
+  });
+});

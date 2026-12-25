@@ -132,7 +132,7 @@ button {
 /* Hover fills the whole tab, as every other row and button does. */
 .tabs .tab:hover {
   color: var(--z9);
-  background: rgba(var(--ink-rgb), 0.06);
+  background: rgba(var(--ink-rgb), 0.04);
 }
 
 /* The tab on show is lifted, like the pick in a tray. */

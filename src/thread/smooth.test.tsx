@@ -106,11 +106,11 @@ describe("running a task", () => {
   it("says the checks are running between the steps, and which look at the project as it was", async () => {
     const fake = await startThread();
     await fake.emit(starts("npm test", true));
-    expect(document.querySelector(".stage")?.textContent).toContain("Checking the project as it was before");
+    expect(document.querySelector(".stage")?.textContent).toContain("Checking the project before the change");
     await fake.emit(ends("npm test"), { type: "baseline", failingBefore: [], failingTestsBefore: [] }, build, built("Done."));
     await fake.emit({ type: "doing", step: "build", what: "checks", at: Date.now() }, starts("npm test"));
-    expect(document.querySelector(".stage")?.textContent).toContain("Running npm test");
-    expect(document.querySelector(".st.now")?.textContent).toContain("Running the checks");
+    expect(document.querySelector(".stage")?.textContent).toContain("Running the checks");
+    expect(document.querySelector(".st.now")?.textContent).toContain("Running npm test");
   });
 
   it("switches to Auto from the ask, and allows the one that waits", async () => {
@@ -167,5 +167,29 @@ describe("running a task", () => {
     await fake.exit(0);
     await waitFor(() => expect(document.querySelector(".stage")?.textContent).toContain("Ready to accept"));
     expect(document.querySelector(".convo")?.textContent).not.toContain("ANSWER:");
+  });
+
+  it("only runs the tests when that's all the person asked, and says how they came out", async () => {
+    const fake = await startThread();
+    await fake.emit(build, built("Added it."), result("needs-work", "1. Add it."));
+    await fake.exit(0);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "try the testing once more" } });
+    expect(screen.getByRole("button", { name: "Run the tests · no model" })).toBeTruthy();
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+    expect(fake.calls.starts[1].changes?.kind).toBe("checks");
+    const ran = { command: "npm test", ok: false, output: "3 failed", failedBefore: true };
+    const done = result("answered", "1. Add it.") as Extract<RuntimeEvent, { type: "result" }>;
+    await fake.emit(
+      { type: "checks", step: "checks", results: [ran] },
+      { type: "result", result: { ...done.result, checks: [ran], reason: "npm test fails, and failed the same way before." } },
+    );
+    await fake.exit(0);
+    expect(screen.getByText("npm test fails, and failed the same way before.")).toBeTruthy();
+    expect(document.querySelector(".review .sum")?.textContent).toContain("1 check failing, as before");
+    // The work stands where it stood.
+    expect(document.querySelector(".stage")?.textContent).toContain("Needs work");
   });
 });

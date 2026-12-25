@@ -122,6 +122,8 @@ interface ThreadViewProps {
     ask: string,
     once?: Stack,
   ) => void | boolean | Promise<void | boolean>;
+  /** Runs the checks on the work as it is, calling no model. */
+  onRunChecks: (ask: string) => void;
   /** Hands what the person wrote to the step that's working. */
   onSteer: (text: string) => void;
   /** Keeps a message to send once the run ends. */
@@ -295,6 +297,7 @@ export function ThreadView({
   onDiscardOthers,
   onRequestChanges,
   onReviewAgain,
+  onRunChecks,
   onSteer,
   onQueue,
   onUnqueue,
@@ -358,12 +361,15 @@ export function ThreadView({
   const lastRun = runs[runs.length - 1];
   // A question changes nothing, so where the thread stands comes from the last run that did the work.
   // One sent as a change can turn out to be a question too, and is answered without touching the work.
-  const works = (t: Turn, i: number) => t.kind !== "question" && runs[i].result?.status !== "answered";
+  const asks = (t: Turn) => t.kind === "question" || t.kind === "checks";
+  const works = (t: Turn, i: number) => !asks(t) && runs[i].result?.status !== "answered";
   const workAt = thread.turns.some(works)
     ? thread.turns.findLastIndex(works)
-    : thread.turns.findLastIndex((t) => t.kind !== "question");
+    : thread.turns.findLastIndex((t) => !asks(t));
   const lastWork = workAt < 0 ? lastRun : runs[workAt];
   const workTurn = workAt < 0 ? last : thread.turns[workAt];
+  // How the checks stand: as the last work left them, or as they came out when they were last run since.
+  const lastChecks = (runs.slice(workAt + 1).findLast((run) => run.checked)?.checked ?? lastWork.result?.checks);
   // A finished step of the latest work can be done again on another model, until the work is accepted or thrown away.
   const redoable =
     !!onRedo &&
@@ -787,6 +793,8 @@ export function ThreadView({
           : onReplan(said.text, once);
       case "review":
         return onReviewAgain(said.text, once);
+      case "checks":
+        return onRunChecks(said.text);
       default:
         return onRequestChanges(said.text, once);
     }
@@ -1273,7 +1281,7 @@ export function ThreadView({
               {commitError && <span className="err">{commitError}</span>}
               <span className="sum">
                 {dotted([
-                  !thread.committed && checksSummary(lastWork.result?.checks),
+                  !thread.committed && checksSummary(lastChecks),
                   !thread.committed &&
                     spentOut &&
                     `the ${formatCost(thread.cap)} limit is spent`,
@@ -1329,7 +1337,8 @@ export function ThreadView({
                   : "Ask, change something, or say what's next…"
             }
             {...(spentOut &&
-              !running && {
+              !running &&
+              !("route" in reading && reading.route.kind === "checks") && {
                 sendLabel: `Send, up to ${formatCost(more)} more`,
               })}
             onSend={(text) => {
@@ -1426,7 +1435,7 @@ export function ThreadView({
                     label="Route this message"
                     items={ROUTES[where].map((kind) => ({
                       label: ROUTE_NAMES[kind].label,
-                      hint: modelName(thread.stack[LEADS[kind]].model),
+                      hint: kind === "checks" ? "no model" : modelName(thread.stack[LEADS[kind]].model),
                       ...("route" in reading &&
                         reading.route.kind === kind && { hint: "✓" }),
                       run: () => setPicked(kind),
@@ -1439,7 +1448,7 @@ export function ThreadView({
                   !!handOffs?.length &&
                   ("move" in reading
                     ? reading.move !== "commit" && reading.move !== "push"
-                    : reading.route.kind !== "answer") && (
+                    : reading.route.kind !== "answer" && reading.route.kind !== "checks") && (
                     <>
                       <button
                         type="button"
@@ -1473,7 +1482,7 @@ export function ThreadView({
                   onTier &&
                   ("move" in reading
                     ? reading.move !== "commit" && reading.move !== "push"
-                    : reading.route.kind !== "answer") && (
+                    : reading.route.kind !== "answer" && reading.route.kind !== "checks") && (
                     <div
                       className="seg tier"
                       role="radiogroup"
@@ -1493,14 +1502,15 @@ export function ThreadView({
                       ))}
                     </div>
                   )}
-                {spentOut ? (
+                {spentOut && !("route" in reading && reading.route.kind === "checks") ? (
                   <span className="est">Up to {formatCost(more)} more</span>
                 ) : (
                   priceOf &&
                   !running &&
                   !thread.committed &&
                   typed.trim() !== "" &&
-                  "route" in reading && (
+                  "route" in reading &&
+                  reading.route.kind !== "checks" && (
                     <span
                       className="est"
                       title={priceSays(priceOf(reading.route.kind), Math.max(0, thread.cap - spent), "run", "messages like this")}
@@ -1825,7 +1835,7 @@ function TurnView({
               <CompareRow compare={run.compare} live={false} onCompare={onCompare} />
             </ol>
           )}
-          {(run.steps.length > 0 || (live && run.checking)) && !folded && (
+          {(run.steps.length > 0 || run.checked || (live && run.checking)) && !folded && (
             <ol className="steps">
               {run.steps.map((_, i) => (
                 <StepRow
@@ -1845,6 +1855,21 @@ function TurnView({
                 />
               ))}
               {live && run.checking && <CheckingRow checking={run.checking} />}
+              {run.checked && (
+                <li className="st done">
+                  <span className="c" aria-hidden="true">
+                    <Tick />
+                  </span>
+                  <div className="sb">
+                    <div className="sl">Ran the checks</div>
+                    {run.checked.length > 0 && (
+                      <div className="work">
+                        <Checks checks={run.checked} />
+                      </div>
+                    )}
+                  </div>
+                </li>
+              )}
               {run.compare && (live || !run.compare.running) && (
                 <CompareRow
                   compare={run.compare}
@@ -2096,7 +2121,7 @@ function CheckingRow({ checking }: { checking: NonNullable<RunView["checking"]> 
       </span>
       <div className="sb">
         <div className="sl">
-          {checking.before ? "Checking the project as it was before" : "Running the checks"}
+          {checkingLabel(checking)}
         </div>
         {checking.command && (
           <DoingLine doing={{ what: "tool", tool: "run_command", target: checking.command, at: checking.at }} />
@@ -2493,7 +2518,8 @@ function Outcome({
         cost.
       </p>
     );
-  if (run.result?.status === "answered") return null;
+  if (run.result?.status === "answered")
+    return run.checked && run.result.reason ? <p className="outcome">{run.result.reason}</p> : null;
   const result = run.result;
   let text: string;
   if (turn.error) text = turn.error;

@@ -57,6 +57,8 @@ Options:
                       is built again from the start
   --review            Run the checks and review the work in the project again, against
                       the plan in --plan-file
+  --checks-only       Run the checks on the work in the project and say how they came out,
+                      with no model called; needs --plan-file
   --review-notes <notes>
                       With --review, what the person asked the review to look at
   --replan <notes>    Scout and plan again from the plan in --plan-file and the person's
@@ -275,6 +277,7 @@ async function main() {
       build: { type: "boolean", default: false },
       fresh: { type: "boolean", default: false },
       review: { type: "boolean", default: false },
+      "checks-only": { type: "boolean", default: false },
       "review-notes": { type: "string" },
       replan: { type: "string" },
       question: { type: "string" },
@@ -341,12 +344,13 @@ async function main() {
     values.changes !== undefined,
     values.build,
     values.review,
+    values["checks-only"],
     values.replan !== undefined,
     values.question !== undefined,
   ].filter(Boolean).length;
-  if (continuing > 1) fail("Use one of --changes, --build, --review, --replan and --question.");
+  if (continuing > 1) fail("Use one of --changes, --build, --review, --checks-only, --replan and --question.");
   if (continuing && values.question === undefined && !values["plan-file"])
-    fail("--changes, --build, --review and --replan need --plan-file.");
+    fail("--changes, --build, --review, --checks-only and --replan need --plan-file.");
   if (values.quick && (continuing || values["plan-only"])) fail("--quick starts a thread; use it alone.");
   if (values.lead && (continuing || values["plan-only"] || values.quick)) fail("--lead starts a thread; use it alone.");
   if (values.fresh && !values.build) fail("--fresh goes with --build.");
@@ -471,6 +475,7 @@ async function main() {
       ...(values.review && {
         reviewAgain: { plan, ...(values["review-notes"] && { notes: values["review-notes"] }) },
       }),
+      ...(values["checks-only"] && { checksOnly: { plan } }),
       replan,
       failingBefore: values["failing-before"],
       failingTestsBefore: values["failing-test-before"],

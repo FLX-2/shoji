@@ -61,6 +61,8 @@ export interface ThreadInput {
   fresh?: boolean;
   /** Only run the checks and review the work already in the project again, against this plan. */
   reviewAgain?: { plan: string; notes?: string };
+  /** Only run the checks on the work already in the project and say how they came out. No model is called. */
+  checksOnly?: { plan: string };
   /** Checks that failed before the thread's first build. A changes run can't see the project as it
    *  was, so it's told. */
   failingBefore?: string[];
@@ -343,6 +345,11 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     // takes every step instead.
     if (input.lead && !isAgentModel(stack.scout.model) && !input.reviewAgain && !changes && !approved && !replan && !input.quick && !input.planOnly)
       return await led();
+    if (input.checksOnly) {
+      state.plan = input.checksOnly.plan;
+      await check("checks");
+      return finish("answered", saidOf(state.checks));
+    }
     if (input.reviewAgain) {
       state.plan = input.reviewAgain.plan;
       state.review = await review(true);
@@ -678,6 +685,28 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
 }
 
 /** Why a check couldn't run, naming the program that couldn't start, which is often not the command's own. */
+/** How the checks came out, for a run that only ran them. */
+function saidOf(checks: CheckResult[]): string {
+  if (!checks.length) return "This project has no tests or checks Shoji can find, so there was nothing to run.";
+  const missing = checks.filter((c) => c.missing);
+  if (missing.length) return missing.map(whyMissing).join(" ");
+  const names = (some: CheckResult[]) => some.map((c) => c.command).join(" and ");
+  const old = checks.filter((c) => c.failedBefore);
+  const failed = checks.filter((c) => !c.ok && !c.failedBefore);
+  const was = old.length === 1 ? "fails" : "fail";
+  return [
+    failed.length
+      ? `${names(failed)} ${failed.length === 1 ? "fails" : "fail"}${failed.some((c) => c.newFailures) ? ", with failures that weren't there before the work" : ""}.`
+      : old.length < checks.length
+        ? `${old.length ? "Everything else passes" : `${names(checks)} ${checks.length === 1 ? "passes" : "pass"}`}.`
+        : "",
+    old.length ? `${names(old)} ${was}, and failed the same way before any of this thread's work.` : "",
+  ]
+    .filter(Boolean)
+    .reverse()
+    .join(" ");
+}
+
 function whyMissing({ command, program }: CheckResult): string {
   const own = !program || command.trim().split(/\s+/)[0] === program;
   return own

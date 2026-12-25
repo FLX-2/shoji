@@ -437,7 +437,8 @@ struct Changes {
     /// The thread's branch, which the project must still be on.
     branch: String,
     /// "changes" to the work (the default), "build" for an approved plan, "rebuild" to build it again
-    /// from the start, "review" to check and review the work again, "replan" for notes on the plan,
+    /// from the start, "review" to check and review the work again, "checks" to only run the checks, "replan" for
+    /// notes on the plan,
     /// "question" for a question about the work, which changes nothing, or "aside" for a question asked on the
     /// side, which can go while the work runs and never joins the conversation.
     #[serde(default)]
@@ -459,6 +460,7 @@ impl Changes {
             Some("build") => "build",
             Some("rebuild") => "rebuild",
             Some("review") => "review",
+            Some("checks") => "checks",
             Some("replan") => "replan",
             Some("question") => "question",
             Some("aside") => "aside",
@@ -589,6 +591,7 @@ fn start_run(
         match changes.kind() {
             "build" => args.push("--build".into()),
             "rebuild" => args.extend(["--build".into(), "--fresh".into()]),
+            "checks" => args.push("--checks-only".into()),
             "review" if changes.notes.is_empty() => args.push("--review".into()),
             "review" => args.extend(["--review".into(), "--review-notes".into(), changes.notes]),
             // The runtime answers it as any question: the ledger is what keeps it apart.

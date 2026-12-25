@@ -2,6 +2,13 @@
 const OPENERS =
   /^(ok(ay)?|cool|great|perfect|nice( work| one)?|thanks( a lot| so much)?|thank you|awesome|amazing|alright|hey( there)?|hi|hello|so|and|but|also|well|h+m+|wait|sorry|yes|yeah|yep|no|sweet|got it|love (it|this)|looks (good|great)|good( job| work)?|quick question|question|btw|by the way|actually|just curious|curious)\b[\s,.:;!-]*/i;
 
+/** A sentence without the words it opens with that say nothing about what it wants. */
+export function withoutOpeners(sentence: string): string {
+  let said = sentence.trim();
+  for (let open; (open = said.match(OPENERS)) && open[0]; ) said = said.slice(open[0].length);
+  return said;
+}
+
 /** Verbs that ask for work when a sentence starts with one, or joins one on. */
 const VERB =
   "add|make|change|fix|remove|delete|update|rename|move|use|set|put|create|write|build|implement|replace|refactor|show|hide|turn|let|try|run|install|convert|clean|bump|revert|undo|merge|split|style|center|centre|align|keep|stop|start|give|do(?! (you|we|i|they)\\b)|redo|apply|swap|allow|support|bring|get|improve|polish|finish|continue|extract|wire|connect|drop";
@@ -57,8 +64,7 @@ export function readsAsQuestion(text: string): boolean {
   if (!all || all.length > 800) return false;
   let asks = false;
   for (const sentence of all.split(/(?<=[.!?])\s+|\n+/)) {
-    let said = sentence.trim();
-    for (let open; (open = said.match(OPENERS)) && open[0]; ) said = said.slice(open[0].length);
+    const said = withoutOpeners(sentence);
     if (!said) continue;
     if (isAsk(said)) asks = true;
     else if (!isAside(said)) return false;

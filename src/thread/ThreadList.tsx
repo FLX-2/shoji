@@ -24,10 +24,10 @@ export function threadStatus(record: LedgerThread): string {
   if (thread.runs.at(-1)?.status === null) return "Running";
   // A thread that has only been asked questions so far stands where its last answer left it.
   const asked = thread.runs.at(-1)?.status;
-  if (asked && thread.runs.every((run) => run.kind === "question")) return asked === "answered" ? "Answered" : STATUS[asked];
+  if (asked && thread.runs.every((run) => run.kind === "question" || run.kind === "checks")) return asked === "answered" ? "Answered" : STATUS[asked];
   // A message sent as a change or a task can turn out to be a question, which Shoji answers and leaves the work
   // as it was. When nothing but answers came back, the thread stands at the last one.
-  const work = thread.runs.filter((run) => run.kind !== "question");
+  const work = thread.runs.filter((run) => run.kind !== "question" && run.kind !== "checks");
   const last = (work.findLast((run) => run.status !== "answered") ?? work.at(-1))?.status;
   return last === "answered" ? "Answered" : last ? STATUS[last] : "Running";
 }

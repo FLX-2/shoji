@@ -396,7 +396,7 @@ export function HomeView({
                     label="Route this task"
                     items={ROUTES.home.map((kind) => ({
                       label: ROUTE_NAMES[kind].label,
-                      hint: kind === route.kind ? "✓" : modelName(stack[LEADS[kind]].model),
+                      hint: kind === route.kind ? "✓" : kind === "checks" ? "" : modelName(stack[LEADS[kind]].model),
                       run: () => setPicked(kind),
                     }))}
                     onClose={() => setRouteAt(null)}

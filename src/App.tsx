@@ -140,6 +140,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     start,
     requestChanges,
     reviewAgain,
+    runChecks,
     steer,
     queue,
     unqueue,
@@ -1309,6 +1310,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     onStop={stop}
                     onRequestChanges={sending(requestChanges)}
                     onReviewAgain={sending(reviewAgain)}
+                    onRunChecks={runChecks}
                     onSteer={steer}
                     onQueue={queue}
                     onUnqueue={unqueue}
