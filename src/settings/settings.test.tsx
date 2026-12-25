@@ -197,7 +197,38 @@ describe("Settings", () => {
     fireEvent.click(within(pages).getByRole("button", { name: "Interface" }));
     expect(screen.getByRole("switch", { name: "Tell me when a thread needs me" })).toBeTruthy();
     expect(screen.queryByPlaceholderText("sk-ant-…")).toBeNull();
-    expect(within(pages).getByRole("button", { name: "Run setup again" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Run setup again" })).toBeTruthy();
+  });
+
+  it("stands in for the sidebar, and Back, Esc or its gear closes it to where the person was", async () => {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ setupDone: true }));
+    render(<App bridge={fakeBridge().bridge} />);
+    fireEvent.click(screen.getByRole("button", { name: "Receipts" }));
+    const open = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+      });
+      expect(screen.getByRole("navigation", { name: "Settings pages" })).toBeTruthy();
+      expect(screen.queryByRole("navigation", { name: "App sections" })).toBeNull();
+    };
+    const closed = () => {
+      expect(screen.queryByRole("navigation", { name: "Settings pages" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Receipts" }).getAttribute("aria-current")).toBe("page");
+    };
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    closed();
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    closed();
+    await open();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    closed();
+    // Esc leaves Settings open while there's writing in a field.
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Data" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: /Private files/ }), { key: "Escape" });
+    expect(screen.getByRole("navigation", { name: "Settings pages" })).toBeTruthy();
   });
 
   it("lists every keyboard shortcut, with this computer's keys", async () => {

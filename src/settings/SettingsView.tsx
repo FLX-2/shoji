@@ -11,7 +11,7 @@ import { GeminiRow } from "./GeminiRow";
 import type { Gemini } from "../stack/gemini";
 import { OllamaRow } from "./OllamaRow";
 import { LocalRow } from "./LocalRow";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { type McpServer, parseMcpServers } from "../../runtime/src/mcpConfig";
 import { DEFAULT_PRIVATE } from "../../runtime/src/private";
 import type { Stack } from "../../runtime/src/stack";
@@ -29,6 +29,7 @@ import { describeStack } from "../stack/lock";
 import { fileName } from "../thread/useThread";
 import { MoneyRow } from "./MoneyRow";
 import { keyLabel, SHORTCUTS } from "./shortcuts";
+import { SECTIONS } from "../shell/sections";
 import { formatBytes } from "./size";
 
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
@@ -37,6 +38,8 @@ import type { Prefs } from "./prefs";
 interface SettingsViewProps {
   page: SettingsPage;
   onPage: (page: SettingsPage) => void;
+  /** Closes Settings, back to what was on show before it opened. */
+  onClose: () => void;
   prefs: Prefs;
   onChange: (change: Partial<Prefs>) => void;
   stack: Stack;
@@ -65,24 +68,77 @@ interface SettingsViewProps {
   onClearOldData: () => Promise<number>;
 }
 
-/** The pages of Settings, in the order the side lists them, under their groups. */
+/** The pages of Settings, in the order the side lists them, under their groups. Icons are on a 24px grid, as the
+ *  sidebar's are. */
 export const SETTINGS_PAGES = [
-  { id: "look", group: "App", label: "Look", note: "Changes apply at once" },
-  { id: "interface", group: "App", label: "Interface" },
-  { id: "shortcuts", group: "App", label: "Shortcuts" },
-  { id: "models", group: "Models", label: "Models and keys", note: "Changes apply to the next thread" },
-  { id: "spending", group: "Models", label: "Spending" },
-  { id: "tools", group: "Workspace", label: "Tools and commands" },
-  { id: "data", group: "Workspace", label: "Data" },
+  {
+    id: "look",
+    group: "App",
+    label: "Look",
+    note: "Changes apply at once",
+    icon: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 4v16M12 8h3.5M12 12h4.5M12 16h3.5",
+  },
+  { id: "interface", group: "App", label: "Interface", icon: "M4 5h16v14H4zM9.5 5v14" },
+  {
+    id: "shortcuts",
+    group: "App",
+    label: "Shortcuts",
+    icon: "M3 7h18v10H3zM6.5 10.5h.01M10 10.5h.01M13.5 10.5h.01M17 10.5h.01M8 14h8",
+  },
+  {
+    id: "models",
+    group: "Models",
+    label: "Models and keys",
+    note: "Changes apply to the next thread",
+    icon: "M8.5 9.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 11l8-7M16 7.5l2.5 3",
+  },
+  {
+    id: "spending",
+    group: "Models",
+    label: "Spending",
+    icon: "M4 7h16v12H4zM4 7l11-3v3M20 11h-4.5v4H20",
+  },
+  {
+    id: "threads",
+    group: "Workspace",
+    label: "How threads run",
+    icon: "M6 4v16M6 6.5h.01M6 12h.01M10 7h10M10 12h7M10 17h10",
+  },
+  { id: "tools", group: "Workspace", label: "Tools and commands", icon: "M4 5h16v14H4zM7.5 9.5l3 2.5-3 2.5M13 15h3.5" },
+  {
+    id: "data",
+    group: "Workspace",
+    label: "Data",
+    icon: "M5 6.5a7 2.5 0 1 0 14 0a7 2.5 0 1 0-14 0M5 6.5v11c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-11M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5",
+  },
 ] as const;
 
 export type SettingsPage = (typeof SETTINGS_PAGES)[number]["id"];
 
 const GROUPS = [...new Set(SETTINGS_PAGES.map((p) => p.group))];
 
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
+/** Rows that belong together, in a card under their name. */
+function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section className="sgroup" aria-labelledby={id}>
+      <h2 id={id} className="k">
+        {title}
+      </h2>
+      <div className="card">{children}</div>
+    </section>
+  );
+}
+
 export function SettingsView({
   page,
   onPage,
+  onClose,
   prefs,
   onChange,
   stack,
@@ -109,11 +165,15 @@ export function SettingsView({
   const shown = SETTINGS_PAGES.find((p) => p.id === page) ?? SETTINGS_PAGES[0];
   return (
     <div className="split">
-      <nav className="side" aria-label="Settings pages">
-        <div className="mh">
-          <h2 className="title">Settings</h2>
+      <aside className="side solid">
+        <div className="places">
+          <button type="button" className="back" onClick={onClose}>
+            <Icon d="M19 12H5M11 6l-6 6 6 6" />
+            Back
+            <kbd aria-hidden="true">Esc</kbd>
+          </button>
         </div>
-        <div className="groups">
+        <nav className="groups" aria-label="Settings pages">
           {GROUPS.map((group) => (
             <section key={group} aria-label={group}>
               <h2 className="k">{group}</h2>
@@ -125,6 +185,7 @@ export function SettingsView({
                       aria-current={p.id === shown.id ? "page" : undefined}
                       onClick={() => onPage(p.id)}
                     >
+                      <Icon d={p.icon} />
                       {p.label}
                     </button>
                   </li>
@@ -132,21 +193,33 @@ export function SettingsView({
               </ul>
             </section>
           ))}
-        </div>
+        </nav>
+        {/* The gear stays where it opened from, lit, so the same press closes Settings again. */}
         <div className="foot">
           <button
             type="button"
-            className="btn sm"
+            className="gear"
+            aria-label="Settings"
+            title="Close Settings"
+            aria-current="page"
+            onClick={onClose}
+          >
+            <Icon d={SECTIONS.settings.icon} />
+          </button>
+          <button
+            type="button"
+            className="link again"
             onClick={onRunSetup}
             title="Walk through models, stack, project and look again"
           >
             Run setup again
           </button>
         </div>
-      </nav>
+      </aside>
 
       <div className="spage">
         <div className="mh">
+          <span className="in">Settings</span>
           <h1>{shown.label}</h1>
           {"note" in shown && <span className="note">{shown.note}</span>}
         </div>
@@ -156,66 +229,130 @@ export function SettingsView({
               <Shortcuts />
             ) : shown.id === "models" ? (
               <>
-                <section className="sgroup" aria-labelledby="s-providers">
-                  <h2 id="s-providers" className="k">
-                    Providers
-                  </h2>
-                  <div className="card">
-                    <KeyRow status={keyStatus} onSave={onSaveKey} onForget={onForgetKey} />
-                    <AgentsRow agents={agents} />
-                    <ChatGPTRow chatgpt={chatgpt} onManageUsage={onManageUsage} />
-                    <KeyRow
-                      provider="openai"
-                      status={openaiKey}
-                      onSave={onSaveOpenAIKey}
-                      onForget={onForgetOpenAIKey}
-                    />
-                    <OpenRouterRow openrouter={openrouter} />
-                    <GeminiRow gemini={gemini} tier={prefs.geminiTier} onTier={(geminiTier) => onChange({ geminiTier })} />
-                    <OllamaRow ollama={ollama} />
-                    <LocalRow local={local} />
+                <Group id="s-keys" title="API keys">
+                  <KeyRow status={keyStatus} onSave={onSaveKey} onForget={onForgetKey} />
+                  <KeyRow
+                    provider="openai"
+                    status={openaiKey}
+                    onSave={onSaveOpenAIKey}
+                    onForget={onForgetOpenAIKey}
+                  />
+                  <OpenRouterRow openrouter={openrouter} />
+                  <GeminiRow
+                    gemini={gemini}
+                    tier={prefs.geminiTier}
+                    onTier={(geminiTier) => onChange({ geminiTier })}
+                  />
+                </Group>
+                <Group id="s-plans" title="Your plans">
+                  <AgentsRow agents={agents} />
+                  <ChatGPTRow chatgpt={chatgpt} onManageUsage={onManageUsage} />
+                </Group>
+                <Group id="s-local" title="On this computer">
+                  <OllamaRow ollama={ollama} />
+                  <LocalRow local={local} />
+                </Group>
+              </>
+            ) : shown.id === "threads" ? (
+              <div className="card">
+                <div className="srow">
+                  <div>
+                    <b>Stack</b>
+                    <span className="d">{describeStack(stack)}</span>
                   </div>
-                </section>
-                <section className="sgroup" aria-labelledby="s-threads">
-                  <h2 id="s-threads" className="k">
-                    How threads run
-                  </h2>
-                  <div className="card">
-                    <div className="srow">
-                      <div>
-                        <b>Stack</b>
-                        <span className="d">{describeStack(stack)}</span>
-                      </div>
-                      <button type="button" className="btn sm" onClick={onOpenStack}>
-                        Change in Stack
-                      </button>
+                  <button type="button" className="btn sm" onClick={onOpenStack}>
+                    Change in Stack
+                  </button>
+                </div>
+                <SwitchRow
+                  label="Check the plan first"
+                  description="Each thread pauses once its plan is written, so you can build it or change it first."
+                  on={prefs.planFirst}
+                  onToggle={() => onChange({ planFirst: !prefs.planFirst })}
+                />
+                <SwitchRow
+                  label="Pick the route for me"
+                  description="Shoji reads each message and sends it where it fits: a question to Scout, a change to Build, a new approach to Plan. The route shows in the box before you send, and you can pick another. Off, you pick it."
+                  on={prefs.routeForMe}
+                  onToggle={() => onChange({ routeForMe: !prefs.routeForMe })}
+                />
+                <SwitchRow
+                  label="Enter steers a running step"
+                  description="While a thread works, Enter hands what you write to the step that's working, and Alt+Enter keeps it for after the run. Off, the other way round."
+                  on={!prefs.queueFirst}
+                  onToggle={() => onChange({ queueFirst: !prefs.queueFirst })}
+                />
+              </div>
+            ) : shown.id === "tools" ? (
+              <>
+                <Group id="s-steps" title="What steps can use">
+                  <McpRow prefs={prefs} onChange={onChange} />
+                  <SwitchRow
+                    label="Let Build look at pages"
+                    description="Build can start the project's dev server in its copy and open a page in a headless browser, to see a change it made. It needs Chrome, Edge, Chromium or Brave on this computer. Each look adds a screenshot to the call's cost."
+                    on={prefs.lookAtPages}
+                    onToggle={() => onChange({ lookAtPages: !prefs.lookAtPages })}
+                  />
+                  {prefs.lookAtPages && (
+                    <SwitchRow
+                      label="Let Review judge the look"
+                      description="When Build looked at pages, Review sees them before and after the change, at 360 and 1280 px, and scores the look out of 10. Under 8, Build gets its notes to fix. The screenshots add about a cent to each review on Haiku."
+                      on={prefs.lookReview}
+                      onToggle={() => onChange({ lookReview: !prefs.lookReview })}
+                    />
+                  )}
+                </Group>
+                <Group id="s-asks" title="Permission">
+                  <PermissionRow prefs={prefs} onChange={onChange} />
+                  <AllowedRows prefs={prefs} onChange={onChange} />
+                </Group>
+              </>
+            ) : shown.id === "data" ? (
+              <>
+                <Group id="s-shared" title="What leaves your project">
+                  <PrivateRow prefs={prefs} onChange={onChange} />
+                  <SwitchRow
+                    label="Cost in commits and pull requests"
+                    description="Push and open PR describes what changed and lists the files, for you to change before you open it, and ends with Made with Shoji. With this on, that last line adds what the work cost, on which models, and Review's verdict, and each commit ends with a Shoji-Cost line."
+                    on={prefs.costInGit}
+                    onToggle={() => onChange({ costInGit: !prefs.costInGit })}
+                  />
+                </Group>
+                <Group id="s-current" title="Staying current">
+                  <SwitchRow
+                    label="Keep models current"
+                    description={`Once a day Shoji downloads the list of models and their prices from its GitHub repository, so a new model or price needs no update. It sends nothing about you or your work. Prices as listed on ${listedDay()}.`}
+                    on={prefs.updateModels}
+                    onToggle={() => onChange({ updateModels: !prefs.updateModels })}
+                  />
+                  <SwitchRow
+                    label="Check for updates"
+                    description="When Shoji opens, it asks its GitHub releases whether a newer Shoji is out, and offers to install it. It sends nothing about you or your work, and installs nothing until you say."
+                    on={prefs.checkUpdates}
+                    onToggle={() => onChange({ checkUpdates: !prefs.checkUpdates })}
+                  />
+                </Group>
+                <Group id="s-upkeep" title="Upkeep">
+                  <div className="srow">
+                    <div>
+                      <b>Diagnostics</b>
+                      <span className="d">
+                        Shoji's version, your system, which providers are connected and the last error. No keys,
+                        code or tasks. Report a problem opens a bug report on GitHub with them filled in, and
+                        nothing is sent until you submit it there.
+                      </span>
                     </div>
-                    <SwitchRow
-                      label="Check the plan first"
-                      description="Each thread pauses once its plan is written, so you can build it or change it first."
-                      on={prefs.planFirst}
-                      onToggle={() => onChange({ planFirst: !prefs.planFirst })}
-                    />
-                    <SwitchRow
-                      label="Pick the route for me"
-                      description="Shoji reads each message and sends it where it fits: a question to Scout, a change to Build, a new approach to Plan. The route shows in the box before you send, and you can pick another. Off, you pick it."
-                      on={prefs.routeForMe}
-                      onToggle={() => onChange({ routeForMe: !prefs.routeForMe })}
-                    />
-                    <SwitchRow
-                      label="Enter steers a running step"
-                      description="While a thread works, Enter hands what you write to the step that's working, and Alt+Enter keeps it for after the run. Off, the other way round."
-                      on={!prefs.queueFirst}
-                      onToggle={() => onChange({ queueFirst: !prefs.queueFirst })}
-                    />
-                    <SwitchRow
-                      label="Next steps in the box"
-                      description="Accept, Fix it, Push and the other ways on sit in the message box as chips. Off, they're buttons under the conversation."
-                      on={prefs.nextStepsInBox}
-                      onToggle={() => onChange({ nextStepsInBox: !prefs.nextStepsInBox })}
-                    />
+                    <span className="acts">
+                      <button type="button" className="btn sm" onClick={onCopyDiagnostics}>
+                        Copy diagnostics
+                      </button>
+                      <button type="button" className="btn sm" onClick={onReportProblem}>
+                        Report a problem
+                      </button>
+                    </span>
                   </div>
-                </section>
+                  <OldDataRow onSize={onOldDataSize} onClear={onClearOldData} />
+                </Group>
               </>
             ) : (
               <div className="card">
@@ -272,69 +409,6 @@ export function SettingsView({
                       value={prefs.dailyLimit}
                       onChange={(dailyLimit) => onChange({ dailyLimit })}
                     />
-                  </>
-                )}
-                {shown.id === "tools" && (
-                  <>
-                    <McpRow prefs={prefs} onChange={onChange} />
-                    <SwitchRow
-                      label="Let Build look at pages"
-                      description="Build can start the project's dev server in its copy and open a page in a headless browser, to see a change it made. It needs Chrome, Edge, Chromium or Brave on this computer. Each look adds a screenshot to the call's cost."
-                      on={prefs.lookAtPages}
-                      onToggle={() => onChange({ lookAtPages: !prefs.lookAtPages })}
-                    />
-                    {prefs.lookAtPages && (
-                      <SwitchRow
-                        label="Let Review judge the look"
-                        description="When Build looked at pages, Review sees them before and after the change, at 360 and 1280 px, and scores the look out of 10. Under 8, Build gets its notes to fix. The screenshots add about a cent to each review on Haiku."
-                        on={prefs.lookReview}
-                        onToggle={() => onChange({ lookReview: !prefs.lookReview })}
-                      />
-                    )}
-                    <PermissionRow prefs={prefs} onChange={onChange} />
-                    <AllowedRows prefs={prefs} onChange={onChange} />
-                  </>
-                )}
-                {shown.id === "data" && (
-                  <>
-                    <PrivateRow prefs={prefs} onChange={onChange} />
-                    <SwitchRow
-                      label="Cost in commits and pull requests"
-                      description="Push and open PR describes what changed and lists the files, for you to change before you open it, and ends with Made with Shoji. With this on, that last line adds what the work cost, on which models, and Review's verdict, and each commit ends with a Shoji-Cost line."
-                      on={prefs.costInGit}
-                      onToggle={() => onChange({ costInGit: !prefs.costInGit })}
-                    />
-                    <SwitchRow
-                      label="Keep models current"
-                      description={`Once a day Shoji downloads the list of models and their prices from its GitHub repository, so a new model or price needs no update. It sends nothing about you or your work. Prices as listed on ${listedDay()}.`}
-                      on={prefs.updateModels}
-                      onToggle={() => onChange({ updateModels: !prefs.updateModels })}
-                    />
-                    <SwitchRow
-                      label="Check for updates"
-                      description="When Shoji opens, it asks its GitHub releases whether a newer Shoji is out, and offers to install it. It sends nothing about you or your work, and installs nothing until you say."
-                      on={prefs.checkUpdates}
-                      onToggle={() => onChange({ checkUpdates: !prefs.checkUpdates })}
-                    />
-                    <div className="srow">
-                      <div>
-                        <b>Diagnostics</b>
-                        <span className="d">
-                          Shoji's version, your system, which providers are connected and the last error. No keys,
-                          code or tasks. Report a problem opens a bug report on GitHub with them filled in, and
-                          nothing is sent until you submit it there.
-                        </span>
-                      </div>
-                      <span className="acts">
-                        <button type="button" className="btn sm" onClick={onCopyDiagnostics}>
-                          Copy diagnostics
-                        </button>
-                        <button type="button" className="btn sm" onClick={onReportProblem}>
-                          Report a problem
-                        </button>
-                      </span>
-                    </div>
-                    <OldDataRow onSize={onOldDataSize} onClear={onClearOldData} />
                   </>
                 )}
               </div>

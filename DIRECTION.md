@@ -32,7 +32,7 @@ A quiet control room for agents: one sidebar of what needs you, open threads as 
 - Surfaces, darkest to lightest: ground, chrome (sidebar and title bar), raised (box, cards, your messages) and lifted (the pick in a tray). Panes meet on hairlines with square joins.
 - Type: Geist. Display 30 / 500 for Home's one line, reading 15, body 14, interface 13.5, labels 12.5, meta 12, keys 11.5. Geist Mono only for code, paths, branches and commands. The text matches Claude desktop's size at 100%.
 - Width: at 1280 the sidebar is 252, the column 640, the side pane 452 and Home's box 680. In bigger windows each grows to a cap (296, 860, 640 and 800). When the window is narrow or the text is enlarged, the side pane opens over the conversation.
-- Corners: 0 on panes, 3 on the lifted tile, 5 on controls, 8 on the box, cards and menus.
+- Corners: 0 on panes, 3 on the lifted tile, 5 on controls, 8 on the box, cards and menus. The scroll bar is the one pill: 4px, faint, with no track and no arrows.
 - Colour: one ink in each theme. Red (`--safe`) only means running or spending, and is darker on paper so it reads. Green and the softer red only mark how something came out. White fill is only for the button that moves the work on.
 
 ## Voice
@@ -53,7 +53,7 @@ Says what happened, then stops. No hype, no emoji, no apologies. Wording names t
 ## Extending it
 
 - Start on the board, or update it in the same pull request. A new token or shared component updates Zone too.
-- Ask where it belongs: the sidebar (what needs you), a tab (an open thread), the column (what happened), the side pane (what changed), or a drawer (detail one press away). Don't make a new kind of place.
+- Ask where it belongs: the sidebar (what needs you), a tab (an open thread), the column (what happened), the side pane (what changed), or a drawer (detail one press away). Don't make a new kind of place. A new way to send a message goes in the box's one menu, or under Home's +, never beside them as a chip. There is one sidebar at a time: Settings' list stands in for the app's, with Back at its top.
 - One reading column and one focal point per screen. Detail moves one step away, into a fold or a drawer, instead of being cut.
 - Colours only from tokens, with faint lines and fills in `rgba(var(--ink-rgb), a)`, so Dark and Light both turn over. Check new pairs reach 4.5:1 (marks 3:1) in both themes.
 

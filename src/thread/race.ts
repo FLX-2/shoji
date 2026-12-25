@@ -42,7 +42,7 @@ export function raceTiers(tier: Tier): Tier[] {
   return [];
 }
 
-/** The tiers a race runs, in words, for the chip that turns it on. */
+/** The tiers a race runs, in words, for the menu that turns it on and the chip that says so. */
 export function raceLabel(tiers: Tier[]): string {
   const names = tiers.map((t) => TIERS[t].label);
   return names.length > 2 ? "Race all three" : `Race ${names.join(" and ")}`;
@@ -116,7 +116,7 @@ export function outcomeLine(result: RaceResult): string {
     : `${won} won. It passed for ${formatCost(cost)}.`;
 }
 
-/** What past races say about a tier, for the chip that starts the next one: which tier wins most, and how often. */
+/** What past races say about a tier, shown beside Send when the next one is on: which tier wins most, and how often. */
 export function raceHint(races: Race[], repo: string | null): string | null {
   const decided = races.filter((r) => r.result && (!repo || r.repo === repo));
   if (decided.length < 2) return null;

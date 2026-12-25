@@ -51,6 +51,13 @@ describe("Zone's tokens", () => {
   });
 });
 
+describe("scroll bars", () => {
+  it("are only ever the pill: the standard properties would bring Windows' own bar back", () => {
+    for (const file of readdirSync(styles).filter((f) => f.endsWith(".css")))
+      expect(readFileSync(join(styles, file), "utf8")).not.toMatch(/^\s*scrollbar-(width|color):/m);
+  });
+});
+
 describe("dates", () => {
   it("say the time today, the weekday this week, and the date before", () => {
     const now = new Date(2026, 9, 31, 18, 0);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ollamaModel } from "../../runtime/src/found";
 import { applyFound } from "../../runtime/src/models";
 import { STACKS } from "../../runtime/src/stack";
@@ -131,13 +131,21 @@ describe("the tier on Home", () => {
     render(<App bridge={fake.bridge} />);
     await act(async () => {});
 
-    expect(screen.getByRole("radio", { name: "Balanced" }).getAttribute("aria-checked")).toBe("true");
+    const how = () => screen.getByRole("button", { name: /^How this is sent/ });
+    expect(how().textContent).toBe("Full task · Balanced");
     // Nothing to price until there's a task in the box.
     expect(document.querySelector(".composer .est")).toBeNull();
     const box = screen.getByRole("textbox", { name: "Task" });
     fireEvent.change(box, { target: { value: "Add a toggle" } });
     expect(document.querySelector(".composer .est")?.textContent).toBe("$0.15–$0.25 · at most $0.50");
-    fireEvent.click(screen.getByRole("radio", { name: "Max" }));
+    fireEvent.click(how());
+    // Each tier says who would build on it.
+    expect(within(screen.getByRole("group", { name: "Quality" })).getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual([
+      "DraftHaiku builds",
+      "BalancedSonnet builds✓",
+      "MaxOpus builds",
+    ]);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^Max/ }));
     expect(document.querySelector(".composer .est")?.textContent).toBe("$0.30–$0.50 · at most $0.50");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
@@ -158,7 +166,6 @@ describe("the tier on Home", () => {
     localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page" }));
     render(<App bridge={fakeBridge().bridge} />);
     await act(async () => {});
-    expect(screen.getByRole("radio", { name: "Draft" })).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Task" }), { target: { value: "Add a toggle" } });
     expect(document.querySelector(".composer .est")?.textContent).toBe("at most $0.50");
   });

@@ -16,8 +16,21 @@ async function home(prefs: object = {}) {
       fireEvent.keyDown(box, { key: "Enter" });
     });
   };
-  const mark = () => document.querySelector(".chip.route")?.textContent;
-  return { fake, type, send, mark };
+  const how = () => screen.getByRole("button", { name: /^How this is sent/ });
+  /** What the box says, then the seat and model its tooltip names. */
+  const mark = () => [how().textContent, how().title.split(/\. (?=[A-Z])/)[0]];
+  const pick = (route: RegExp) => {
+    fireEvent.click(how());
+    fireEvent.click(screen.getByRole("menuitemradio", { name: route }));
+  };
+  /** Whether the + menu offers to check the plan. */
+  const checksPlan = () => {
+    fireEvent.click(screen.getByRole("button", { name: "More for this task" }));
+    const offered = screen.queryByRole("menuitem", { name: /Check the plan first/ }) !== null;
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    return offered;
+  };
+  return { fake, type, send, mark, pick, checksPlan };
 }
 
 describe("routing from Home", () => {
@@ -28,21 +41,21 @@ describe("routing from Home", () => {
   });
 
   it("takes the full route for a task, and checks the plan first", async () => {
-    const { fake, type, send, mark } = await home();
+    const { fake, type, send, mark, checksPlan } = await home();
     type("Add an annual toggle to the pricing cards");
-    expect(mark()).toBe("Full task · Plan on Opus 5.5");
-    expect(screen.getByRole("button", { name: "Check the plan first" })).toBeTruthy();
+    expect(mark()).toEqual(["Full task · Balanced", "Full task · Plan on Opus 5.5"]);
+    expect(checksPlan()).toBe(true);
     await send();
     expect(fake.calls.starts[0].planOnly).toBe(true);
     expect(fake.calls.starts[0].quick).toBeUndefined();
   });
 
   it("skips the plan for a small edit", async () => {
-    const { fake, type, send, mark } = await home();
+    const { fake, type, send, mark, checksPlan } = await home();
     type("Rename the Save button to Keep");
-    expect(mark()).toBe("Quick change · Build on Sonnet 5.5");
+    expect(mark()).toEqual(["Quick change · Balanced", "Quick change · Build on Sonnet 5.5"]);
     // A quick change has no plan to check.
-    expect(screen.queryByRole("button", { name: "Check the plan first" })).toBeNull();
+    expect(checksPlan()).toBe(false);
     await send();
     expect(fake.calls.starts[0]).toMatchObject({ task: "Rename the Save button to Keep", quick: true });
     expect(fake.calls.starts[0].planOnly).toBeUndefined();
@@ -51,7 +64,7 @@ describe("routing from Home", () => {
   it("answers a question without changing anything", async () => {
     const { fake, type, send, mark } = await home();
     type("Where is the pricing data loaded?");
-    expect(mark()).toBe("Answer · Scout on Haiku 5.5");
+    expect(mark()).toEqual(["Answer", "Answer · Scout on Haiku 5.5"]);
     await send();
     expect(fake.calls.starts[0]).toMatchObject({ task: "Where is the pricing data loaded?", answer: true });
     expect(fake.calls.starts[0].planOnly).toBeUndefined();
@@ -81,26 +94,24 @@ describe("routing from Home", () => {
   });
 
   it("takes the route picked in the menu, and only Shoji's guess when Settings allows it", async () => {
-    const { fake, type, send, mark } = await home({ routeForMe: false });
+    const { fake, type, send, mark, pick } = await home({ routeForMe: false });
     type("Rename the Save button to Keep");
     // Without guessing, every task takes the full route.
-    expect(mark()).toBe("Full task · Plan on Opus 5.5");
-    fireEvent.click(document.querySelector(".chip.route")!);
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Quick change/ }));
-    expect(mark()).toBe("Quick change · Build on Sonnet 5.5");
+    expect(mark()).toEqual(["Full task · Balanced", "Full task · Plan on Opus 5.5"]);
+    pick(/^Quick change/);
+    expect(mark()).toEqual(["Quick change · Balanced", "Quick change · Build on Sonnet 5.5"]);
     await send();
     expect(fake.calls.starts[0].quick).toBe(true);
   });
 
   it("hands the task to a lead only when the person picks it, and shows the lead's answer", async () => {
-    const { fake, type, send, mark } = await home();
+    const { fake, type, send, mark, pick, checksPlan } = await home();
     type("Is the pricing data cached?");
-    expect(mark()).not.toMatch(/^Lead decides/);
-    fireEvent.click(document.querySelector(".chip.route")!);
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Lead decides/ }));
-    expect(mark()).toBe("Lead decides · Lead on Haiku 5.5");
+    expect(mark()[0]).not.toMatch(/^Lead decides/);
+    pick(/^Lead decides/);
+    expect(mark()).toEqual(["Lead decides · Balanced", "Lead decides · Lead on Haiku 5.5"]);
     // A lead decides whether to plan, so there's no plan to check first.
-    expect(screen.queryByRole("button", { name: "Check the plan first" })).toBeNull();
+    expect(checksPlan()).toBe(false);
     await send();
     expect(fake.calls.starts[0]).toMatchObject({ task: "Is the pricing data cached?", lead: true });
     expect(fake.calls.starts[0].planOnly).toBeUndefined();
@@ -135,7 +146,7 @@ describe("routing from Home", () => {
   it("starts with a named seat on a named model, for that run only", async () => {
     const { fake, type, send, mark } = await home({ planFirst: false });
     type("@plan on sonnet: add a FAQ page");
-    expect(mark()).toBe("Full task · Plan on Sonnet 5.5");
+    expect(mark()).toEqual(["Full task on Sonnet 5.5 · Balanced", "Full task · Plan on Sonnet 5.5"]);
     await send();
     expect(fake.calls.starts[0]).toMatchObject({ task: "add a FAQ page", ask: "add a FAQ page" });
     expect(fake.calls.starts[0].stack).toEqual({

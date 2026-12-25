@@ -35,7 +35,8 @@ import { useReaches } from "../stack/reach";
 import { TIERS, type Tier } from "../stack/tier";
 import { Composer } from "../shell/Composer";
 import { Copy } from "../shell/Copy";
-import { below, Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
+import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
+import { qualityGroup, routeGroup, routeSays, SendMenu } from "../shell/SendMenu";
 import { Working } from "../shell/Mark";
 import type { SlashCommand } from "../shell/mention";
 import {
@@ -54,11 +55,9 @@ import {
   type ToolUse,
 } from "./fold";
 import {
-  LEADS,
   readMessage,
   ROUTE_NAMES,
   routeMark,
-  ROUTES,
   SEAT_NAMES,
   stackFor,
   type Move,
@@ -135,8 +134,6 @@ interface ThreadViewProps {
   /** Shoji picks each message's route from its words. Off, a message takes the place's first route unless the
    *  person picks another. */
   routeForMe: boolean;
-  /** The ways the work moves on sit in the box as chips, rather than as buttons under the conversation. */
-  nextStepsInBox: boolean;
   /** Gives a thread that stopped at its limit more to spend, and carries on. */
   onKeepGoing: () => void;
   /** Gives a thread the review sent back more to spend, and works through the review's notes. */
@@ -160,6 +157,8 @@ interface ThreadViewProps {
   onBuild: () => void;
   /** The tier the thread's next run takes, or null when its stack is none of them. */
   tier?: Tier | null;
+  /** The person's own stack, which the menu names each tier's builder from. */
+  base?: Stack;
   /** Moves the thread's next runs to another tier. */
   onTier?: (tier: Tier) => void;
   /** Where the thread can be handed from its next run: the person's own stack and the presets their connections
@@ -303,7 +302,6 @@ export function ThreadView({
   onUnqueue,
   queueFirst,
   routeForMe,
-  nextStepsInBox,
   onKeepGoing,
   onFix,
   more,
@@ -316,6 +314,7 @@ export function ThreadView({
   onContinue,
   onBuild,
   tier,
+  base,
   onTier,
   handOffs,
   runsOn,
@@ -734,8 +733,6 @@ export function ThreadView({
   // What the person has written, and the route they picked for it, if they did. The pick lasts until it's sent.
   const [typed, setTyped] = useState("");
   const [picked, setPicked] = useState<RouteKind | null>(null);
-  const [routeAt, setRouteAt] = useState<{ x: number; y: number } | null>(null);
-  const [handAt, setHandAt] = useState<{ x: number; y: number; right?: boolean } | null>(null);
   useEffect(() => {
     if (typed === "") setPicked(null);
   }, [typed]);
@@ -766,6 +763,13 @@ export function ThreadView({
       pick,
     );
   const reading = readingOf(typed, picked ?? undefined);
+  // Whether the quality bears on it: a commit, a push, an answer and the tests come out the same on any tier.
+  const tiered =
+    !thread.committed &&
+    !!onTier &&
+    ("move" in reading
+      ? reading.move !== "commit" && reading.move !== "push"
+      : reading.route.kind !== "answer" && reading.route.kind !== "checks");
   const moves: Record<Move, () => void> = {
     commit: () => commit(),
     push: () => pushBranch(),
@@ -813,23 +817,12 @@ export function ThreadView({
     detail: `on ${labelOf(thread.stack[name].model)}`,
   }));
 
-  // The ways the work moves on from here, as chips in the box or buttons under the conversation.
+  // The ways the work moves on from here, as buttons under the receipt.
   const nextStep = (
     label: string,
     run: () => void,
     also: { key?: string; disabled?: boolean; lead?: boolean } = {},
-  ) =>
-    nextStepsInBox ? (
-      <button
-        key={also.key ?? label}
-        type="button"
-        className={also.lead ? "chip next lead" : "chip next"}
-        onClick={run}
-        disabled={also.disabled}
-      >
-        {label}
-      </button>
-    ) : (
+  ) => (
       <button
         key={also.key ?? label}
         type="button"
@@ -1237,7 +1230,7 @@ export function ThreadView({
               </div>
             )}
             <div className={arrived && calm ? "review arrive end i2" : "review"}>
-              {!nextStepsInBox && nextSteps}
+              {nextSteps}
               {thread.committed && (
                 <span className="done">
                   {pull ? (
@@ -1381,12 +1374,6 @@ export function ThreadView({
                   </button>
                   {rewindError && <span className="err">{rewindError}</span>}
                 </div>
-              ) : nextStepsInBox && !running && nextSteps.length > 0 ? (
-                <Arriving>
-                  {(arrived) => (
-                    <div className={arrived && calm ? "next arrive end i3" : "next"}>{nextSteps}</div>
-                  )}
-                </Arriving>
               ) : undefined
             }
             rests={!running}
@@ -1409,100 +1396,37 @@ export function ThreadView({
               </span>
             ) : (
               <>
-                <button
-                  type="button"
-                  className={picked ? "chip route" : "chip route guessed"}
-                  aria-haspopup="menu"
-                  aria-expanded={!!routeAt}
+                <SendMenu
+                  says={[
+                    ...(typed !== "" || picked || !tiered
+                      ? ["move" in reading ? MOVE_NAMES[reading.move] : routeSays(reading.route)]
+                      : []),
+                    ...(tiered ? [tier ? TIERS[tier].label : (runsOn ?? "Your pick")] : []),
+                  ]}
                   title={
                     "move" in reading
                       ? "A next step, said in words"
-                      : `${ROUTE_NAMES[reading.route.kind].does}. Pick another route`
+                      : `${routeMark(reading.route, thread.stack)}. ${ROUTE_NAMES[reading.route.kind].does}`
                   }
-                  onClick={(e) =>
-                    setRouteAt(routeAt ? null : below(e.currentTarget))
-                  }
-                >
-                  {"move" in reading
-                    ? MOVE_NAMES[reading.move]
-                    : routeMark(reading.route, thread.stack)}
-                  <svg viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="m3 4.5 3 3 3-3" />
-                  </svg>
-                </button>
-                {routeAt && (
-                  <Menu
-                    at={routeAt}
-                    label="Route this message"
-                    items={ROUTES[where].map((kind) => ({
-                      label: ROUTE_NAMES[kind].label,
-                      hint: kind === "checks" ? "no model" : modelName(thread.stack[LEADS[kind]].model),
-                      ...("route" in reading &&
-                        reading.route.kind === kind && { hint: "✓" }),
-                      run: () => setPicked(kind),
-                    }))}
-                    onClose={() => setRouteAt(null)}
-                  />
-                )}
-                {!thread.committed &&
-                  onHandOff &&
-                  !!handOffs?.length &&
-                  ("move" in reading
-                    ? reading.move !== "commit" && reading.move !== "push"
-                    : reading.route.kind !== "answer" && reading.route.kind !== "checks") && (
-                    <>
-                      <button
-                        type="button"
-                        className="chip handoff"
-                        aria-haspopup="menu"
-                        aria-expanded={!!handAt}
-                        aria-label={`Runs on ${runsOn}. Hand the thread to another stack`}
-                        title="Who runs this thread, from the next run"
-                        onClick={(e) => setHandAt(handAt ? null : below(e.currentTarget))}
-                      >
-                        {runsOn}
-                        <svg className="dn" viewBox="0 0 12 12" aria-hidden="true">
-                          <path d="M3 4.5l3 3 3-3" />
-                        </svg>
-                      </button>
-                      {handAt && (
-                        <Menu
-                          at={handAt}
-                          label="Hand this thread to"
-                          items={handOffs.map((to) => ({
-                            label: to.name,
-                            hint: to.current ? "✓" : to.who,
-                            run: () => onHandOff(to),
-                          }))}
-                          onClose={() => setHandAt(null)}
-                        />
-                      )}
-                    </>
-                  )}
-                {!thread.committed &&
-                  onTier &&
-                  ("move" in reading
-                    ? reading.move !== "commit" && reading.move !== "push"
-                    : reading.route.kind !== "answer" && reading.route.kind !== "checks") && (
-                    <div
-                      className="seg tier"
-                      role="radiogroup"
-                      aria-label="Quality"
-                    >
-                      {(Object.keys(TIERS) as Tier[]).map((id) => (
-                        <button
-                          key={id}
-                          type="button"
-                          role="radio"
-                          aria-checked={tier === id}
-                          title={`${TIERS[id].does}, from the next run`}
-                          onClick={() => onTier(id)}
-                        >
-                          {TIERS[id].label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  picked={picked !== null}
+                  groups={[
+                    ...(tiered && onTier ? [qualityGroup(base, tier ?? null, onTier)] : []),
+                    routeGroup(where, "route" in reading ? reading.route.kind : undefined, thread.stack, setPicked),
+                    ...(tiered && onHandOff && handOffs?.length
+                      ? [
+                          {
+                            group: "Runs on",
+                            items: handOffs.map((to) => ({
+                              label: to.name,
+                              note: to.who,
+                              checked: to.current,
+                              run: () => onHandOff(to),
+                            })),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
                 {spentOut && !("route" in reading && reading.route.kind === "checks") ? (
                   <span className="est">Up to {formatCost(more)} more</span>
                 ) : (

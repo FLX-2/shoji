@@ -34,6 +34,7 @@ describe("an OpenAI API key", () => {
     expect(fake.calls.savedKeys).toContain("sk-test");
     expect(screen.getByText("Saved in your system keychain. Shoji sends it only to OpenAI.")).toBeTruthy();
 
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Stack" }));
     fireEvent.click(screen.getByRole("button", { name: "Build model" }));
     expect(within(screen.getByRole("listbox")).getByRole("option", { name: /GPT-6.1 Sol/ })).toBeTruthy();

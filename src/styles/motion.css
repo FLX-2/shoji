@@ -234,7 +234,7 @@
    scale, glow or travel. Off takes these away with every other transition. */
 .btn,
 .chip,
-.sends .also {
+.ctl {
   transition:
     color var(--d-feedback) linear,
     background-color var(--d-feedback) linear,
@@ -243,7 +243,7 @@
 
 .btn:not(.solid):not(:disabled):active,
 .chip:active,
-.sends .also:active {
+.ctl:active {
   background: rgba(var(--ink-rgb), 0.06);
 }
 

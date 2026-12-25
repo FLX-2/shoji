@@ -44,6 +44,7 @@ describe("Gemini", () => {
     expect(fake.calls.savedKeys).toContain("AIza-test");
     expect(screen.getByText(/^Saved in your system keychain\. 2 models\. On the free tier/)).toBeTruthy();
 
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Stack" }));
     const presets = within(screen.getByRole("radiogroup", { name: "Preset" }));
     fireEvent.click(presets.getByRole("radio", { name: "Gemini free tier" }));
@@ -63,6 +64,7 @@ describe("Gemini", () => {
     await saveKey();
     expect(screen.getByText(/3 models\. Billed by Google at its API prices/)).toBeTruthy();
 
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Stack" }));
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Preset" })).getByRole("radio", { name: "Gemini" }));
     expect(screen.getByText("Gemini 3.1 Pro Preview plans and builds and Gemini 3.1 Flash-Lite scouts and reviews.")).toBeTruthy();
@@ -74,6 +76,7 @@ describe("Gemini", () => {
     render(<App bridge={fake.bridge} />);
     await openModels();
     await saveKey();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Stack" }));
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Preset" })).getByRole("radio", { name: "Gemini free tier" }));
     await act(async () => {

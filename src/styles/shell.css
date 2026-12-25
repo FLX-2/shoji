@@ -450,6 +450,38 @@ svg.tm {
   color: var(--z6);
 }
 
+/* Every scroll bar: a plain rounded pill, with no track and no arrows. It stays faint until the pointer is on it.
+   The standard scrollbar-width and scrollbar-color must not be set anywhere: Windows would then draw its own bar,
+   arrows and all, in place of this one. */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* The clear border keeps the pill off the pane's edge: 4px wide, and 6px while it's held or pointed at. */
+::-webkit-scrollbar-thumb {
+  min-width: 40px;
+  min-height: 40px;
+  border: 4px solid transparent;
+  border-radius: 6px;
+  background: rgba(var(--ink-rgb), 0.18) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 3px;
+  background-color: rgba(var(--ink-rgb), 0.36);
+}
+
 /* Body: the sidebar, and the main stage. The sidebar grows a little in big windows, to a cap. */
 .body {
   display: grid;

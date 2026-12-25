@@ -19,7 +19,7 @@ import { readsAsQuestion, withoutOpeners } from "./asks";
  */
 export type RouteKind = "task" | "quick" | "answer" | "change" | "replan" | "review" | "checks" | "led";
 
-/** A next step said in words, which does what its chip does and calls no model by itself. */
+/** A next step said in words, which does what its button does and calls no model by itself. */
 export type Move = "commit" | "push" | "build" | "retry" | "resume" | "keep-going" | "fix";
 
 /** Where a thread stands, which decides the routes it offers. */
@@ -80,7 +80,7 @@ const SEAT_MENTION = /^@(scout|plan|build|review)\b(?:\s+(?:on|with|using)\s+([\
 /** The seats as the composer's @ list offers them, after the files. */
 export const SEAT_NAMES = ["scout", "plan", "build", "review"] as const;
 
-/** Short replies that move the work on, as their chips do. Only a short message is read as one. */
+/** Short replies that move the work on, as their buttons do. Only a short message is read as one. */
 const MOVES: [Move, RegExp][] = [
   ["commit", /^(commit|accept)( it| this| the work| that)?( please)?$|^(looks good|lgtm|ship it)(,? commit( it)?)?$/i],
   ["push", /^(push( it)?|open (a |the )?(pr|pull request)|push and open (a |the )?(pr|pull request))( please)?$/i],

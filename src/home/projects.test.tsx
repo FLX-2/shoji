@@ -114,9 +114,9 @@ describe("projects", () => {
   it("changes the quality of a thread's next run from its composer", async () => {
     const fake = await launch({}, thread(1, "Add a FAQ", "/work/pricing-page"));
     await click(within(screen.getByRole("navigation", { name: "Threads" })).getByRole("button", { name: /^Add a FAQ/ }));
-    const quality = screen.getByRole("radiogroup", { name: "Quality" });
-    expect(within(quality).getByRole("radio", { name: "Balanced" }).getAttribute("aria-checked")).toBe("true");
-    await click(within(quality).getByRole("radio", { name: "Max" }));
+    await click(screen.getByRole("button", { name: "How this is sent: Balanced" }));
+    expect(screen.getByRole("menuitemradio", { name: /^Balanced/ }).getAttribute("aria-checked")).toBe("true");
+    await click(screen.getByRole("menuitemradio", { name: /^Max/ }));
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "Make it blue" } });
     await act(async () => {
