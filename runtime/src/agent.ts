@@ -6,6 +6,8 @@ import type { Preview } from "./preview";
 import type { Skills } from "./skills";
 import { steerNote, type Steering } from "./steer";
 import type { Role, Seat } from "./stack";
+import type { CheckResult } from "./events";
+import { withoutTrim } from "./testing";
 import { runTool } from "./tools";
 import type { Workspace } from "./workspace";
 
@@ -61,6 +63,10 @@ export interface AgentRun {
   /** Asks the person about a command, or an MCP tool that changes things, that isn't allowed yet. Without it,
    *  such a command or tool is refused. */
   ask?: (command: string, tool?: boolean) => Promise<boolean>;
+  /** Whether a command only tests or builds the project, so it runs without asking, as a check does. */
+  runsFreely?: (command: string) => boolean;
+  /** Runs a command in the project. Without it, a step can't run any. */
+  command?: (command: string) => Promise<CheckResult>;
   /** The MCP servers' tools, called here when a role uses one. */
   mcp?: Mcp;
   /** The project's skills and the person's own, read here when a role asks for one. */
@@ -100,6 +106,7 @@ export async function runAgent(run: AgentRun): Promise<string> {
     maxTurns = TURNS,
     onTool,
     ask,
+    runsFreely,
     mcp,
     skills,
     preview,
@@ -133,15 +140,19 @@ export async function runAgent(run: AgentRun): Promise<string> {
       onTool?.(name, input);
       return mcp.call(name, input);
     }
-    const command = input.command ?? "";
-    if (name === "run_command" && !allowedCommands.includes(command) && ask) {
-      // Shown as run only once the person allows it.
-      if (!(await ask(command))) return `Error: the person didn't allow ${command}. Do the task without it.`;
-      onTool?.(name, input);
-      return runTool(workspace, [command], name, input);
+    if (name === "run_command" && run.command) {
+      const command = withoutTrim(input.command ?? "");
+      if (!allowedCommands.includes(command) && !runsFreely?.(command)) {
+        // Shown as run only once the person allows it.
+        if (!ask) return `Error: only these commands can run: ${allowedCommands.join(", ") || "none"}.`;
+        if (!(await ask(command))) return `Error: the person didn't allow ${command}. Do the task without it.`;
+      }
+      onTool?.(name, { ...input, command });
+      const result = await run.command(command);
+      return `${result.ok ? "Passed" : "Failed"}.\n${result.output}`;
     }
     onTool?.(name, input);
-    return runTool(workspace, allowedCommands, name, input);
+    return runTool(workspace, name, input);
   };
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
   let cutOff = false;

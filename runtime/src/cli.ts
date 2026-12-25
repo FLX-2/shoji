@@ -13,7 +13,7 @@ import { writeNotes, type NotesEvent } from "./notes";
 import { runThread } from "./pipeline";
 import { NO_PREVIEW, previewFor } from "./preview";
 import { comparer } from "./compare";
-import { defaultChecks } from "./project";
+import { defaultChecks, folderChecks } from "./project";
 import { connect, unreachable } from "./connect";
 import { inbox } from "./inbox";
 import type { Steering } from "./steer";
@@ -39,7 +39,8 @@ Options:
                       takes the place of --stack
   --cap <dollars>     Hard spending limit for this thread (default: 0.50)
   --check <command>   A command that must pass; repeat for more (default: the project's
-                      typecheck, lint and test scripts)
+                      typecheck, lint and test scripts, and cargo test in a folder of Rust
+                      once the thread changes it)
   --changes <notes>   Build the person's requested changes on top of finished work,
                       skipping scout and plan; needs --plan-file
   --plan-file <file>  The plan of the work being changed, built or planned again
@@ -70,10 +71,12 @@ Options:
                       list is complete even when there's none
   --allow <command>   A command beyond the checks that may run without asking; repeat
                       for more. Any other command asks first: with --json, the run writes
-                      an "ask" event and reads {"allow":true} or {"allow":false} on stdin
+                      an "ask" event and reads {"allow":true} or {"allow":false} on stdin, with
+                      "permission":"auto" beside it to stop asking for the rest of the run
   --permission <ask|auto|full>
-                      How much runs without asking. ask (the default) asks about every
-                      command beyond the checks and --allow; auto runs commands unless
+                      How much runs without asking. Tests, builds, linters and the
+                      checks always do. ask (the default) asks about every other
+                      command beyond --allow; auto runs commands unless
                       they reach past the project or can't be undone; full asks nothing
   --attach <file>     A screenshot, PDF or text file for every role to see with the task;
                       repeat for more
@@ -124,15 +127,16 @@ function fail(message: string): never {
 
 /** Waits for the person's answer about a command: a JSON line from the app, or y or n at a terminal.
  *  An answer that never comes, because the input closed, is no. */
-async function askPerson(command: string, json: boolean | undefined): Promise<boolean> {
+async function askPerson(command: string, json: boolean | undefined): Promise<{ allow: boolean; permission?: Permission }> {
   if (!json) process.stderr.write(`Allow \`${command}\` to run? [y/N] `);
   const value = await inbox().next("answer");
-  if (value === null) return false;
-  if (!json) return /^\s*y(es)?\s*$/i.test(value);
+  if (value === null) return { allow: false };
+  if (!json) return { allow: /^\s*y(es)?\s*$/i.test(value) };
   try {
-    return (JSON.parse(value) as { allow?: unknown }).allow === true;
+    const { allow, permission } = JSON.parse(value) as { allow?: unknown; permission?: unknown };
+    return { allow: allow === true, ...(isPermission(permission) && { permission }) };
   } catch {
-    return false;
+    return { allow: false };
   }
 }
 
@@ -179,6 +183,10 @@ function describe(event: RuntimeEvent): string | null {
       return `  ${event.allowed ? (event.by ? `allowed by ${event.by}` : "allowed") : "not allowed"}: ${event.command}`;
     case "steered":
       return `  heard: ${event.said}`;
+    case "command":
+      return event.status === "running" ? `  $ ${event.command}${event.before ? " (before any change)" : ""}` : null;
+    case "output":
+      return null; // The checks' own line says how each came out.
     case "doing":
       return null; // The terminal shows each call as it ends.
     case "mcp":
@@ -367,7 +375,8 @@ async function main() {
   if (values.permission !== undefined && !isPermission(values.permission)) {
     fail(`--permission must be ask, auto or full, not "${values.permission}".`);
   }
-  const permission: Permission | undefined = values.permission;
+  // The person can change it from an ask while the run works.
+  let permission: Permission = values.permission ?? "ask";
 
   if (values.notes) {
     const result = await writeNotes({
@@ -450,6 +459,7 @@ async function main() {
       provider,
       workspace: new Workspace(root, privateFiles),
       checks: values.check ?? defaultChecks(root),
+      ...(!values.check && { folderChecks: folderChecks(root) }),
       cap,
       changes,
       planOnly: values["plan-only"],
@@ -467,14 +477,18 @@ async function main() {
       ...(values["checked-before"] && { checkedBefore: true }),
       ...(values.attach?.length && { attachments: attached(values.attach) }),
       allowed: values.allow,
-      ...(permission && { permission }),
-      ask: (command) => askPerson(command, values.json),
+      permission: () => permission,
+      ask: async (command) => {
+        const answer = await askPerson(command, values.json);
+        if (answer.permission) permission = answer.permission;
+        return answer.allow;
+      },
       emit,
       mcp,
       preview,
       ...(pages && values["look-review"] && { look: () => pages.take() }),
     });
-    process.exitCode = result.status === "ready" || result.status === "planned" ? 0 : 1;
+    process.exitCode = ["ready", "planned", "answered"].includes(result.status) ? 0 : 1;
     // The pages Build looked at, before and after its work, for the person to compare. No model is called.
     const changed = (result.status === "ready" || result.status === "needs-work") && result.diff.trim() !== "";
     if (pages && changed && preview.looked().length) {

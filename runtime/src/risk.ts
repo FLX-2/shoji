@@ -1,7 +1,7 @@
 /**
  * How much a thread's steps may do without asking the person. Every thread works in its own copy of the project,
- * so changing files never asks; what asks is a command beyond the project's checks, or an MCP tool that may
- * change something.
+ * so changing files never asks, and neither do the checks or a command that only tests or builds (testing.ts).
+ * What asks is any other command, or an MCP tool that may change something.
  *
  * - ask: every such command and tool waits for the person, once a thread, unless they always allowed it.
  * - auto: commands run, except ones that reach past the thread's copy or can't be undone; MCP tools that

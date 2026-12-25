@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Browser } from "./browser";
 import { type Preview, previewFor, WIDTHS } from "./preview";
-import { removeCopy, scratchCopy } from "./trial";
+import { removeCopy, scratchCopy } from "./copy";
 
 /** Most pages compared after a run: the last ones Build looked at. */
 const MOST_PAGES = 3;

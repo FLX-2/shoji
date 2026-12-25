@@ -10,6 +10,9 @@ use super::{git, worktree};
 /// How long ago a thread was put away, a trial ran or an image was pasted before what it left counts as old.
 pub const OLD_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
+/// The folder in Shoji's own where the threads' cargo builds are kept, by project.
+pub const BUILDS: &str = "cargo";
+
 /// What a clear would remove.
 #[derive(Default)]
 pub struct Old {

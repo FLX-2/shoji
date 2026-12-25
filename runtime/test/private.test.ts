@@ -28,7 +28,7 @@ describe("private files", () => {
 
   it("keeps them from every tool a role has", () => {
     const ws = new Workspace(tempRepo(PROJECT), [...DEFAULT_PRIVATE, "secrets"]);
-    const tool = (name: string, input: Record<string, string>) => runTool(ws, [], name, input);
+    const tool = (name: string, input: Record<string, string>) => runTool(ws, name, input);
 
     expect(tool("read_file", { path: ".env" })).toBe("Error: .env is private: the person keeps it from models. Do the task without it.");
     expect(tool("read_file", { path: "./config/../.env" })).toMatch(/is private/);

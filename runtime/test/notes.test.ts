@@ -6,7 +6,7 @@ import { hasChanges } from "../src/git";
 import { runThread } from "../src/pipeline";
 import { writeNotes, type NotesEvent } from "../src/notes";
 import { STACKS } from "../src/stack";
-import { removeCopy, scratchCopy } from "../src/trial";
+import { removeCopy, scratchCopy } from "../src/copy";
 import { Workspace } from "../src/workspace";
 import { reply, roleOf, ScriptedProvider, team, tempRepo } from "./helpers";
 

@@ -2590,6 +2590,143 @@
   margin-left: auto;
 }
 
+/* Whose terminal: what Shoji ran in this turn, or the person's own shell. Only there once Shoji has run something. */
+.termof {
+  flex: none;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--solid);
+}
+
+/* What Shoji ran: each command on its own line with how it stands, and what it printed under it, live. */
+.runlog {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--solid);
+  scrollbar-width: thin;
+  scrollbar-color: var(--z4) transparent;
+}
+
+.runlog:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: -2px;
+}
+
+.runlog .ran + .ran {
+  border-top: 1px solid var(--hair2);
+}
+
+.runlog .rh {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 16px;
+  background: var(--solid);
+  font-size: var(--t-sm);
+  color: var(--z8);
+}
+
+.runlog .rh:hover {
+  color: var(--z10);
+  background: linear-gradient(rgba(var(--ink-rgb), 0.04), rgba(var(--ink-rgb), 0.04)) var(--solid);
+}
+
+.runlog .rh:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: -2px;
+}
+
+.runlog .ran[data-now] .rh {
+  color: var(--z10);
+}
+
+.runlog .rm {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  margin: 0 2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--z6);
+}
+
+.runlog .rm.good {
+  color: var(--good);
+}
+
+.runlog .rm.bad {
+  color: var(--bad);
+}
+
+.runlog .rh .working {
+  flex: none;
+}
+
+.runlog .rc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+}
+
+.runlog .rb {
+  flex: none;
+  font-size: var(--t-xs);
+  color: var(--z6);
+}
+
+.runlog .rt {
+  flex: none;
+  margin-left: auto;
+  color: var(--z6);
+  font-variant-numeric: tabular-nums;
+}
+
+.runlog .ro {
+  position: relative;
+  padding: 0 16px 14px 42px;
+}
+
+.runlog .ro pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  line-height: 1.6;
+  color: var(--z8);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.runlog .ro p {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--z6);
+}
+
+.runlog .ro .copy {
+  position: absolute;
+  top: 0;
+  right: 12px;
+}
+
+.runlog .ran:hover .copy,
+.runlog .copy:focus-visible {
+  opacity: 1;
+}
+
 /* Pick: what to do while picking, then the picked element and what should change about it, along Preview's foot. */
 .pkbar {
   display: flex;
@@ -4833,6 +4970,13 @@ button.rrow:focus-visible {
   border: 1px solid var(--hair);
   border-radius: 3px;
   padding: 1px 5px;
+}
+
+/* The way to fewer asks, on the ask itself, quieter than the answers. */
+.review.cmdask .stopask {
+  margin: 4px 0 0;
+  font-size: var(--t-sm);
+  color: var(--z6);
 }
 
 /* A long or many-line command, in full, wrapped to the card and scrolled past a dozen lines. */

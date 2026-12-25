@@ -65,6 +65,7 @@ import { fixAsk, fixNotes, type PullNews } from "./thread/pull";
 import { usePullRequests } from "./thread/usePullRequests";
 import { SECTIONS, type SectionId } from "./shell/sections";
 import { foldRun, formatCost, formatLiveCost, reviewNotes } from "./thread/fold";
+import { riskOf } from "../runtime/src/risk";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
 import { DEFAULT_PREVIEW } from "./thread/PreviewView";
 import { reopen, workThreads } from "./thread/reopen";
@@ -1416,7 +1417,23 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                         const now = prefs.allowedCommands[thread.repo] ?? [];
                         setPrefs({ allowedCommands: { ...prefs.allowedCommands, [thread.repo]: [...now, command] } });
                       }
-                      return answer(allow);
+                      return answer(allow, prefs.permission);
+                    }}
+                    onStopAsking={async (command) => {
+                      setPrefs({ permission: "auto" });
+                      setNote({
+                        text: "Commands run on their own now, except risky ones",
+                        action: {
+                          label: "Settings",
+                          run: () => {
+                            setNote(null);
+                            setSettingsPage("tools");
+                            setSection("settings");
+                          },
+                        },
+                      });
+                      // A risky one still waits for its own answer.
+                      if (!riskOf(command)) await answer(true, "auto");
                     }}
                     showCosts={prefs.showCosts}
                     {...(prefs.showCosts && {
@@ -1459,7 +1476,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onOpen={openRecord}
                 onNew={newTask}
                 onStop={(r) => elsewhere.stop(r.id)}
-                onAnswer={(r, allow) => elsewhere.answer(r.id, allow)}
+                onAnswer={(r, allow) => elsewhere.answer(r.id, allow, prefs.permission)}
                 onBuild={buildFrom}
               />
             ) : section === "settings" ? (

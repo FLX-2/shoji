@@ -401,8 +401,10 @@ export const bridge = {
   /** Sends each seat's model one short message and returns the test's run number, which its events and exit carry. */
   startTest: (request: TestRequest) => invoke<number>("start_test", { request }),
   stopRun: (run: number) => invoke<void>("stop_run", { id: run }),
-  /** Answers the running thread's question about a command. */
-  answerAsk: (run: number, allow: boolean) => invoke<void>("answer_ask", { id: run, allow }),
+  /** Answers the running thread's question about a command. `permission` is how much the rest of the run may do
+   *  without asking, as Settings has it now. */
+  answerAsk: (run: number, allow: boolean, permission?: Permission) =>
+    invoke<void>("answer_ask", { id: run, allow, permission: permission ?? null }),
   /** Hands what the person wrote to a running thread to the step that's working. */
   steerRun: (run: number, text: string) => invoke<void>("steer_run", { id: run, text }),
   changes: (repo: string) => invoke<ProjectChanges>("changes", { repo }),

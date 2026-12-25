@@ -14,6 +14,8 @@ mod practice;
 mod pr;
 mod proxy;
 mod push;
+#[cfg(windows)]
+mod redirection;
 mod report;
 mod updates;
 #[cfg(unix)]
@@ -626,6 +628,7 @@ fn start_run(
         let spawned = command
             .args(args)
             .envs(keys)
+            .envs(cargo_builds(&data, &repo))
             // In a group of its own, so stopping the run stops what the runtime started too.
             .set_process_group(true)
             .spawn()
@@ -650,6 +653,21 @@ fn start_run(
     run.live.lock().unwrap().insert(id, Live { child, entry, thread, aside });
     watch(app, events, id, entry);
     Ok(Started { run: id, thread, branch, workdir, entry })
+}
+
+/// Where a run's cargo keeps what it builds: one folder for all of a project's threads. Each thread works in a copy
+/// of its own, so without it every thread, and every look at the project as it was, would build all of its
+/// packages from nothing. A project or a person that names a folder keeps it.
+fn cargo_builds(data: &Path, repo: &str) -> Option<(&'static str, String)> {
+    const NAME: &str = "CARGO_TARGET_DIR";
+    let named = |file: &str| {
+        fs::read_to_string(Path::new(repo).join(file)).is_ok_and(|config| config.contains("target-dir"))
+    };
+    if std::env::var_os(NAME).is_some() || named(".cargo/config.toml") || named("src-tauri/.cargo/config.toml") {
+        return None;
+    }
+    let project = Path::new(repo).file_name()?.to_str().map(slug)?;
+    Some((NAME, data.join(old::BUILDS).join(project).display().to_string()))
 }
 
 /// Passes a run's events to the app and the ledger until the runtime exits.
@@ -901,15 +919,14 @@ fn start_test(
     Ok(id)
 }
 
-/// The person's answer to a running thread's question about a command.
+/// The person's answer to a running thread's question about a command, with how much the rest of the run may do
+/// without asking, as Settings has it now.
 #[tauri::command]
-fn answer_ask(run: State<Run>, id: u64, allow: bool) -> Result<(), String> {
+fn answer_ask(run: State<Run>, id: u64, allow: bool, permission: Option<String>) -> Result<(), String> {
     let mut live = run.live.lock().unwrap();
     let going = live.get_mut(&id).ok_or("That thread isn't running.")?;
-    going
-        .child
-        .write(format!("{{\"allow\":{allow}}}\n").as_bytes())
-        .map_err(|e| e.to_string())
+    let line = format!("{}\n", serde_json::json!({ "allow": allow, "permission": permission }));
+    going.child.write(line.as_bytes()).map_err(|e| e.to_string())
 }
 
 /// Hands what the person wrote to a running thread to the step that's working, which reads it at its next turn.
@@ -1400,8 +1417,8 @@ fn shot_bytes(runs: &Path, file: &Path) -> Result<Vec<u8>, String> {
 }
 
 /// What Clear old data would remove now: what committed or discarded threads put away over 30 days ago, and
-/// trials and project notes that old, left in the runs folder, pasted images that old, and the copies of
-/// committed threads. A thread with a run going is left alone.
+/// trials and project notes that old, left in the runs folder, pasted images that old, the copies of committed
+/// threads, and what cargo built for threads. A thread with a run going is left alone.
 fn old_data(app: &AppHandle, ledger: &Ledger, run: &Run) -> Result<old::Old, String> {
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     // A thread that is starting is busy too: its copy is being made ready for the run.
@@ -1423,7 +1440,13 @@ fn old_data(app: &AppHandle, ledger: &Ledger, run: &Run) -> Result<old::Old, Str
         .filter(|(thread, _, _)| free(thread))
         .map(|(_, repo, dir)| (repo, dir))
         .collect();
-    Ok(old::find(&data, &logs, &copies, before))
+    let mut old = old::find(&data, &logs, &copies, before);
+    // What cargo built for threads is made again when it's needed. A run may be using it now.
+    let builds = data.join(old::BUILDS);
+    if busy.is_empty() && builds.is_dir() {
+        old.files.push(builds);
+    }
+    Ok(old)
 }
 
 /// How many bytes Clear old data would free, for Settings to say before the person clears.
@@ -1645,6 +1668,10 @@ fn revert(repo: &str, path: &str) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    if redirection::left() {
+        return;
+    }
     #[cfg(unix)]
     shell_path::adopt();
     tauri::Builder::default()

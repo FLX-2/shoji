@@ -537,7 +537,7 @@ function KeyRow({
 const PERMISSION_NAMES: Record<Permission, string> = { ask: "Ask", auto: "Auto", full: "Full access" };
 
 const PERMISSION_SAYS: Record<Permission, string> = {
-  ask: "Every command beyond your checks waits for you, once a thread, and so does an MCP tool that could change something.",
+  ask: "Tests, builds and your checks run on their own. Any other command waits for you, once a thread, and so does an MCP tool that could change something.",
   auto: "Commands run on their own in the thread's copy. Ones that delete folders, push or publish, use sudo, reach another computer or the system, or read secrets still wait for you, and so does an MCP tool that could change something.",
   full: "Nothing waits for you. Commands and MCP tools run as soon as a step asks, in the thread's copy of the project, but a command can still reach past it.",
 };
@@ -582,7 +582,7 @@ function AllowedRows({ prefs, onChange }: { prefs: Prefs; onChange: (change: Par
           <b>
             Always allowed in {fileName(repo)}: <code>{command}</code>
           </b>
-          <span className="d">Shoji runs it without asking. Your checks always run.</span>
+          <span className="d">Shoji runs it without asking, as it does tests and builds.</span>
         </div>
         <button type="button" className="btn sm" onClick={() => forget(repo, command)}>
           Ask again

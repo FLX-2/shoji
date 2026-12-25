@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RuntimeEvent } from "../../runtime/src/events";
 import { labelOf, type ModelId } from "../../runtime/src/models";
+import type { Permission } from "../../runtime/src/risk";
 import type { Stack } from "../../runtime/src/stack";
 import type { Bridge, CarryOn, ChangesRequest, LedgerThread, RunExit } from "../bridge";
 import { foldRun, reviewNotes } from "./fold";
@@ -25,6 +26,8 @@ export interface Turn {
   steers?: string[];
   /** The run's id in the ledger, which rewinding names. Missing before it starts. */
   entry?: number;
+  /** The commit that held the thread's work when this turn began, which still holds it if the turn only answers. */
+  committedBefore?: string;
 }
 
 /** A question asked on the side: it reads the work, can go while the work runs, and never joins the conversation. */
@@ -197,7 +200,16 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
         const aside = asideRuns.current.get(exit.run);
         if (key !== undefined) {
           runs.current.delete(exit.run);
-          updateLast(key, (turn) => ({ ...turn, exit }));
+          update(key, (t) => {
+            const turn = t.turns[t.turns.length - 1];
+            // A message sent as a change that only asked something left the committed work as it was.
+            const kept = turn.committedBefore && foldRun(turn.events).result?.status === "answered";
+            return {
+              ...t,
+              ...(kept && { committed: turn.committedBefore }),
+              turns: [...t.turns.slice(0, -1), { ...turn, exit }],
+            };
+          });
         } else if (aside) {
           asideRuns.current.delete(exit.run);
           updateAside(aside.key, aside.at, (a) => ({ ...a, exit }));
@@ -205,7 +217,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
       }),
     ];
     return () => subscriptions.forEach((s) => s.then((unlisten) => unlisten()));
-  }, [bridge, updateLast, updateAside]);
+  }, [bridge, update, updateLast, updateAside]);
 
   const run = useCallback(
     async (key: number, next: Thread, turn: Turn, changes?: ChangesRequest, planOnly?: boolean, how: StartHow = {}) => {
@@ -347,7 +359,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
       run(
         key,
         { ...thread, ...after, cap: thread.cap + extra },
-        { ask, kind, events: [] },
+        { ask, kind, events: [], ...("committed" in after && thread.committed && { committedBefore: thread.committed }) },
         {
           thread: thread.id!,
           notes,
@@ -535,11 +547,12 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     await bridge.stopRun(live);
   }, [bridge, updateLast, liveRun, shownKey]);
 
-  /** The person's answer to the shown thread's question about a command. */
+  /** The person's answer to the shown thread's question about a command, with how much the rest of the run may do
+   *  without asking. */
   const answer = useCallback(
-    async (allow: boolean) => {
+    async (allow: boolean, permission?: Permission) => {
       const live = liveRun();
-      if (live !== undefined) await bridge.answerAsk(live, allow);
+      if (live !== undefined) await bridge.answerAsk(live, allow, permission);
     },
     [bridge, liveRun],
   );
@@ -556,9 +569,9 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
         updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true, ...(why && { stoppedWhy: why }) }));
         await bridge.stopRun(live);
       },
-      answer: async (id: number, allow: boolean) => {
+      answer: async (id: number, allow: boolean, permission?: Permission) => {
         const live = liveRunOf(byId(id)?.key ?? null);
-        if (live !== undefined) await bridge.answerAsk(live, allow);
+        if (live !== undefined) await bridge.answerAsk(live, allow, permission);
       },
       build: (id: number) => carryOnHeld(byId(id), "Build it", "", "build"),
       keepGoing: (id: number, extra: number) => carryOnHeld(byId(id), "Keep going", KEEP_GOING, "changes", extra),

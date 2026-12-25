@@ -1,8 +1,8 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import net from "node:net";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Browser, Look } from "./browser";
-import { commandEnv } from "./commands";
+import { commandEnv, stopTree } from "./commands";
 
 /** How long a dev server may take to print its address. */
 const SERVER_MS = 60_000;
@@ -69,24 +69,12 @@ function freePort(): Promise<number> {
   });
 }
 
-/** Stops a server and everything it started. */
-function stop(child: ChildProcess) {
-  if (child.pid === undefined || child.exitCode !== null) return;
-  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
-  else {
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {
-      child.kill("SIGTERM");
-    }
-  }
-}
-
 /** Runs the dev command in the project and resolves to the address it prints. */
 async function startServer(command: string, cwd: string): Promise<{ child: ChildProcess; url: string }> {
   const child = spawn(command, {
     cwd,
     shell: true,
+    windowsHide: true,
     // Its own process group, so stopping it stops what it started.
     detached: process.platform !== "win32",
     stdio: ["ignore", "pipe", "pipe"],
@@ -121,7 +109,7 @@ async function startServer(command: string, cwd: string): Promise<{ child: Child
     });
     return { child, url };
   } catch (error) {
-    stop(child);
+    stopTree(child);
     throw error;
   }
 }
@@ -148,7 +136,7 @@ export function previewFor(root: string, devCommand: string, launch: () => Promi
     try {
       return { ...server, browser: await launch() };
     } catch (error) {
-      stop(server.child);
+      stopTree(server.child);
       throw error;
     }
   };
@@ -184,7 +172,7 @@ export function previewFor(root: string, devCommand: string, launch: () => Promi
       const live = await started.catch(() => null);
       if (!live) return;
       await live.browser.close().catch(() => {});
-      stop(live.child);
+      stopTree(live.child);
     },
   };
 }
