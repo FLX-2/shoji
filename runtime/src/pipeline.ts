@@ -342,7 +342,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
         try {
           said = await ask(seen);
           unseen = unseenIn(said) ?? (same ? LOOKED_THE_SAME : undefined);
-          if (unseen && app) unseen += " Shoji can only open a desktop app's page in a browser for now.";
+          if (unseen && app) unseen = "This is a desktop app, and Shoji can only open its page in a browser for now.";
         } catch (error) {
           if (!cantSee(error)) throw error;
           unseen = "The model on the Review step couldn't read the pictures.";

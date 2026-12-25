@@ -15,6 +15,18 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-25: Review sees the running app, or says it didn't
+
+Repeated: nothing in this thread.
+Generic: nothing.
+Missed:
+- Review only saw a page if Build had chosen to open one, so a visual change could be approved from the code with nobody told.
+- A Review step on Claude Code or Codex was told "the screenshots above show the pages" while the pictures were dropped on the way. Found by reading how a seat's message is built. Claude Code now gets them; Codex says it has none.
+- The first wording put the warning at the end of a five-sentence paragraph, where it read as detail. Only the picture showed it. It's now a line of its own.
+- The green Evil mode, cut down to a small project, was sent back by the review before this change too, three times out of three. So this change isn't proof that Review now catches that mistake in a project as large as the owner's.
+Too much: nothing.
+Asked for: the owner had to ask for Review to look at the running app at all.
+
 ## 2026-12-25: Declutter: scroll bars, Settings and the message box
 
 Repeated: the owner had asked for calm, with every element earning its place, since October. The message box still grew by a chip with nearly every 0.7 feature.

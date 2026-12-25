@@ -247,7 +247,7 @@ describe("a review that couldn't see the change", () => {
       files: { "src-tauri/tauri.conf.json": "{}" },
     });
     expect(JSON.stringify(reviews[0].messages[0].content)).toContain("desktop app built with Tauri");
-    expect(result.unseen).toBe("It was still loading. Shoji can only open a desktop app's page in a browser for now.");
+    expect(result.unseen).toBe("This is a desktop app, and Shoji can only open its page in a browser for now.");
   });
 
   it("says why when the app couldn't be opened, and still judges the code", async () => {

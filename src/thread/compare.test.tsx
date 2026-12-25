@@ -135,8 +135,9 @@ describe("a run's pages before and after", () => {
     if (ready.type !== "result") throw new Error("not a result");
     await fake.emit({ type: "result", result: { ...ready.result, review: said, unseen: unseen(said) } });
     await fake.exit(0);
-    expect(screen.getByText(/^Ready to accept/, { selector: ".outcome" }).textContent).toMatch(
-      /Review didn't see it running, though\. The page never got past its loading screen\. Try it yourself before you accept\.$/,
+    expect(screen.getByText(/^Ready to accept/, { selector: ".outcome" })).toBeTruthy();
+    expect(document.querySelector(".outcome.unwatched")?.textContent).toBe(
+      "Review didn't see it running. The page never got past its loading screen. Try it yourself before you accept.",
     );
   });
 

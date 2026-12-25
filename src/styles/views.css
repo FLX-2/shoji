@@ -1631,6 +1631,15 @@
   color: var(--z8);
 }
 
+/* Right under Ready, when Review approved the code without seeing it run: what the person still has to do. */
+.outcome.unwatched {
+  margin-top: -14px;
+}
+.outcome.unwatched b {
+  font-weight: 500;
+  color: var(--z10);
+}
+
 /* A failed run can be reported from where it failed: a quiet link on its own line under what it said. */
 .outcome .link {
   display: block;

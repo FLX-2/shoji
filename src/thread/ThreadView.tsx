@@ -2483,9 +2483,8 @@ function Outcome({
     text =
       "Shoji stopped before the next step could take this thread past its limit. Keep going gives it more to spend, or you can accept the work as it is.";
   else text = result.reason ?? STATUS[result.status];
-  // Approved from the code alone: said in the same breath as Ready, so nobody takes it for seen and working.
-  if (!turn.error && result?.status === "ready" && result.unseen)
-    text += ` Review didn't see it running, though. ${result.unseen} Try it yourself before you accept.`;
+  // Approved from the code alone: said right under Ready, so nobody takes it for seen and working.
+  const unwatched = !turn.error && result?.status === "ready" ? result.unseen : undefined;
   // A run that failed, as against one the person stopped, a limit that held or a review that sent it back, may
   // be Shoji's own fault, so it can be reported from where it happened.
   const broke =
@@ -2495,18 +2494,25 @@ function Outcome({
       {(arrived) => (
         // Ready arrives in reading order: this line, then the receipt line, then the next move. Warnings never
         // move: they're there at once.
-        <p
-          className={`${result?.status === "ready" ? "outcome" : "outcome warn"}${
-            arrived && (result?.status === "ready" || result?.status === "planned") ? " arrive end" : ""
-          }`}
-        >
-          {text}
-          {broke && onReport && (
-            <button type="button" className="link" onClick={() => onReport(text)}>
-              Report this
-            </button>
+        <>
+          <p
+            className={`${result?.status === "ready" ? "outcome" : "outcome warn"}${
+              arrived && (result?.status === "ready" || result?.status === "planned") ? " arrive end" : ""
+            }`}
+          >
+            {text}
+            {broke && onReport && (
+              <button type="button" className="link" onClick={() => onReport(text)}>
+                Report this
+              </button>
+            )}
+          </p>
+          {unwatched && (
+            <p className="outcome unwatched">
+              <b>Review didn't see it running.</b> {unwatched} Try it yourself before you accept.
+            </p>
           )}
-        </p>
+        </>
       )}
     </Arriving>
   );
