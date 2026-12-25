@@ -223,7 +223,9 @@ export function HomeView({
   // A race runs the task on every tier up to the one chosen, so there's one only above Draft, for a full task.
   const [racing, setRacing] = useState(false);
   const racers = raceTiers(tier);
-  const race = racing && !!onRace && !repeat && route.kind === "task" && racers.length > 0;
+  // Words that read as a quick change don't undo a race the person asked for.
+  const full = route.kind === "task" || (racing && route.kind === "quick" && picked === null);
+  const race = racing && !!onRace && !repeat && full && racers.length > 0;
 
   return (
     <div className="home">
@@ -395,7 +397,7 @@ export function HomeView({
                     ...(route.kind === "task" && !race
                       ? [{ label: "Check the plan first", checked: planFirst, run: onTogglePlanFirst }]
                       : []),
-                    ...(route.kind === "task" && onRace && racers.length > 0
+                    ...(full && onRace && racers.length > 0
                       ? [{ label: raceLabel(racers), checked: race, run: () => setRacing(!racing) }]
                       : []),
                   ]}
@@ -435,14 +437,14 @@ export function HomeView({
           )}
           <SendMenu
             says={[
-              ...(!repeat && stack ? [routeSays(route)] : []),
+              ...(!repeat && stack ? [routeSays(race ? { kind: "task" } : route)] : []),
               ...(race || route.kind === "answer" ? [] : [TIERS[tier].label]),
             ]}
             title={!repeat && stack ? `${routeMark(route, stack)}. ${ROUTE_NAMES[route.kind].does}` : TIERS[tier].does}
             picked={picked !== null}
             groups={[
               ...(race || (!repeat && route.kind === "answer") ? [] : [qualityGroup(base, tier, onTier)]),
-              ...(!repeat && stack ? [routeGroup("home", route.kind, setPicked)] : []),
+              ...(!repeat && stack ? [routeGroup("home", race ? "task" : route.kind, setPicked)] : []),
             ]}
           />
           {/* The price shows once there's a task in the box, for the routes that change the work. A race says which

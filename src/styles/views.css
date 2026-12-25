@@ -1902,6 +1902,15 @@
     padding-inline: 10px;
   }
 
+  .receipt {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
+  .receipt > div:nth-child(-n + 2) .k,
+  .receipt b {
+    white-space: nowrap;
+  }
+
   .receipt > .link {
     padding: 0 10px;
   }
@@ -5820,6 +5829,11 @@ button.rrow:focus-visible {
   font-family: var(--sans);
 }
 
+/* A choice's name keeps to one line, with its note beside it. */
+.menu:not(.places) .grp > button {
+  white-space: nowrap;
+}
+
 .menu.places {
   width: 420px;
   max-width: calc(100vw - 16px);
@@ -5971,6 +5985,12 @@ button.rrow:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Over a thread it comes in at the top of the conversation: the foot is where the person writes and answers. */
+.app:has(.main .convo) > .toast {
+  top: 60px;
+  bottom: auto;
 }
 
 /* A note that stays is given room for one line; a wrapped line would leave a gap before its action. */
@@ -6556,21 +6576,26 @@ input.rename {
 
 /* What comes after the step that's working, and a command the person turned down. */
 .st .then,
-.work .refused {
+.work .answered {
   margin: 6px 0 0;
   font-size: var(--t-sm);
   color: var(--z6);
 }
 
-.work .refused {
+.work .answered {
   margin: 0;
   padding: 5px 10px;
 }
 
-.work .refused code {
+.work .answered code {
   font-family: var(--mono);
   color: var(--z8);
   overflow-wrap: anywhere;
+}
+
+/* Between two steps. It waits a moment, so a quick handoff doesn't flash it. */
+.st.between {
+  animation: z-fade var(--d-arrive) var(--e-out) 400ms backwards;
 }
 
 /* A check's name in the conversation leads to what it printed. */

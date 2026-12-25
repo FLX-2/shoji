@@ -72,7 +72,7 @@ describe("a thread that ended early", () => {
     fake.exit(0);
     expect(screen.queryByRole("textbox", { name: "Changes" })).toBeNull();
 
-    await click("Try again");
+    await click("Try again, up to $0.50");
     expect(fake.calls.starts.map((s) => s.task)).toEqual(["Add a FAQ", "Add a FAQ"]);
     expect(fake.calls.discarded).toEqual([1]);
   });

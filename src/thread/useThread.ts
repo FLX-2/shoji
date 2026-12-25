@@ -119,6 +119,16 @@ export function threadCost(thread: Thread): number {
   );
 }
 
+/** The thread's latest work stopped because its next call could pass the limit. What little is left buys nothing, so
+ *  the way on is more to spend. */
+export function atLimit(thread: Thread): boolean {
+  const work = thread.turns
+    .filter((t) => t.kind !== "question" && t.kind !== "checks")
+    .map((t) => foldRun(t.events).result)
+    .findLast((result) => result?.status !== "answered");
+  return work?.status === "stopped" && !work.limit;
+}
+
 /** The commit's message: the task, then which models did the work, and with `withCost`, what it cost. */
 export function commitMessage(thread: Thread, withCost = false): string {
   const [subject, ...body] = thread.task.trim().split("\n");

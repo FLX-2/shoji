@@ -888,7 +888,33 @@ describe("a thread in the app", () => {
     fake.emit({ type: "answer", step: "build", command: "curl example.com", allowed: false });
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).allowedCommands ?? {}).toEqual({});
-    expect(document.querySelector(".refused")?.textContent).toBe("You didn't allow curl example.com, so it went on without it.");
+    expect(document.querySelector(".answered")?.textContent).toBe("You didn't allow curl example.com, so it went on without it.");
+  });
+
+  it("takes what's written at an ask as a no, with what to do instead", async () => {
+    const fake = await startThread();
+    fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command: "pnpm add clsx" });
+    const box = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Use a template string" } });
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+    expect(fake.calls.answers).toEqual([false]);
+    expect(fake.calls.steers.map((s) => s.text)).toEqual(["Use a template string"]);
+  });
+
+  it("asks for more before the next message once a thread stopped at its limit, however little is left", async () => {
+    const fake = await startThread();
+    fake.emit(running("plan", "plan", OPUS), done("plan", "plan", OPUS), call("build", "build", SONNET, 0.4973));
+    fake.emit(result("stopped", 0.4973));
+    fake.exit(1);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Use a shorter label" } });
+    expect(screen.getByText("Up to $0.50 more")).toBeTruthy();
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+    expect(fake.calls.starts[1].cap).toBeCloseTo(0.5027);
   });
 
   it("presses the filled button with Ctrl+Enter, from the box and whatever it is just then", async () => {
@@ -984,10 +1010,10 @@ describe("a thread in the app", () => {
 
     fail = false;
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      fireEvent.click(screen.getByRole("button", { name: "Try again, up to $0.50" }));
     });
     expect(fake.calls.starts.map((s) => s.task)).toEqual(["Add a FAQ"]);
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
   });
 
   it("shows why the runtime couldn't start", async () => {

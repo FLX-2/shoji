@@ -76,7 +76,7 @@ import { AgentsView } from "./agents/AgentsView";
 import { projectsFrom, projectSays } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
 import { type Pane, type ThreadKept, ThreadView } from "./thread/ThreadView";
-import { isRunning, threadCost, useThreads } from "./thread/useThread";
+import { atLimit, isRunning, threadCost, useThreads } from "./thread/useThread";
 import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
 import { guessCommand, serverRunning, useServers } from "./thread/useServers";
 import { useTerminals } from "./thread/useTerminals";
@@ -428,7 +428,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // The thread on show has spent its limit. What's sent to it next raises the limit by the per-thread amount,
   // as Keep going does, and the day is asked about first. A send held at that ask keeps what was written
   // until the person answers.
-  const spentOut = !!thread && threadCost(thread) >= thread.cap;
+  const spentOut = !!thread && (threadCost(thread) >= thread.cap || atLimit(thread));
   const sending =
     (send: (text: string, extra?: number, once?: Stack) => void) =>
     (text: string, once?: Stack): void | Promise<boolean> => {
@@ -1744,6 +1744,16 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                       if (always) {
                         const now = prefs.allowedCommands[thread.repo] ?? [];
                         setPrefs({ allowedCommands: { ...prefs.allowedCommands, [thread.repo]: [...now, command] } });
+                        setNote({
+                          text: `${command.split("\n")[0]} won't ask again in ${folderName(thread.repo)}`,
+                          action: {
+                            label: "Settings",
+                            run: () => {
+                              setNote(null);
+                              openSettings("tools");
+                            },
+                          },
+                        });
                       }
                       return answer(allow, prefs.permission);
                     }}

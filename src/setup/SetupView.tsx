@@ -545,7 +545,7 @@ function Project({
       <div className="suhd">
         <h3>Open a project</h3>
         <p>
-          Shoji works in a git repository on this computer. It commits only when you accept, and never pushes.
+          Shoji works in a git repository on this computer. It commits only when you accept, and pushes only when you say so.
           {found.length > 0 && " Projects you worked on in Claude Code or Codex are listed too."}
         </p>
       </div>

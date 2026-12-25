@@ -133,7 +133,20 @@ const ROUTE_RUNS: Partial<Record<RouteKind, LedgerRun["kind"][]>> = {
 /** What a message on this route in a thread is likely to cost, or null when there's nothing to tell from. */
 export function routePrice(threads: LedgerThread[], stack: Stack, route: RouteKind): PriceGuess | null {
   const kinds = ROUTE_RUNS[route];
-  return kinds ? runPrice(threads, stack, kinds) : null;
+  const own = kinds ? runPrice(threads, stack, kinds) : null;
+  if (own || route !== "answer") return own;
+  // Before there are questions to go by: an answer is Scout's alone, and reads the project as Scout does for a task.
+  const reads = threads
+    .filter(isWork)
+    .flatMap((t) => t.runs.filter((r) => r.kind === "task" && r.status))
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .map((r) => r.calls.filter((c) => c.role === "scout"))
+    .filter((calls) => calls.length > 0)
+    .slice(0, RECENT);
+  return guess(
+    reads.map((calls) => pricedOn(stack, calls)),
+    false,
+  );
 }
 
 /** Dollars as the box shows them: two significant figures, as Home's estimate always has. */

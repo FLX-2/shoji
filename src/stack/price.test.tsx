@@ -99,6 +99,17 @@ describe("the price before Send", () => {
     expect(quick.high).toBeLessThan(0.05);
   });
 
+  it("prices a first question from what Scout's reading has cost", () => {
+    const read = (id: number): LedgerThread => {
+      const t = thread(id, "a", 50_000);
+      return { ...t, runs: t.runs.map((r) => ({ ...r, calls: [...r.calls, call("scout", "claude-haiku-5-5", 1_000)] })) };
+    };
+    expect(routePrice([read(1), read(2)], STACKS.balanced, "answer")).toBeNull();
+    const guessed = routePrice([read(1), read(2), read(3)], STACKS.balanced, "answer")!;
+    expect(guessed.from).toBe(3);
+    expect(guessed.high).toBeLessThan(0.01);
+  });
+
   it("prices a request for changes from the person's past ones", () => {
     const changes = (id: number, tokens: number): LedgerRun => ({
       id,

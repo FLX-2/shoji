@@ -45,6 +45,8 @@ export interface StepView {
   tools: ToolUse[];
   /** The commands the person didn't let it run. */
   refused?: string[];
+  /** The commands it asked for and the person allowed. */
+  allowed?: string[];
   checks?: CheckResult[];
   /** Set when the step moved up to a stronger model. */
   escalation?: { from: ModelId; to: ModelId; reason: string };
@@ -213,7 +215,10 @@ export function foldRun(events: RuntimeEvent[]): RunView {
         const step = asking === undefined ? undefined : last(event.step);
         asking = undefined;
         if (step?.running) step.doing = { what: "thinking" };
-        if (step && !event.allowed) step.refused = [...(step.refused ?? []), event.command];
+        if (step) {
+          const kind = event.allowed ? "allowed" : "refused";
+          step[kind] = [...(step[kind] ?? []), event.command];
+        }
         break;
       }
       case "compare":

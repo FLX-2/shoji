@@ -320,10 +320,19 @@ const MOVE_NAMES: Record<Move, string> = {
   push: "Push and open PR",
   build: "Build it",
   retry: "Try again",
-  resume: "Pick up where it stopped",
+  resume: "Keep going",
   "keep-going": "Keep going",
   fix: "Fix it",
 };
+
+/** The filled button's keys, which press it from the message box too. */
+const LEAD_KEYS = {
+  title: MAC ? "⌘ Enter" : "Ctrl Enter",
+  "aria-keyshortcuts": MAC ? "Meta+Enter" : "Control+Enter",
+};
+
+/** The next steps said in words that start a run which spends. */
+const SPENDS = new Set<Move>(["build", "retry", "resume", "keep-going", "fix"]);
 
 const STATUS = {
   ready: "Ready to accept",
@@ -744,7 +753,7 @@ export function ThreadView({
     lastWork.result?.status === "needs-work" &&
     !lastWork.result.checks.some((c) => c.missing);
   // The limit is spent. The thread isn't closed by that: what's sent next allows `more`, and says so.
-  const spentOut = spent >= thread.cap;
+  const spentOut = spent >= thread.cap || stopped;
   // The work can take changes: there is some, and it isn't committed.
   const canChange = !running && !thread.committed && hasWork;
   const outcome = running
@@ -1006,6 +1015,7 @@ export function ThreadView({
         className={also.lead && !quiet ? "btn solid" : "btn"}
         onClick={run}
         disabled={also.disabled}
+        {...(also.lead && !quiet && LEAD_KEYS)}
       >
         {label}
       </button>
@@ -1087,7 +1097,7 @@ export function ThreadView({
                 : []),
               ...(retryable
                 ? [
-                    nextStep("Try again", onRetry, {
+                    nextStep(limited ? "Try again" : `Try again, up to ${formatCost(thread.cap)}`, onRetry, {
                       lead: !(limited && routes.length),
                     }),
                     nextStep("Edit the task", onEditTask),
@@ -1522,7 +1532,7 @@ export function ThreadView({
                   // The outcome says when they passed or failed. What it can't say is which failures aren't new.
                   !thread.committed && lastChecks?.some((c) => c.failedBefore) && checksSummary(lastChecks),
                   !thread.committed &&
-                    spentOut &&
+                    spent >= thread.cap &&
                     `the ${formatCost(thread.cap)} limit is spent`,
                 ])}
               </span>
@@ -1569,7 +1579,7 @@ export function ThreadView({
             placeholder={
               running
                 ? lastRun.asking
-                  ? "Answer above, or write what it should do instead."
+                  ? "Answer above, or say no by writing what to do instead."
                   : now
                   ? `Write to ${ROLE_NAMES[now.role].label} while it works, or queue what's next.`
                   : "Write what's next. It's sent when this step can read it."
@@ -1579,7 +1589,7 @@ export function ThreadView({
             }
             {...(spentOut &&
               !running &&
-              !("route" in reading && reading.route.kind === "checks") && {
+              !("move" in reading ? !SPENDS.has(reading.move) : reading.route.kind === "checks") && {
                 sendLabel: `Send, up to ${formatCost(more)} more`,
               })}
             onSend={(text) => {
@@ -1605,9 +1615,15 @@ export function ThreadView({
             {...(running && {
               onStop,
               stopping: last.stoppedByYou,
-              onSteer,
+              // What's written at an ask answers it: no, and this instead.
+              onSteer: lastRun.asking
+                ? (text: string) => {
+                    onSteer(text);
+                    onAnswer(lastRun.asking!, false, false);
+                  }
+                : onSteer,
               onQueue,
-              queueFirst,
+              queueFirst: queueFirst && !lastRun.asking,
             })}
             above={
               editing ? (
@@ -1634,14 +1650,16 @@ export function ThreadView({
                   </>
                 )}
                 <kbd>Enter</kbd>{" "}
-                {queueFirst
+                {lastRun.asking
+                  ? "says no, and why"
+                  : queueFirst
                   ? "queues for after"
                   : now
                     ? `steers ${ROLE_NAMES[now.role].label}`
                     : "steers"}
                 {" · "}
                 <kbd>{MAC ? "⌥" : "Alt"} Enter</kbd>{" "}
-                {queueFirst
+                {queueFirst && !lastRun.asking
                   ? now
                     ? `steers ${ROLE_NAMES[now.role].label}`
                     : "steers"
@@ -1686,7 +1704,12 @@ export function ThreadView({
                       : []),
                   ]}
                 />
-                {spentOut && !("route" in reading && reading.route.kind === "checks") ? (
+                {"move" in reading && SPENDS.has(reading.move) ? (
+                  // A second try is a thread of its own, with a limit of its own.
+                  <span className="est">
+                    {reading.move === "retry" ? `Up to ${formatCost(thread.cap)}` : `Up to ${formatCost(allows)} more`}
+                  </span>
+                ) : spentOut && !("move" in reading) && reading.route.kind !== "checks" ? (
                   <span className="est">Up to {formatCost(more)} more</span>
                 ) : (
                   priceOf &&
@@ -2106,6 +2129,7 @@ function TurnView({
                   index={i}
                   live={live}
                   asking={live && run.asking !== undefined}
+                  asksOnly={turn.kind === "question"}
                   failed={run.result?.status === "failed"}
                   showPlan={waiting}
                   {...(onRedo &&
@@ -2117,6 +2141,17 @@ function TurnView({
                 />
               ))}
               {live && run.checking && <CheckingRow checking={run.checking} />}
+              {/* Between two steps nothing above is working, though the run is. */}
+              {live && !run.checking && !run.compare?.running && !run.steps.some((s) => s.running) && (
+                <li className="st now between">
+                  <span className="c" aria-hidden="true">
+                    <Working />
+                  </span>
+                  <div className="sb">
+                    <div className="sl">Working</div>
+                  </div>
+                </li>
+              )}
               {run.checked && (
                 <li className="st done">
                   <span className="c" aria-hidden="true">
@@ -2213,23 +2248,41 @@ function routeOf(steps: StepView[]): ReactNode[] {
 /** A folded turn's edited files, which open in Code. */
 function Edited({ steps, onOpenFile }: { steps: StepView[]; onOpenFile: (path: string) => void }) {
   const edits = unique(steps.flatMap((s) => s.tools.filter((t) => EDITS.has(t.tool)).map((t) => t.target)));
-  if (edits.length === 0) return null;
+  const answers = steps.flatMap(answered);
+  if (edits.length === 0 && answers.length === 0) return null;
   return (
     <div className="work">
-      <Item icon={ICONS.edit} summary={listSummary("Edited", edits)}>
-        <ul className="files">
-          {edits.map((path) => (
-            <li key={path}>
-              <button type="button" className="open" title="Open in Code" onClick={() => onOpenFile(path)}>
-                {path}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Item>
+      {edits.length > 0 && (
+        <Item icon={ICONS.edit} summary={listSummary("Edited", edits)}>
+          <ul className="files">
+            {edits.map((path) => (
+              <li key={path}>
+                <button type="button" className="open" title="Open in Code" onClick={() => onOpenFile(path)}>
+                  {path}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Item>
+      )}
+      {answers}
     </div>
   );
 }
+
+/** What the person said to the commands a step asked for: what ran may have changed files no edit names. */
+const answered = (step: StepView) => [
+  ...(step.allowed ?? []).map((command) => (
+    <p key={`yes ${command}`} className="answered">
+      You allowed <code>{command}</code>.
+    </p>
+  )),
+  ...(step.refused ?? []).map((command) => (
+    <p key={`no ${command}`} className="answered">
+      You didn't allow <code>{command}</code>, so it went on without it.
+    </p>
+  )),
+];
 
 /** What a finished turn said: its last build's summary or its answer. */
 function saidOf(steps: StepView[]): string | undefined {
@@ -2245,6 +2298,7 @@ function StepRow({
   index,
   live,
   asking,
+  asksOnly,
   failed = false,
   showPlan,
   redo,
@@ -2256,6 +2310,8 @@ function StepRow({
   live: boolean;
   /** The run is waiting for the person to answer, so its step rests rather than works. */
   asking: boolean;
+  /** It's a question's run, which ends at the answer. */
+  asksOnly: boolean;
   /** The run failed, so a step it cut off is where it failed. */
   failed?: boolean;
   showPlan: boolean;
@@ -2275,12 +2331,12 @@ function StepRow({
   const finished = !step.running && !step.unfinished;
   const failedHere = failed && !!step.unfinished;
   // With a lead, what comes next is the lead's to decide.
-  const next = steps.some((s) => s.name === "lead")
+  const next = asksOnly || steps.some((s) => s.name === "lead")
     ? undefined
     : step.name === "scout"
       ? "Then Plan writes the plan."
       : step.role === "build"
-        ? step.checks?.length
+        ? step.checks?.length || step.doing?.what === "checks" || (step.doing?.tool === "run_command" && !step.allowed?.includes(step.doing.target ?? ""))
           ? "Then Review looks at it."
           : "Then the checks run, and Review looks at it."
         : undefined;
@@ -2603,11 +2659,8 @@ function Work({
   const noting = useContext(PlanNoting);
 
   const items = [
-    ...(step.refused ?? []).map((command) => (
-      <p key={`no ${command}`} className="refused">
-        You didn't allow <code>{command}</code>, so it went on without it.
-      </p>
-    )),
+    // What it was allowed to run is among what it ran, below.
+    ...answered({ ...step, allowed: [] }),
     reads.length > 0 && (
       <Item key="reads" icon={ICONS.file} summary={readSummary(reads)}>
         <ul className="files">
@@ -2856,8 +2909,12 @@ function Outcome({
   if (result?.status === "planned" && !turn.error && !waiting) return null;
   /** What became of the work, and what the button does about it, after a first sentence on what happened. */
   const goesOn = (does: string) =>
-    !open || !ending?.goesOn
+    !open || !ending
       ? ""
+      : !ending.goesOn
+      ? ending.kept || waiting
+        ? ""
+        : " Nothing was changed."
       : `${ending.kept ? " What it changed so far is kept." : ""} Keep going ${does}, or say what to do differently.`;
   let text: string;
   if (turn.error) text = turn.error;
@@ -2895,7 +2952,9 @@ function Outcome({
       "The review found problems, listed above. Fix it has Shoji work through them. You can also ask for changes of your own, or accept the work as it is.";
   else if (result.status === "planned")
     text =
-      "Here's the plan. Build it as it is, or say what to change first. Nothing in the project has changed yet.";
+      `Here's the ${ending?.kept ? "new " : ""}plan. Build it as it is, or say what to change first. ${
+        ending?.kept ? "What's built so far stays as it is until then." : "Nothing in the project has changed yet."
+      }`;
   else if (result.status === "stopped" && result.limit)
     text = `${result.reason ?? "The provider's limit ran out for now."}${
       result.limit.resetsAt
@@ -2938,7 +2997,7 @@ function Outcome({
             {lead && <b>{lead}</b>}
             {text.slice(lead.length)}
             {broke && onReport && (
-              <button type="button" className="link" onClick={() => onReport(text)}>
+              <button type="button" className="link" onClick={() => onReport(turn.error ?? result?.reason ?? text)}>
                 Report this
               </button>
             )}

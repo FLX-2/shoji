@@ -118,6 +118,11 @@ export function Composer({
     if (draft) keepDraft(draft, text);
   }, [draft, text]);
   useEffect(() => onText?.(text), [onText, text]);
+  // Words put back to be changed are added to at their end.
+  useEffect(() => {
+    if (initial && autoFocus) box.current?.setSelectionRange(initial.length, initial.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // While a run works, what's written can go to the step that's working, or wait for the run's end.
   const whileRunning = !!onStop && !!(onSteer || onQueue);
   const ready = text.trim() !== "" && !blocked && (!onStop || whileRunning);

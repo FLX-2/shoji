@@ -64,7 +64,7 @@ export const ROUTE_NAMES: Record<RouteKind, { label: string; does: string; note:
   replan: { label: "Rethink the plan", does: "Plan again from what you write", note: "stops at the plan" },
   review: { label: "Review again", does: "The checks and Review look at the work again", note: "checks and Review" },
   checks: { label: "Run the tests", does: "The checks run on the work as it is. No model is called", note: "no model" },
-  led: { label: "Lead decides", does: "A lead calls the seats it needs. Check and Review always run", note: "Scout's model picks the steps" },
+  led: { label: "Lead decides", does: "A lead calls the seats it needs. Check and Review always run", note: "picks its own steps" },
 };
 
 /** The seats a person can hand a message to by name, and the route each one takes from a place. */
