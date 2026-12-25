@@ -144,6 +144,7 @@ const FIX = "The last run ended with work left to do. Fix what the review asked 
 const RESUME =
   "The last run was stopped before it finished. Carry on from where it stopped and finish the task, keeping the work that's already done.";
 
+/** What Keep going said on a run that broke off, before it had one name. Older threads still hold it. */
 const PICK_UP = "Pick up where it stopped";
 const GO_ON = "Keep going";
 const CARRY_ON_WITH = "Carry on with ";
@@ -441,16 +442,17 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   /** Raises the thread's limit by `extra` dollars and picks the work up where it stopped. */
   const keepGoing = useCallback((extra: number) => carryOn(GO_ON, KEEP_GOING, "changes", extra), [carryOn]);
 
-  /** Raises the thread's limit by `extra` dollars and works through what the last review asked for. */
+  /** Works through what the last review asked for, within what's left of the thread's limit, or with `extra` more
+   *  when none is left. */
   const fix = useCallback(
-    (extra: number) => carryOn(FIX_FOUND, fixNotes(thread?.turns ?? []), "changes", extra),
+    (extra = 0) => carryOn(FIX_FOUND, fixNotes(thread?.turns ?? []), "changes", extra),
     [thread, carryOn],
   );
 
   /** Picks the work up where a run stopped or broke off, within what's left of the thread's limit, or with
    *  `extra` more when none is left. */
   const resume = useCallback(
-    (extra = 0) => carryOn(PICK_UP, RESUME, "changes", extra),
+    (extra = 0) => carryOn(GO_ON, RESUME, "changes", extra),
     [carryOn],
   );
 

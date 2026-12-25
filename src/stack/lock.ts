@@ -65,10 +65,12 @@ export const EFFORT_NAMES = { low: "Low", medium: "Medium", high: "High", xhigh:
 
 const VERBS: Record<Role, string> = { plan: "plans", build: "builds", scout: "scouts", review: "reviews" };
 
-/** "Opus 5.5 plans, Sonnet 5.5 builds, and Haiku 5.5 scouts and reviews." */
-export function describeStack(stack: Stack): string {
+const EVERY: Role[] = ["plan", "build", "scout", "review"];
+
+/** "Opus 5.5 plans, Sonnet 5.5 builds, and Haiku 5.5 scouts and reviews." With `roles`, only the steps that run. */
+export function describeStack(stack: Stack, roles: Role[] = EVERY): string {
   const byModel = new Map<string, Role[]>();
-  for (const role of ["plan", "build", "scout", "review"] as Role[]) {
+  for (const role of roles) {
     const label = labelOf(stack[role].model);
     byModel.set(label, [...(byModel.get(label) ?? []), role]);
   }
@@ -76,7 +78,10 @@ export function describeStack(stack: Stack): string {
   const kinds = new Set(Object.values(stack).map((seat) => providerOf(seat.model)));
   const [kind] = kinds;
   const inside = kinds.size === 1 && isAgentKind(kind) ? ` in ${AGENTS[kind].name}` : "";
-  if (byModel.size === 1) return `${[...byModel.keys()][0]}${inside} takes every step.`;
+  if (byModel.size === 1) {
+    const [label] = byModel.keys();
+    return roles === EVERY ? `${label}${inside} takes every step.` : `${label}${inside} ${and(roles.map((r) => VERBS[r]))}.`;
+  }
   const parts = [...byModel].map(([label, roles]) => `${label} ${and(roles.map((r) => VERBS[r]))}`);
   const said = `${parts.slice(0, -1).join(", ")}${parts.length > 2 ? "," : ""} and ${parts[parts.length - 1]}`;
   return inside ? `In ${AGENTS[kind as AgentKind].name}: ${said}.` : `${said}.`;

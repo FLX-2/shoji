@@ -43,6 +43,8 @@ export interface StepView {
   /** What the step wrote: the brief, the plan, the builder's summary or the review. */
   output?: string;
   tools: ToolUse[];
+  /** The commands the person didn't let it run. */
+  refused?: string[];
   checks?: CheckResult[];
   /** Set when the step moved up to a stronger model. */
   escalation?: { from: ModelId; to: ModelId; reason: string };
@@ -206,9 +208,14 @@ export function foldRun(events: RuntimeEvent[]): RunView {
       case "mcp":
         if ("error" in event) unreached.push({ server: event.server, error: event.error });
         break;
-      case "answer":
+      case "answer": {
+        // The wait for the person is over, so the step isn't shown at what it did before it asked.
+        const step = asking === undefined ? undefined : last(event.step);
         asking = undefined;
+        if (step?.running) step.doing = { what: "thinking" };
+        if (step && !event.allowed) step.refused = [...(step.refused ?? []), event.command];
         break;
+      }
       case "compare":
         compare =
           event.status === "running"

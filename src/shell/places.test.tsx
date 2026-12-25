@@ -150,7 +150,7 @@ describe("going from place to place", () => {
     fake.project.diff = "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n";
     fake.project.contents["a.css"] = "b";
     await click(row(/^Fix the footer/));
-    await click(button("Review changes"));
+    await click(button("See changes"));
     await click(button("Comment on line 1"));
     fireEvent.change(box("Comment on line 1"), { target: { value: "Say why" } });
     await click(button("Edit"));
@@ -172,7 +172,7 @@ describe("going from place to place", () => {
     fake.project.diff = "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n";
     fake.project.contents["a.css"] = "b";
     await click(row(/^Fix the footer/));
-    await click(button("Review changes"));
+    await click(button("See changes"));
     await click(button("Edit"));
     fireEvent.change(box("Edit a.css"), { target: { value: "mine" } });
     // One filled button at a time: while the file is edited, that's Save.
@@ -193,7 +193,7 @@ describe("going from place to place", () => {
     fake.project.diff = "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n";
     fake.project.contents["a.css"] = "b";
     await click(row(/^Fix the footer/));
-    await click(button("Review changes"));
+    await click(button("See changes"));
     await click(button("Edit"));
     fireEvent.change(box("Edit a.css"), { target: { value: "mine" } });
     // Esc doesn't throw it away.

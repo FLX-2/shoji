@@ -1773,6 +1773,20 @@
 }
 
 /* While a run works: which key steers the working step and which keeps a message for after. */
+/* The box says in words who runs the task, so the steps it leaves out step back. */
+.drawer .panes > li[data-skipped] {
+  background: var(--z1);
+}
+
+.drawer .panes > li[data-skipped] > svg {
+  opacity: 0.45;
+}
+
+.drawer .panes > li[data-skipped] .fixed,
+.drawer .panes > li[data-skipped] .mbtn:not(:hover, :focus-visible, [aria-expanded="true"]) .tile {
+  color: var(--z6);
+}
+
 .composer .runkeys {
   font-size: var(--t-xs);
   color: var(--z6);
@@ -1875,6 +1889,22 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* With large text in a small window the labels wrap, since a figure without its name says nothing. */
+@media (max-width: 760px) {
+  .receipt .k {
+    white-space: normal;
+  }
+
+  .receipt > div {
+    align-content: space-between;
+    padding-inline: 10px;
+  }
+
+  .receipt > .link {
+    padding: 0 10px;
+  }
 }
 
 .receipt b {
@@ -5192,6 +5222,19 @@ button.rrow:focus-visible {
   flex-wrap: wrap;
 }
 
+/* With large text in a small window the question scrolls, so the box under it stays in sight. */
+@media (max-height: 560px) {
+  .review.cmdask {
+    max-height: 42vh;
+    overflow-y: auto;
+  }
+
+  /* The keys are in Settings too, and the box needs the room. */
+  .composer .runkeys {
+    display: none;
+  }
+}
+
 .review.cmdask p {
   flex-basis: 100%;
   margin: 0 0 4px;
@@ -6346,6 +6389,12 @@ input.rename {
   opacity: 1;
 }
 
+.note-add:focus-visible {
+  color: var(--z10);
+  outline: 2px solid var(--z10);
+  outline-offset: 1px;
+}
+
 .note-add:hover {
   color: var(--z10);
   background: rgba(var(--ink-rgb), 0.08);
@@ -6503,4 +6552,41 @@ input.rename {
   font-size: var(--t-micro);
   font-variant-numeric: tabular-nums;
   color: var(--z6);
+}
+
+/* What comes after the step that's working, and a command the person turned down. */
+.st .then,
+.work .refused {
+  margin: 6px 0 0;
+  font-size: var(--t-sm);
+  color: var(--z6);
+}
+
+.work .refused {
+  margin: 0;
+  padding: 5px 10px;
+}
+
+.work .refused code {
+  font-family: var(--mono);
+  color: var(--z8);
+  overflow-wrap: anywhere;
+}
+
+/* A check's name in the conversation leads to what it printed. */
+.tout .open {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--hair);
+  text-underline-offset: 3px;
+}
+
+.tout .open:hover {
+  text-decoration-color: currentColor;
+}
+
+.tout .open:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: 2px;
 }

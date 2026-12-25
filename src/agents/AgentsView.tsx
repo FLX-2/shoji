@@ -50,6 +50,7 @@ const WAY: Record<string, string> = {
   Running: "Follow along",
   "Plan ready": "Check the plan",
   "Ready to accept": "Review and accept",
+  "Changed since review": "Review and accept",
   "Needs work": "See what to fix",
 };
 
@@ -90,7 +91,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
               const asking = running && live ? foldRun(live.turns.at(-1)?.events ?? []) : null;
               const name = threadTitle(record);
               // Work that ended with something to read; one cut off may have nothing yet.
-              const reviews = status === "Ready to accept" || status === "Needs work";
+              const reviews = ["Ready to accept", "Changed since review", "Needs work"].includes(status);
               const cost = live
                 ? threadCost(live)
                 : record.runs.reduce((sum, run) => sum + run.calls.reduce((s, c) => s + c.cost, 0), 0);

@@ -55,15 +55,16 @@ export const LEADS: Record<Exclude<RouteKind, "checks">, Role> = {
   led: "scout",
 };
 
-export const ROUTE_NAMES: Record<RouteKind, { label: string; does: string }> = {
-  task: { label: "Full task", does: "Scout, Plan, Build, checks, Review" },
-  quick: { label: "Quick change", does: "Build, checks, Review. Skips the plan" },
-  answer: { label: "Answer", does: "Scout reads and replies. Nothing changes" },
-  change: { label: "Change", does: "Build, checks, Review, on top of the work" },
-  replan: { label: "Rethink the plan", does: "Plan again from what you write" },
-  review: { label: "Review again", does: "The checks and Review look at the work again" },
-  checks: { label: "Run the tests", does: "The checks run on the work as it is. No model is called" },
-  led: { label: "Lead decides", does: "A lead calls the seats it needs. Check and Review always run" },
+/** Each route's name, what it does for its tooltip, and the same in a few words beside its name in the menu. */
+export const ROUTE_NAMES: Record<RouteKind, { label: string; does: string; note: string }> = {
+  task: { label: "Full task", does: "Scout, Plan, Build, checks, Review", note: "plans it first" },
+  quick: { label: "Quick change", does: "Build, checks, Review. Skips the plan", note: "skips the plan" },
+  answer: { label: "Answer", does: "Scout reads and replies. Nothing changes", note: "changes nothing" },
+  change: { label: "Change", does: "Build, checks, Review, on top of the work", note: "builds on the work" },
+  replan: { label: "Rethink the plan", does: "Plan again from what you write", note: "stops at the plan" },
+  review: { label: "Review again", does: "The checks and Review look at the work again", note: "checks and Review" },
+  checks: { label: "Run the tests", does: "The checks run on the work as it is. No model is called", note: "no model" },
+  led: { label: "Lead decides", does: "A lead calls the seats it needs. Check and Review always run", note: "Scout's model picks the steps" },
 };
 
 /** The seats a person can hand a message to by name, and the route each one takes from a place. */
@@ -106,7 +107,7 @@ const RUN_TESTS =
   /^((please|can you|could you|would you|now|just|let'?s)\s+)*((try|run|re-?run|do|repeat|retry)(\s+(running|doing|to run|all( of)?))*\s+((the|my|our|those|these|all|unit|whole|full|rust|npm|cargo|e2e)\s+)*(tests?( suite)?|testing|checks?|test suite)|test (it|this|the change|the work))(\s+(again|once more|one more time|now|please|for me))*[.!?\s]*$/i;
 
 /** A small edit, said plainly: on Home it can skip the plan. */
-const SMALL = /^(rename|bump|fix (a |the )?typo|typo|change the (text|label|copy|colou?r|title|wording|name)|update the (text|label|copy|version|readme|title)|remove (the|a|an|unused)|delete (the|a|an|unused))\b/i;
+const SMALL = /^(rename|bump|fix (a |the )?typo|typo|change the (text|label|copy|colou?r|title|wording|name)|update the (text|label|copy|version|readme|title)|(remove|delete) (the |an? )?unused)\b/i;
 
 /** The move a short message asks for, if it's one this place can do. */
 function moveIn(text: string, can: (move: Move) => boolean): Move | null {

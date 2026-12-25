@@ -101,8 +101,11 @@ export function taskPrice(threads: LedgerThread[], stack: Stack, task: string, q
     .filter((p) => p.alike >= ALIKE)
     .sort((a, b) => b.alike - a.alike)
     .slice(0, MOST_ALIKE);
-  if (ranked.length >= LEAST) return guess(ranked.map((p) => pricedOn(stack, p.run.calls)), true);
-  return guess(pool.slice(0, RECENT).map((p) => pricedOn(stack, p.run.calls)), false);
+  // Read from full tasks, a quick change costs what their steps after the plan did: it runs no Scout and no Plan.
+  const cost = (p: (typeof finished)[number]) =>
+    pricedOn(stack, quick ? p.run.calls.filter((c) => c.role === "build" || c.role === "review") : p.run.calls);
+  if (ranked.length >= LEAST) return guess(ranked.map(cost), true);
+  return guess(pool.slice(0, RECENT).map(cost), false);
 }
 
 /** What a run of this kind in a thread is likely to cost on this stack: the middle half of the person's recent

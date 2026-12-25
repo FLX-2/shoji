@@ -92,10 +92,10 @@ describe("a thread that ended early", () => {
     const fake = await startTask("Add a FAQ");
     fake.emit(result("failed", "1. Add faq.html.", { reason: "The connection dropped." }));
     fake.exit(0);
-    await click(/^Pick up where it stopped, up to/);
+    await click(/^Keep going, up to/);
     expect(fake.calls.starts).toHaveLength(2);
     expect(fake.calls.starts[1]).toMatchObject({
-      ask: "Pick up where it stopped",
+      ask: "Keep going",
       changes: { thread: 1, plan: "1. Add faq.html.", branch: "shoji/thread" },
     });
     expect(fake.calls.starts[1].changes?.notes).toMatch(/stopped before it finished/);
@@ -142,9 +142,9 @@ describe("a thread that ended early", () => {
     expect(document.querySelector(".outcome")?.textContent).toMatch(
       /^Shoji closed before this run finished\. The work it had done is kept\./,
     );
-    await click(/^Pick up where it stopped, up to/);
+    await click(/^Keep going, up to/);
     expect(fake.calls.starts[0]).toMatchObject({
-      ask: "Pick up where it stopped",
+      ask: "Keep going",
       changes: { thread: 7, plan: "1. Add faq.html.", branch: "shoji/thread" },
     });
   });

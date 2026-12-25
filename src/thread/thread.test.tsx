@@ -548,7 +548,7 @@ describe("a thread in the app", () => {
     await act(async () => fake.exit(0));
     await screen.findByRole("button", { name: "Accept and commit" });
     const ways = () => [...document.querySelectorAll<HTMLElement>(".review > .btn")];
-    expect(ways().map((b) => b.textContent!.replace(/,.*/, ""))).toEqual(["Fix it", "Review changes", "Accept and commit"]);
+    expect(ways().map((b) => b.textContent!.replace(/,.*/, ""))).toEqual(["Fix it", "See changes", "Accept and commit"]);
     expect(ways().map((b) => b.classList.contains("solid"))).toEqual([true, false, false]);
     // Once something is written, sending it is the next move.
     fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Make it blue" } });
@@ -678,8 +678,10 @@ describe("a thread in the app", () => {
     fake.emit(result("stopped", 0.45, { reason: "Stopped at $0.45: the next call could pass the $0.50 limit." }));
     fake.exit(1);
 
-    expect(screen.getByText(/^Shoji stopped before the next step could take this thread past its limit/)).toBeTruthy();
+    expect(screen.getByText(/^Stopped at .*the next call could pass the .* limit/)).toBeTruthy();
     const keep = screen.getByRole("button", { name: "Keep going, up to $0.50 more" });
+    // The line above the buttons offers the same money.
+    expect(document.querySelector(".outcome")?.textContent).toContain("Keep going allows up to $0.50 more");
     expect(keep.className).toBe("btn solid");
     await act(async () => {
       fireEvent.click(keep);
@@ -722,7 +724,7 @@ describe("a thread in the app", () => {
     expect(document.querySelector(".review .sum")?.textContent).toContain("1 check passed, 1 failing as before");
     expect(screen.getByText(/^The review found problems/)).toBeTruthy();
     expect(screen.getByText("· failed before the change too")).toBeTruthy();
-    const fix = screen.getByRole("button", { name: "Fix it, up to $0.50 more" });
+    const fix = screen.getByRole("button", { name: "Fix it, up to $0.14 more" });
     expect(fix.className).toBe("btn solid");
     await act(async () => {
       fireEvent.click(fix);
@@ -734,7 +736,8 @@ describe("a thread in the app", () => {
     expect(changes.notes).toContain("The review said:\n1. Fix the import.");
     expect(changes.failingBefore).toEqual(["pnpm lint"]);
     expect(changes.failingTestsBefore).toEqual(["src/a.ts TS2322"]);
-    expect(fake.calls.starts[1].cap).toBeCloseTo(0.64);
+    // Within the limit the person gave the thread, which this doesn't raise.
+    expect(fake.calls.starts[1].cap).toBeCloseTo(0.14);
     expect(screen.getByText("Fix what the review found").className).toBe("umsg");
   });
 
@@ -814,7 +817,7 @@ describe("a thread in the app", () => {
     const command = "python - <<'PY'\nfrom pathlib import Path\nfor p in Path('src').glob('*.tsx'): print(p)\nPY";
     fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command });
     const ask = screen.getByRole("alertdialog", { name: "Allow this command?" });
-    expect(ask.textContent).toContain("Build wants to run this command.");
+    expect(ask.textContent).toContain("Build wants to run this command in the thread's own copy of pricing-page.");
     expect(ask.querySelector("pre.cmd")?.textContent).toBe(command);
   });
 
@@ -845,7 +848,7 @@ describe("a thread in the app", () => {
     fake.emit(running("build", "build", SONNET), result("failed", 0.1, { plan: "1. Add it.", diff: fake.project.diff }));
     await act(async () => fake.exit(1));
     const leads = Array.from(document.querySelectorAll(".review .btn.solid")).map((b) => b.textContent);
-    expect(leads).toEqual(["Pick up where it stopped, up to $0.40 more"]);
+    expect(leads).toEqual(["Keep going, up to $0.40 more"]);
     // Committing a failed run's changes is a deliberate step, in the thread's menu, not a chip beside the lead.
     expect(screen.queryByRole("button", { name: "Accept and commit" })).toBeNull();
   });
@@ -856,9 +859,9 @@ describe("a thread in the app", () => {
 
     expect(document.querySelector(".stage")?.textContent).toContain("Waiting for you");
     const ask = screen.getByRole("alertdialog", { name: "Allow this command?" });
-    expect(ask.textContent).toContain("Build wants to run npm install.");
+    expect(ask.textContent).toContain("Build wants to run npm install in the thread's own copy of pricing-page.");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Always allow in pricing-page" }));
+      fireEvent.click(screen.getByRole("button", { name: "Always allow this in pricing-page" }));
     });
     expect(fake.calls.answers).toEqual([true]);
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).allowedCommands).toEqual({
@@ -885,6 +888,55 @@ describe("a thread in the app", () => {
     fake.emit({ type: "answer", step: "build", command: "curl example.com", allowed: false });
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).allowedCommands ?? {}).toEqual({});
+    expect(document.querySelector(".refused")?.textContent).toBe("You didn't allow curl example.com, so it went on without it.");
+  });
+
+  it("presses the filled button with Ctrl+Enter, from the box and whatever it is just then", async () => {
+    const fake = await startThread();
+    fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command: "npm install" });
+    const press = () =>
+      act(async () => {
+        fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "Enter", ctrlKey: true });
+      });
+    await press();
+    expect(fake.calls.answers).toEqual([true]);
+    fake.emit({ type: "answer", step: "build", command: "npm install", allowed: true });
+    // Nothing is filled while the run works.
+    await press();
+    expect(fake.calls.answers).toEqual([true]);
+    expect(fake.calls.starts).toHaveLength(1);
+  });
+
+  it("shows what a thread has cost while it runs, against its limit", async () => {
+    const fake = await startThread();
+    fake.emit(running("build", "build", SONNET), call("build", "build", SONNET, 0.11));
+    expect(screen.getByText("$0.11 of $0.50")).toBeTruthy();
+  });
+
+  it("leads with another review once the person has changed what the review approved", async () => {
+    const fake = await startThread();
+    fake.project.diff = "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/c.ts b/c.ts\n--- a/c.ts\n+++ b/c.ts\n@@ -1 +1 @@\n-c\n+d\n";
+    fake.emit(running("build", "build", SONNET), done("build", "build", SONNET), result("ready", 0.1, { diff: fake.project.diff }));
+    fake.ledger.push({ ...acceptedRecord(), committed: null, committedAt: null });
+    await act(async () => fake.exit(0));
+    const lead = () => document.querySelector(".convo > .review .btn.solid")?.textContent;
+    expect(lead()).toBe("Accept and commit");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "See changes" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: /^Revert/ })[0]);
+    });
+    expect(lead()).toBe("Accept and commit");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    });
+    expect(lead()).toBe("Review again, up to $0.40 more");
+    expect(document.querySelector(".outcome")?.textContent).toMatch(/^You changed the work after the review/);
+    // The title bar and the thread list stop saying it's ready too.
+    expect(document.querySelector(".stage")?.textContent).toBe("Changed since review");
+    expect(screen.getByRole("navigation", { name: "Threads" }).textContent).toContain("Changed since review");
+    expect(screen.getByRole("button", { name: "Accept and commit" }).className).not.toContain("solid");
   });
 
   it("draws the plan's markdown as text, not as marks", async () => {

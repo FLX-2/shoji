@@ -21,6 +21,7 @@ export const SHORTCUTS: { group: string; keys: string[]; what: string }[] = [
   { group: "In the thread list", keys: ["↑", "↓"], what: "Move through the threads" },
   { group: "In the thread list", keys: ["→"], what: "The thread's actions" },
   { group: "In the thread list", keys: ["F2"], what: "Rename the thread" },
+  { group: "In a thread", keys: ["mod", "Enter"], what: "Press the filled button, such as Build it or Allow, when the box is empty" },
   { group: "In a thread", keys: ["Esc"], what: "Stop the run, when the box is empty" },
   { group: "In a thread", keys: ["mod", "1"], what: "Close the side panel" },
   { group: "In a thread", keys: ["mod", "2"], what: "Code, in the side panel" },

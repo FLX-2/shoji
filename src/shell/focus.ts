@@ -25,6 +25,7 @@ export function useFocusBack() {
     },
     [],
   );
+  return from;
 }
 
 /** Puts the focus where the place on show starts: what the place marks with `data-land`, else the box to write in,

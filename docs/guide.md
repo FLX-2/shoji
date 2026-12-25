@@ -83,7 +83,7 @@ A check that already failed before the thread's work isn't the thread's to fix. 
 
 **Limits.** Each thread has a spending limit, and the runtime stops before any call that could take it past. A daily limit asks before a thread or trial could take the day past it.
 
-**When a free limit runs out.** If your ChatGPT plan, the plan behind Claude Code or Codex, Gemini's free tier or OpenRouter's free models run out partway through a thread, it stops, keeps its work, and says when the limit lifts if the provider says. Carry on with offers up to two other providers you've connected, ones that cost nothing first, and moves only the steps that were on the one that ran out. Pick up where it stopped tries the same provider again later. Shoji never moves work to another provider by itself.
+**When a free limit runs out.** If your ChatGPT plan, the plan behind Claude Code or Codex, Gemini's free tier or OpenRouter's free models run out partway through a thread, it stops, keeps its work, and says when the limit lifts if the provider says. Carry on with offers up to two other providers you've connected, ones that cost nothing first, and moves only the steps that were on the one that ran out. Keep going tries the same provider again later. Shoji never moves work to another provider by itself.
 
 ## Threads and git
 

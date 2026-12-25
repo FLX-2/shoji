@@ -71,7 +71,7 @@ import { riskOf } from "../runtime/src/risk";
 import { seenMark, useNotify, useWaitingBadge } from "./thread/notify";
 import { DEFAULT_PREVIEW } from "./thread/PreviewView";
 import { reopen, workThreads } from "./thread/reopen";
-import { dayWords, listOrder, threadState, when } from "./thread/ThreadList";
+import { dayWords, listOrder, threadState, when, workRun } from "./thread/ThreadList";
 import { AgentsView } from "./agents/AgentsView";
 import { projectsFrom, projectSays } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
@@ -309,7 +309,14 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       .catch(() => setLedger([]));
     // Read again on a commit or on opening Threads too, so each thread shows where it got to.
   }, [bridge, activity, trialRunning, notesRunning, testRunning, section, ledgerTick]);
-  const pastThreads = useMemo(() => workThreads(ledger), [ledger]);
+  const pastThreads = useMemo(
+    () =>
+      workThreads(ledger).map((t) => {
+        const run = prefs.handEdited?.[t.id];
+        return run !== undefined && workRun(t)?.id === run ? { ...t, handEdited: true } : t;
+      }),
+    [ledger, prefs.handEdited],
+  );
   // Threads the person hasn't put away: what Home, Agents and the projects count.
   const keptThreads = useMemo(() => pastThreads.filter((t) => !t.archivedAt), [pastThreads]);
   const liveIdsKey = live.map((t) => t.id).join();
@@ -317,7 +324,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   // The thread the person is looking at, which has no news for them and needs no notification.
   const viewing = section === "threads" ? thread?.id : undefined;
-  useNotify(bridge, threads, viewing, prefs.notify);
+  // One that starts waiting while the person is elsewhere in Shoji says so in words here too: a mark in its tab is
+  // easy to miss, and its row may be out of sight.
+  const [called, setCalled] = useState<{ id: number; says: string } | null>(null);
+  useNotify(bridge, threads, viewing, prefs.notify, (id, says) => setCalled({ id, says }));
   const pulls = usePullRequests(bridge, prefs.notify);
   // A committed thread may have a pull request opened outside Shoji: it's looked for once when the thread shows.
   const lookForPull = pulls.lookFor;
@@ -390,7 +400,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     if (!prefs.showCosts) return undefined;
     const on = tierStack(stack.stack, tier);
     return {
-      of: (task: string, route: Route) => taskPrice(ledger, stackFor(route, on), task, route.kind === "quick"),
+      of: (task: string, route: Route) =>
+        route.kind === "answer"
+          ? routePrice(ledger, stackFor(route, on), "answer")
+          : taskPrice(ledger, stackFor(route, on), task, route.kind === "quick"),
       free: (route: Route) => noCharge(stackFor(route, on)),
       most: prefs.cap,
     };
@@ -675,6 +688,31 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // A short note after an action, with Undo when it can be undone.
   const [note, setNote] = useState<Note | null>(null);
   const closeNote = useCallback(() => setNote(null), []);
+  const calledAbout = useRef<number | null>(null);
+  useEffect(() => {
+    if (!called) return;
+    const { id, says } = called;
+    calledAbout.current = id;
+    setCalled(null);
+    setNote({
+      text: says,
+      stays: true,
+      action: {
+        label: "Open",
+        run: () => {
+          setNote(null);
+          openTab(id);
+        },
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [called]);
+  // Once the person is there, the note has done its job.
+  useEffect(() => {
+    if (viewing === undefined || viewing !== calledAbout.current) return;
+    calledAbout.current = null;
+    setNote((now) => (now?.stays && now.action?.label === "Open" ? null : now));
+  }, [viewing]);
   const lastShown = useRef<string | null>(null);
   /** Moves a thread's next runs to another stack, and keeps it in the ledger so a reopened thread runs on it too. */
   const keepStack = (id: number | undefined, next: Stack) => {
@@ -914,9 +952,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const ownStack =
     [...stack.lock.versions].reverse().find((v) => !homePresets.some((p) => sameStack(p.stack, v.stack)))?.stack ?? null;
   const taskProps: ComponentProps<typeof HomeView> = {
-    drawer: (
+    drawer: (route: Route) => (
       <StackDrawer
-        stack={tierStack(stack.stack, tier)}
+        stack={stackFor(route, tierStack(stack.stack, tier))}
+        route={route.kind}
         base={stack.stack}
         own={ownStack}
         presets={homePresets}
@@ -1242,11 +1281,11 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         ? [
             act(
               "changes",
-              thread.committed ? "See changes" : "Review changes",
+              "See changes",
               () => setShowing({ id: thread.id!, pane: "code" }),
               ["mod", "2"],
               onShow,
-              "code diff files edits what changed review",
+              "code diff files edits what changed review changes",
             ),
             ...(
               [
@@ -1364,7 +1403,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
           )}
           {/* Said to screen readers, as the tabs and the sidebar show it to the eye. */}
           <span className="sr" role="status">
-            {waitsOnYou ? "waiting for you" : running ? "running" : "idle"}
+            {/* A thread on show says for itself how it ended. */}
+            {waitsOnYou ? "waiting for you" : running ? "running" : section === "threads" && thread ? "" : "idle"}
           </span>
           {!isMac && <WindowControls />}
         </div>
@@ -1571,6 +1611,11 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     kept={threadsKept.current}
                     show={thread.id !== undefined && showing?.id === thread.id ? showing.pane : undefined}
                     onShown={shown}
+                    handEdited={!!shownRecord?.handEdited}
+                    onHandEdit={() => {
+                      const run = shownRecord && workRun(shownRecord)?.id;
+                      if (run !== undefined) setPrefs((now) => ({ handEdited: { ...now.handEdited, [shownRecord!.id]: run } }));
+                    }}
                     bridge={bridge}
                     thread={thread}
                     {...(raceHere && {
@@ -1596,7 +1641,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     queueFirst={prefs.queueFirst}
                     routeForMe={prefs.routeForMe}
                     onKeepGoing={() => withinDay("Keeping this thread going", prefs.cap, () => keepGoing(prefs.cap))}
-                    onFix={() => withinDay("Fixing what the review found", prefs.cap, () => fix(prefs.cap))}
+                    onFix={() => (spentOut ? withinDay("Fixing what the review found", prefs.cap, () => fix(prefs.cap)) : fix())}
                     more={prefs.cap}
                     onRetry={() =>
                       withinDay("This thread", thread.cap, () => {
@@ -1652,7 +1697,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     onHandOff={(to) => keepStack(thread.id, to.stack)}
                     onReplan={sending(replan)}
                     onRedo={(role, model) =>
-                      withinDay("Doing this step again", prefs.cap, () => redo(role, model, prefs.cap))
+                      spentOut
+                        ? withinDay("Doing this step again", prefs.cap, () => redo(role, model, prefs.cap))
+                        : redo(role, model)
                     }
                     onQuestion={sending(question)}
                     onAside={sending(aside)}

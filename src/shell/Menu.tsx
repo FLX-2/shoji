@@ -60,7 +60,7 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
-  useFocusBack();
+  const from = useFocusBack();
 
   // Kept inside the window: it opens up or left when there's no room below or to the right.
   useLayoutEffect(() => {
@@ -100,8 +100,11 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
   const pick = (item: MenuItem) => {
     if (item.disabled) return;
     if (item.confirm && asking !== item) return setAsking(item);
+    // A choice about the message in a box goes back to its words, so Enter sends it rather than opening this again.
+    const words = from.current?.closest("form.composer")?.querySelector("textarea");
     onClose();
     item.run();
+    words?.focus({ preventScroll: true });
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {

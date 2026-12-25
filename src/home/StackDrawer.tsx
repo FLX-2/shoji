@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { PROVIDER_NAMES, providerOf, type ModelId } from "../../runtime/src/models";
+import { labelOf, PROVIDER_NAMES, providerOf, type ModelId } from "../../runtime/src/models";
 import type { Role, Stack } from "../../runtime/src/stack";
 import { below, Menu, SEPARATOR } from "../shell/Menu";
 import { ModelPick } from "../stack/ModelPick";
 import type { ProviderPreset } from "../stack/presets";
 import { describeStack, sameStack } from "../stack/lock";
+import type { RouteKind } from "../thread/route";
 
 interface StackDrawerProps {
   /** The stack a new thread runs on at the chosen quality, which the bar says in words. */
   stack: Stack;
+  /** How the task in the box will be sent, so the bar and the steps say who runs it, not who would on the full route. */
+  route?: RouteKind;
   /** The person's own stack, the one Stack edits and the drawer's picks change. */
   base: Stack;
   /** The person's own stack as it last was before a preset took its place, which "Your stack" goes back to. Null when it was
@@ -38,6 +41,16 @@ const Icon = ({ d }: { d: string }) => (
   </svg>
 );
 
+/** The steps a route runs, for the two that leave some out. An answer is Scout's alone. */
+const RUNS: Partial<Record<RouteKind, Role[]>> = { quick: ["build", "review"], answer: ["scout"] };
+
+/** The route in a sentence: who does what, on the models it will run on. */
+function says(stack: Stack, route: RouteKind): string {
+  if (route === "answer") return `${labelOf(stack.scout.model)} reads the project and answers.`;
+  if (route === "led") return `${labelOf(stack.scout.model)} leads, and calls the others when it needs them.`;
+  return describeStack(stack, RUNS[route]);
+}
+
 /** Who the stack's models run on, as "Anthropic" or "Anthropic and Ollama". */
 function runsOn(stack: Stack): string {
   const names = [...new Set(Object.values(stack).map((seat) => PROVIDER_NAMES[providerOf(seat.model)]))];
@@ -48,10 +61,11 @@ function runsOn(stack: Stack): string {
  * The stack under Home's box, joined to its lower edge: a bar that names the stack and says its route in a
  * sentence, and opens like a drawer onto the five steps, each with its model to change.
  */
-export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave, onOpenStack }: StackDrawerProps) {
+export function StackDrawer({ stack, route = "task", base, own, presets, open, onToggle, onSave, onOpenStack }: StackDrawerProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const preset = presets.find((p) => sameStack(p.stack, base));
   const name = preset?.name ?? "Your stack";
+  const runs = RUNS[route];
   const pick = (role: Role, model: ModelId) => onSave({ ...base, [role]: { ...base[role], model } });
   return (
     <div className="drawer" data-open={open || undefined}>
@@ -70,7 +84,7 @@ export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave,
             <path d="m3 4.5 3 3 3-3" />
           </svg>
         </button>
-        <span className="says">{open ? `Runs on ${runsOn(stack)}` : describeStack(stack)}</span>
+        <span className="says">{open ? `Runs on ${runsOn(stack)}` : says(stack, route)}</span>
         <button type="button" className="toggle" aria-expanded={open} aria-controls="home-steps" onClick={onToggle}>
           {open ? "Hide steps" : "Show steps"}
           <svg viewBox="0 0 12 12" aria-hidden="true">
@@ -81,7 +95,7 @@ export function StackDrawer({ stack, base, own, presets, open, onToggle, onSave,
       <div className="under" id="home-steps" hidden={!open}>
         <ul className="panes" aria-label="Steps">
           {STEPS.map(({ label, role, icon }) => (
-            <li key={label}>
+            <li key={label} data-skipped={(runs && (role ? !runs.includes(role) : route === "answer")) || undefined}>
               <Icon d={icon} />
               <span className="step">{label}</span>
               {role ? (

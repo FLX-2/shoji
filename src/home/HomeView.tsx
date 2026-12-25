@@ -118,10 +118,18 @@ interface HomeViewProps {
   heading?: string;
   /** Tasks Scout's notes suggest for a first try in this project. */
   starters?: string[];
-  /** What hangs from the box's lower edge: the stack drawer. */
-  drawer?: ReactNode;
+  /** What hangs from the box's lower edge: the stack drawer, for the route the task in the box will take. */
+  drawer?: (route: Route) => ReactNode;
   /** What the box holds besides its words, kept here while the person is in another place. */
   kept?: { current: Pick<HomeDraft, "attachments" | "from"> | null };
+}
+
+/** What sending the task will do before Shoji next stops for the person, and what it leaves alone until then. */
+function whatHappens(route: RouteKind | "race", planFirst: boolean, project: string): string {
+  if (route === "answer") return `Reads ${project} and answers. Nothing changes.`;
+  if (route === "task" && planFirst) return `Stops once there's a plan. Nothing in ${project} changes until you say build it.`;
+  const how = route === "quick" ? "Builds straight away, with no plan," : route === "led" ? "Works" : "Plans and builds without stopping,";
+  return `${how} in its own copy of ${project}. Nothing is committed until you accept it.`;
 }
 
 /** Start: pick a project and describe a change. */
@@ -209,7 +217,7 @@ export function HomeView({
   const [time, setTime] = useState("09:00");
   const [day, setDay] = useState(() => new Date().getDay());
   // What the task in the box is likely to cost; undefined when there's nothing to price.
-  const priced = !!price && !repeat && typed.trim() !== "" && ["task", "quick", "led"].includes(route.kind);
+  const priced = !!price && !repeat && typed.trim() !== "" && ["task", "quick", "led", "answer"].includes(route.kind);
   const guessed = priced ? price.of(typed, route) : undefined;
   const free = priced && price.free(route);
   // A race runs the task on every tier up to the one chosen, so there's one only above Draft, for a full task.
@@ -434,7 +442,7 @@ export function HomeView({
             picked={picked !== null}
             groups={[
               ...(race || (!repeat && route.kind === "answer") ? [] : [qualityGroup(base, tier, onTier)]),
-              ...(!repeat && stack ? [routeGroup("home", route.kind, stack, setPicked)] : []),
+              ...(!repeat && stack ? [routeGroup("home", route.kind, setPicked)] : []),
             ]}
           />
           {/* The price shows once there's a task in the box, for the routes that change the work. A race says which
@@ -450,7 +458,7 @@ export function HomeView({
             </span>
           )}
         </Composer>
-        {drawer}
+        {drawer?.(repeat || race ? { kind: "task" } : route)}
         {choosing && onChooseProject && (
           <Menu
             at={choosing}
@@ -509,6 +517,8 @@ export function HomeView({
           </p>
         ) : !repo ? (
           <p className="hint">Choose a project folder. It must be a git repository.</p>
+        ) : typed.trim() !== "" && !repeat ? (
+          <p className="hint">{whatHappens(race ? "race" : route.kind, planFirst, folderName(repo))}</p>
         ) : null}
         {firstRun && repo && hasKey && !shown && (
           <section className="firstrun" aria-label="How Shoji works">

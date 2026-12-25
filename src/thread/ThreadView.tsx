@@ -245,6 +245,9 @@ interface ThreadViewProps {
   onRenamed?: (title: string | null) => void;
   /** How each thread was left, by ledger id, for this one to open as it was. */
   kept?: Map<number, ThreadKept>;
+  /** The person put back or edited a file since the last review, which was then about other work. */
+  handEdited?: boolean;
+  onHandEdit?: () => void;
   /** Asked to open its side panel on a view, as from Agents on its changes. It's told once that has been done. */
   show?: Pane;
   onShown?: () => void;
@@ -400,6 +403,8 @@ export function ThreadView({
   renaming,
   onRenamed,
   kept,
+  handEdited = false,
+  onHandEdit,
   show,
   onShown,
 }: ThreadViewProps) {
@@ -531,9 +536,8 @@ export function ThreadView({
       cameFrom.current = null;
       if (!focusLost()) return;
       if (back instanceof HTMLElement && back.isConnected && back !== document.body) back.focus({ preventScroll: true });
-      // What had it is gone, such as a menu in the box that has folded since: the box is where the person was.
-      else if (over) land();
-      else document.querySelector<HTMLElement>('[aria-controls="side-panel"]')?.focus();
+      // What had it is gone, as See changes is while the panel shows them: the box is beside what comes next.
+      else land();
     }
   }, [panel.open, tab]);
   // The arrow keys are going along the panel's tabs, so the shell leaves them the focus as they pass.
@@ -558,6 +562,21 @@ export function ThreadView({
     changePanel({ open: true, tab: show });
     onShown?.();
   }, [show, onShown, changePanel]);
+  // Ctrl+Enter (⌘Enter) presses the filled button, whatever it is just then. While something is written none is
+  // filled, and the keys belong to the box.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || !(MAC ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey || e.repeat || e.isComposing) return;
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      const lead = document.querySelector<HTMLButtonElement>(".convo > .review .btn.solid:not(:disabled)");
+      if (!lead) return;
+      e.preventDefault();
+      e.stopPropagation();
+      lead.click();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
   const [panelWidth, setPanelWidth] = usePanelWidth();
   // Held here so the chosen file outlives closing Code.
   const [chosenFile, setChosenFile] = useState<string | null>(left?.file ?? null);
@@ -590,6 +609,10 @@ export function ThreadView({
   const oldFailures = thread.turns.flatMap((t) => t.events.flatMap((e) => (e.type === "baseline" ? e.failingBefore : [])));
   const going = running && lastRun.commands.at(-1)?.running ? lastRun.commands.length : 0;
   const [termOf, setTermOf] = useState<"shoji" | "you">(left?.termOf ?? "you");
+  const openRuns = () => {
+    setTermOf("shoji");
+    changePanel({ open: true, tab: "terminal" });
+  };
   // A test run that takes a moment shows live in Terminal. One that's over at once, such as a listing, doesn't.
   const followRun = useRef(() => {});
   followRun.current = () => {
@@ -990,9 +1013,12 @@ export function ThreadView({
   // The way from the conversation to what changed, for as long as the panel isn't showing it.
   const canSee =
     !running && !thread.discarded && !codeOpen && (thread.committed ? !!thread.workdir && !!thread.branch : fileCount > 0);
-  const see = canSee && nextStep(thread.committed ? "See changes" : "Review changes", () => changePanel({ open: true, tab: "code" }));
+  const see = canSee && nextStep("See changes", () => changePanel({ open: true, tab: "code" }));
   // Work that isn't ready is read before it's accepted, so there the changes come first.
   const unready = stopped || fixable || limited || retryable || resumable;
+  const stale = handEdited && lastWork.result?.status === "ready" && fileCount > 0;
+  // What the next run may take: the rest of the thread's limit, or as much again once that's spent.
+  const allows = spentOut ? more : Math.max(0, thread.cap - spent);
   const nextSteps: ReactNode[] =
     running || thread.discarded
       ? []
@@ -1071,7 +1097,7 @@ export function ThreadView({
                 ? [
                     nextStep(
                       // After a plan's own limit, dollars aren't what holds it back.
-                      `Pick up where it stopped${limited && !spentOut ? "" : `, up to ${formatCost(spentOut ? more : thread.cap - spent)} more`}`,
+                      `Keep going${limited && !spentOut ? "" : `, up to ${formatCost(allows)} more`}`,
                       onResume,
                       {
                         lead: !(limited && routes.length),
@@ -1090,7 +1116,15 @@ export function ThreadView({
                 : []),
               ...(fixable
                 ? [
-                    nextStep(`Fix it, up to ${formatCost(more)} more`, onFix, {
+                    nextStep(`Fix it, up to ${formatCost(allows)} more`, onFix, {
+                      lead: true,
+                    }),
+                  ]
+                : []),
+              // The review and the checks were about the work before the person changed it.
+              ...(stale
+                ? [
+                    nextStep(`Review again, up to ${formatCost(allows)} more`, () => onReviewAgain(CHANGED_SINCE), {
                       lead: true,
                     }),
                   ]
@@ -1103,7 +1137,7 @@ export function ThreadView({
                     nextStep(openPull ? `Commit and push to #${openPull.number}` : "Accept and commit", openPull ? commitAndPush : commit, {
                       disabled: committing,
                       // One lead per state: when the run can go on, going on leads and accepting waits beside it.
-                      lead: !unready,
+                      lead: !unready && !stale,
                     }),
                   ]
                 : []),
@@ -1151,38 +1185,44 @@ export function ThreadView({
       ? "asking"
       : lastRun.compare?.running
         ? "comparing"
+        : last.stoppedByYou
+        ? "stopping"
         : now
           ? `step-${lastRun.steps.indexOf(now)}`
           : lastRun.checking
             ? "checking"
-          : last.stoppedByYou
-            ? "stopping"
             : (lastRun.result?.status ?? "starting")
     : thread.committed
       ? "committed"
-      : (lastWork.result?.status ?? (workTurn.stoppedByYou ? "stopped" : "failed"));
+      : stale
+        ? "stale"
+        : (lastWork.result?.status ?? (workTurn.stoppedByYou ? "stopped" : "failed"));
   const stageMoves = running && !!(lastRun.asking || lastRun.compare?.running || now || lastRun.checking);
   const stage = running ? (
     lastRun.asking ? (
       "Waiting for you"
     ) : lastRun.compare?.running ? (
       "Comparing the pages before and after"
+    ) : last.stoppedByYou ? (
+      "Stopping"
     ) : now ? (
       <>
         {stepLabel(lastRun.steps, lastRun.steps.indexOf(now))}
         <span className="mn"> · {labelOf(now.model)}</span>
       </>
-    ) : last.stoppedByYou ? (
-      "Stopping"
     ) : lastRun.checking ? (
       checkingLabel(lastRun.checking)
     ) : lastRun.result ? (
       STATUS[lastRun.result.status]
+    ) : lastRun.steps.length > 0 ? (
+      "Working"
     ) : (
       "Starting"
     )
   ) : thread.committed ? (
     "Committed"
+  ) : stale ? (
+    "Changed since review"
   ) : lastWork.result ? (
     STATUS[lastWork.result.status]
   ) : workTurn.stoppedByYou ? (
@@ -1204,6 +1244,21 @@ export function ThreadView({
     >
       <div className="convo" inert={over}>
         <h1 className="sr">{title}</h1>
+        {/* How a run ended or what it asks, said to a screen reader as it happens: the title bar and the buttons
+            only show it. */}
+        <span className="sr" aria-live="polite">
+          {running
+            ? lastRun.asking
+              ? `${now ? ROLE_NAMES[now.role].label : "Shoji"} wants to ${lastRun.askingTool ? "use" : "run"} ${lastRun.asking}. ${MAC ? "Command" : "Control"} Enter allows it.`
+              : ""
+            : push && "done" in push
+              ? pull
+                ? `Pull request ${pull.number} is open.`
+                : "Pushed."
+              : typeof stage === "string"
+                ? `${stage}.`
+                : ""}
+        </span>
         {renaming && onRenamed && (
           <div className="renaming">
             <RenameField value={title} onDone={onRenamed} />
@@ -1329,6 +1384,18 @@ export function ThreadView({
                   onOpenFile={openFile}
                   onCompare={(page) => openCompare(i, page)}
                   onReport={onReport}
+                  onOpenRuns={ranAt === i ? openRuns : undefined}
+                  {...(i === workAt && {
+                    ending: {
+                      spent: formatCost(spent),
+                      cap: formatCost(thread.cap),
+                      more: formatCost(stopped ? more : allows),
+                      kept: fileCount > 0,
+                      goesOn: resumable && !limited,
+                      stale,
+                      ...(thread.workdir && { branch: thread.branch }),
+                    },
+                  })}
                   {...(rewindable &&
                     i > 0 &&
                     turn.entry !== undefined && {
@@ -1360,6 +1427,7 @@ export function ThreadView({
             quiet={quiet}
             step={now ? ROLE_NAMES[now.role].label : undefined}
             project={fileName(thread.repo)}
+            copy={!!thread.workdir}
             {...(permission && { permission })}
             onAnswer={(allow, always) =>
               onAnswer(lastRun.asking!, allow, always)
@@ -1500,7 +1568,9 @@ export function ThreadView({
             label="Message"
             placeholder={
               running
-                ? now
+                ? lastRun.asking
+                  ? "Answer above, or write what it should do instead."
+                  : now
                   ? `Write to ${ROLE_NAMES[now.role].label} while it works, or queue what's next.`
                   : "Write what's next. It's sent when this step can read it."
                 : planned
@@ -1556,7 +1626,13 @@ export function ThreadView({
             rests={!running}
           >
             {running ? (
+              <>
               <span className="runkeys">
+                {lastRun.asking && !quiet && (
+                  <>
+                    <kbd>{MAC ? "⌘" : "Ctrl"} Enter</kbd> allows it{" · "}
+                  </>
+                )}
                 <kbd>Enter</kbd>{" "}
                 {queueFirst
                   ? "queues for after"
@@ -1571,6 +1647,12 @@ export function ThreadView({
                     : "steers"
                   : "queues for after"}
               </span>
+              {showCosts && spent > 0 && (
+                <span className="est" title={`What this thread has cost so far. Shoji stops it before any call that could take it past ${formatCost(thread.cap)}.`}>
+                  {formatCost(spent)} of {formatCost(thread.cap)}
+                </span>
+              )}
+              </>
             ) : (
               <>
                 <SendMenu
@@ -1588,7 +1670,7 @@ export function ThreadView({
                   picked={picked !== null}
                   groups={[
                     ...(tiered && onTier ? [qualityGroup(base, tier ?? null, onTier)] : []),
-                    routeGroup(where, "route" in reading ? reading.route.kind : undefined, thread.stack, setPicked),
+                    routeGroup(where, "route" in reading ? reading.route.kind : undefined, setPicked),
                     ...(tiered && onHandOff && handOffs?.length
                       ? [
                           {
@@ -1609,7 +1691,6 @@ export function ThreadView({
                 ) : (
                   priceOf &&
                   !running &&
-                  !thread.committed &&
                   typed.trim() !== "" &&
                   "route" in reading &&
                   reading.route.kind !== "checks" && (
@@ -1708,11 +1789,16 @@ export function ThreadView({
                     chosen={chosenFile}
                     onChoose={setChosenFile}
                     onAccept={(path) => act(bridge.acceptFile(place, path))}
-                    onRevert={(path) => act(bridge.revertFile(place, path))}
+                    onRevert={(path) => {
+                      onHandEdit?.();
+                      return act(bridge.revertFile(place, path));
+                    }}
                     onRead={(path) => bridge.readFile(place, path)}
                     {...(!thread.committed && {
-                      onSave: (path: string, text: string) =>
-                        act(bridge.writeFile(place, path, text)),
+                      onSave: (path: string, text: string) => {
+                        onHandEdit?.();
+                        return act(bridge.writeFile(place, path, text));
+                      },
                     })}
                     comments={comments}
                     drafts={drafts}
@@ -1802,6 +1888,7 @@ function CommandAsk({
   tool,
   step,
   project,
+  copy,
   permission = "ask",
   quiet,
   onAnswer,
@@ -1814,6 +1901,8 @@ function CommandAsk({
   tool: boolean;
   step?: string;
   project: string;
+  /** The thread works in its own copy of the project, so that's where the command runs. */
+  copy: boolean;
   /** A message is being written, so sending it is the filled button. */
   quiet?: boolean;
   onAnswer: (allow: boolean, always: boolean) => Promise<void>;
@@ -1826,7 +1915,9 @@ function CommandAsk({
   const why =
     permission === "auto" && risky
       ? `Auto runs commands on its own, but this one ${risky}, so it waits for you.`
-      : "Tests and builds run on their own; anything else waits for you.";
+      : "Only the project's own checks run without asking.";
+  const where = copy ? ` in the thread's own copy of ${project}` : "";
+  const no = `If you don't allow it, ${step ?? "Shoji"} goes on without it.`;
   // An ask that came while the person watched rises in; one already waiting when the thread opens is just there.
   const arrived = useArrived();
   const answer = (allow: boolean, always = false) => {
@@ -1843,18 +1934,18 @@ function CommandAsk({
         <p>
           {step ?? "Shoji"} wants to use <code>{command}</code> from an MCP
           server. Tools that only look run on their own; anything that could
-          change something waits for you.
+          change something waits for you. {no}
         </p>
       ) : command.includes("\n") || command.length > 80 ? (
         <>
           <p>
-            {step ?? "Shoji"} wants to run this command. {why}
+            {step ?? "Shoji"} wants to run this command{where}. {why} {no}
           </p>
           <pre className="cmd">{command}</pre>
         </>
       ) : (
         <p>
-          {step ?? "Shoji"} wants to run <code>{command}</code>. {why}
+          {step ?? "Shoji"} wants to run <code>{command}</code>{where}. {why} {no}
         </p>
       )}
       <button
@@ -1868,18 +1959,19 @@ function CommandAsk({
       <button
         type="button"
         className="btn"
-        onClick={() => answer(true, true)}
-        disabled={sent}
-      >
-        Always allow in {project}
-      </button>
-      <button
-        type="button"
-        className="btn"
         onClick={() => answer(false)}
         disabled={sent}
       >
         Don't allow
+      </button>
+      <button
+        type="button"
+        className="btn"
+        title={`${tool ? "This tool" : "This exact command"} won't ask again in ${project}. Settings, Commands and tools lists what you've allowed.`}
+        onClick={() => answer(true, true)}
+        disabled={sent}
+      >
+        Always allow this in {project}
       </button>
       {!tool && permission === "ask" && onStopAsking && (
         <p className="stopask">
@@ -1915,9 +2007,15 @@ function TurnView({
   onCompare,
   onReport,
   onEditFrom,
+  onOpenRuns,
+  ending,
   last,
   open,
 }: {
+  /** Opens Terminal on what Shoji ran, when that's this turn's commands. */
+  onOpenRuns?: () => void;
+  /** What to say about how it ended, for the turn whose work the person decides about. */
+  ending?: Ending;
   /** What came out of this turn still waits for the person to accept it. */
   open: boolean;
   /** The thread's latest turn. */
@@ -1954,7 +2052,7 @@ function TurnView({
   const folded = settled && !unfolded;
   const said = folded ? saidOf(run.steps) : undefined;
   return (
-    <>
+    <OpenRuns.Provider value={onOpenRuns}>
       <div className="umsg">
         {turn.ask}
         {turn.attached && (
@@ -2049,12 +2147,34 @@ function TurnView({
               without it. {u.error}
             </p>
           ))}
-          <Outcome turn={turn} run={run} live={live} open={open} waiting={waiting} committed={committed} onReport={onReport} />
+          <Outcome turn={turn} run={run} live={live} open={open} waiting={waiting} committed={committed} onReport={onReport} {...(ending && { ending })} />
         </div>
       </div>
-    </>
+    </OpenRuns.Provider>
   );
 }
+
+/** What the outcome line says of the money, the work and where it goes, for the turn the person decides about. */
+interface Ending {
+  spent: string;
+  cap: string;
+  /** What going on may take. */
+  more: string;
+  /** It changed files, which are still there. */
+  kept: boolean;
+  /** It can be picked up with Keep going. */
+  goesOn: boolean;
+  /** The person changed the work after the review. */
+  stale: boolean;
+  /** The thread's own branch, when it has a copy of the project to itself. */
+  branch?: string;
+}
+
+/** Opens Terminal on what Shoji ran, for a check's name to lead to what it printed. */
+const OpenRuns = createContext<(() => void) | undefined>(undefined);
+
+/** What Review is asked once the person has changed the work it approved. */
+const CHANGED_SINCE = "I changed the work since the last review. Review it as it is now.";
 
 /** A step's name on a folded turn's route line. */
 const SHORT: Record<string, string> = {
@@ -2154,6 +2274,16 @@ function StepRow({
   const now = live && step.running;
   const finished = !step.running && !step.unfinished;
   const failedHere = failed && !!step.unfinished;
+  // With a lead, what comes next is the lead's to decide.
+  const next = steps.some((s) => s.name === "lead")
+    ? undefined
+    : step.name === "scout"
+      ? "Then Plan writes the plan."
+      : step.role === "build"
+        ? step.checks?.length
+          ? "Then Review looks at it."
+          : "Then the checks run, and Review looks at it."
+        : undefined;
   // A step that starts while the person watches rises in after the last one's tick lands: the handoff.
   const arrived = useArrived();
   return (
@@ -2222,6 +2352,8 @@ function StepRow({
           </p>
         ))}
         <Work step={step} showPlan={showPlan} onOpenFile={onOpenFile} />
+        {/* How much is left: these always come next, whatever the step finds. */}
+        {now && next && <p className="then">{next}</p>}
       </div>
     </li>
   );
@@ -2471,6 +2603,11 @@ function Work({
   const noting = useContext(PlanNoting);
 
   const items = [
+    ...(step.refused ?? []).map((command) => (
+      <p key={`no ${command}`} className="refused">
+        You didn't allow <code>{command}</code>, so it went on without it.
+      </p>
+    )),
     reads.length > 0 && (
       <Item key="reads" icon={ICONS.file} summary={readSummary(reads)}>
         <ul className="files">
@@ -2615,6 +2752,7 @@ function lookSaid(review: string): string {
 }
 
 function Checks({ checks }: { checks: CheckResult[] }) {
+  const openRuns = useContext(OpenRuns);
   return (
     <Item icon={ICONS.term} summary={checksText(checks)}>
       <pre className="tout">
@@ -2622,7 +2760,13 @@ function Checks({ checks }: { checks: CheckResult[] }) {
           <span key={c.command}>
             <b>
               <i className={c.ok ? "good" : "bad"}>{c.ok ? "✓" : "✗"}</i>{" "}
-              {c.command}
+              {openRuns ? (
+                <button type="button" className="open" title="Open what it printed, in Terminal" onClick={openRuns}>
+                  {c.command}
+                </button>
+              ) : (
+                c.command
+              )}
               {c.failedBefore && (
                 <span className="was">
                   {" "}
@@ -2683,7 +2827,9 @@ function Outcome({
   waiting,
   committed,
   onReport,
+  ending,
 }: {
+  ending?: Ending;
   /** The work this turn left has been accepted. */
   committed: boolean;
   /** The plan still waits to be built, so it says so. */
@@ -2708,6 +2854,11 @@ function Outcome({
   const result = run.result;
   // Once the plan has gone on to a build, what to do with it is behind the person.
   if (result?.status === "planned" && !turn.error && !waiting) return null;
+  /** What became of the work, and what the button does about it, after a first sentence on what happened. */
+  const goesOn = (does: string) =>
+    !open || !ending?.goesOn
+      ? ""
+      : `${ending.kept ? " What it changed so far is kept." : ""} Keep going ${does}, or say what to do differently.`;
   let text: string;
   if (turn.error) text = turn.error;
   // Accepted: what there was to do about how it ended is behind the person.
@@ -2723,8 +2874,10 @@ function Outcome({
     text = turn.stoppedWhy
       ? turn.stoppedWhy
       : turn.stoppedByYou
-      ? "You stopped this thread."
+      ? `You stopped this thread.${goesOn("picks the work up from here")}`
       : turn.exit?.error || "The runtime quit before it finished.";
+  else if (result.status === "ready" && open && ending?.stale)
+    text = "You changed the work after the review. Its approval and the checks were for the version before that.";
   else if (result.status === "ready")
     text =
       (open ? "Ready to accept. " : "") +
@@ -2732,7 +2885,10 @@ function Outcome({
         (result.checks.length
           ? // The steps above say how the checks came out.
             "The review approved the change."
-          : "The review approved the change. This project has no checks to run."));
+          : "The review approved the change. This project has no checks to run.")) +
+      (open && ending?.branch ? " Accepting commits it to this thread's own branch. It isn't merged or pushed." : "");
+  // An earlier turn's way on was taken, or passed by.
+  else if (result.status === "needs-work" && !open) text = result.reason ?? "The review found problems.";
   else if (result.status === "needs-work")
     text =
       result.reason ??
@@ -2746,10 +2902,18 @@ function Outcome({
         ? ` It opens again ${opensAt(result.limit.resetsAt)}.`
         : ""
     }${result.plan ? " The work so far is kept." : ""}`;
-  else if (result.status === "stopped")
-    text =
-      "Shoji stopped before the next step could take this thread past its limit. Keep going gives it more to spend, or you can accept the work as it is.";
-  else text = result.reason ?? STATUS[result.status];
+  else if (result.status === "stopped" && !ending) text = "Shoji stopped before the next call could pass the thread's limit.";
+  else if (result.status === "stopped" && ending) {
+    const checked = run.steps.some((s) => s.checks?.length);
+    const reviewed = run.steps.some((s) => s.name === "review" && !s.unfinished);
+    text = [
+      `Stopped at ${ending.spent}: the next call could pass the ${ending.cap} limit.`,
+      ending.kept && (reviewed ? "" : checked ? "The review hasn't run." : "The checks and the review haven't run."),
+      `Keep going allows up to ${ending.more} more${ending.kept ? ", or accept the work as it is" : ""}.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  } else text = `${result.reason ?? STATUS[result.status]}${goesOn("has Shoji try again")}`;
   // How it ended is its first sentence, so that one stands out from the steps above it. A long one, as an error can
   // be, stays plain.
   const first = /^[^\n]{1,90}?[.!?](?=\s|$)/.exec(text)?.[0];
@@ -2924,7 +3088,8 @@ function checksSummary(checks: CheckResult[] | undefined, short = false): ReactN
   const before = checks.some((c) => c.failedBefore);
   return (
     <span className={failed ? "bad" : before ? undefined : "good"}>
-      {short ? checksText(checks).replace(/ checks?\b/g, "") : checksText(checks)}
+      {/* One check says only how it came out: "1 passed" reads as one test. */}
+      {short ? checksText(checks).replace(/ checks?\b/g, "").replace(/^1( of 1)? (passed|failed)$/, "$2") : checksText(checks)}
     </span>
   );
 }

@@ -322,6 +322,8 @@ export interface LedgerThread {
   archivedAt?: number | null;
   /** When the person threw the thread's work away: its copy and branch are gone. */
   discardedAt?: number | null;
+  /** The person put back or edited its files after its last review. The app's own note; the ledger doesn't hold it. */
+  handEdited?: boolean;
   runs: LedgerRun[];
 }
 

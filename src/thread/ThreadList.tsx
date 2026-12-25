@@ -31,8 +31,13 @@ export function threadStatus(record: LedgerThread): string {
   // as it was. When nothing but answers came back, the thread stands at the last one.
   const work = thread.runs.filter((run) => run.kind !== "question" && run.kind !== "checks");
   const last = (work.findLast((run) => run.status !== "answered") ?? work.at(-1))?.status;
+  if (last === "ready" && record.handEdited) return "Changed since review";
   return last === "answered" ? "Answered" : last ? STATUS[last] : "Running";
 }
+
+/** The run a thread's work stands at: its latest that wasn't only a question or a check. */
+export const workRun = (thread: LedgerThread) =>
+  thread.runs.findLast((run) => !["aside", "question", "checks"].includes(run.kind) && run.status !== "answered");
 
 /** Runs that change the work. */
 const CHANGING = new Set(["changes", "build", "rebuild"]);
@@ -85,8 +90,7 @@ const LABEL: Record<(typeof GROUPS)[number], string> = {
 export function groupOf(status: string): ThreadGroup {
   if (status === "Running") return "Running";
   // A run cut off by Shoji closing waits to be picked up.
-  if (status === "Ready to accept" || status === "Plan ready" || status === "Needs work" || status === "Cut off")
-    return "Needs you";
+  if (["Ready to accept", "Changed since review", "Plan ready", "Needs work", "Cut off"].includes(status)) return "Needs you";
   return "Earlier";
 }
 

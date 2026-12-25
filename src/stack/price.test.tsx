@@ -91,7 +91,7 @@ describe("the price before Send", () => {
       thread(4, "d", 1_000, { quick: true }),
       thread(5, "e", 2_000, { quick: true }),
     ];
-    // Two quick ones aren't enough, so it reads them all.
+    // Two quick ones aren't enough, so it reads them all, without what the plans cost.
     expect(taskPrice(history, STACKS.balanced, "x", true)!.from).toBe(5);
     history.push(thread(6, "f", 3_000, { quick: true }));
     const quick = taskPrice(history, STACKS.balanced, "x", true)!;

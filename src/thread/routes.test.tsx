@@ -98,10 +98,10 @@ describe("a thread whose plan ran out", () => {
       "Your ChatGPT plan has reached its limit for Shoji for now. The work so far is kept.",
     );
     // A plan running out is no reason to offer more money.
-    expect(screen.queryByRole("button", { name: /^Keep going/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Keep going, up to/ })).toBeNull();
     const carry = screen.getByRole("button", { name: "Carry on with Ollama" });
     expect(carry.className).toBe("btn solid");
-    expect(screen.getByRole("button", { name: "Pick up where it stopped" }).className).toBe("btn");
+    expect(screen.getByRole("button", { name: "Keep going" }).className).toBe("btn");
     await act(async () => {
       fireEvent.click(carry);
     });
@@ -122,6 +122,6 @@ describe("a thread whose plan ran out", () => {
   it("offers only picking up later when nothing else is connected", async () => {
     await stopOnPlan(null);
     expect(screen.queryByRole("button", { name: /^Carry on with/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Pick up where it stopped" }).className).toBe("btn solid");
+    expect(screen.getByRole("button", { name: "Keep going" }).className).toBe("btn solid");
   });
 });

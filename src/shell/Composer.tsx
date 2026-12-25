@@ -94,7 +94,7 @@ export function Composer({
   const form = useRef<HTMLFormElement>(null);
   // Opened by the focus, and kept open by anything written. The styles only draw it resting in a short window.
   const [opened, setOpened] = useState(false);
-  const openedAt = useRef(0);
+  const openedAt = useRef(-Infinity);
   const resting = !!rests && !opened && text === "";
   useEffect(() => {
     if (!rests || !opened) return;
@@ -121,6 +121,13 @@ export function Composer({
   // While a run works, what's written can go to the step that's working, or wait for the run's end.
   const whileRunning = !!onStop && !!(onSteer || onQueue);
   const ready = text.trim() !== "" && !blocked && (!onStop || whileRunning);
+  // Send takes Stop's place once the run has ended. A second press meant for Stop mustn't send what's written.
+  const stopGone = useRef(-Infinity);
+  const hadStop = useRef(!!onStop);
+  if (hadStop.current !== !!onStop) {
+    hadStop.current = !!onStop;
+    if (!onStop) stopGone.current = performance.now();
+  }
   const box = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
   const [caret, setCaret] = useState(0);
@@ -216,7 +223,9 @@ export function Composer({
       // Opening moves the choices under the pointer, where the text was. The second press of a double click
       // mustn't pick one of them.
       onClickCapture={(e) => {
-        if (e.detail > 0 && e.target !== box.current && performance.now() - openedAt.current < 500) {
+        const early = (at: number) => performance.now() - at < 500;
+        const onSend = !!(e.target as Element).closest?.(".send:not(.stop)");
+        if (e.detail > 0 && e.target !== box.current && (early(openedAt.current) || (onSend && early(stopGone.current)))) {
           e.preventDefault();
           e.stopPropagation();
         }
@@ -317,7 +326,8 @@ export function Composer({
       <div className="row">
         {children}
         {onStop ? (
-          <div className="sends">
+          // Keys of their own: were Stop's button reused for Send, the press that stopped the run would also send.
+          <div key="stop" className="sends">
             <button
               type="button"
               className="send stop"
@@ -339,7 +349,7 @@ export function Composer({
             )}
           </div>
         ) : (
-          <div className="sends">
+          <div key="send" className="sends">
             <button type="submit" className="send" aria-label={sendLabel} title={sendLabel} disabled={!ready}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 19V5M5 12l7-7 7 7" />

@@ -41,7 +41,16 @@ function stateOf(thread: Thread): string {
  * ended, unless they're looking at that thread in Shoji right now. `viewing` is the ledger id of the thread on
  * screen, if any.
  */
-export function useNotify(bridge: Bridge, threads: Thread[], viewing: number | undefined, on: boolean) {
+export function useNotify(
+  bridge: Bridge,
+  threads: Thread[],
+  viewing: number | undefined,
+  on: boolean,
+  /** The same news in a few words, for the app to show when the person is in Shoji but not at that thread. */
+  onElsewhere?: (thread: number, says: string) => void,
+) {
+  const tell = useRef(onElsewhere);
+  tell.current = onElsewhere;
   const known = useRef(new Map<number, string>());
   const view = useRef(viewing);
   view.current = viewing;
@@ -61,7 +70,19 @@ export function useNotify(bridge: Bridge, threads: Thread[], viewing: number | u
         : !isRunning(last)
           ? endedNote(last)
           : null;
-      if (body) bridge.notify(liveTitle(thread), body).catch(() => {});
+      if (!body) continue;
+      bridge.notify(liveTitle(thread), body).catch(() => {});
+      const status = run ? undefined : foldRun(last.events).result?.status;
+      const says = run?.asking
+        ? "waits for you to allow a command"
+        : status === "ready"
+          ? "is ready to accept"
+          : status === "planned"
+            ? "has a plan for you to read"
+            : status === "answered"
+              ? "has an answer"
+              : "stopped, and needs you";
+      if (document.hasFocus()) tell.current?.(thread.id, `“${liveTitle(thread)}” ${says}.`);
     }
   }, [bridge, threads, on]);
 }
