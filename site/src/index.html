@@ -1,23 +1,26 @@
 <!--head-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Hanken+Grotesk:wght@500&display=swap">
 <style>
 /* Layout: one 1200px column held between two full-height hairlines, as the app's bento holds its panes. Sections
    meet on hairlines with square joins. The safelight shows twice: ribbons behind the title, and a horizon at the close. */
 :root {
-  /* Zone, the darkroom: greys darkest to lightest, safelight for running and spending, green and soft red for outcomes */
-  --z0: #060505; --z1: #0e0d0c; --z2: #171615; --z3: #222120; --z4: #33312f; --z5: #4d4b48;
-  --z6: #84817c; --z7: #96938e; --z8: #bebab4; --z9: #e3e0da; --z10: #f8f6f2;
+  /* The app's own tokens (src/styles/tokens.css), Dark: neutral blacks, red for running and spending, green and a
+     soft red for outcomes */
+  --z0: #0a0a0a; --z1: #0f0f0f; --z2: #161616; --z3: #1d1d1d; --z4: #2b2b2a; --z5: #4a4947;
+  --z6: #8a8884; --z7: #a3a19d; --z8: #c4c2bd; --z9: #ededeb; --z10: #f2f1ee;
   --safe: #ff5b3a; --safe-rgb: 255, 91, 58;
   --good: #5fbf8a; --bad: #ec6b6f;
   --ink-rgb: 255, 255, 255;
   --hair: rgba(var(--ink-rgb), 0.1);
   --hair2: rgba(var(--ink-rgb), 0.065);
-  --solid: #0f0e0d;
+  --solid: #0f0f0f;
 
-  --sans: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Only the shoji lockup and the hero's wordmark are set in Hanken Grotesk, as in the app */
+  --brand: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Type: the app's faces, set larger for reading at a distance */
   --t-micro: 11.5px; --t-sm: 13.5px; --t-md: 15px; --t-body: 17px; --t-lg: 20px;
@@ -76,15 +79,11 @@ a { color: inherit; }
 
 /* ---------------------------------------------------------------- type */
 .eyebrow {
-  margin: 0; font: 500 var(--t-micro)/1.4 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--z6);
-  display: flex; align-items: center; gap: 10px;
+  margin: 0; font: 500 var(--t-sm)/1.4 var(--sans); color: var(--z6);
 }
-.eyebrow::before { content: ""; width: 6px; height: 6px; background: var(--z5); flex: none; }
 h2 {
   margin: 0; font: 500 var(--t-h2)/1.04 var(--sans); letter-spacing: -0.032em; color: var(--z10);
   text-wrap: balance;
-  background: linear-gradient(180deg, var(--z10) 35%, var(--z7) 130%); -webkit-background-clip: text; background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 h3 { margin: 0; font: 500 var(--t-h3)/1.25 var(--sans); letter-spacing: -0.015em; color: var(--z10); text-wrap: balance; }
 p { margin: 0; text-wrap: pretty; }
@@ -108,7 +107,7 @@ code { font: 400 0.9em var(--mono); color: var(--z9); }
 .btn.ghost { background: rgba(var(--ink-rgb), 0.03); color: var(--z9); border-color: var(--hair); }
 .btn.ghost:hover { background: rgba(var(--ink-rgb), 0.07); border-color: rgba(var(--ink-rgb), 0.16); }
 .btn svg { width: 16px; height: 16px; flex: none; }
-.btn .meta { font: 400 var(--t-sm)/1 var(--mono); color: var(--z6); }
+.btn .meta { font: 400 var(--t-sm)/1 var(--sans); color: var(--z6); }
 
 /* ---------------------------------------------------------------- the mark */
 .mark { width: 26px; height: 23px; flex: none; }
@@ -116,7 +115,7 @@ code { font: 400 0.9em var(--mono); color: var(--z9); }
 #mk .o { fill: var(--z6); }
 #mk .seal { fill: var(--safe); }
 .lockup { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--z10); }
-.lockup b { font: 500 21px/1 var(--sans); letter-spacing: -0.035em; }
+.lockup b { font: 500 21px/1 var(--brand); letter-spacing: -0.035em; }
 
 /* ---------------------------------------------------------------- nav */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--z0); }
@@ -125,7 +124,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   transition: background-color var(--d-slow) var(--e-out), border-color var(--d-slow) var(--e-out);
   border-bottom: 1px solid transparent;
 }
-.nav.solid { background: rgba(6, 5, 5, 0.82); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); border-bottom-color: var(--hair2); }
+.nav.solid { background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); border-bottom-color: var(--hair2); }
 .nav .wrap { height: 100%; display: flex; align-items: center; gap: 28px; }
 .nav ul { display: flex; gap: 26px; list-style: none; margin: 0 auto; padding: 0; }
 .nav ul a { font-size: var(--t-sm); color: var(--z7); text-decoration: none; transition: color var(--d-quick) var(--e-out); }
@@ -133,7 +132,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .nav .end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .nav ul + .end { margin-left: 0; }
 .nav .btn { height: 36px; padding: 0 14px; font-size: var(--t-sm); }
-@media (max-width: 860px) { .nav ul { display: none; } .nav .gh { display: none; } }
+@media (max-width: 860px) { .nav ul { display: none; } .nav .gh { display: none; } .nav ul + .end { margin-left: auto; } }
 
 /* ---------------------------------------------------------------- hero */
 .hero { position: relative; margin-top: -64px; padding-top: 64px; overflow: hidden; isolation: isolate; }
@@ -150,21 +149,23 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .glow::after {
   content: ""; position: absolute; inset: 0;
   background:
-    linear-gradient(180deg, rgba(6,5,5,0.92) 0%, rgba(6,5,5,0.55) 22%, rgba(6,5,5,0) 46%, rgba(6,5,5,0) 74%, var(--z0) 100%);
+    linear-gradient(180deg, rgba(10,10,10,0.92) 0%, rgba(10,10,10,0.55) 22%, rgba(10,10,10,0) 46%, rgba(10,10,10,0) 74%, var(--z0) 100%);
 }
 .hero .wrap { padding-top: clamp(40px, 6vw, 72px); }
 .intro { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px 64px; align-items: end; }
 .intro .eyebrow { grid-column: 1 / -1; color: var(--z7); }
-.intro .eyebrow::before { background: var(--safe); }
 h1 { margin: 0; font: 500 var(--t-lede)/1.02 var(--sans); letter-spacing: -0.035em; color: var(--z10); text-wrap: balance; }
 .intro .side { display: grid; gap: 24px; padding-bottom: 6px; }
 .intro .side p { color: var(--z8); font-size: var(--t-body); max-width: 30em; }
 .ctas { display: flex; flex-wrap: wrap; gap: 10px; }
-@media (max-width: 860px) { .intro { grid-template-columns: minmax(0, 1fr); } .title { margin-bottom: calc(-0.2 * var(--giant)); } }
+@media (max-width: 860px) {
+  /* On a phone the words run down over the light, so the dark reaches further down */
+  .glow::after { background: linear-gradient(180deg, rgba(10,10,10,0.94) 0%, rgba(10,10,10,0.8) 48%, rgba(10,10,10,0) 68%, rgba(10,10,10,0) 80%, var(--z0) 100%); }
+  .intro { grid-template-columns: minmax(0, 1fr); } .title { margin-bottom: calc(-0.2 * var(--giant)); } }
 
 .title {
   position: relative; z-index: 1; margin: clamp(28px, 4vw, 52px) 0 0; text-align: center;
-  font: 500 var(--giant)/0.8 var(--sans); letter-spacing: -0.05em; color: var(--z10);
+  font: 500 var(--giant)/0.8 var(--brand); letter-spacing: -0.05em; color: var(--z10);
   background: linear-gradient(180deg, #fffdf9 10%, #e9e3da 46%, #b9b1a6 78%);
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   user-select: none; padding-bottom: 0.08em; margin-bottom: calc(-0.31 * var(--giant));
@@ -199,12 +200,25 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 .fig { position: relative; margin: 0; }
 .fig .win { width: 100%; }
 .cap {
-  display: flex; justify-content: space-between; gap: 16px; padding: 12px 2px 0;
-  font: 400 var(--t-micro)/1.5 var(--mono); color: var(--z6); letter-spacing: 0.02em;
+  position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 16px; padding: 12px 2px 0;
+  font: 400 var(--t-sm)/1.5 var(--sans); color: var(--z6);
 }
 .cap span:last-child { text-align: right; }
 .shot { border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.1), 0 30px 70px -30px rgba(0, 0, 0, 0.9); background: var(--z1); }
 .shot img { width: 100%; height: auto; }
+
+/* On a phone, a wide screen shows the part its section is about at a size that reads: --k is how many times wider
+   than its frame it's drawn, and --x how far in the part starts, in frames */
+@media (max-width: 600px) {
+  .crop { overflow: hidden; aspect-ratio: var(--ar, auto); }
+  .crop > img { width: calc(100% * var(--k)); height: auto; max-width: none; margin-left: calc(-100% * var(--x, 0)); border-radius: 0; }
+}
+/* A tall figure: the side panel on its own */
+.fig.tall { max-width: 452px; width: 100%; margin-inline: auto; }
+.new { display: inline-flex; flex-wrap: wrap; gap: 0 8px; color: var(--z8); font-size: var(--t-md); text-decoration: none; }
+.new b { font-weight: 500; color: var(--z10); }
+.new span { text-decoration: underline; text-decoration-color: rgba(var(--ink-rgb), 0.3); text-underline-offset: 4px; transition: text-decoration-color var(--d-quick) var(--e-out); }
+.new:hover span { text-decoration-color: currentColor; }
 
 /* Split: words on one side, the app on the other, the app running off the frame's edge */
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; margin-top: clamp(48px, 6vw, 80px); }
@@ -218,7 +232,7 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 .words { display: grid; gap: 22px; align-content: start; }
 .points { list-style: none; margin: 8px 0 0; padding: 0; display: grid; border-top: 1px solid var(--hair2); }
 .points li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--hair2); font-size: var(--t-md); color: var(--z7); }
-.points b { font: 500 var(--t-micro)/1.9 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--z9); }
+.points b { font-weight: 500; color: var(--z9); }
 @media (max-width: 960px) {
   .split, .split.flip, .split.rc { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .split.flip > .words { order: 0; }
@@ -229,7 +243,7 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .film .play {
   position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-start; border: 0; padding: clamp(16px, 3vw, 32px); cursor: pointer;
-  background: linear-gradient(180deg, rgba(6,5,5,0) 55%, rgba(6,5,5,0.6)); color: var(--z10);
+  background: linear-gradient(180deg, rgba(10,10,10,0) 55%, rgba(10,10,10,0.6)); color: var(--z10);
 }
 .film .play span {
   display: inline-flex; align-items: center; gap: 12px; height: 52px; padding: 0 22px 0 18px; border-radius: 6px;
@@ -238,22 +252,22 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 }
 .film .play:hover span { transform: scale(1.03); }
 .film .play svg { width: 14px; height: 14px; }
-.film .play em { font: normal 400 var(--t-sm)/1 var(--mono); color: var(--z5); }
+.film .play em { font: normal 400 var(--t-sm)/1 var(--sans); color: var(--z5); }
 .film.playing .play { display: none; }
 
 /* ---------------------------------------------------------------- steps */
 .steps { list-style: none; padding: 0; margin: clamp(48px, 6vw, 80px) 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--hair); border-radius: 8px; overflow: hidden; background: rgba(var(--ink-rgb), 0.012); }
 .step { position: relative; display: grid; grid-template-rows: auto auto 1fr auto; gap: 12px; padding: 22px 22px 20px; border-left: 1px solid var(--hair); min-height: 210px; }
 .step:first-child { border-left: 0; }
-.step .top { display: flex; justify-content: space-between; align-items: center; font: 400 var(--t-micro)/1 var(--mono); color: var(--z6); letter-spacing: 0.04em; }
+.step .top { display: flex; justify-content: space-between; align-items: center; font: 400 var(--t-sm)/1 var(--sans); color: var(--z6); }
 .step .state { width: 16px; height: 14px; display: grid; place-items: center; }
 .step .state svg { width: 16px; height: 14px; overflow: visible; }
 .step .tick { fill: none; stroke: var(--good); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .step .wait { fill: var(--z4); }
 .step p { font-size: var(--t-md); color: var(--z7); line-height: 1.5; }
-.step .who { font: 400 var(--t-sm)/1 var(--mono); color: var(--z9); }
+.step .who { font: 400 var(--t-sm)/1 var(--sans); color: var(--z9); }
 .step .who i { font-style: normal; color: var(--z6); }
-.step .cost { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; border-top: 1px solid var(--hair2); font: 400 var(--t-sm)/1 var(--mono); color: var(--z7); }
+.step .cost { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; border-top: 1px solid var(--hair2); font: 400 var(--t-sm)/1 var(--sans); color: var(--z7); }
 .step .cost b { font-weight: 400; color: var(--z9); }
 .step.you { background: rgba(var(--ink-rgb), 0.025); }
 .step.you .cost b { color: var(--z10); font-weight: 500; }
@@ -275,13 +289,13 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
   .step { border-left: 0; border-top: 1px solid var(--hair); min-height: 0; grid-template-rows: auto; }
   .step:first-child { border-top: 0; }
 }
-.note { margin-top: 18px; font: 400 var(--t-micro)/1.6 var(--mono); color: var(--z6); }
+.note { margin-top: 18px; font: 400 var(--t-sm)/1.6 var(--sans); color: var(--z6); }
 
 /* ---------------------------------------------------------------- receipts: the one lifted piece on the page */
 .lift { position: relative; }
 .lift .base { transition: filter 1.7s var(--e-lift); }
 .lift .tile {
-  position: absolute; left: 73.75%; top: 13%; width: 25.94%; height: 49.5%;
+  position: absolute; left: 76.09%; top: 13%; width: 23.91%; height: 58.25%;
   border-radius: 6px; overflow: hidden; background: var(--solid);
   transform: translate3d(-3%, -5%, 0) scale(1.07);
   box-shadow: 0 0 0 1px rgba(255, 176, 146, 0.32), 0 -8px 40px -6px rgba(var(--safe-rgb), 0.28), 0 36px 70px -18px rgba(0, 0, 0, 0.95);
@@ -300,7 +314,6 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 /* ---------------------------------------------------------------- bento */
 .bento { margin-top: clamp(48px, 6vw, 80px); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); border: 1px solid var(--hair); border-radius: 8px; overflow: hidden; background: rgba(var(--ink-rgb), 0.012); }
 .cell { position: relative; padding: 28px; display: grid; gap: 14px; align-content: start; box-shadow: -1px 0 0 var(--hair), 0 -1px 0 var(--hair); min-width: 0; }
-.cell .eyebrow { font-size: 10.5px; }
 .cell p { font-size: var(--t-md); color: var(--z7); line-height: 1.55; }
 .cell .shot { margin-top: 10px; }
 .c12 { grid-column: span 12; } .c8 { grid-column: span 8; } .c7 { grid-column: span 7; } .c6 { grid-column: span 6; } .c5 { grid-column: span 5; } .c4 { grid-column: span 4; }
@@ -322,8 +335,8 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 .screen .grip i { width: 2px; height: 18px; border-radius: 1px; background: var(--z5); }
 .screen input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .screen input:focus-visible + .edge .grip { outline: 2px solid var(--safe); outline-offset: 3px; }
-.screen .lbl { position: absolute; bottom: 14px; font: 500 var(--t-micro)/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; padding: 7px 9px; border-radius: 4px; pointer-events: none; }
-.screen .lbl.d { left: 14px; background: rgba(6, 5, 5, 0.75); color: var(--z8); }
+.screen .lbl { position: absolute; bottom: 14px; font: 500 var(--t-sm)/1 var(--sans); padding: 7px 9px; border-radius: 4px; pointer-events: none; }
+.screen .lbl.d { left: 14px; background: rgba(10, 10, 10, 0.75); color: var(--z8); }
 .screen .lbl.l { right: 14px; background: rgba(253, 252, 250, 0.85); color: #3d3a36; }
 
 /* ---------------------------------------------------------------- privacy */
@@ -341,18 +354,18 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 .horizon { position: absolute; left: 50%; bottom: 0; width: max(1500px, 150vw); aspect-ratio: 1; translate: -50% 0; z-index: -1; pointer-events: none; }
 .horizon::before {
   content: ""; position: absolute; inset: 0; border-radius: 50%; translate: 0 calc(100% - clamp(140px, 18vw, 240px));
-  background: radial-gradient(closest-side, #0a0606 97%, rgba(10, 6, 6, 0) 100%);
+  background: radial-gradient(closest-side, #0a0a0a 97%, rgba(10, 10, 10, 0) 100%);
   box-shadow: 0 -1px 0 0 rgba(255, 196, 170, 0.95), 0 -6px 18px -2px rgba(255, 120, 84, 0.9), 0 -40px 90px 0 rgba(var(--safe-rgb), 0.45), 0 -140px 220px 40px rgba(var(--safe-rgb), 0.16);
 }
-.plats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 880px; margin: clamp(40px, 5vw, 60px) auto 0; border: 1px solid var(--hair); border-radius: 8px; overflow: hidden; background: rgba(6, 5, 5, 0.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); text-align: left; }
+.plats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 880px; margin: clamp(40px, 5vw, 60px) auto 0; border: 1px solid var(--hair); border-radius: 8px; overflow: hidden; background: rgba(10, 10, 10, 0.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); text-align: left; }
 .plat { display: grid; grid-template-rows: auto 1fr auto; gap: 6px; padding: 22px 22px 20px; }
 .plat + .plat { border-left: 1px solid var(--hair); }
 .plat h3 { font-size: 19px; }
 .plat p { font-size: var(--t-sm); color: var(--z6); }
 .plat .files { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; }
-.plat .files a { padding: 6px 0; font: 500 var(--t-micro)/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--z10); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; transition: text-decoration-color var(--d-quick) var(--e-out); }
+.plat .files a { padding: 6px 0; font: 500 var(--t-sm)/1 var(--sans); color: var(--z10); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; transition: text-decoration-color var(--d-quick) var(--e-out); }
 .plat .files a:hover, .plat .files a:focus-visible { text-decoration-color: currentColor; }
-.first { box-sizing: border-box; max-width: 880px; margin: 0 auto; padding: 16px 22px; border: 1px solid var(--hair); border-top: 0; border-radius: 0 0 8px 8px; background: rgba(6, 5, 5, 0.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); text-align: left; display: grid; gap: 4px; font-size: var(--t-sm); color: var(--z6); }
+.first { box-sizing: border-box; max-width: 880px; margin: 0 auto; padding: 16px 22px; border: 1px solid var(--hair); border-top: 0; border-radius: 0 0 8px 8px; background: rgba(10, 10, 10, 0.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); text-align: left; display: grid; gap: 4px; font-size: var(--t-sm); color: var(--z6); }
 .first b { font-weight: 500; color: var(--z8); }
 .plats:has(+ .first) { border-radius: 8px 8px 0 0; }
 .close .ctas { justify-content: center; margin-top: 28px; }
@@ -379,7 +392,7 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 .foot nav { display: flex; flex-wrap: wrap; gap: 10px 26px; justify-content: flex-end; }
 .foot nav a { font-size: var(--t-sm); color: var(--z7); text-decoration: none; }
 .foot nav a:hover { color: var(--z10); }
-.foot .fine { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center; padding-top: 24px; border-top: 1px solid var(--hair2); font: 400 var(--t-micro)/1.6 var(--mono); color: var(--z6); }
+.foot .fine { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center; padding-top: 24px; border-top: 1px solid var(--hair2); font: 400 var(--t-sm)/1.6 var(--sans); color: var(--z6); }
 @media (max-width: 680px) { .foot .wrap { grid-template-columns: minmax(0, 1fr); } .foot nav { justify-content: flex-start; } }
 /* The app's lifted control: a 5px tray, the pick a 3px tile */
 .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hair); border-radius: 5px; background: var(--z1); vertical-align: middle; }
@@ -406,6 +419,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     <a class="lockup" href="#top" aria-label="{{name}}, back to the top"><svg class="mark"><use href="#mk"/></svg><b>{{word}}</b></a>
     <ul>
       <li><a href="#how">How it works</a></li>
+      <li><a href="#plans">Your plans</a></li>
       <li><a href="#receipts">Receipts</a></li>
       <li><a href="#stack">Stack</a></li>
       <li><a href="#data">Your data</a></li>
@@ -423,10 +437,11 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   <div class="glow" aria-hidden="true"><canvas></canvas></div>
   <div class="wrap">
     <div class="intro">
-      <p class="eyebrow">Free for Mac and Windows</p>
+      <p class="eyebrow">Free for Mac, Windows and Linux</p>
       <h1 id="hero-h"><span class="sr">{{name}}. </span>{{tagline}}</h1>
       <div class="side">
         <p>A desktop app for building software with AI. You describe a change, and a small team of models plans it, builds it and checks it, each one chosen for its step.</p>
+        <a class="new" href="#plans"><b>New in 0.7</b><span>Run it on the Claude or ChatGPT plan you have</span></a>
         <div class="ctas">
           <a class="btn go" href="#get">Download</a>
           <a class="btn ghost" href="#film" data-play><svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg>Watch the film <span class="meta">1:45</span></a>
@@ -435,7 +450,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     </div>
     <p class="title" aria-hidden="true">{{word}}</p>
     <div class="stage">
-      <div class="win tilt"><img src="img/ready.webp" width="2560" height="1600" alt="{{name}} with a finished task ready to accept: the steps it took on the left, each with its model, and the three files it changed on the right, with the diff of plans.ts."></div>
+      <div class="win tilt"><img src="img/ready.webp" width="2560" height="1600" alt="{{name}} with a finished task ready to accept: its threads in the sidebar, the steps folded to one line with their models, a receipt of $0.098 spent, and the three files it changed on the right, with the diff of plans.ts."></div>
     </div>
   </div>
 </section>
@@ -445,7 +460,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     <div class="head">
       <p class="eyebrow">The film</p>
       <h2 id="film-h">Watch one change go all the way through.</h2>
-      <p class="lede">From the task you type to the receipt it leaves, in under two minutes. It's the real app, filmed on a sample project.</p>
+      <p class="lede">From the task you type to the receipt it leaves, in under two minutes. It's the first release, filmed on a sample project. Shoji has a new look since.</p>
     </div>
     <div class="film">
       <video preload="none" playsinline poster="film/poster.jpg" aria-label="{{name}} release film">
@@ -495,26 +510,69 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
         <div class="cost"><span class="who">In all</span><b class="num">$0.098</b></div>
       </li>
     </ol>
-    <p class="note">One sample task: an annual billing toggle on a pricing page. Change any role's model in Stack.</p>
+    <p class="note">One sample task: an annual billing toggle on a pricing page, run on an Anthropic key.</p>
+  </div>
+</section>
+
+<section class="sec" id="plans" aria-labelledby="plans-h">
+  <div class="wrap">
+    <div class="split">
+      <div class="words">
+        <p class="eyebrow">New in 0.7</p>
+        <h2 id="plans-h">Use the plan you already pay for.</h2>
+        <p class="body">If you use Claude Code on a Claude plan, or Codex on a ChatGPT plan, {{name}} finds it on your computer and lists its models in Stack. A step you give it counts against your plan, not an API key.</p>
+        <ul class="points">
+          <li><b>Your sign-in</b><span>The step runs in that program, unmodified and signed in by you. {{name}} never sees how.</span></li>
+          <li><b>Or a key</b><span>Anthropic, OpenAI, Google or OpenRouter, mixed step by step if you like.</span></li>
+          <li><b>Or free</b><span>Models on your own computer, Gemini's free tier, or OpenRouter's free models.</span></li>
+          <li><b>Switch partway</b><span>Hand a thread's next run to another stack. The work, the plan and the branch stay.</span></li>
+        </ul>
+      </div>
+      <figure class="fig">
+        <div class="shot crop" style="--k:1.57"><img src="img/stack.webp" width="1964" height="816" loading="lazy" alt="Stack with On my Claude plan picked: Scout on Haiku 5.5 in Claude Code, Plan on Opus 5.5 in Claude Code, Build on Sonnet 5.5 in Claude Code and Review on Haiku 5.5 in Claude Code, each with its effort."></div>
+        <figcaption class="cap"><span>Every step in Claude Code</span><span>Stack</span></figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
 <section class="sec" id="watch" aria-labelledby="watch-h">
   <div class="wrap">
-    <div class="split">
+    <div class="split flip">
       <div class="words">
         <p class="eyebrow">Threads</p>
         <h2 id="watch-h">Every step in view.</h2>
-        <p class="body">The conversation shows each step as it runs, with its model, its work and what it has cost so far. The code opens beside it the moment a file changes.</p>
+        <p class="body">The conversation shows each step as it runs, with its model and its work. The code opens beside it the moment a file changes.</p>
         <ul class="points">
           <li><b>Code</b><span>Every changed file with its diff. Comment on a line, then send your notes as one request.</span></li>
-          <li><b>Preview</b><span>Your dev server at 360, 768 or 1280 px, showing this thread's work.</span></li>
-          <li><b>Terminal</b><span>Your own shell, in the thread's copy of the project.</span></li>
+          <li><b>Terminal</b><span>Tests and commands as they run, beside your own shell.</span></li>
+          <li><b>Ask</b><span>Questions on the side while a run goes on. The run never sees them.</span></li>
+          <li><b>Write to it</b><span>Tell the working step something at its next turn, or queue what's next.</span></li>
         </ul>
       </div>
       <figure class="fig">
-        <div class="win"><img src="img/running.webp" width="2560" height="1600" loading="lazy" alt="A thread mid-run: Read the code and Planned the change are done, Making the change with Sonnet is running, and the side panel shows the diff so far."></div>
-        <figcaption class="cap"><span>Making the change · Sonnet 5.5</span><span class="num">this thread $0.072</span></figcaption>
+        <div class="win crop" style="--k:2.218;--x:0.437;--ar:577/800"><img src="img/running.webp" width="2560" height="1600" loading="lazy" alt="A thread mid-run: Read the code and Planned the change are done, Making the change with Sonnet is running, running npm test, and the side panel shows the diff so far."></div>
+        <figcaption class="cap"><span>Making the change on Sonnet 5.5</span><span>Running npm test</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="preview" aria-labelledby="preview-h">
+  <div class="wrap">
+    <div class="split">
+      <div class="words">
+        <p class="eyebrow">Preview</p>
+        <h2 id="preview-h">Point at it, and say what should change.</h2>
+        <p class="body">Preview shows your own dev server with this thread's work. Press Pick, click a part of the page and write what you want. Build gets the element with your words.</p>
+        <ul class="points">
+          <li><b>Run the app</b><span>Write "run the dev server" and it starts here, with no model, until you stop it.</span></li>
+          <li><b>Compare</b><span>Slide between the page before the work and after it.</span></li>
+          <li><b>Review looks</b><span>When a change shows on a page, Review opens your app in a browser, and says so if it couldn't see the change.</span></li>
+        </ul>
+      </div>
+      <figure class="fig tall">
+        <div class="shot"><img src="img/pick.webp" width="904" height="1512" loading="lazy" alt="Preview at 768 px: a pricing page with the Team plan's Start free trial button picked and outlined, and under it a box that says Make this button stand out, with Send to Build."></div>
       </figure>
     </div>
   </div>
@@ -526,11 +584,12 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <div class="words">
         <p class="eyebrow">You decide</p>
         <h2 id="accept-h">Nothing is committed until you accept it.</h2>
-        <p class="body">Each thread works on its own branch, in its own copy of your project, so your checkout stays as it was. Accept or revert file by file, then commit the rest under your own git name.</p>
-        <p class="body">{{name}} never pushes on its own. When you're ready, Push and open PR takes you to the pull request.</p>
+        <p class="body">Each thread works on its own branch, in its own copy of your project, so your checkout stays as it was. Keep or revert file by file, then commit the rest under your own git name.</p>
+        <p class="body">{{name}} never pushes on its own. When you're ready, Push and open PR takes you to the pull request, and with GitHub's <code>gh</code> signed in, the thread follows its checks and comments. A fix or the merge waits for your press.</p>
+        <p class="body">Changed your mind? Edit from here, on an earlier message, puts the files and the conversation back to before it, and sends your edit.</p>
       </div>
       <figure class="fig">
-        <div class="shot"><img src="img/accept.webp" width="1960" height="744" loading="lazy" alt="The end of a finished thread: the review approved the change, the pages were compared before and after, and Accept and commit sits beside 1 check passed, $0.098 in all. On the right, plans.ts with Edit, Revert and Accept."></div>
+        <div class="shot crop" style="--k:1.78"><img src="img/accept.webp" width="2056" height="1232" loading="lazy" alt="The end of a finished thread: the steps folded to one line, the checks passed and the review approved the change. Under it, a receipt with $0.098 spent, $0.50 at most and about $0.20 for Opus on every step, then Accept and commit. On the right, the pricing page before and after."></div>
         <figcaption class="cap"><span>Ready to accept</span><span>shoji/annual-billing</span></figcaption>
       </figure>
     </div>
@@ -547,8 +606,8 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     <div class="split flip rc">
       <figure class="fig">
         <div class="lift">
-          <div class="win base"><img src="img/receipts.webp" width="2560" height="1600" loading="lazy" alt="Receipts for November: $1.65 spent on 16 threads, $1.78 saved against one model, and a chart of each day's spend."></div>
-          <div class="tile"><img src="img/receipt.webp" width="664" height="792" loading="lazy" alt="The receipt for one task: Scout on Haiku $0.001, Plan on Opus $0.071, Build on Sonnet $0.025, Review on Haiku $0.001. On Opus 5.5 alone, an estimated $0.201. Total $0.098."></div>
+          <div class="win base"><img src="img/receipts.webp" width="2560" height="1600" loading="lazy" alt="Receipts for December: $1.65 spent on 16 threads, $1.79 saved against one model, and a chart of each day's spend."></div>
+          <div class="tile"><img src="img/receipt.webp" width="612" height="932" loading="lazy" alt="The receipt for one task: Scout on Haiku $0.001, Plan on Opus $0.071, Build on Sonnet $0.025, Review on Haiku $0.001. On Opus 5.5 alone, an estimated $0.202. Total $0.098."></div>
         </div>
       </figure>
       <div class="words">
@@ -567,25 +626,35 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     <div class="head">
       <p class="eyebrow">Stack</p>
       <h2 id="stack-h">Your stack, your call.</h2>
-      <p class="lede">Choose the model and effort for each role, or start from Balanced. Before you switch, try the new stack on work you've already accepted.</p>
+      <p class="lede">Home says your route in a sentence, and opens onto the five steps, each with its model to change. Not sure how much model a task needs? Race it, or try a stack on work you've already accepted.</p>
     </div>
     <div class="bento">
       <div class="cell c6">
-        <p class="eyebrow">Which model takes each step</p>
-        <p>Saved to <code>stack.lock</code> with its history, so you can see what changed and when.</p>
-        <div class="shot"><img src="img/stack.webp" width="1710" height="760" loading="lazy" alt="Stack: Scout on Haiku 5.5 at low effort, Plan on Opus 5.5 at medium, Build on Sonnet 5.5 at medium, Review on Haiku 5.5 at low, with the Balanced preset picked."></div>
+        <h3>Five steps, one press away</h3>
+        <p>Pick a stack by name, or change one step. It's saved to <code>stack.lock</code> with its history, so you can see what changed and when.</p>
+        <div class="shot"><img src="img/home.webp" width="1600" height="824" loading="lazy" alt="Home: the box to describe a change, and under it the open stack drawer. Read on Haiku 5.5, Plan on Opus 5.5, Build on Sonnet 5.5, Check with your tests, Review on Haiku 5.5."></div>
       </div>
       <div class="cell c6">
-        <p class="eyebrow">Trial</p>
+        <h3>The price before you send</h3>
+        <p>The box says what tasks like this one have cost you, and the most this one can.</p>
+        <div class="shot"><img src="img/price.webp" width="1600" height="612" loading="lazy" alt="Home with a task typed in the box. Beside Send: Full task, Balanced, $0.093 to $0.11, at most $0.50."></div>
+      </div>
+      <div class="cell c7">
+        <h3>Race</h3>
+        <p>Run a task on every setting from Draft up at once. The cheapest that passes its checks and review wins, and the others stop once they can't.</p>
+        <div class="shot"><img src="img/race.webp" width="2056" height="1222" loading="lazy" alt="A finished race: Draft won for $0.039, Balanced stopped at $0.072. Draft's work is ready to accept."></div>
+      </div>
+      <div class="cell c5">
+        <h3>Trial</h3>
         <p>Replays your latest accepted tasks on another stack, in scratch copies of your project, and tells you what changed.</p>
-        <div class="shot"><img src="img/trial.webp" width="1670" height="860" loading="lazy" alt="A trial of Build on Haiku 5.5: five tasks replayed for $0.40, 22% less than when they first ran, with checks passed on 4 of 5 and the review approving 4 of 5."></div>
+        <div class="shot"><img src="img/trial.webp" width="1312" height="928" loading="lazy" alt="A trial of Build on Haiku 5.5: five tasks replayed for $0.40, 22% less than when they first ran, with checks passed on 4 of 5 and the review approving 4 of 5."></div>
       </div>
       <div class="cell c6">
-        <p class="eyebrow">Watching</p>
+        <h3>Watching</h3>
         <p>Compares each model's week with the four before, and names one that got slower, dearer or worse at its role.</p>
       </div>
       <div class="cell c6">
-        <p class="eyebrow">New models</p>
+        <h3>New models</h3>
         <p>The list of models and prices updates once a day, so a new model needs no new release. You decide when to trial it.</p>
       </div>
     </div>
@@ -597,22 +666,25 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     <div class="head">
       <p class="eyebrow">Agents</p>
       <h2 id="side-h">Several threads at once, and a limit that holds.</h2>
-      <p class="lede">Every thread has its own branch and copy, so they never step on each other. Anything that could change your system waits for you.</p>
+      <p class="lede">Every thread has its own branch and copy, so they never step on each other. You choose how much runs without asking.</p>
     </div>
     <div class="bento">
       <div class="cell c12">
-        <div class="shot" style="margin-top:0"><img src="img/agents.webp" width="2448" height="496" loading="lazy" alt="Agents: three threads running side by side. One waits for you to allow npm install rate-limiter-flexible; the other two are making their changes with Sonnet 5.5."></div>
+        <div class="shot crop" style="margin-top:0;--k:2.86"><img src="img/agents.webp" width="2376" height="418" loading="lazy" alt="Agents: three threads running side by side. One waits for you to allow npm install rate-limiter-flexible; the other two are making their changes with Sonnet 5.5."></div>
       </div>
       <div class="cell c6">
-        <p class="eyebrow">Commands ask first</p>
-        <h3>Your checks run. Everything else asks.</h3>
-        <p>A role can run your project's checks at any time. Any other command, like installing a package, waits for you to allow it once, always for that project, or not at all.</p>
+        <h3>Your checks run. You decide on the rest.</h3>
+        <p>Tests, builds, lints and type checks run without asking. For any other command, like installing a package, Settings has three levels.</p>
+        <ul class="points">
+          <li><b>Ask</b><span>Waits for you, and is how {{name}} starts.</span></li>
+          <li><b>Auto</b><span>Asks only before risky commands.</span></li>
+          <li><b>Full access</b><span>Never asks.</span></li>
+        </ul>
       </div>
       <div class="cell c6">
-        <p class="eyebrow">Limits</p>
         <h3>Spending stops where you set it.</h3>
         <p>Each thread has a spending limit, and {{name}} stops before any call that could pass it. A daily limit asks before a new thread could take the day past it.</p>
-        <div class="shot"><img src="img/limit.webp" width="1500" height="740" loading="lazy" alt="Past today's limit? Today has cost $0.19 of your $0.60 daily limit. This thread may spend up to $0.50, which could take today past it. Not now, or Start anyway."></div>
+        <div class="shot"><img src="img/limit.webp" width="1400" height="690" loading="lazy" alt="Past today's limit? Today has cost $0.19 of your $0.60 daily limit. This thread may spend up to $0.50, which could take today past it. Not now, or Start anyway."></div>
       </div>
     </div>
   </div>
@@ -628,7 +700,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <div class="cell c4"><h3>Commands and skills</h3><p>Reads the same files Claude Code does: your commands, your skills, <code>AGENTS.md</code> and <code>CLAUDE.md</code>.</p></div>
       <div class="cell c4"><h3>MCP servers</h3><p>Paste a server's JSON. Tools that could change something wait for you, like commands.</p></div>
       <div class="cell c4"><h3>Pages it can see</h3><p>Build opens your page in a headless browser at 360, 768 or 1280 px and checks what it shows.</p></div>
-      <div class="cell c4"><h3>Ask a question</h3><p>Scout reads the code and answers in the thread. Nothing in the project changes.</p></div>
+      <div class="cell c4"><h3>Ask, and it answers</h3><p>A question gets an answer, and nothing in the project changes. "Run the tests" only runs them, with no model.</p></div>
       <div class="cell c4"><h3>Check the plan first</h3><p>Pause after the plan, then build it or ask for another.</p></div>
       <div class="cell c4"><h3>Draft, Balanced, Max</h3><p>Set what a task is worth. Draft moves steps down a model; Max puts Build on the plan model.</p></div>
       <div class="cell c4"><h3>Attach anything</h3><p>Point at a file with @, or attach screenshots, PDFs and text.</p></div>
@@ -642,15 +714,15 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   <div class="wrap">
     <div class="head">
       <p class="eyebrow">Make it yours</p>
-      <h2 id="look-h">Darkroom or paper.</h2>
-      <p class="lede">A darkroom theme, and a paper one like the screens the app is named for. Every effect, motion and accent can be turned off in Settings.</p>
+      <h2 id="look-h">Dark, or light like paper.</h2>
+      <p class="lede">The light theme takes after the paper screens the app is named for. Every effect, motion and accent can be turned off in Settings.</p>
     </div>
     <div class="screen" style="--at:52%">
       <img src="img/ready.webp" width="2560" height="1600" loading="lazy" alt="{{name}} in the dark theme.">
-      <img class="paper" src="img/ready-paper.webp" width="2560" height="1600" loading="lazy" alt="The same screen in the light paper theme.">
-      <input id="theme-at" type="range" min="0" max="100" step="0.5" value="52" aria-label="Slide between the dark and paper themes">
+      <img class="paper" src="img/ready-paper.webp" width="2560" height="1600" loading="lazy" alt="The same screen in the light theme.">
+      <input id="theme-at" type="range" min="0" max="100" step="0.5" value="52" aria-label="Slide between the dark and light themes">
       <div class="edge"><div class="grip"><i></i><i></i></div></div>
-      <span class="lbl d">Darkroom</span><span class="lbl l">Paper</span>
+      <span class="lbl d">Dark</span><span class="lbl l">Light</span>
     </div>
   </div>
 </section>
@@ -662,9 +734,9 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <h2 id="data-h">Your code goes to the model, and nowhere else.</h2>
     </div>
     <div class="data">
-      <div><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg><h3>Your keys stay in the keychain</h3><p>{{name}} sends each only to its own provider.</p></div>
+      <div><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg><h3>Your keys stay in the keychain</h3><p>{{name}} sends each only to its own provider, and never sees how Claude Code or Codex signs in.</p></div>
       <div><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg><h3>A model sees only what it needs</h3><p>Only the files a role reads or you attach go to the provider.</p></div>
-      <div><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="1.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><h3>Private files never go at all</h3><p><code>.env</code> files and keys are off limits to every role. Add your own patterns in Settings.</p></div>
+      <div><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="1.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><h3>Private files are off limits</h3><p>No model {{name}} calls can read <code>.env</code> files and keys, and Claude Code is told to keep out of them. Codex can't be told, so keep secrets out of a project you use it on.</p></div>
       <div><svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/><circle cx="12" cy="12" r="9"/><path d="M4 4l16 16"/></svg><h3>No account, no server</h3><p>Receipts and run logs stay on your computer. {{name}} sends no usage data.</p></div>
     </div>
   </div>
@@ -675,8 +747,8 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   <div class="wrap">
     <div class="head">
       <p class="eyebrow">Download</p>
-      <h2 id="get-h">Free for Mac and Windows.</h2>
-      <p class="lede">Bring your own key from Anthropic, OpenAI, Google or OpenRouter, sign in with ChatGPT, or run models free with Ollama. Pay only for the models your tasks use. {{name}} is open source, under the MIT license.</p>
+      <h2 id="get-h">Free for Mac, Windows and Linux.</h2>
+      <p class="lede">Use Claude Code or Codex on the plan you have, bring your own key, or run models free on your computer. {{name}} is open source, under the MIT license.</p>
     </div>
     <div class="plats">
       <div class="plat"><h3>macOS</h3><p>macOS 12 or later. Apple silicon is any Mac with an M chip.</p><span class="files"><a href="{{macArm}}" download>Apple silicon ↓</a><a href="{{macIntel}}" download>Intel ↓</a></span></div>
@@ -702,10 +774,11 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <h2 id="faq-h">Asked and answered.</h2>
     </div>
     <dl>
-      <details><summary>What does it cost to run?</summary><p>{{name}} is free. You pay for the models your tasks use, with your own API key, or run them on your ChatGPT plan or free on your computer with Ollama. Gemini's free tier and OpenRouter's free models cost nothing too, within their daily limits. The sample task on this page came to $0.098, and Home shows what a task usually costs once you've finished a few.</p></details>
-      <details><summary>Which models does it use?</summary><p>Anthropic's, OpenAI's, Google's Gemini, hundreds more through OpenRouter, and local models with Ollama. By default Opus 5.5 plans, Sonnet 5.5 builds, and Haiku 5.5 reads the code and reviews the work. You can put any model on any role in Stack.</p></details>
-      <details><summary>Does my code leave my computer?</summary><p>Only the parts a role reads or you attach, and only to the model provider. Private files like <code>.env</code> and keys never go at all. There is no {{name}} server.</p></details>
-      <details><summary>Do I need an account?</summary><p>No {{name}} account. You need one way to reach models (an API key, which stays in your system keychain, a ChatGPT Plus or Pro sign-in, or Ollama) and a project in git with at least one commit.</p></details>
+      <details><summary>What does it cost to run?</summary><p>{{name}} is free. You pay for the models your tasks use, with your own API key. Or run them on a plan you already have, through Claude Code, Codex or a ChatGPT sign-in, or free on your computer with Ollama, LM Studio or llama.cpp. Gemini's free tier and OpenRouter's free models cost nothing too, within their daily limits. The sample task on this page came to $0.098, and the box shows what a task like yours has cost before you send it, once you've finished a few.</p></details>
+      <details><summary>Which models does it use?</summary><p>Anthropic's, OpenAI's, Google's Gemini, hundreds more through OpenRouter, and local models with Ollama, LM Studio or llama.cpp. By default Opus 5.5 plans, Sonnet 5.5 builds, and Haiku 5.5 reads the code and reviews the work. You can put any model on any role in Stack.</p></details>
+      <details><summary>Can I use my Claude or ChatGPT plan?</summary><p>Yes. If Claude Code or Codex is installed and you're signed in to it, {{name}} lists its models in Stack and runs the steps you give it in that program, unmodified, so the work counts against your plan. {{name}} never sees the sign-in. You can also sign in with ChatGPT Plus or Pro and run OpenAI's models directly. A Claude plan works only through Claude Code, and Gemini only with a key.</p></details>
+      <details><summary>Does my code leave my computer?</summary><p>Only the parts a role reads or you attach, and only to the model provider. Private files like <code>.env</code> and keys are off limits, except that Codex has no setting for that, so keep secrets out of a project you use it on. There is no {{name}} server.</p></details>
+      <details><summary>Do I need an account?</summary><p>No {{name}} account. You need one way to reach models (Claude Code or Codex on your plan, an API key, which stays in your system keychain, a ChatGPT Plus or Pro sign-in, or a model on your computer) and a project in git with at least one commit.</p></details>
       <details><summary>Can it run up a bill while I'm away?</summary><p>Every thread has a spending limit, and {{name}} stops before any call that could pass it. A daily limit asks before a new thread or a trial could take the day past it, and a scheduled task that could pass it is skipped and says why.</p></details>
       <details><summary>Will it work with my setup?</summary><p>It follows your project's <code>AGENTS.md</code> and <code>CLAUDE.md</code>, uses your commands, skills and MCP servers, previews your own dev server, and commits with your own git name.</p></details>
       <details id="faq-open"><summary>My Mac or Windows won't open it. What do I do?</summary><p>The builds aren't signed yet. The first time you open {{name}} on a Mac, macOS says it can't check it: open System Settings, then Privacy &amp; Security, scroll down and choose Open Anyway. On macOS 14 or earlier, Control-clicking the app and choosing Open works too. On Windows, if SmartScreen stops the installer, choose More info, then Run anyway.</p></details>
@@ -823,7 +896,7 @@ void main(){
   e*=smoothstep(1.25,.25,length(p*vec2(.8,1.)));
   vec3 col=vec3(1.-exp(-e*2.4),1.-exp(-e*.55),1.-exp(-e*.28));
   col+=(h21(gl_FragCoord.xy+fract(t*7.3)*100.)-.5)*(2.5/255.);
-  gl_FragColor=vec4(col*vec3(1.,.97,.94)+vec3(.023,.02,.02),1.);
+  gl_FragColor=vec4(col*vec3(1.,.97,.94)+vec3(.039,.039,.039),1.);
 }`;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
     const v = sh(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"), f = sh(gl.FRAGMENT_SHADER, fs);

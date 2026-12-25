@@ -35,17 +35,23 @@ Link previews (LinkedIn, X, Slack, iMessage) need absolute addresses, so the bui
 
 The repo's README shows these screens too, straight from this folder, so keep their names. Its banner (`.github/media/banner.jpg`, 2560 × 1280) and the GitHub social preview (`.github/media/social-preview.jpg`, 1280 × 640) are the same render as the link card, made with `share.cjs` at `W=1280 H=640` (and `DPR=2` for the banner), then saved as JPG.
 
-The screens are the real app, captured at 1280 × 800 and 2× from the film harness that made the launch films, which runs the app on a virtual clock (it is kept with the films, outside this repo). They show the name in the app's title bar, so recapture them after a rename, and swap the film.
+The screens are the real app, captured at 1280 × 800 and 2× (Stack at 1600 × 900, Agents at 1440 × 800) from a harness that runs its front end on a virtual clock, with scripted runs that call no model. It is kept with the films, outside this repo. They show the app's look and its name, so recapture them when either changes, and swap the film.
 
-| File | Performance and moment |
+| File | What it shows |
 | --- | --- |
-| `ready.webp`, `accept.webp` (crop) | `hero` at 21000 ms |
-| `ready-paper.webp` | `hero` at 21000 ms in the paper theme |
-| `running.webp` | `hero` at 14000 ms |
-| `receipts.webp`, `receipt.webp` (crop) | `receipts` at 1500 ms |
-| `stack.webp` (crop) | `presets` at 14000 ms |
-| `trial.webp` (crop) | `trial` at 14000 ms |
-| `agents.webp` (crop) | `agents` at 9000 ms |
-| `limit.webp` (crop) | `limit` at 4500 ms |
+| `ready.webp`, `ready-paper.webp` | A finished task on Code, in Dark and Light. The hero, the link card and the README's banner use the first |
+| `running.webp` | Build running the tests |
+| `accept.webp` (crop) | The same finished task, on Before and after |
+| `pick.webp` (crop) | Preview with a button picked |
+| `receipts.webp`, `receipt.webp` (crop) | A month of receipts, and the open one, which the page lifts over it |
+| `home.webp`, `price.webp` (crops) | Home with its steps open, and with a task typed and priced |
+| `stack.webp` (crop) | Stack with On my Claude plan picked |
+| `race.webp`, `trial.webp` (crops) | A race that Draft won, and a trial's briefing |
+| `agents.webp` (crop) | Three threads at once, one asking for a command |
+| `limit.webp` (crop) | The daily limit's question |
 
-The film is a web copy of the launch-day release film (end card "Available now"): two-pass x264 at 960 kb/s after `hqdn3d=1.5:1.5:4:4`, AAC 96 kb/s, `+faststart`. The poster is its frame at 2.6 s.
+On a phone, a wide screen with the class `crop` shows only the part its section is about, so its words can be read.
+
+The page uses the app's Dark tokens, Geist and Geist Mono. Hanken Grotesk is only for the lockup and the hero's wordmark, as in the app. When `src/styles/tokens.css` changes, change the page's `:root` too.
+
+The film is a web copy of the launch-day release film (end card "Available now"), which shows the look before 0.7: two-pass x264 at 960 kb/s after `hqdn3d=1.5:1.5:4:4`, AAC 96 kb/s, `+faststart`. The poster is its frame at 2.6 s.
