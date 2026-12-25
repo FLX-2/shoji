@@ -9,6 +9,7 @@ import { Browser, findBrowser } from "./browser";
 import { connectMcp, type Mcp, parseMcpServers, transportFor } from "./mcp";
 import { applyCatalog, applyFound, labelOf, NAMED, parseCatalog } from "./models";
 import { foundModelsIn } from "./found";
+import { readEarlier } from "./earlier";
 import { writeNotes, type NotesEvent } from "./notes";
 import { runThread } from "./pipeline";
 import { NO_PREVIEW, previewFor } from "./preview";
@@ -52,6 +53,9 @@ Options:
   --lead              A lead on the scout's model runs the task, calling the seats it needs;
                       a change it makes is still checked and reviewed before the thread ends
   --plan-only         Stop once the plan is written, for the person to build or change
+  --earlier-file <file>
+                      With --changes, --replan or --question: the conversation before it and
+                      how the checks last came out, as JSON
   --build             Build the plan in --plan-file, which the person approved, skipping
                       scout and plan
   --fresh             With --build, throw away the work in the project first, so the plan
@@ -292,6 +296,7 @@ async function main() {
       replan: { type: "string" },
       question: { type: "string" },
       "plan-file": { type: "string" },
+      "earlier-file": { type: "string" },
       "failing-before": { type: "string", multiple: true },
       "failing-test-before": { type: "string", multiple: true },
       "checked-before": { type: "boolean" },
@@ -365,6 +370,7 @@ async function main() {
   if (values.lead && (continuing || values["plan-only"] || values.quick)) fail("--lead starts a thread; use it alone.");
   if (values.fresh && !values.build) fail("--fresh goes with --build.");
   const plan = values["plan-file"] ? fs.readFileSync(values["plan-file"], "utf8") : "";
+  const earlier = values["earlier-file"] ? readEarlier(fs.readFileSync(values["earlier-file"], "utf8")) : undefined;
   const changes = values.changes !== undefined ? { notes: values.changes, plan } : undefined;
   const replan = values.replan !== undefined ? { notes: values.replan, plan } : undefined;
 
@@ -463,6 +469,7 @@ async function main() {
         cap,
         emit,
         mcp,
+        earlier,
         steering,
       });
       process.exitCode = result.status === "answered" ? 0 : 1;
@@ -489,6 +496,7 @@ async function main() {
       }),
       ...(values["checks-only"] && { checksOnly: { plan } }),
       replan,
+      earlier,
       failingBefore: values["failing-before"],
       failingTestsBefore: values["failing-test-before"],
       ...(values["checked-before"] && { checkedBefore: true }),

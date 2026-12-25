@@ -100,6 +100,15 @@ Rejected: (2) keeps the threads in view, but leaves two sidebars side by side, w
 Evidence: evidence/options/declutter-2026-12/; evidence/proof/declutter/; `src/settings/settings.test.tsx`; `src/styles/polish.test.tsx`.
 Follow-up: from Settings, the threads and Receipts are now one press further, behind Back. The open tabs stay in the title bar.
 
+## 2026-12-25: A follow-up is given the last few messages and the last check output, not the whole thread
+
+Area: architecture
+Compared: follow-ups with and without the conversation, live on Haiku 5.5, in three cases: "do the second one" after an answer that listed two ideas, "what does that error mean" after a failed check, and an unrelated change after an earlier ask had been made and taken back.
+Chosen: the latest six messages, up to 1,500 characters each, for questions, changes and new plans. Questions and changes also get the last check output, up to 3,000 characters from each of three failing checks. Review gets the messages only, since it has fresh check results of its own. The prompt says that earlier asks have been dealt with.
+Rejected: the whole conversation, because every follow-up would cost more as a thread grows. A summary written by a model, because it would add a call before each follow-up. Neither was built.
+Evidence: `evidence/measurements/follow-ups-2026-12-25.md`, `evidence/proof/smooth-run/follow-up-remembers.jpg`.
+Follow-up: a thing said more than six messages ago is not passed on, apart from the task and the plan.
+
 ## 2026-12-25: The open tab in the title bar is a lifted tile, and a tab under the pointer fills
 
 Area: look
