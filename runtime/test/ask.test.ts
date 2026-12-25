@@ -14,13 +14,14 @@ import { CHECK, reply, roleOf, ScriptedProvider, team, tempRepo } from "./helper
 const SETUP = `node -e "require('fs').writeFileSync('ran.txt', 'yes')"`;
 
 /** The usual team, except the builder runs SETUP twice, then writes the greeting. */
-function teamThatRuns(command = SETUP) {
+function teamThatRuns(command = SETUP, says = "") {
   const scripted = team(() => true);
   const results = (r: ModelRequest) => r.messages.filter((m) => m.role === "user" && Array.isArray(m.content)).length;
   return new ScriptedProvider((request, index) => {
     if (roleOf(request) !== "builder") return scripted.answer(request, index);
     const done = results(request);
-    if (done < 2) return reply([{ tool: "run_command", input: { command } }]);
+    // The second time it says nothing beside the call.
+    if (done < 2) return reply([...(says && !done ? [{ text: says }] : []), { tool: "run_command", input: { command } }]);
     if (done === 2) return reply([{ tool: "write_file", input: { path: "src/hello.js", content: "export default 'hello, shoji';\n" } }]);
     return reply([{ text: "Changed the greeting." }]);
   });
@@ -31,8 +32,9 @@ async function run(options: {
   allowed?: string[];
   permission?: Permission;
   command?: string;
+  says?: string;
 }) {
-  const provider = teamThatRuns(options.command);
+  const provider = teamThatRuns(options.command, options.says);
   const root = tempRepo({ "src/hello.js": "export default 'hello';\n" });
   const events: RuntimeEvent[] = [];
   const result = await runThread({
@@ -70,6 +72,11 @@ describe("commands beyond the checks", () => {
       { type: "answer", step: "build", command: SETUP, allowed: true },
     ]);
     expect(result.status).toBe("ready");
+  });
+
+  it("passes on what the step wrote beside the command, which says why it wants it", async () => {
+    const { events } = await run({ ask: async () => true, says: "The greeting is generated, so I'll run its script.\nThen I'll edit it." });
+    expect(events.find((e) => e.type === "ask")).toMatchObject({ why: "The greeting is generated, so I'll run its script." });
   });
 
   it("tells the builder to do without a command the person turned down", async () => {

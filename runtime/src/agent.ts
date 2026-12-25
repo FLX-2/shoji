@@ -62,7 +62,7 @@ export interface AgentRun {
   onTool?: (name: string, input: Record<string, string>) => void;
   /** Asks the person about a command, or an MCP tool that changes things, that isn't allowed yet. Without it,
    *  such a command or tool is refused. */
-  ask?: (command: string, tool?: boolean) => Promise<boolean>;
+  ask?: (command: string, tool?: boolean, why?: string) => Promise<boolean>;
   /** Whether a command only tests or builds the project, so it runs without asking, as a check does. */
   runsFreely?: (command: string) => boolean;
   /** Runs a command in the project. Without it, a step can't run any. */
@@ -124,6 +124,12 @@ export async function runAgent(run: AgentRun): Promise<string> {
     return said;
   };
   if (isAgentModel(seat.model)) return agentSeat(run, heard);
+  let last: Anthropic.Message | null = null;
+  /** What the step wrote beside the call it's making, which says why it wants it: its first line, kept short. */
+  const reason = () => {
+    const [line = ""] = (last ? textOf(last) : "").trim().split("\n");
+    return line.length > 200 ? `${line.slice(0, 199).trimEnd()}…` : line;
+  };
   const use = async (name: string, input: Record<string, string>): Promise<ToolContent> => {
     if (preview?.owns(name)) {
       onTool?.(name, input);
@@ -141,7 +147,7 @@ export async function runAgent(run: AgentRun): Promise<string> {
       // A tool that only looks runs at once; one that may change something waits for the person, like a command.
       const label = mcp.label(name);
       if (!mcp.isReadOnly(name) && !allowedCommands.includes(label)) {
-        if (!ask || !(await ask(label, true)))
+        if (!ask || !(await ask(label, true, reason())))
           return `Error: the person didn't allow ${label}. Do the task without it.`;
       }
       onTool?.(name, input);
@@ -154,7 +160,7 @@ export async function runAgent(run: AgentRun): Promise<string> {
       if (!allowedCommands.includes(command) && !runsFreely?.(command)) {
         // Shown as run only once the person allows it.
         if (!ask) return `Error: only these commands can run: ${allowedCommands.join(", ") || "none"}.`;
-        if (!(await ask(command))) return `Error: the person didn't allow ${command}. Do the task without it.`;
+        if (!(await ask(command, false, reason()))) return `Error: the person didn't allow ${command}. Do the task without it.`;
       }
       onTool?.(name, { ...input, command });
       const result = await run.command(command);
@@ -166,7 +172,6 @@ export async function runAgent(run: AgentRun): Promise<string> {
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
   let cutOff = false;
 
-  let last: Anthropic.Message | null = null;
   for (let turn = 0; turn < maxTurns; turn++) {
     if (wrapUp && turn === maxTurns - 1 && turn > 0) {
       const ask = messages[messages.length - 1];

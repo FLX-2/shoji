@@ -166,7 +166,7 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
           <p>{asking.confirm.ask}</p>
           <div>
             <button type="button" className="btn sm" role="menuitem" onClick={() => setAsking(null)}>
-              Keep
+              Cancel
             </button>
             <button type="button" className="btn sm" role="menuitem" onClick={() => pick(asking)}>
               {asking.confirm.yes}

@@ -116,7 +116,7 @@ describe("a run's pages before and after", () => {
       { type: "step", step: "review", role: "review", model: "claude-haiku-5-5", status: "done", output },
     ];
     await fake.emit(build, look, built, ...review("VERDICT: FIX\nLOOK: 6/10\n1. The price wraps at 360px."));
-    expect(screen.getByText("The review asked for fixes · the look scored 6 of 10")).toBeTruthy();
+    expect(screen.getByText("The review asked for fixes · it gave the look 6 of 10")).toBeTruthy();
     expect(screen.queryByText(/LOOK:/)).toBeNull();
   });
 

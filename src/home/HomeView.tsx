@@ -119,7 +119,7 @@ interface HomeViewProps {
   /** Tasks Scout's notes suggest for a first try in this project. */
   starters?: string[];
   /** What hangs from the box's lower edge: the stack drawer, for the route the task in the box will take. */
-  drawer?: (route: Route) => ReactNode;
+  drawer?: (route: Route, racers?: Tier[]) => ReactNode;
   /** What the box holds besides its words, kept here while the person is in another place. */
   kept?: { current: Pick<HomeDraft, "attachments" | "from"> | null };
 }
@@ -464,7 +464,7 @@ export function HomeView({
             </span>
           )}
         </Composer>
-        {drawer?.(repeat || race ? { kind: "task" } : route)}
+        {drawer?.(repeat || race ? { kind: "task" } : route, race ? racers : undefined)}
         {choosing && onChooseProject && (
           <Menu
             at={choosing}
@@ -523,7 +523,12 @@ export function HomeView({
           </p>
         ) : !repo ? (
           <p className="hint">Choose a project folder. It must be a git repository.</p>
-        ) : typed.trim() !== "" && !repeat ? (
+        ) : typed.trim() !== "" && repeat ? (
+          <p className="hint">
+            {repeat === "next" ? "Plans" : "Each run plans"} and builds without stopping, in its own copy of {folderName(repo)}
+            {price ? `, and may spend up to ${formatCost(price.most)}` : ""}. Nothing is committed until you accept it.
+          </p>
+        ) : typed.trim() !== "" ? (
           <p className="hint">{whatHappens(race ? "race" : route.kind, planFirst, folderName(repo), racers.map((t) => TIERS[t].label))}</p>
         ) : null}
         {firstRun && repo && hasKey && !shown && (
@@ -531,7 +536,7 @@ export function HomeView({
             <p>{SECTIONS.home.body}</p>
             <ul>
               <li>
-                <kbd>@</kbd> mentions a file, so the plan reads it in full, or hands the task to one seat, as in{" "}
+                <kbd>@</kbd> mentions a file, so the plan reads it in full, or hands the task to one step, as in{" "}
                 <code>@plan on sonnet</code>.
               </li>
               <li>

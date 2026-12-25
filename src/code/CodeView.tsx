@@ -288,7 +288,19 @@ function FilePane(props: {
                 {file.status === "added" ? "Delete this new file?" : "Discard this file's changes?"}
               </span>
               {/* It stands where Revert stood and takes the focus, so neither a second press nor Enter throws the work away. */}
-              <button type="button" className="btn sm" autoFocus onClick={() => setConfirming(false)}>
+              <button
+                type="button"
+                className="btn sm"
+                autoFocus
+                onClick={() => setConfirming(false)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape") return;
+                  // Esc backs out of the question, rather than closing the panel or stopping a run.
+                  e.stopPropagation();
+                  e.preventDefault();
+                  setConfirming(false);
+                }}
+              >
                 Cancel
               </button>
               <button

@@ -12,6 +12,8 @@ interface StackDrawerProps {
   stack: Stack;
   /** How the task in the box will be sent, so the bar and the steps say who runs it, not who would on the full route. */
   route?: RouteKind;
+  /** The stacks a race runs the task on, by the quality each stands for. Set while one is on. */
+  racing?: { name: string; stack: Stack }[];
   /** The person's own stack, the one Stack edits and the drawer's picks change. */
   base: Stack;
   /** The person's own stack as it last was before a preset took its place, which "Your stack" goes back to. Null when it was
@@ -51,6 +53,10 @@ function says(stack: Stack, route: RouteKind): string {
   return describeStack(stack, RUNS[route]);
 }
 
+/** A race's runs differ in who builds, so that's what the bar says. */
+const raceSays = (racing: { name: string; stack: Stack }[]) =>
+  `${racing.map((r) => `${labelOf(r.stack.build.model)} builds ${r.name}`).join(", ")}.`;
+
 /** Who the stack's models run on, as "Anthropic" or "Anthropic and Ollama". */
 function runsOn(stack: Stack): string {
   const names = [...new Set(Object.values(stack).map((seat) => PROVIDER_NAMES[providerOf(seat.model)]))];
@@ -61,7 +67,7 @@ function runsOn(stack: Stack): string {
  * The stack under Home's box, joined to its lower edge: a bar that names the stack and says its route in a
  * sentence, and opens like a drawer onto the five steps, each with its model to change.
  */
-export function StackDrawer({ stack, route = "task", base, own, presets, open, onToggle, onSave, onOpenStack }: StackDrawerProps) {
+export function StackDrawer({ stack, route = "task", racing, base, own, presets, open, onToggle, onSave, onOpenStack }: StackDrawerProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const preset = presets.find((p) => sameStack(p.stack, base));
   const name = preset?.name ?? "Your stack";
@@ -84,7 +90,7 @@ export function StackDrawer({ stack, route = "task", base, own, presets, open, o
             <path d="m3 4.5 3 3 3-3" />
           </svg>
         </button>
-        <span className="says">{open ? `Runs on ${runsOn(stack)}` : says(stack, route)}</span>
+        <span className="says">{open ? `Runs on ${runsOn(stack)}` : racing ? raceSays(racing) : says(stack, route)}</span>
         <button type="button" className="toggle" aria-expanded={open} aria-controls="home-steps" onClick={onToggle}>
           {open ? "Hide steps" : "Show steps"}
           <svg viewBox="0 0 12 12" aria-hidden="true">

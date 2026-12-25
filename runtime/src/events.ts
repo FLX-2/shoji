@@ -64,7 +64,8 @@ export type RuntimeEvent =
   | { type: "baseline"; failingBefore: string[]; failingTestsBefore: string[] }
   /** A step wants a command that isn't a check and that the person hasn't allowed, or with `tool`, an MCP tool
    *  that may change something, named as "server: tool". It waits for an answer. */
-  | { type: "ask"; step: string; command: string; tool?: true }
+  /** `why` is what the step wrote as it asked, in its own words. Missing when it wrote nothing. */
+  | { type: "ask"; step: string; command: string; tool?: true; why?: string }
   /** `by`: allowed by the thread's permission, without asking the person. */
   | { type: "answer"; step: string; command: string; allowed: boolean; by?: "auto" | "full" }
   | { type: "escalate"; step: string; from: ModelId; to: ModelId; reason: string }

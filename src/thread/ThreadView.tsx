@@ -922,6 +922,10 @@ export function ThreadView({
   useEffect(() => {
     if (typed === "") setPicked(null);
   }, [typed]);
+  // A pick is for one message, and one sent from an empty box leaves no text to clear it.
+  useEffect(() => {
+    if (running) setPicked(null);
+  }, [running]);
   const can = (move: Move): boolean => {
     switch (move) {
       case "preview":
@@ -951,6 +955,9 @@ export function ThreadView({
       pick,
     );
   const reading = readingOf(typed, picked ?? undefined);
+  // Two picks beside Send need no words: Send does them from an empty box.
+  const wordless =
+    running || editing ? undefined : picked === "checks" ? "Run the tests" : picked === "review" ? "Review it again" : undefined;
   // Whether the quality bears on it: a commit, a push, a preview, an answer and the tests come out the same on any tier.
   const tiered =
     !thread.committed &&
@@ -1013,7 +1020,7 @@ export function ThreadView({
 
   // The ways the work moves on from here, as buttons under the receipt. Once something is written, sending it is
   // the next move, so only Send is filled.
-  const writing = typed.trim() !== "";
+  const writing = typed.trim() !== "" || !!wordless;
   // The same goes for a file being edited beside the conversation, or a note for Build waiting there.
   const quiet = writing || panelWriting;
   const nextStep = (
@@ -1038,7 +1045,8 @@ export function ThreadView({
   const see = canSee && nextStep("See changes", () => changePanel({ open: true, tab: "code" }));
   // Work that isn't ready is read before it's accepted, so there the changes come first.
   const unready = stopped || fixable || limited || retryable || resumable;
-  const stale = handEdited && lastWork.result?.status === "ready" && fileCount > 0;
+  const changedSince = handEdited && lastWork.result?.status === "ready";
+  const stale = changedSince && fileCount > 0;
   // What the next run may take: the rest of the thread's limit, or as much again once that's spent.
   const allows = spentOut ? more : Math.max(0, thread.cap - spent);
   const nextSteps: ReactNode[] =
@@ -1091,9 +1099,9 @@ export function ThreadView({
                     lead: true,
                   },
                 ),
-                nextStep("Build it as it is", onBuild),
+                nextStep(`Build it as it is, up to ${formatCost(allows)} more`, onBuild),
               ]
-            : [nextStep("Build it", onBuild, { lead: true })]
+            : [nextStep(`Build it, up to ${formatCost(allows)} more`, onBuild, { lead: true })]
           : [
               ...(limited && onCarryOnWith
                 ? routes.map((route, i) =>
@@ -1220,7 +1228,7 @@ export function ThreadView({
             : (lastRun.result?.status ?? "starting")
     : thread.committed
       ? "committed"
-      : stale
+      : changedSince
         ? "stale"
         : (lastWork.result?.status ?? (workTurn.stoppedByYou ? "stopped" : "failed"));
   const stageMoves = running && !!(lastRun.asking || lastRun.compare?.running || now || lastRun.checking);
@@ -1247,7 +1255,7 @@ export function ThreadView({
     )
   ) : thread.committed ? (
     "Committed"
-  ) : stale ? (
+  ) : changedSince ? (
     "Changed since review"
   ) : lastWork.result ? (
     STATUS[lastWork.result.status]
@@ -1356,7 +1364,7 @@ export function ThreadView({
                       ? [
                           SEPARATOR,
                           {
-                            label: "Commit anyway…",
+                            label: "Commit anyway",
                             disabled: committing,
                             confirm: { ask: "The run failed. Commit what it changed?", yes: "Commit" },
                             run: commit,
@@ -1418,7 +1426,7 @@ export function ThreadView({
                       more: formatCost(stopped ? more : allows),
                       kept: fileCount > 0,
                       goesOn: resumable && !limited,
-                      stale,
+                      stale: changedSince,
                       ...(thread.workdir && { branch: thread.branch }),
                     },
                   })}
@@ -1450,6 +1458,7 @@ export function ThreadView({
             key={lastRun.asking}
             command={lastRun.asking}
             tool={!!lastRun.askingTool}
+            {...(lastRun.askingWhy && { reason: lastRun.askingWhy })}
             quiet={quiet}
             step={now ? ROLE_NAMES[now.role].label : undefined}
             project={fileName(thread.repo)}
@@ -1599,6 +1608,10 @@ export function ThreadView({
                   : now
                   ? `Write to ${ROLE_NAMES[now.role].label} while it works, or queue what's next.`
                   : "Write what's next. It's sent when this step can read it."
+                : wordless
+                  ? picked === "checks"
+                    ? "Send runs the tests. There's nothing to write."
+                    : "Send starts the review, or say what to look at first."
                 : planned
                   ? "Change the plan, ask about it, or say build it…"
                   : "Ask, change something, or say what's next…"
@@ -1608,6 +1621,8 @@ export function ThreadView({
               !("move" in reading ? !SPENDS.has(reading.move) : reading.route.kind === "checks") && {
                 sendLabel: `Send, up to ${formatCost(more)} more`,
               })}
+            {...(wordless && { wordless })}
+            {...(editing && { onCancel: () => setEditing(null) })}
             onSend={(text) => {
               if (!editing || !onRewind) return say(text, picked ?? undefined);
               const { index } = editing;
@@ -1841,7 +1856,11 @@ export function ThreadView({
                     {...(planned && { nothing: { title: "Nothing built yet", line: "The plan is waiting for you. What it changes will show here." } })}
                     {...(running && { nothing: { title: "No changes yet", line: "They show here as Build makes them." } })}
                     chosen={chosenFile}
-                    onChoose={setChosenFile}
+                    onChoose={(path) => {
+                      // A file picked while the work goes on is being read, so the panel stays on it.
+                      setPanel({ open: true, tab: "code" });
+                      setChosenFile(path);
+                    }}
                     onAccept={(path) => act(bridge.acceptFile(place, path))}
                     onRevert={(path) => {
                       onHandEdit?.();
@@ -1937,18 +1956,25 @@ export function ThreadView({
 }
 
 /** A run waiting for the person to allow a command beyond the project's checks. */
+/** A command that only installs packages into the project. */
+const installs = (command: string) =>
+  /^(npm|pnpm|yarn|bun) (i|install|add)\b[^;&|<>`$]*$/.test(command.trim()) && !/\s(-g|--global|global)\b/.test(command);
+
 function CommandAsk({
   command,
   tool,
   step,
   project,
   copy,
+  reason,
   permission = "ask",
   quiet,
   onAnswer,
   onStopAsking,
 }: {
   command: string;
+  /** Why the step wants it, in its own words. */
+  reason?: string;
   /** The permission in Settings, which says why this one still asks. */
   permission?: Permission;
   /** It's an MCP tool that may change something, rather than a command. */
@@ -1969,7 +1995,13 @@ function CommandAsk({
   const why =
     permission === "auto" && risky
       ? `Auto runs commands on its own, but this one ${risky}, so it waits for you.`
-      : "Only the project's own checks run without asking.";
+      : "";
+  // What a no costs is said below; this is what a yes does, and whether it can be taken back.
+  const after = !copy
+    ? ""
+    : installs(command)
+      ? "It adds to the packages in that copy, and discarding the thread takes it out again."
+      : "What it changes in that copy goes if you discard the thread. Anything outside it can't be undone from here.";
   const where = copy ? ` in the thread's own copy of ${project}` : "";
   const no = `If you don't allow it, ${step ?? "Shoji"} goes on without it.`;
   // An ask that came while the person watched rises in; one already waiting when the thread opens is just there.
@@ -1993,13 +2025,19 @@ function CommandAsk({
       ) : command.includes("\n") || command.length > 80 ? (
         <>
           <p>
-            {step ?? "Shoji"} wants to run this command{where}. {why} {no}
+            {step ?? "Shoji"} wants to run this command{where}. {why}
           </p>
           <pre className="cmd">{command}</pre>
         </>
       ) : (
         <p>
-          {step ?? "Shoji"} wants to run <code>{command}</code>{where}. {why} {no}
+          {step ?? "Shoji"} wants to run <code>{command}</code>{where}. {why}
+        </p>
+      )}
+      {reason && <p className="reason">{step ?? "Shoji"} says: “{reason}”</p>}
+      {!tool && (
+        <p className="after">
+          {after} {no}
         </p>
       )}
       <button
@@ -2041,7 +2079,7 @@ function CommandAsk({
           >
             Stop asking
           </button>{" "}
-          and let commands run on their own. Ones that delete folders, push, publish or read secrets still ask.
+          and let commands run on their own, in every project. Ones that delete folders, push, publish or read secrets still ask.
         </p>
       )}
     </div>
@@ -2167,6 +2205,7 @@ function TurnView({
                   {...(onRedo &&
                     redo?.(run.steps, i) && {
                       redo: redo(run.steps, i),
+                      upTo: ending?.more,
                       onRedo,
                     })}
                   onOpenFile={onOpenFile}
@@ -2332,6 +2371,7 @@ function StepRow({
   asking,
   asksOnly,
   stopsAtPlan,
+  upTo,
   failed = false,
   showPlan,
   redo,
@@ -2352,6 +2392,8 @@ function StepRow({
   showPlan: boolean;
   redo?: Redo;
   onRedo?: (role: Redo, model: ModelId) => void;
+  /** Most that doing it again may spend. */
+  upTo?: string;
   onOpenFile: (path: string) => void;
 }) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
@@ -2420,10 +2462,15 @@ function StepRow({
                 <Menu
                   at={menuAt}
                   label="Do it again on"
-                  items={redoModels(step.model, reaches).map((model) => ({
-                    label: `${AGAIN[redo]} with ${labelOf(model)}`,
-                    run: () => onRedo(redo, model),
-                  }))}
+                  items={[
+                    {
+                      group: `Up to ${upTo} more`,
+                      items: redoModels(step.model, reaches).map((model) => ({
+                        label: `${AGAIN[redo]} with ${labelOf(model)}`,
+                        run: () => onRedo(redo, model),
+                      })),
+                    },
+                  ]}
                   onClose={() => setMenuAt(null)}
                 />
               )}
@@ -2844,7 +2891,7 @@ function Work({
 function lookSaid(review: string): string {
   if (unseen(review)) return " · it didn't see the change running";
   const score = lookScore(review);
-  return score === undefined ? "" : ` · the look scored ${score} of 10`;
+  return score === undefined ? "" : ` · it gave the look ${score} of 10`;
 }
 
 function Checks({ checks }: { checks: CheckResult[] }) {
@@ -2969,10 +3016,14 @@ function Outcome({
   else if (committed)
     text = `Committed. ${
       result?.status === "ready"
-        ? result.reason || "The review approved the change."
+        ? ending?.stale
+          ? "You had changed the work after the review, so its approval and the checks were for the version before that."
+          : result.reason || "The review approved the change."
         : result?.status === "needs-work"
           ? "The review had found problems, and you accepted the work as it is."
-          : "You accepted the work as it was when Shoji stopped."
+          : result?.status === "failed" || (!result && !turn.stoppedByYou)
+            ? "The run had failed, and you committed what it changed."
+            : "You accepted the work as it was when Shoji stopped."
     }`;
   else if (!result)
     text = turn.stoppedWhy
@@ -2980,6 +3031,8 @@ function Outcome({
       : turn.stoppedByYou
       ? `You stopped this thread.${goesOn("picks the work up from here")}`
       : turn.exit?.error || "The runtime quit before it finished.";
+  else if (result.status === "ready" && open && ending?.stale && !ending.kept)
+    text = "You put back everything this changed, so there's nothing to accept. Say what to do instead.";
   else if (result.status === "ready" && open && ending?.stale)
     text = "You changed the work after the review. Its approval and the checks were for the version before that.";
   else if (result.status === "ready")

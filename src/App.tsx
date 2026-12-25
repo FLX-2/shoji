@@ -1011,8 +1011,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const ownStack =
     [...stack.lock.versions].reverse().find((v) => !homePresets.some((p) => sameStack(p.stack, v.stack)))?.stack ?? null;
   const taskProps: ComponentProps<typeof HomeView> = {
-    drawer: (route: Route) => (
+    drawer: (route: Route, racers?: Tier[]) => (
       <StackDrawer
+        {...(racers && { racing: racers.map((t) => ({ name: TIERS[t].label, stack: tierStack(stack.stack, t) })) })}
         stack={stackFor(route, tierStack(stack.stack, tier))}
         route={route.kind}
         base={stack.stack}

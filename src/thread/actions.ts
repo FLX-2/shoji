@@ -31,7 +31,7 @@ export function threadMenu(t: LedgerThread, actions: ThreadActions, running: boo
           {
             label: "Discard work",
             run: () => actions.discard(t),
-            confirm: { ask: `Delete ${t.branch} and this thread's copy of the project? Its changes are lost.`, yes: "Discard" },
+            confirm: { ask: `Delete ${t.branch} and this thread's copy of the project? Its changes are lost, and the conversation stays under Search.`, yes: "Discard" },
             ...busy,
           },
         ]

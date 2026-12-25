@@ -38,6 +38,8 @@ interface ComposerProps {
   seats?: { name: string; detail: string }[];
   /** Told what's in the box as it changes, so what's around it can follow, as the route does. */
   onText?: (text: string) => void;
+  /** What an empty box sends, when what was picked needs no words, as running the tests does. */
+  wordless?: string;
   /** The run was asked to stop and hasn't yet. */
   stopping?: boolean;
   /** Text to start with, such as a task brought back to edit. */
@@ -89,6 +91,7 @@ export function Composer({
   queueFirst,
   seats,
   onText,
+  wordless,
 }: ComposerProps) {
   const [text, setText] = useState(() => initial || (draft ? draftFor(draft) : ""));
   const form = useRef<HTMLFormElement>(null);
@@ -125,7 +128,7 @@ export function Composer({
   }, []);
   // While a run works, what's written can go to the step that's working, or wait for the run's end.
   const whileRunning = !!onStop && !!(onSteer || onQueue);
-  const ready = text.trim() !== "" && !blocked && (!onStop || whileRunning);
+  const ready = (text.trim() !== "" || (!!wordless && !onStop)) && !blocked && (!onStop || whileRunning);
   // Send takes Stop's place once the run has ended. A second press meant for Stop mustn't send what's written.
   const stopGone = useRef(-Infinity);
   const hadStop = useRef(!!onStop);
@@ -192,7 +195,7 @@ export function Composer({
   };
   const send = async (other = false) => {
     if (!ready) return;
-    const sent = text.trim();
+    const sent = text.trim() || (wordless ?? "");
     if (whileRunning) {
       // Enter does one, Alt+Enter the other; with only one of them, both keys do it.
       const steer = onSteer && (!onQueue || other === !!queueFirst);

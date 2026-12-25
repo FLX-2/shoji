@@ -184,6 +184,11 @@
   flex: none;
 }
 
+/* Focus rests here after every step, so the box says so by more than a thin caret. */
+.composer:has(textarea:focus) {
+  border-color: rgba(var(--ink-rgb), 0.3);
+}
+
 .composer textarea {
   all: unset;
   display: block;
@@ -5242,8 +5247,13 @@ button.rrow:focus-visible {
 /* With large text in a small window the question scrolls, so the box under it stays in sight. */
 @media (max-height: 560px) {
   .review.cmdask {
-    max-height: 42vh;
+    max-height: 38vh;
     overflow-y: auto;
+  }
+
+  /* The answers come right after the question there, and the rest is read by scrolling. */
+  .review.cmdask :is(.reason, .after, .stopask) {
+    order: 1;
   }
 
   /* The keys are in Settings too, and the box needs the room. */
@@ -5272,6 +5282,12 @@ button.rrow:focus-visible {
   border: 1px solid var(--hair);
   border-radius: 3px;
   padding: 1px 5px;
+}
+
+.review.cmdask .after {
+  margin-bottom: 6px;
+  font-size: var(--t-md);
+  color: var(--z8);
 }
 
 /* The way to fewer asks, on the ask itself, quieter than the answers. */

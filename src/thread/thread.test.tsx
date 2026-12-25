@@ -515,7 +515,7 @@ describe("a thread in the app", () => {
     fake.emit(running("plan", "plan", OPUS), done("plan", "plan", OPUS, "1. Add a billing toggle."));
     fake.emit(result("planned", 0.04));
     fake.exit(0);
-    expect(screen.getByRole("button", { name: "Build it" }).className).toBe("btn solid");
+    expect(screen.getByRole("button", { name: /^Build it, up to/ }).className).toBe("btn solid");
     const box = document.querySelector<HTMLElement>(".composer")!;
     expect(within(box).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
       "How this is sent: Standard",
@@ -598,7 +598,7 @@ describe("a thread in the app", () => {
     fake.exit(0);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Build it" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Build it, up to/ }));
     });
     expect(fake.calls.starts[2]).toMatchObject({
       changes: { kind: "build", plan: "1. Add a toggle. 2. Keep monthly visible." },
@@ -628,7 +628,7 @@ describe("a thread in the app", () => {
     expect(screen.queryByText("Monthly too")).toBeNull();
 
     // The notes move the work on: plan again with them, or build the plan as it is.
-    expect(screen.getByRole("button", { name: "Build it as it is" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Build it as it is, up to/ })).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Plan again with 1 note" }));
     });
@@ -839,6 +839,35 @@ describe("a thread in the app", () => {
     expect(fake.calls.answers).toEqual([true]);
   });
 
+  it("says why the step wants the command, in its words, and what a yes leaves behind", async () => {
+    const fake = await startThread();
+    fake.emit(running("build", "build", SONNET), {
+      type: "ask",
+      step: "build",
+      command: "pnpm add clsx",
+      why: "The cards switch classes, and clsx keeps that readable.",
+    });
+    const ask = screen.getByRole("alertdialog", { name: "Allow this command?" });
+    expect(ask.textContent).toContain("Build says: “The cards switch classes, and clsx keeps that readable.”");
+    expect(ask.textContent).toContain("in every project");
+  });
+
+  it("runs the tests from an empty box, since they need no words", async () => {
+    const fake = await startThread();
+    fake.project.diff = "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n";
+    fake.emit(result("ready", 0.1, { plan: "1. Add it.", diff: fake.project.diff }));
+    await act(async () => fake.exit(0));
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(document.querySelector<HTMLElement>(".ctl.how")!);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitemradio", { name: /Run the tests/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+    expect(fake.calls.starts.at(-1)).toMatchObject({ ask: "Run the tests", changes: { kind: "checks" } });
+  });
+
   it("rests the working mark while the run waits on the person, so nothing moving says it's busy", async () => {
     const fake = await startThread();
     fake.emit(running("build", "build", SONNET), { type: "ask", step: "build", command: "npm install" });
@@ -981,6 +1010,11 @@ describe("a thread in the app", () => {
     expect(document.querySelector(".stage")?.textContent).toBe("Changed since review");
     expect(screen.getByRole("navigation", { name: "Threads" }).textContent).toContain("Changed since review");
     expect(screen.getByRole("button", { name: "Accept and commit" }).className).not.toContain("solid");
+    // Committed as it is, it isn't recorded as approved.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Accept and commit" }));
+    });
+    expect(document.querySelector(".outcome")?.textContent).toMatch(/^Committed\. You had changed the work after the review/);
   });
 
   it("draws the plan's markdown as text, not as marks", async () => {
