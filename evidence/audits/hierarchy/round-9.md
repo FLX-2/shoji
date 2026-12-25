@@ -11,6 +11,6 @@ Six new auditors compared the version after round six's fixes with the version t
 | place | 6.5 | 7 | 8 | newer | Receipts has two project pickers that don't follow each other. Home's fourth tip names a choice that's inside a menu. The open receipt repeats its row. |
 | family | 7 | 7.5 | 8.5 | newer | On Agents only the first card's button is filled. |
 
-This is the ninth round. The kit stops at three, and its rule had ended this audit at round eight. The owner asked for rounds until it passes, so they went on, and `round-8.md` says what was decided then. Nine rounds of fixes against the same lines is also a lot of tries: next and glance have moved up and down by a point between rounds on screens that didn't change, so an 8 here is about half a point sure either way.
+This is the ninth round. The kit stops at three, and its rule had ended this audit at round eight. The owner asked for rounds until it passes, so they went on, and `round-8.md` says what was decided then. The scores aren't exact. The version after round six's fixes was scored in rounds seven, eight and nine by different auditors, and next gave it 7.5, 6.5 and 8.5. Many rounds also mean many chances to pass, so read an 8 here as "about an 8", and give more weight to what the auditors say is left.
 
 Nothing is fixed after this look. What is left goes in the report.
