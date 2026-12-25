@@ -40,11 +40,13 @@ interface MenuProps {
   at: MenuAt;
   label: string;
   items: MenuEntry[];
+  /** Starts on the item that's ticked, for a list of places the person is in one of. */
+  fromPicked?: boolean;
   onClose: () => void;
 }
 
 /** A short list of actions, from a right-click or a ⋯ button. Arrow keys move, Enter picks, Escape closes. */
-export function Menu({ at, label, items, onClose }: MenuProps) {
+export function Menu({ at, label, items, fromPicked, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
@@ -66,7 +68,8 @@ export function Menu({ at, label, items, onClose }: MenuProps) {
   useEffect(() => {
     // A step that can't be undone starts on Keep, so a second Enter is never enough.
     const buttons = [...(box.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-    (asking ? buttons.at(-1) : buttons[0])?.focus();
+    const picked = fromPicked && buttons.find((b) => b.getAttribute("aria-checked") === "true");
+    (asking ? buttons.at(-1) : picked || buttons[0])?.focus();
   }, [asking]);
 
   useEffect(() => {

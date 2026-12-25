@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { stop } from "../shell/focus";
 import { EFFORTS, isFound, labelOf, type ModelId, MODELS } from "../../runtime/src/models";
 import { ROLES, STACKS, type Role, type Seat, type Stack, type StackName } from "../../runtime/src/stack";
 import type { Bridge, LedgerThread, TrialRequest } from "../bridge";
@@ -158,6 +159,7 @@ export function StackView({
                     type="button"
                     role="radio"
                     aria-checked={preset === name}
+                    data-land={preset === name || undefined}
                     onClick={() => edit(STACKS[name])}
                   >
                     {PRESETS[name]}
@@ -223,6 +225,7 @@ export function StackView({
                         type="button"
                         role="radio"
                         aria-checked={shown[role].effort === effort}
+                        tabIndex={stop(shown[role].effort === effort)}
                         onClick={() => seat(role, { effort })}
                       >
                         {EFFORT_NAMES[effort]}

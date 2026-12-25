@@ -89,7 +89,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                   <article aria-label={threadTitle(record)}>
                     <header>
                       <h2>
-                        <button type="button" onClick={() => onOpen(record)}>
+                        <button type="button" data-land onClick={() => onOpen(record)}>
                           {threadTitle(record)}
                         </button>
                       </h2>

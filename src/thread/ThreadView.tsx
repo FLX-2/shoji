@@ -25,7 +25,7 @@ import { seatAgentLabel } from "../../runtime/src/agents";
 import type { Stack } from "../../runtime/src/stack";
 import type { Bridge, Pull, Pushed } from "../bridge";
 import { mergeable, pullLine, pullNews, type PullNews } from "./pull";
-import { CodeView } from "../code/CodeView";
+import { CodeView, noDrafts, type CodeDrafts } from "../code/CodeView";
 import { commentsNote, type LineComment } from "../code/comments";
 import { useChanges, useScopes } from "../code/useChanges";
 import { hasScopes, stillThere, UNCOMMITTED, type DiffScope } from "../code/scope";
@@ -78,7 +78,7 @@ import { clock, RunLog } from "./RunLog";
 import { pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
-import { focusLost } from "../shell/focus";
+import { focusLost, land, stop } from "../shell/focus";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
 import { clearedNote, contextShare, contextTitle, tokensShort } from "./context";
@@ -275,6 +275,9 @@ export interface ThreadKept {
   file: string | null;
   scope: DiffScope | null;
   top: { current: number | null };
+  /** Comments waiting to go to Build, and what's half written in the panel: a file, a comment, a question. */
+  comments: LineComment[];
+  drafts: CodeDrafts & { ask: string };
 }
 
 /** Below this width the side panel lies over the conversation, as in views.css. */
@@ -520,9 +523,13 @@ export function ThreadView({
       cameFrom.current = null;
       if (!focusLost()) return;
       if (back instanceof HTMLElement && back.isConnected && back !== document.body) back.focus({ preventScroll: true });
+      // What had it is gone, such as a menu in the box that has folded since: the box is where the person was.
+      else if (over) land();
       else document.querySelector<HTMLElement>('[aria-controls="side-panel"]')?.focus();
     }
   }, [panel.open, tab]);
+  // The arrow keys are going along the panel's tabs, so the shell leaves them the focus as they pass.
+  const walking = useRef(false);
   const closePanel = useCallback(() => changePanel((now) => ({ ...now, open: false })), [changePanel]);
   useEffect(() => {
     if (!over) return;
@@ -654,15 +661,15 @@ export function ThreadView({
   // A committed thread's views are read when Code opens; until they are, there's nothing to say about its changes.
   const readingScopes = !!thread.committed && !!thread.workdir && codeOpen && scopes === null;
   const scoped = useChanges(bridge, null, changeVersion, shownScope, thread.id);
+  // Comments on lines of the diff, kept across views until they go to Build.
+  const [comments, setComments] = useState<LineComment[]>(left?.comments ?? []);
+  const [drafts] = useState(() => left?.drafts ?? { ...noDrafts(), ask: "" });
   useEffect(() => {
     if (thread.id === undefined) return;
-    kept?.set(thread.id, { panel, closedIn: closedIn.current, file: chosenFile, scope, top: scroller.top });
-  }, [kept, thread.id, panel, chosenFile, scope, scroller.top]);
+    kept?.set(thread.id, { panel, closedIn: closedIn.current, file: chosenFile, scope, top: scroller.top, comments, drafts });
+  }, [kept, thread.id, panel, chosenFile, scope, scroller.top, comments, drafts]);
   // Settles once the project has been read, so what waits on it shows as it is when the thread opens.
   const settled = useSettled(changes !== null || error !== null);
-  // Comments on lines of the diff, kept across views until they go to Build.
-  const [comments, setComments] = useState<LineComment[]>([]);
-  useEffect(() => setComments([]), [thread.id]);
   const [committing, setCommitting] = useState(false);
   const [push, setPush] = useState<
     { pushing: true } | { done: Pushed } | { error: string } | null
@@ -1586,13 +1593,31 @@ export function ThreadView({
             <aside className={arrived ? "tpane slide" : "tpane"} id="side-panel" aria-label="Side panel">
               <PanelResizer width={panelWidth} onWidth={setPanelWidth} />
               <div className="tph solid">
-                <div className="seg" role="tablist" aria-label="Side panel">
+                <div
+                  className="seg"
+                  role="tablist"
+                  aria-label="Side panel"
+                  onPointerDown={() => (walking.current = false)}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) walking.current = false;
+                  }}
+                  onKeyDown={(e) => {
+                    walking.current = e.key === "ArrowLeft" || e.key === "ArrowRight";
+                    // From Code's tab, ↑ and ↓ go into the list of changed files, which they step through.
+                    if (tab !== "code" || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+                    const file = document.querySelector<HTMLElement>('#side-panel-view .fl[aria-current="true"]');
+                    if (!file) return;
+                    e.preventDefault();
+                    file.focus();
+                  }}
+                >
                   {panes.map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       role="tab"
                       aria-selected={tab === p.id}
+                      tabIndex={stop(tab === p.id)}
                       aria-controls="side-panel-view"
                       title={`${p.label} (${SHORTCUT}${p.key})`}
                       onClick={() => changePanel({ open: true, tab: p.id })}
@@ -1643,6 +1668,7 @@ export function ThreadView({
                         act(bridge.writeFile(place, path, text)),
                     })}
                     comments={comments}
+                    drafts={drafts}
                     {...(canChange && { onComments: setComments })}
                     onSendComments={() => {
                       onRequestChanges(commentsNote(comments));
@@ -1682,6 +1708,7 @@ export function ThreadView({
                       onInput={(data) => terminals.write(here, data)}
                       onResize={(cols, rows) => terminals.resize(here, cols, rows)}
                       still={still}
+                      passing={walking}
                     />
                   </Suspense>
                 )}
@@ -1704,7 +1731,7 @@ export function ThreadView({
                   />
                 )}
                 {tab === "ask" && onAside && (
-                  <AsideView asides={thread.asides ?? []} onAsk={onAside} showCosts={showCosts} />
+                  <AsideView asides={thread.asides ?? []} onAsk={onAside} draft={drafts} showCosts={showCosts} />
                 )}
               </div>
             </aside>

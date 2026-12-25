@@ -41,6 +41,9 @@ export function land() {
   if (to === box) delete box.form!.dataset.quiet;
 }
 
+/** A tray is one stop for Tab, at the choice that's picked: the arrow keys do the rest. */
+export const stop = (picked: boolean) => (picked ? 0 : -1);
+
 const NEXT: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 /** Arrow keys inside a tray of choices or tabs (`.seg`) go to the next one and pick it, as the system's own do. In a
@@ -50,6 +53,8 @@ export function arrowsInTray(e: KeyboardEvent): boolean {
   const at = e.target as HTMLElement;
   const tray = at.parentElement;
   if (!by || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !tray?.matches?.(".seg")) return false;
+  // Tabs lie side by side, so only ← and → move along them: ↓ belongs to what the tab shows.
+  if (tray.role === "tablist" && (e.key === "ArrowDown" || e.key === "ArrowUp")) return false;
   const all = [...tray.children].filter((el): el is HTMLButtonElement => el instanceof HTMLButtonElement && !el.disabled);
   const next = all[(all.indexOf(at as HTMLButtonElement) + by + all.length) % all.length];
   if (!next || next === at) return false;

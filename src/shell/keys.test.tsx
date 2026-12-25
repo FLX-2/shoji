@@ -49,7 +49,7 @@ describe("the keyboard", () => {
     await press("n", { ctrlKey: true });
     expect(screen.getByRole("heading", { name: "New thread" })).toBeTruthy();
     await press(",", { ctrlKey: true });
-    expect(screen.getByRole("button", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "Settings" }).getAttribute("aria-expanded")).toBe("true");
     await press("/", { ctrlKey: true });
     expect(screen.getByRole("region", { name: "Anywhere" })).toBeTruthy();
   });

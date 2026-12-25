@@ -34,7 +34,7 @@ export const SETTINGS_ROWS: SettingEntry[] = [
   { page: "tools", label: "MCP servers", terms: "tools integrations connect" },
   { page: "tools", label: "Let Build look at pages", terms: "browser screenshot preview headless" },
   { page: "tools", label: "Let Review judge the look", terms: "design screenshot score reviewer visual" },
-  { page: "tools", label: "Commands", terms: "permission permissions allow ask approve approval auto risky terminal shell run" },
+  { page: "tools", label: "Commands", terms: "permissions allow asking approvals approve automatic auto-approve risky terminal shell run stop dont always full access" },
   { page: "data", label: "Private files", terms: "secrets env ignore privacy hidden" },
   { page: "data", label: "Cost in commits and pull requests", terms: "git price receipt message" },
   { page: "data", label: "Keep models current", terms: "prices list download update" },

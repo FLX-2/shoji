@@ -12,13 +12,20 @@ export function AsideView({
   asides,
   onAsk,
   showCosts,
+  draft,
 }: {
   asides: Aside[];
   /** Sends a question. Resolves to false when it was held back, which keeps what was written. */
   onAsk: (question: string) => void | boolean | Promise<void | boolean>;
   showCosts: boolean;
+  /** Where a question being written waits while Ask is away. */
+  draft?: { ask: string };
 }) {
-  const [text, setText] = useState("");
+  const [text, setWritten] = useState(draft?.ask ?? "");
+  const setText = (now: string) => {
+    setWritten(now);
+    if (draft) draft.ask = now;
+  };
   const answering = isRunning(asides.at(-1));
   const log = useRef<HTMLDivElement>(null);
   const said = asides.reduce((n, a) => n + a.events.length, asides.length);

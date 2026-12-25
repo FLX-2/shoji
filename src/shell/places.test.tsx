@@ -112,6 +112,71 @@ describe("going from place to place", () => {
     expect(screen.getByRole("navigation", { name: "Changed files" })).toBeTruthy();
   });
 
+  it("keeps what's half written in the side panel: a file, a comment and a question", async () => {
+    const fake = await launch(thread(1, "Fix the footer", "needs-work"));
+    fake.project.diff = "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n";
+    fake.project.contents["a.css"] = "b";
+    await click(row(/^Fix the footer/));
+    await click(button("Review changes"));
+    await click(button("Comment on line 1"));
+    fireEvent.change(box("Comment on line 1"), { target: { value: "Say why" } });
+    await click(button("Edit"));
+    fireEvent.change(box("Edit a.css"), { target: { value: "half an edit" } });
+    expect(document.querySelector(".fl")!.textContent).toContain("not saved");
+    await press("5", { ctrlKey: true });
+    fireEvent.change(box("Ask on the side"), { target: { value: "Is the" } });
+    await click(button("Receipts"));
+    await click(row(/^Fix the footer/));
+    expect((box("Ask on the side") as HTMLTextAreaElement).value).toBe("Is the");
+    await press("2", { ctrlKey: true });
+    expect((box("Edit a.css") as HTMLTextAreaElement).value).toBe("half an edit");
+    await click(within(screen.getByRole("region", { name: "a.css" })).getByRole("button", { name: "Cancel" }));
+    expect((box("Comment on line 1") as HTMLTextAreaElement).value).toBe("Say why");
+  });
+
+  it("asks again before an edit replaces a file that has changed since", async () => {
+    const fake = await launch(thread(1, "Fix the footer", "needs-work"));
+    fake.project.diff = "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n";
+    fake.project.contents["a.css"] = "b";
+    await click(row(/^Fix the footer/));
+    await click(button("Review changes"));
+    await click(button("Edit"));
+    fireEvent.change(box("Edit a.css"), { target: { value: "mine" } });
+    // Esc doesn't throw it away.
+    await press("Escape", {}, box("Edit a.css"));
+    expect((box("Edit a.css") as HTMLTextAreaElement).value).toBe("mine");
+    fake.project.contents["a.css"] = "theirs";
+    await click(button("Save"));
+    expect(screen.getByText(/has changed since you started/)).toBeTruthy();
+    expect(fake.project.contents["a.css"]).toBe("theirs");
+    await click(button("Save"));
+    expect(fake.project.contents["a.css"]).toBe("mine");
+  });
+
+  it("goes from Code's tab into the changed files with ↓, and along the panel's tabs with →", async () => {
+    const fake = await launch(thread(1, "Fix the footer", "needs-work"));
+    fake.project.diff = "diff --git a/a.css b/a.css\n--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-a\n+b\n";
+    await click(row(/^Fix the footer/));
+    await press("2", { ctrlKey: true });
+    await press("ArrowDown", {}, document.activeElement!);
+    expect(document.activeElement!.classList.contains("fl")).toBe(true);
+    screen.getByRole("tab", { name: /^Code/ }).focus();
+    await press("ArrowRight", {}, document.activeElement!);
+    expect(screen.getByRole("tab", { name: "Preview" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("puts the cursor in the box from a New thread button, and on the first card and the preset from Search", async () => {
+    await launch(thread(1, "Fix the footer", "needs-work"));
+    await click(button("New thread"));
+    expect(document.activeElement).toBe(box("Task"));
+    for (const [word, at] of [["agents", "Fix the footer"], ["review model", "Balanced"]]) {
+      await press("k", { ctrlKey: true });
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: word } });
+      await press("Enter", {}, screen.getByRole("combobox"));
+      expect(document.activeElement!.textContent).toBe(at);
+    }
+  });
+
   it("opens a committed thread's Code on its branch, not on nothing", async () => {
     const fake = await launch(thread(1, "Fix the footer", "ready", { committed: "abc1234", committedAt: Date.now() }));
     fake.project.scopes = { turn: false, commits: [{ sha: "a".repeat(40), short: "aaaaaaa", subject: "Fix the footer", at: 1 }] };
@@ -163,6 +228,11 @@ describe("what Search finds", () => {
     expect(found(items, "budget").items.map((i) => i.label)).toEqual(["Daily limit"]);
     expect(found(items, "").more).toEqual(new Map([["Threads", 3]]));
     expect(found(items, "thread").items).toHaveLength(9);
+    // A question's small words are passed over, and receipts wait for their word.
+    expect(found(items, "what is the budget").items.map((i) => i.label)).toEqual(["Daily limit"]);
+    const receipt = item("Receipts", "Thread 1", { detail: "Receipt · $0.17", needs: "receipts" });
+    expect(found([...items, receipt], "thread 1").items).not.toContain(receipt);
+    expect(found([...items, receipt], "thread 1 receipt").items).toEqual([receipt]);
   });
 
   it("names every setting as its page does", async () => {

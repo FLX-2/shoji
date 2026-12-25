@@ -27,7 +27,7 @@ interface TabsProps {
 const says = ({ status, waiting }: TabItem) => (waiting ? "Waiting for you" : status);
 
 /** How a tab says where its thread stands: a red dot while it runs, a ring while it waits for the person's word, a
- *  tick when it's ready or committed, a cross when it failed. Nothing for the rest. */
+ *  tick when it's ready or committed, a cross when it failed, and a small square when it was stopped. */
 function Mark({ tab }: { tab: TabItem }) {
   const { status, waiting } = tab;
   if (waiting || status === "Plan ready" || status === "Needs work")
@@ -45,7 +45,14 @@ function Mark({ tab }: { tab: TabItem }) {
         <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" />
       </svg>
     );
+  if (status === "Stopped") return <span className="tm halt" role="img" aria-label="Stopped" />;
   return null;
+}
+
+/** Marks the sides of the strip that hold more tabs, where the one cut off fades out. */
+function edges(el: HTMLElement) {
+  el.toggleAttribute("data-before", el.scrollLeft > 1);
+  el.toggleAttribute("data-after", el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
 }
 
 /** Home, then each open thread as a tab, in the title bar. Home and + always show; the threads between them scroll
@@ -61,20 +68,22 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
     const el = strip.current;
     if (!el) return;
     setOver(el.scrollWidth > el.clientWidth + 1);
+    edges(el);
     const on = el.querySelector<HTMLElement>("[data-on]");
     if (!on) return;
     if (on.offsetLeft < el.scrollLeft) el.scrollLeft = on.offsetLeft;
     else if (on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)
       el.scrollLeft = on.offsetLeft + on.offsetWidth - el.clientWidth;
   }, []);
+  const some = open.length > 0;
   const names = open.map((t) => t.title).join("\n");
   useLayoutEffect(show, [show, current, names, over]);
   useEffect(() => {
-    if (typeof ResizeObserver === "undefined" || !strip.current) return;
+    if (!some || typeof ResizeObserver === "undefined" || !strip.current) return;
     const sizes = new ResizeObserver(show);
     sizes.observe(strip.current);
     return () => sizes.disconnect();
-  }, [show]);
+  }, [show, some]);
 
   const picked = open.some((t) => t.id === current);
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -111,6 +120,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
           className="strip"
           role="presentation"
           ref={strip}
+          onScroll={(e) => edges(e.currentTarget)}
           onWheel={(e) => {
             if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
           }}
@@ -173,6 +183,7 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
         <Menu
           at={listAt}
           label="All open threads"
+          fromPicked
           items={[
             {
               group: "Open threads",

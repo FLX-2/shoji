@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { stop } from "../shell/focus";
 import { TEXT_SIZES, type Prefs } from "../settings/prefs";
 import { ACCENTS, type AccentId } from "./accent";
 import { MOTION_NAMES, type MotionId } from "./motion";
@@ -84,6 +85,7 @@ export function MotionRow({ prefs, onChange }: RowProps) {
             type="button"
             role="radio"
             aria-checked={prefs.motion === id}
+            tabIndex={stop(prefs.motion === id)}
             onClick={() => onChange({ motion: id })}
           >
             {MOTION_NAMES[id]}
@@ -137,6 +139,7 @@ export function DensityRow({ prefs, onChange }: RowProps) {
             type="button"
             role="radio"
             aria-checked={prefs.density === density}
+            tabIndex={stop(prefs.density === density)}
             onClick={() => onChange({ density })}
           >
             {density === "comfortable" ? "Comfortable" : "Compact"}

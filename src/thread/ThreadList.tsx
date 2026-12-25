@@ -213,10 +213,21 @@ export function ThreadList({
   useLayoutEffect(() => {
     if (groups.current && scroll) groups.current.scrollTop = scroll.current;
   }, [scroll]);
-  const listedNow = threads.some((t) => t.id === current);
+  // It follows that thread from group to group as it works, and when the window's height changes.
+  const shownIn = threads.find((t) => t.id === current);
+  const groupNow = shownIn && `${asking?.has(shownIn.id)} ${threadState(shownIn, running, asking).group}`;
   useLayoutEffect(() => {
-    groups.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
-  }, [current, listedNow]);
+    const show = () => groups.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
+    show();
+    if (typeof ResizeObserver === "undefined" || !groups.current) return;
+    let height = groups.current.clientHeight;
+    const sizes = new ResizeObserver(([at]) => {
+      if (at.target.clientHeight !== height) show();
+      height = at.target.clientHeight;
+    });
+    sizes.observe(groups.current);
+    return () => sizes.disconnect();
+  }, [current, groupNow]);
   // A thread renamed in the list has the focus back on its row.
   const named = useRef<number | null>(null);
   useEffect(() => {

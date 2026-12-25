@@ -5322,7 +5322,7 @@ button.rrow:focus-visible {
   border-radius: var(--r-ctl);
 }
 
-.side .tlist .groups li > button:not(.more):hover:not(:disabled) {
+.side .tlist .groups li > button:not(.more):hover:not(:disabled):not([aria-current="true"]) {
   background: rgba(var(--ink-rgb), 0.04);
 }
 

@@ -1,4 +1,5 @@
 import type { ChatGPT } from "../stack/chatgpt";
+import { stop } from "../shell/focus";
 import { PERMISSIONS, type Permission } from "../../runtime/src/risk";
 import type { Agents } from "../stack/agents";
 import type { Ollama } from "../stack/ollama";
@@ -209,13 +210,13 @@ export function SettingsView({
             </section>
           ))}
         </nav>
-        {/* The gear stays where it opened from, lit, so the same press closes Settings again. */}
+        {/* The gear stays where it opened from, bright, so the same press closes Settings again. */}
         <div className="foot">
           <button
             type="button"
             className="gear"
             title="Close Settings"
-            aria-current="page"
+            aria-expanded="true"
             onClick={onClose}
           >
             <Icon d={SECTIONS.settings.icon} />
@@ -646,6 +647,7 @@ function PermissionRow({ prefs, onChange }: { prefs: Prefs; onChange: (change: P
             type="button"
             role="radio"
             aria-checked={prefs.permission === id}
+            tabIndex={stop(prefs.permission === id)}
             onClick={() => onChange({ permission: id })}
           >
             {PERMISSION_NAMES[id]}

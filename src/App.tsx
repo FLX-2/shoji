@@ -94,10 +94,14 @@ async function folderProblem(bridge: Bridge, repo: string): Promise<string | nul
 
 /** The places Search goes to, with the other words people have for what's in them. Threads isn't one: a thread is
  *  opened by its name, and a new one by New thread. */
-const PLACES: { id: SectionId; terms: string }[] = [
+const PLACES: { id: SectionId; terms: string; names?: string }[] = [
   { id: "home", terms: "start new thread task project" },
   { id: "receipts", terms: "cost costs price spend spent spending money bill history saved csv export" },
-  { id: "stack", terms: "model models seats which scout plan build review reviewer planner builder effort trial preset" },
+  {
+    id: "stack",
+    terms: "seats which effort trial preset scouts plans builds",
+    names: "model models review reviewer reviews scout plan planner build builder",
+  },
   { id: "agents", terms: "running working waiting needs you approve accept all threads board" },
   { id: "settings", terms: "preferences options setup configure" },
 ];
@@ -582,6 +586,11 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     close();
     setSection("threads");
   };
+  // From any button that says New thread, the cursor is in the box, as it is from Ctrl+N.
+  const openNew = () => {
+    newTask();
+    arrive();
+  };
   // Each thread the person opens stays open as a tab until they close it.
   useEffect(() => {
     const id = thread?.id;
@@ -785,12 +794,24 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       group: "Threads",
       label: threadTitle(t),
       detail: `${t.archivedAt ? "Archived" : askingIds.has(t.id) ? "Waiting for you" : threadState(t, liveIds).status} · ${folderName(t.repo)} · ${when(t.startedAt, new Date())}`,
-      terms: `${t.branch} ${t.task} thread`,
+      terms: `${t.branch} ${t.task} thread ${t.committed ?? ""}`,
       run: () => {
         openRecord(t).catch(failed);
         arrive();
       },
     })),
+    // A thread's receipt, once the word is typed: before that it would only repeat the threads.
+    ...pastThreads
+      .filter((t) => t.runs.some((r) => r.calls.length))
+      .map((t) => ({
+        id: `receipt-${t.id}`,
+        group: "Receipts",
+        label: threadTitle(t),
+        detail: `Receipt · ${formatCost(threadSpend(t))} · ${when(t.startedAt, new Date())}`,
+        terms: t.committed ?? "",
+        needs: "receipts",
+        run: () => viewReceipt(t.id),
+      })),
     ...projects.map((p) => ({
       id: `project-${p.repo}`,
       group: "Projects",
@@ -804,11 +825,13 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         setSection("home");
       },
     })),
-    ...PLACES.map(({ id, terms }) => ({
+    ...PLACES.map(({ id, terms, names }) => ({
       id: `section-${id}`,
       group: "Go to",
       label: SECTIONS[id].label,
       terms,
+      ...(names && { names }),
+      ...(id === "stack" && { detail: "Which model takes each step" }),
       run: () => {
         setSection(id);
         arrive();
@@ -1153,10 +1176,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       k: () => setSearching((open) => !open),
       // Hides the thread list, or shows it again, for more room for the thread.
       b: () => setPrefs((now) => ({ listHidden: !now.listHidden })),
-      n: () => {
-        newTask();
-        arrive();
-      },
+      n: openNew,
       ",": () => {
         if (section === "settings") return closeSettings();
         fromGear.current = false;
@@ -1219,10 +1239,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       act(
         "new",
         "New thread",
-        () => {
-          newTask();
-          arrive();
-        },
+        openNew,
         ["mod", "N"],
         undefined,
         "task start tab",
@@ -1299,7 +1316,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               onHome={() => setSection("home")}
               onOpen={openTab}
               onClose={closeTab}
-              onNew={newTask}
+              onNew={openNew}
             />
           </>
         )}
@@ -1370,7 +1387,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                   arrive();
                 } else setSection(id);
               }}
-              onNew={newTask}
+              onNew={openNew}
               newKey={isMac ? "⌘N" : "Ctrl N"}
               foot={
                 prefs.showCosts && (
@@ -1420,7 +1437,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 current={section === "threads" ? (opening?.id ?? thread?.id) : undefined}
                 showCosts={prefs.showCosts}
                 onOpen={openRecord}
-                onNew={newTask}
+                onNew={openNew}
                 menuFor={menuFor}
                 renaming={renaming}
                 onStartRename={actions.rename}
@@ -1480,7 +1497,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               <ReceiptsView
                 key={receiptFor ?? "all"}
                 bridge={bridge}
-                onNew={newTask}
+                onNew={openNew}
                 races={prefs.races}
                 kept={receiptsKept}
                 asking={askingIds}
@@ -1717,7 +1734,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                   setChangesOf(r.id);
                   openRecord(r).catch(failed);
                 }}
-                onNew={newTask}
+                onNew={openNew}
                 onStop={(r) => elsewhere.stop(r.id)}
                 onAnswer={(r, allow) => elsewhere.answer(r.id, allow, prefs.permission)}
                 onBuild={buildFrom}

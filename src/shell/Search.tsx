@@ -10,6 +10,10 @@ export interface SearchItem {
   detail?: string;
   /** Other words it goes by, which find it but aren't shown, such as "budget" for the daily limit. */
   terms?: string;
+  /** Words that mean this as much as its own name does, such as "review" for Stack, which says who reviews. */
+  names?: string;
+  /** A word to be typed, or begun, before this shows at all. */
+  needs?: string;
   /** The keys that do the same, shown on the right, so the palette teaches them. */
   keys?: string[];
   run: () => void;
@@ -19,16 +23,30 @@ export interface SearchItem {
 const MOST = 6;
 const MOST_FOUND = 30;
 
-const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
+/** Words of a question that say nothing about what it's after. */
+const FILLER = new Set("a an the my me i is are do does how what which who where when to of for in on it".split(" "));
 
-/** How well an item answers the words typed: 0 when its name starts with them, then its name, its second line, and
- *  last its other words. Null when a word is nowhere in it. */
-function rank(item: SearchItem, wanted: string[]): number | null {
+/** The words to look for. A question's small words are left out, unless there's nothing else, and "don't" is "dont". */
+function words(text: string): string[] {
+  const all = text.toLowerCase().replace(/['’]/g, "").split(/\s+/).filter(Boolean);
+  const said = all.filter((w) => !FILLER.has(w));
+  return said.length ? said : all;
+}
+
+/** How well an item answers the words typed: 0 when its name starts with them, then its name or the start of its
+ *  second line, that line, and last its other words. Null when a word is nowhere in it. */
+function rank(item: SearchItem, typed: string[]): number | null {
+  const wanted = item.needs ? typed.filter((w) => w.length < 4 || !item.needs!.startsWith(w)) : typed;
+  if (item.needs && wanted.length === typed.length) return null;
+  if (item.needs && !wanted.length) return 1;
   const label = item.label.toLowerCase();
   if (wanted.every((w) => label.includes(w))) return label.startsWith(wanted[0] ?? "") ? 0 : 1;
-  const shown = `${label} ${item.detail ?? ""}`.toLowerCase();
-  if (wanted.every((w) => shown.includes(w))) return 2;
-  const all = `${shown} ${item.terms ?? ""}`.toLowerCase();
+  const names = item.names?.split(" ") ?? [];
+  if (names.length && wanted.every((w) => w.length > 2 && names.some((n) => n.startsWith(w)))) return 0;
+  const detail = (item.detail ?? "").toLowerCase();
+  const shown = `${label} ${detail}`;
+  if (wanted.every((w) => shown.includes(w))) return detail.startsWith(wanted[0]) ? 1 : 2;
+  const all = `${shown} ${item.names ?? ""} ${item.terms ?? ""}`.toLowerCase();
   return wanted.every((w) => all.includes(w)) ? 3 : null;
 }
 

@@ -16,6 +16,8 @@ interface TerminalViewProps {
   onResize: (cols: number, rows: number) => void;
   /** Motion is off, so the cursor doesn't blink. */
   still: boolean;
+  /** Set while the arrow keys go along the panel's tabs, when the shell doesn't take the focus from them. */
+  passing?: { current: boolean };
 }
 
 /** The colours of the Zone tokens, which the terminal can't read as CSS variables. */
@@ -32,7 +34,7 @@ function theme() {
 }
 
 /** The person's own shell in the thread's copy of the project. It keeps running while they look elsewhere. */
-export function TerminalView({ session, history, follow, onOpen, onInput, onResize, still }: TerminalViewProps) {
+export function TerminalView({ session, history, follow, onOpen, onInput, onResize, still, passing }: TerminalViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const fit = useRef<FitAddon | null>(null);
@@ -81,7 +83,7 @@ export function TerminalView({ session, history, follow, onOpen, onInput, onResi
             handlers.current.onResize(terminal.cols, terminal.rows);
           });
     observer?.observe(el);
-    terminal.focus();
+    if (!passing?.current) terminal.focus();
     return () => {
       observer?.disconnect();
       turned?.disconnect();

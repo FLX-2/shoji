@@ -122,6 +122,19 @@ button {
   margin: 0 -1px;
 }
 
+/* A tab cut off by the strip's edge fades out, so it reads as going on past it. */
+.tabs .strip[data-before] {
+  mask-image: linear-gradient(to right, transparent, #000 var(--s-5));
+}
+
+.tabs .strip[data-after] {
+  mask-image: linear-gradient(to left, transparent, #000 var(--s-5));
+}
+
+.tabs .strip[data-before][data-after] {
+  mask-image: linear-gradient(to right, transparent, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
+}
+
 .tabs .strip::-webkit-scrollbar {
   display: none;
 }
@@ -293,6 +306,14 @@ svg.tm {
 
 .tm.ring {
   box-shadow: inset 0 0 0 1.5px var(--z7);
+}
+
+.tm.halt {
+  width: 7px;
+  height: 7px;
+  margin: 0 2.5px;
+  border-radius: 1px;
+  background: var(--z6);
 }
 
 .titlebar .branch {
@@ -599,11 +620,15 @@ svg.tm {
 }
 
 /* Where the person is: lifted, as the tab on show is, so it never reads as a row the pointer is on. */
-.side .places button[aria-current="page"],
-.side .foot .gear[aria-current="page"] {
+.side .places button[aria-current="page"] {
   color: var(--z10);
   background: var(--here);
   box-shadow: var(--lifted-edge);
+}
+
+/* While Settings is open its button stays bright, and the page in the list is the one that's lifted. */
+.side .foot .gear[aria-expanded="true"] {
+  color: var(--z10);
 }
 
 .side .places button:focus-visible,
@@ -676,6 +701,11 @@ svg.tm {
 /* Main stage: the flat ground. */
 .main:focus {
   outline: none;
+}
+
+/* A place with nothing to land on, such as one that's empty, has the focus itself, and says so. */
+.main:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--z7);
 }
 
 .main {
