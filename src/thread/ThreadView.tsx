@@ -413,7 +413,10 @@ export function ThreadView({
   );
   // The composer stays under the conversation in every state: each message goes where its words send it, and
   // while a run works it reaches the step that's working, or waits for the run's end.
-  const hasPlan = runs.some((run) => run.result?.plan);
+  // A change asked for after a question is work too, though no plan came before it.
+  const hasWork = runs.some(
+    (run) => run.result?.plan || run.result?.status === "ready" || run.result?.status === "needs-work",
+  );
   // The box is open in every state of a thread, until its work is thrown away.
   const talking = !thread.discarded;
   // The project's files and commands, for @ and / in the composer.
@@ -589,9 +592,8 @@ export function ThreadView({
     !lastWork.result.checks.some((c) => c.missing);
   // The limit is spent. The thread isn't closed by that: what's sent next allows `more`, and says so.
   const spentOut = spent >= thread.cap;
-  // The work can take changes: it has a plan and isn't committed.
-  const canChange =
-    !running && !thread.committed && runs.some((run) => run.result?.plan);
+  // The work can take changes: there is some, and it isn't committed.
+  const canChange = !running && !thread.committed && hasWork;
   const outcome = running
     ? undefined
     : lastWork.result
@@ -600,20 +602,20 @@ export function ThreadView({
         ? "stopped"
         : "failed";
 
-  // Ended before there was a plan, so there's nothing to carry on: the task can only start again.
+  // Ended before there was a plan or any work, so there's nothing to carry on: the task can only start again.
   const retryable =
     !running &&
     !thread.committed &&
     !thread.discarded &&
-    !hasPlan &&
+    !hasWork &&
     !stopped &&
     outcome !== "answered";
-  // Broke off or was stopped after the plan: the work so far can be picked up.
+  // Broke off or was stopped after the plan, or after earlier work: the work so far can be picked up.
   const resumable =
     !running &&
     !thread.committed &&
     !thread.discarded &&
-    hasPlan &&
+    hasWork &&
     !planned &&
     !stopped &&
     !fixable &&
@@ -736,7 +738,7 @@ export function ThreadView({
   };
 
   // Where the thread stands decides the routes a message can take.
-  const where: Place = planned ? "planned" : hasPlan ? "work" : "fresh";
+  const where: Place = planned ? "planned" : hasWork ? "work" : "fresh";
   const reaches = useReaches();
   // What the person has written, and the route they picked for it, if they did. The pick lasts until it's sent.
   const [typed, setTyped] = useState("");
@@ -907,7 +909,7 @@ export function ThreadView({
                 ? routes.map((route, i) =>
                     nextStep(
                       `Carry on with ${route.name}`,
-                      () => onCarryOnWith(route, !hasPlan),
+                      () => onCarryOnWith(route, !hasWork),
                       {
                         key: route.name,
                         lead: i === 0,

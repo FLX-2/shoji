@@ -169,6 +169,41 @@ describe("running a task", () => {
     expect(document.querySelector(".convo")?.textContent).not.toContain("ANSWER:");
   });
 
+  it("leads with Accept when the thread began with a question and then changed something", async () => {
+    const fake = await startThread();
+    await fake.emit(
+      { type: "step", step: "scout", role: "scout", model: HAIKU, status: "running" },
+      { type: "step", step: "scout", role: "scout", model: HAIKU, status: "done", output: "ANSWER: 1. Round the corners." },
+      result("answered"),
+    );
+    await fake.exit(0);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "do the first one" } });
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+    fake.project.diff = "diff --git a/src/App.tsx b/src/App.tsx\n--- a/src/App.tsx\n+++ b/src/App.tsx\n@@ -1 +1 @@\n-old\n+new\n";
+    await fake.emit(
+      { type: "step", step: "changes", role: "build", model: SONNET, status: "running" },
+      { type: "step", step: "changes", role: "build", model: SONNET, status: "done", output: "Rounded them." },
+      result("ready"),
+    );
+    await fake.exit(0);
+    await screen.findByRole("button", { name: "Accept and commit" });
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit the task" })).toBeNull();
+
+    // A later run that breaks off picks that work up. Starting again would throw it away.
+    fireEvent.change(box, { target: { value: "make them rounder" } });
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+    await fake.emit(result("failed"));
+    await fake.exit(1);
+    await screen.findByRole("button", { name: "Pick up where it stopped" });
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("only runs the tests when that's all the person asked, and says how they came out", async () => {
     const fake = await startThread();
     await fake.emit(build, built("Added it."), result("needs-work", "1. Add it."));
