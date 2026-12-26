@@ -10,7 +10,7 @@ A quiet control room for agents: one sidebar of what needs you, open threads as 
 ## What it is built from
 
 - T3 Code, the owner's favourite harness UI. Taken: one sidebar, no rail, a roomy composer, quiet type and the diff in a side pane.
-- The route and receipt study (revamp round 1, C). Taken: the steps as stations with their models while a thread runs, and a three-figure receipt when it's done (Spent, At most, Opus for every step).
+- The route and receipt study (revamp round 1, C). Taken: the steps as stations with their models while a thread runs, and a three-figure receipt when it's done (Spent, Limit, Opus for every step).
 - The workbench study (round 1, D). Taken: open threads as tabs in the title bar, beside the branch and the pane switch.
 - The shoji screen, which divides a room with panes that touch. Taken: Home's five steps as touching paper panes, each with an icon at its top left, in a drawer joined to the box's lower edge.
 - Claude's own desktop app, measured on a 2560×1440 screen at 100%. Taken: text sizes that match it, and a column that grows with the window.
@@ -48,6 +48,7 @@ Says what happened, then stops. No hype, no emoji, no apologies. Wording names t
 
 - Quick 140 ms for feedback and menus, base 220 ms for arrivals, a 40 ms stagger between parts, and the 2.4 s breathe for the one running light. Menus grow from the control that opened them.
 - Home's drawer opens by sliding its panes down from under the box, the way a shoji panel slides along its track. The steps of a running thread arrive one station at a time, then fold into one line when it's done.
+- The side panel slides its whole width from the window's edge and back, and the conversation glides beside it. A thread's row glides to its new group in the sidebar.
 - Only a change of state moves, numbers move once, and warnings never animate. Full, Reduced and Off are in Settings.
 
 ## Extending it

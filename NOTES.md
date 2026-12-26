@@ -15,6 +15,18 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-26: An audit of the whole app's polish
+
+Repeated: the owner asked for an audit "once more", this time of the complete app. The three before it were narrow and none looked at every place.
+Generic: nothing.
+Missed:
+- "The whole app's polish" is wider than the kit's one aspect. Each auditor had more places than it could look at, and round three found faults that were there in round one: a second quick press on Accept and commit also pushes, and "Lead decides" is never explained.
+- "100% better" can't be measured. Presses, cut names and jumps can, so those were counted before anything changed.
+- The script that counts cut names also counted words kept for screen readers, and showed a small window getting worse when it hadn't. It was found only by asking why.
+- Most everyday jobs already took as few presses as they can. What was left was reading, scrolling and lost typing, which a press count alone doesn't show.
+Too much: seven auditors opening browsers at once share one machine, and the slowest took over eleven minutes.
+Asked for: nothing.
+
 ## 2026-12-26: Review uses the running app
 
 Repeated: nothing.

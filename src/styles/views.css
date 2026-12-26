@@ -2597,7 +2597,7 @@
   align-items: center;
   gap: 4px;
   min-height: 40px;
-  padding: 0 10px 0 18px;
+  padding: 0 10px 0 16px;
   border-bottom: 1px solid var(--hair);
   font-size: var(--t-sm);
   color: var(--z9);
