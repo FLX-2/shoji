@@ -294,7 +294,7 @@
 
 /* The side panel slides in from the window's edge as a shoji panel does on its track, and the conversation glides over
    to its new place beside it (useGlide in src/look/motion.ts). It has its new width from the first frame, so its text
-   never wraps again on the way. Closing takes the panel away at once, and the conversation glides back. */
+   never wraps again on the way. Closing slides a still copy of the panel out (useSlideOut). */
 .tpane.slide {
   animation: z-panel var(--d-panel) var(--e-out) backwards;
 }

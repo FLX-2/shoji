@@ -591,6 +591,10 @@ export function ThreadView({
     changePanel({ open: true, tab: show });
     onShown?.();
   }, [show, onShown, changePanel]);
+  // Pressing a next step often puts another in its place: Push and open PR stands where Accept and commit was. The
+  // second half of a double press was meant for the first, so it mustn't press the one that took over.
+  const stepped = useRef({ label: "", at: -Infinity });
+  const tooSoon = (label: string) => label !== stepped.current.label && performance.now() - stepped.current.at < 500;
   // Ctrl+Enter (⌘Enter) presses the filled button, whatever it is just then. While something is written none is
   // filled, and the keys belong to the box.
   useEffect(() => {
@@ -601,6 +605,7 @@ export function ThreadView({
       if (!lead) return;
       e.preventDefault();
       e.stopPropagation();
+      if (tooSoon(lead.textContent ?? "")) return;
       lead.click();
     };
     window.addEventListener("keydown", onKey, true);
@@ -1067,7 +1072,11 @@ export function ThreadView({
         key={also.key ?? label}
         type="button"
         className={also.lead && !quiet ? "btn solid" : "btn"}
-        onClick={run}
+        onClick={(e) => {
+          if (e.detail > 0 && tooSoon(label)) return;
+          stepped.current = { label, at: performance.now() };
+          run();
+        }}
         disabled={also.disabled}
         {...(also.lead && !quiet && LEAD_KEYS)}
       >
