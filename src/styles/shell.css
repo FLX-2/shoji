@@ -161,7 +161,7 @@ button {
   /* Room for a mark, the first words of its name and its close. */
   min-width: 112px;
   /* A name is whole where there's room for it, and gives way as more threads open. */
-  max-width: clamp(220px, 22vw, 360px);
+  max-width: clamp(290px, 23vw, 360px);
   border-radius: var(--r-ctl);
   color: var(--z6);
   font-size: var(--t-md);

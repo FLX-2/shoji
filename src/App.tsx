@@ -1426,7 +1426,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       data-models={prefs.showModels ? undefined : "hidden"}
       style={lookStyle(prefs, theme)}
     >
-      <header className="titlebar solid" data-many={tabThreads.length > 3 || undefined} data-tauri-drag-region>
+      <header className="titlebar solid" data-many={tabThreads.length > 2 || undefined} data-tauri-drag-region>
         <span className="lockup" data-tauri-drag-region>
           <Mark />
           <span className="word">shoji</span>
