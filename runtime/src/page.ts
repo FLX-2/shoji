@@ -35,9 +35,15 @@ export interface Used {
   problem?: string;
 }
 
-/** Names of controls that spend money or stop the computer. A review never presses these, whatever it's told. */
+/** Names of controls that spend money, stop the computer or change how it starts. A review never presses these, whatever it's told. */
 const NEVER =
-  /\b(pay|buy|purchase|donate|place (the |your )?order|check ?out|subscribe|uninstall|shut ?down|restart (the |this |your )?(computer|pc)|log ?off|factory reset)\b/i;
+  /\b(pay|buy|purchase|donate|place (the |your )?order|check ?out|subscribe|uninstall|shut ?down|restart (the |this |your )?(computer|pc)|log ?off|factory reset|(start|open|launch|run)( \w+)? (with|at|on) (windows|start-?up|log-?in|sign-?in|boot)|auto-?start)\b/i;
+
+/** Why a review may not press this, if it may not. */
+function notPressed({ name, leaves }: Pick<Part, "name" | "leaves">): string | undefined {
+  if (leaves) return `It leads out of the app, to ${leaves}, so it wasn't pressed.`;
+  if (NEVER.test(name)) return "Shoji never presses a control that spends money, stops the computer or changes how it starts.";
+}
 
 /** Runs in the page: finds what can be used on it and keeps the elements for `POINT` and the rest to use. */
 const FIND = `(() => {
@@ -123,6 +129,18 @@ const POINT = (index: number) => `(() => {
   const label = top?.closest?.("label");
   const over = top && !inside(at, top) && !inside(el, top) && !inside(top, at) && label?.control !== el;
   return { x, y, ...(over && { over: ((top.innerText || top.getAttribute("aria-label") || top.tagName) + "").replace(/\\s+/g, " ").trim().slice(0, 60) }) };
+})()`;
+
+/** Runs in the page: the control that Enter or Space would press now, by its place among the parts and its words. */
+const HELD = (enter: boolean) => `(() => {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  // Enter in a form's field presses the form's first submit button.
+  if (${enter} && el?.form && el.matches("input:not([type=button]):not([type=submit]):not([type=reset]):not([type=image]),select"))
+    el = [...el.form.elements].find((e) => e.type === "submit") || [...el.form.querySelectorAll("input[type=image]")][0];
+  if (!el || el === document.body) return null;
+  const words = el.matches("input:not([type=button]):not([type=submit]):not([type=image]),textarea,[contenteditable]") ? "" : el.getAttribute("aria-label") || el.innerText || el.value || el.alt || "";
+  return { at: (window.__shojiParts || []).findIndex((p) => p.el === el), words: String(words).replace(/\\s+/g, " ").trim().slice(0, 80) };
 })()`;
 
 /** Runs in the page: sets a control whose value isn't typed letter by letter. Null for one that is. */
@@ -297,8 +315,8 @@ export class Page {
     const did = `Pressed ${part ? nameOf(part) : target}`;
     if (!part) return { did, problem: "There's nothing by that name or number on the page." };
     if (part.state.includes("disabled")) return { did, problem: "It's disabled." };
-    if (part.leaves) return { did, problem: `It leads out of the app, to ${part.leaves}, so it wasn't pressed.` };
-    if (NEVER.test(part.name)) return { did, problem: "Shoji never presses a control that spends money or stops the computer." };
+    const barred = notPressed(part);
+    if (barred) return { did, problem: barred };
     if (part.kind === "file picker") return { did, problem: "Shoji can't choose a file." };
     if (part.kind === "list" && part.state.some((s) => s.startsWith("offers "))) return { did, problem: "Use type with the name of the choice instead." };
     const point = await this.run<{ x: number; y: number; over?: string; gone?: boolean }>(POINT(at));
@@ -369,6 +387,13 @@ export class Page {
           windowsVirtualKeyCode: name.toUpperCase().charCodeAt(0),
           text: name,
         };
+    if (known === "Enter" || known === "Space") {
+      // The keyboard presses what a press by name would have been refused.
+      await this.usable();
+      const held = await this.run<{ at: number; words: string } | null>(HELD(known === "Enter"));
+      const barred = held && notPressed(this.parts[held.at] ?? { name: held.words });
+      if (barred) return { did, problem: barred };
+    }
     // Held with Control, Alt or Command, a letter is a shortcut and types nothing.
     const { text, ...rest } = key;
     await this.send("Input.dispatchKeyEvent", { type: "keyDown", modifiers, ...rest, ...(text && !(modifiers & 7) && { text }) });

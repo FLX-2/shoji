@@ -22,4 +22,8 @@ The first wording of the prompt approved 1 of 20 of these, after stopping halfwa
 
 **A real Windows window.** On GitHub's Windows machine, with a small Tauri app that allows only one copy of itself: its window was opened with an installed copy running, seen, and its button pressed, also when minimised, moved off the screen, or never shown. Under its own name it was refused by the running copy, as expected.
 
+Shoji's own code (`runtime/src/desktop.ts`) then did the whole of it there: built and opened the app in 15.5 s with its libraries already built, pressed the button and read it as on, pressed it again and read it as off, and closed in 0.7 s. The installed copy kept running, no process or data was left, and its Cargo.toml was as before. A script chose the steps, not a model.
+
+GitHub's machine runs everything as administrator, where WebView2 takes the connection setting only from a machine policy, so that run set one. A separate run as an ordinary user opened the port with the setting Shoji uses and no policy.
+
 Not measured: larger projects, other models, how often it helps on real changes, and a model using a real desktop window.

@@ -29,7 +29,9 @@ const APP = `<title>Settings</title>
 <button id="evil" role="switch" aria-checked="false">Evil mode</button>
 <button disabled>Save</button>
 <a href="https://example.com/">Docs</a>
-<button>Buy now</button>
+<button onclick="document.title = 'Bought'">Buy now</button>
+<button role="switch" aria-checked="false">Start at Windows startup</button>
+<form onsubmit="document.title = 'Paid'; return false"><label>Card <input id="card"></label><button>Pay £4</button></form>
 <label>Search <input id="q"></label>
 <label>Theme <select id="theme"><option>Light</option><option>Dark</option></select></label>
 <p id="said"></p>
@@ -95,10 +97,33 @@ describe.skipIf(!browser)("using a running app in a headless browser", () => {
       await preview.close();
     }
   }, 90_000);
+
+  it("never pays or changes how the computer starts, by pointer or by keyboard", async () => {
+    const root = tempRepo({ "server.js": SERVER, "page.html": APP });
+    const preview = previewFor(root, "node server.js", () => Browser.launch(browser!));
+    const app = appUse({ open: () => preview.open("/", 1280) });
+    const use = (action: string, target = "", text = "") => app.use({ action, target, text });
+    try {
+      await app.start();
+      expect(textOf(await use("press", "Start at Windows startup"))).toContain("changes how it starts");
+      // The keyboard is no way round that.
+      const never = "never presses a control that spends money";
+      for (let i = 0; i < 2; i++) await use("key", "", "Tab");
+      expect(textOf(await use("key", "", "Enter"))).toContain("It leads out of the app");
+      await use("key", "", "Tab");
+      expect(textOf(await use("key", "", "Enter"))).toContain(never);
+      expect(textOf(await use("key", "", "Space"))).toContain(never);
+      await use("type", "Card", "4242");
+      expect(textOf(await use("key", "", "Enter"))).toContain(never);
+    } finally {
+      await app.close();
+      await preview.close();
+    }
+  }, 90_000);
 });
 
-/** Stands in for Tauri's tool on Linux: "builds" in colour, as Tauri has cargo do even into a pipe, then opens a browser at the address its settings give, on the
- *  port WebView2 would be told of. */
+/** Stands in for Tauri's tool on Linux: "builds", printing in colour as the real one does even into a pipe, then opens
+ *  a browser at the address its settings give, on the port WebView2 would be told of. */
 const TAURI = `#!/usr/bin/env node
 const { spawn } = require("child_process"), fs = require("fs");
 const config = JSON.parse(fs.readFileSync(process.argv[process.argv.indexOf("--config") + 1], "utf8"));

@@ -23,6 +23,8 @@ Missed:
 - The first eight test changes had faults a reader could find in the diff, and the old Review got all of them right, so they proved nothing. Faults that sit outside the diff showed the difference.
 - GitHub's Windows machines run everything as administrator, where WebView2 ignores the setting that opens its connection. The first test failed for that reason and looked like the idea didn't work.
 - `tauri dev` rewrites a project's Cargo.toml as it starts. Seen only because an ordinary user wasn't allowed to and the tool said so. Shoji now puts the file back, or it would have joined the thread's change.
+- Tauri has cargo print in colour even when nobody's reading, so Shoji never saw the app start, and one it couldn't connect to would have been waited on for 15 minutes. The stand-in for Tauri's tool printed plain text and hid it.
+- The list of controls Review never presses was checked for the pointer only. Tab and Enter went round it.
 - A list inside its own label was read out with every choice in its name. A test of a real page caught it.
 - In a narrow pane the line saying what Review did was cut to three letters. Only the screenshot showed it. It has a row of its own now.
 Too much: nothing.
