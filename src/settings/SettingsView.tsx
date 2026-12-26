@@ -312,7 +312,7 @@ export function SettingsView({
                   {prefs.lookAtPages && (
                     <SwitchRow
                       label="Let Review judge the look"
-                      description="When a change touches what a page shows, Review opens it before and after, at 360 and 1280 px, and scores the look out of 10. Under 8, Build gets its notes to fix. If it couldn't see the change, the thread says so. The screenshots add about a cent to each review on Haiku."
+                      description="When a change touches what a page shows, Review opens it before and after, at 360 and 1280 px, tries what changed the way you would, and scores the look out of 10. Under 8, Build gets its notes to fix. If it couldn't see the change, the thread says so. The screenshots add about a cent to each review on Haiku."
                       on={prefs.lookReview}
                       onToggle={() => onChange({ lookReview: !prefs.lookReview })}
                     />

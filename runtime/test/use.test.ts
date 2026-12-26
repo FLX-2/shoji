@@ -297,14 +297,20 @@ describe("a review that uses the app", () => {
       stack,
       agent: async (job) => {
         asked.push(textOf(job.pictured));
-        const text = asked.length > 1 ? "VERDICT: APPROVE\nSEEN: yes\nLOOK: 9/10" : 'USE: press "Evil mode"\nUSE: press "Evil mode"';
+        const text = [
+          "VERDICT: APPROVE\nSEEN: no, it only shows after a press",
+          'USE: press "Evil mode"\nUSE: press "Evil mode"',
+          "VERDICT: APPROVE\nSEEN: yes\nLOOK: 9/10",
+        ][asked.length - 1];
         return { text, tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } };
       },
     });
     expect(result.status).toBe("ready");
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(3);
     expect(asked[0]).toContain('each starting with "USE:"');
-    expect(asked[1]).toMatch(/What came of it, in order:[\s\S]*\(on\)[\s\S]*\(off\)/);
+    // One that approves unseen is told to try it first.
+    expect(asked[1]).toContain("try it in the app first");
+    expect(asked[2]).toMatch(/What came of it, in order:[\s\S]*\(on\)[\s\S]*\(off\)/);
     expect(opened[0].calls).toEqual(["Evil mode", "Evil mode", "closed"]);
   });
 

@@ -50,7 +50,7 @@ export const CAN_USE = `You can use the running app yourself with the use_app to
 
 /** The same for Review on one of the person's own agents, which is given no tools: it writes what it wants done. */
 export const CAN_ASK_FOR_USE = `Shoji can use the running app for you, in a window that starts like the last screenshot. ${TRY}
-To have something done, reply with nothing but one to five lines, each starting with "USE:", and you'll be shown the window after each. They can be:
+You get one reply at a time, so when the screenshots above don't show the change, the first one asks to try it and isn't a review. To have something done, reply with nothing but one to five lines, each starting with "USE:", and you'll be shown the window after each. They can be:
 USE: press "a control's name or number"
 USE: type "a field's name or number" = "the text, or a list's choice"
 USE: key Escape
@@ -58,6 +58,9 @@ USE: hover "a control's name or number"
 USE: open /a/path
 USE: width 360
 When you've seen enough, or need none of it, reply with your review.`;
+
+/** Said to one that reviewed without seeing the change, though it could have tried it. */
+export const TRY_FIRST = `You haven't seen the change yet, and you can: try it in the app first. Reply with USE: lines only.`;
 
 export const LAST_USE = `That was the last of it. Reply with your review now, from what you've seen.`;
 

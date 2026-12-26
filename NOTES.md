@@ -15,6 +15,19 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-26: Review uses the running app
+
+Repeated: nothing.
+Generic: nothing.
+Missed:
+- The first eight test changes had faults a reader could find in the diff, and the old Review got all of them right, so they proved nothing. Faults that sit outside the diff showed the difference.
+- GitHub's Windows machines run everything as administrator, where WebView2 ignores the setting that opens its connection. The first test failed for that reason and looked like the idea didn't work.
+- `tauri dev` rewrites a project's Cargo.toml as it starts. Seen only because an ordinary user wasn't allowed to and the tool said so. Shoji now puts the file back, or it would have joined the thread's change.
+- A list inside its own label was read out with every choice in its name. A test of a real page caught it.
+- In a narrow pane the line saying what Review did was cut to three letters. Only the screenshot showed it. It has a row of its own now.
+Too much: nothing.
+Asked for: the owner had asked for this on 2026-12-25; it waited for 0.7.1.
+
 ## 2026-12-25: Three audits until every auditor gives 8: navigation, hierarchy, one whole task
 
 Repeated: the owner had to say that a merge doesn't need asking about once its checks pass.

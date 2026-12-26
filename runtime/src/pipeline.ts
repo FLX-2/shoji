@@ -472,6 +472,11 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
   ) => {
     let content = prompt;
     let said = await ask(content);
+    // It judged the code without looking, though it said it hadn't seen the change and could have.
+    if (!usesIn(said).length && approves(said) && unseenIn(said)) {
+      content = [...content, { type: "text", text: prompts.TRY_FIRST }];
+      said = await ask(content);
+    }
     for (let round = 1; round <= USE_ROUNDS; round++) {
       const lines = usesIn(said).slice(0, 5);
       if (!lines.length || /^\s*VERDICT:/i.test(said)) break;
