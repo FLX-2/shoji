@@ -13,7 +13,7 @@
   &nbsp;·&nbsp;
   <a href="https://shoji-app.vercel.app/">Website</a>
   &nbsp;·&nbsp;
-  <a href="https://youtu.be/qsCWjtK_kMI">Watch the film</a>
+  <a href="https://shoji-app.vercel.app/#film">Watch the film</a>
   &nbsp;·&nbsp;
   <a href="docs/guide.md">Guide</a>
 </p>
@@ -92,7 +92,7 @@ The model behind each step and what it cost, set against running every step on o
 
 Home says your route in a sentence, and opens onto the five steps, each with its model to change. The choice is saved to `stack.lock` with its history, so you can see what changed and when.
 
-<img src="site/src/img/home.webp" alt="Home with the stack open under the message box: Read on Haiku, Plan on Opus, Build on Sonnet, Check with your tests, Review on Haiku." width="100%">
+<img src="site/src/img/home.webp" alt="Home with the stack open under the message box: Scout on Haiku, Plan on Opus, Build on Sonnet, Check with your tests, Review on Haiku." width="100%">
 
 Not sure how much model a task needs? Race it, or try a stack on work you've already accepted.
 
@@ -104,7 +104,7 @@ Not sure how much model a task needs? Race it, or try a stack on work you've alr
 
 <table>
   <tr>
-    <td width="58%"><img src="site/src/img/race.webp" alt="A finished race: Draft won for $0.039, and Balanced was stopped at $0.072."></td>
+    <td width="58%"><img src="site/src/img/race.webp" alt="A finished race: Draft won for $0.039, and Standard was stopped at $0.072."></td>
     <td width="42%"><img src="site/src/img/trial.webp" alt="A trial of Build on Haiku 5.5: five tasks replayed, with cost, checks and review against the first run."></td>
   </tr>
 </table>

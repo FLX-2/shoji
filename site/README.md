@@ -35,7 +35,7 @@ Link previews (LinkedIn, X, Slack, iMessage) need absolute addresses, so the bui
 
 The repo's README shows these screens too, straight from this folder, so keep their names. Its banner (`.github/media/banner.jpg`, 2560 × 1280) and the GitHub social preview (`.github/media/social-preview.jpg`, 1280 × 640) are the same render as the link card, made with `share.cjs` at `W=1280 H=640` (and `DPR=2` for the banner), then saved as JPG.
 
-The screens are the real app, captured at 1280 × 800 and 2× (Stack at 1600 × 900, Agents at 1440 × 800) from a harness that runs its front end on a virtual clock, with scripted runs that call no model. It is kept with the films, outside this repo. They show the app's look and its name, so recapture them when either changes, and swap the film.
+The screens are the real app, captured at 1280 × 800 and 2× (Trial at 960 × 800, Agents at 1440 × 800) from a harness that runs its front end on a virtual clock, with scripted runs that call no model. It is kept with the films, outside this repo. They show the app's look and its name, so recapture them when either changes, and swap the film.
 
 | File | What it shows |
 | --- | --- |
@@ -54,4 +54,4 @@ On a phone, a wide screen with the class `crop` shows only the part its section 
 
 The page uses the app's Dark tokens, Geist and Geist Mono. Hanken Grotesk is only for the lockup and the hero's wordmark, as in the app. When `src/styles/tokens.css` changes, change the page's `:root` too.
 
-The film is a web copy of the launch-day release film (end card "Available now"), which shows the look before 0.7: two-pass x264 at 960 kb/s after `hqdn3d=1.5:1.5:4:4`, AAC 96 kb/s, `+faststart`. The poster is its frame at 2.6 s.
+The film is the web copy of the 0.7 release film, 1:46 at 1920 × 1080. The poster is its frame at 3.5 s, before the lower tiles come in, so the Play button covers nothing. When you swap it, change its length and the words above it on the page.

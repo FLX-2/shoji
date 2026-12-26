@@ -254,6 +254,8 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 .film .play svg { width: 14px; height: 14px; }
 .film .play em { font: normal 400 var(--t-sm)/1 var(--sans); color: var(--z5); }
 .film.playing .play { display: none; }
+/* On a phone the button stays under the poster's words */
+@media (max-width: 600px) { .film .play { padding: 10px; } .film .play span { height: 38px; padding: 0 14px 0 12px; } }
 
 /* ---------------------------------------------------------------- steps */
 .steps { list-style: none; padding: 0; margin: clamp(48px, 6vw, 80px) 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--hair); border-radius: 8px; overflow: hidden; background: rgba(var(--ink-rgb), 0.012); }
@@ -295,7 +297,7 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 .lift { position: relative; }
 .lift .base { transition: filter 1.7s var(--e-lift); }
 .lift .tile {
-  position: absolute; left: 76.09%; top: 13%; width: 23.91%; height: 58.25%;
+  position: absolute; left: 76.09%; top: 13%; width: 23.91%; height: 60.75%;
   border-radius: 6px; overflow: hidden; background: var(--solid);
   transform: translate3d(-3%, -5%, 0) scale(1.07);
   box-shadow: 0 0 0 1px rgba(255, 176, 146, 0.32), 0 -8px 40px -6px rgba(var(--safe-rgb), 0.28), 0 36px 70px -18px rgba(0, 0, 0, 0.95);
@@ -444,7 +446,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
         <a class="new" href="#plans"><b>New in 0.7</b><span>Run it on the Claude or ChatGPT plan you have</span></a>
         <div class="ctas">
           <a class="btn go" href="#get">Download</a>
-          <a class="btn ghost" href="#film" data-play><svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg>Watch the film <span class="meta">1:45</span></a>
+          <a class="btn ghost" href="#film" data-play><svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg>Watch the film <span class="meta">1:46</span></a>
         </div>
       </div>
     </div>
@@ -459,14 +461,14 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   <div class="wrap">
     <div class="head">
       <p class="eyebrow">The film</p>
-      <h2 id="film-h">Watch one change go all the way through.</h2>
-      <p class="lede">From the task you type to the receipt it leaves, in under two minutes. It's the first release, filmed on a sample project. Shoji has a new look since.</p>
+      <h2 id="film-h">See what's new in 0.7.</h2>
+      <p class="lede">Your own plans as steps, a new look, and the price before you send, in under two minutes. It's the real app, filmed on a sample project.</p>
     </div>
     <div class="film">
-      <video preload="none" playsinline poster="film/poster.jpg" aria-label="{{name}} release film">
+      <video preload="none" playsinline poster="film/poster.jpg" aria-label="{{name}} 0.7 film">
         <source src="film/shoji-film.mp4" type="video/mp4">
       </video>
-      <button class="play" type="button" aria-label="Play the film, 1 minute 45"><span><svg viewBox="0 0 16 16"><path fill="currentColor" d="M3.5 2v12l10-6z"/></svg>Play the film <em>1:45</em></span></button>
+      <button class="play" type="button" aria-label="Play the film, 1 minute 46"><span><svg viewBox="0 0 16 16"><path fill="currentColor" d="M3.5 2v12l10-6z"/></svg>Play the film <em>1:46</em></span></button>
     </div>
   </div>
 </section>
@@ -529,7 +531,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
         </ul>
       </div>
       <figure class="fig">
-        <div class="shot crop" style="--k:1.57"><img src="img/stack.webp" width="1964" height="816" loading="lazy" alt="Stack with On my Claude plan picked: Scout on Haiku 5.5 in Claude Code, Plan on Opus 5.5 in Claude Code, Build on Sonnet 5.5 in Claude Code and Review on Haiku 5.5 in Claude Code, each with its effort."></div>
+        <div class="shot crop" style="--k:1.54"><img src="img/stack.webp" width="1968" height="780" loading="lazy" alt="Stack with On my Claude plan picked: Scout on Haiku 5.5 in Claude Code, Plan on Opus 5.5 in Claude Code, Build on Sonnet 5.5 in Claude Code and Review on Haiku 5.5 in Claude Code, each with its effort."></div>
         <figcaption class="cap"><span>Every step in Claude Code</span><span>Stack</span></figcaption>
       </figure>
     </div>
@@ -589,7 +591,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
         <p class="body">Changed your mind? Edit from here, on an earlier message, puts the files and the conversation back to before it, and sends your edit.</p>
       </div>
       <figure class="fig">
-        <div class="shot crop" style="--k:1.78"><img src="img/accept.webp" width="2056" height="1232" loading="lazy" alt="The end of a finished thread: the steps folded to one line, the checks passed and the review approved the change. Under it, a receipt with $0.098 spent, $0.50 at most and about $0.20 for Opus on every step, then Accept and commit. On the right, the pricing page before and after."></div>
+        <div class="shot crop" style="--k:1.78"><img src="img/accept.webp" width="2056" height="1232" loading="lazy" alt="The end of a finished thread: the steps folded to one line, the checks passed and the review approved the change. Under it, a receipt with $0.098 spent, a $0.50 limit and about $0.20 for Opus on every step, then Accept and commit. On the right, the pricing page before and after."></div>
         <figcaption class="cap"><span>Ready to accept</span><span>shoji/annual-billing</span></figcaption>
       </figure>
     </div>
@@ -607,7 +609,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <figure class="fig">
         <div class="lift">
           <div class="win base"><img src="img/receipts.webp" width="2560" height="1600" loading="lazy" alt="Receipts for December: $1.65 spent on 16 threads, $1.79 saved against one model, and a chart of each day's spend."></div>
-          <div class="tile"><img src="img/receipt.webp" width="612" height="932" loading="lazy" alt="The receipt for one task: Scout on Haiku $0.001, Plan on Opus $0.071, Build on Sonnet $0.025, Review on Haiku $0.001. On Opus 5.5 alone, an estimated $0.202. Total $0.098."></div>
+          <div class="tile"><img src="img/receipt.webp" width="612" height="972" loading="lazy" alt="The receipt for one task: Scout on Haiku $0.001, Plan on Opus $0.071, Build on Sonnet $0.025, Review on Haiku $0.001. On Opus 5.5 alone, an estimated $0.20. Total $0.098."></div>
         </div>
       </figure>
       <div class="words">
@@ -632,22 +634,22 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <div class="cell c6">
         <h3>Five steps, one press away</h3>
         <p>Pick a stack by name, or change one step. It's saved to <code>stack.lock</code> with its history, so you can see what changed and when.</p>
-        <div class="shot"><img src="img/home.webp" width="1600" height="824" loading="lazy" alt="Home: the box to describe a change, and under it the open stack drawer. Read on Haiku 5.5, Plan on Opus 5.5, Build on Sonnet 5.5, Check with your tests, Review on Haiku 5.5."></div>
+        <div class="shot"><img src="img/home.webp" width="1600" height="824" loading="lazy" alt="Home: the box to describe a change, and under it the open stack drawer. Scout on Haiku 5.5, Plan on Opus 5.5, Build on Sonnet 5.5, Check with your tests, Review on Haiku 5.5."></div>
       </div>
       <div class="cell c6">
         <h3>The price before you send</h3>
         <p>The box says what tasks like this one have cost you, and the most this one can.</p>
-        <div class="shot"><img src="img/price.webp" width="1600" height="612" loading="lazy" alt="Home with a task typed in the box. Beside Send: Full task, Balanced, $0.093 to $0.11, at most $0.50."></div>
+        <div class="shot"><img src="img/price.webp" width="1600" height="612" loading="lazy" alt="Home with a task typed in the box. Beside Send: Full task, Standard, $0.093 to $0.11, at most $0.50."></div>
       </div>
       <div class="cell c7">
         <h3>Race</h3>
         <p>Run a task on every setting from Draft up at once. The cheapest that passes its checks and review wins, and the others stop once they can't.</p>
-        <div class="shot"><img src="img/race.webp" width="2056" height="1222" loading="lazy" alt="A finished race: Draft won for $0.039, Balanced stopped at $0.072. Draft's work is ready to accept."></div>
+        <div class="shot"><img src="img/race.webp" width="2056" height="1222" loading="lazy" alt="A finished race: Draft won for $0.039, Standard stopped at $0.072. Draft's work is ready to accept."></div>
       </div>
       <div class="cell c5">
         <h3>Trial</h3>
         <p>Replays your latest accepted tasks on another stack, in scratch copies of your project, and tells you what changed.</p>
-        <div class="shot"><img src="img/trial.webp" width="1312" height="928" loading="lazy" alt="A trial of Build on Haiku 5.5: five tasks replayed for $0.40, 22% less than when they first ran, with checks passed on 4 of 5 and the review approving 4 of 5."></div>
+        <div class="shot"><img src="img/trial.webp" width="1328" height="924" loading="lazy" alt="A trial of Build on Haiku 5.5: five tasks replayed for $0.40, 22% less than when they first ran, with checks passed on 4 of 5 and the review approving 4 of 5."></div>
       </div>
       <div class="cell c6">
         <h3>Watching</h3>
@@ -670,7 +672,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     </div>
     <div class="bento">
       <div class="cell c12">
-        <div class="shot crop" style="margin-top:0;--k:2.86"><img src="img/agents.webp" width="2376" height="418" loading="lazy" alt="Agents: three threads running side by side. One waits for you to allow npm install rate-limiter-flexible; the other two are making their changes with Sonnet 5.5."></div>
+        <div class="shot crop" style="margin-top:0;--k:2.91"><img src="img/agents.webp" width="2144" height="450" loading="lazy" alt="Agents: three threads running side by side. One waits for you to allow npm install rate-limiter-flexible; the other two are making their changes with Sonnet 5.5."></div>
       </div>
       <div class="cell c6">
         <h3>Your checks run. You decide on the rest.</h3>
@@ -702,7 +704,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <div class="cell c4"><h3>Pages it can see</h3><p>Build opens your page in a headless browser at 360, 768 or 1280 px and checks what it shows.</p></div>
       <div class="cell c4"><h3>Ask, and it answers</h3><p>A question gets an answer, and nothing in the project changes. "Run the tests" only runs them, with no model.</p></div>
       <div class="cell c4"><h3>Check the plan first</h3><p>Pause after the plan, then build it or ask for another.</p></div>
-      <div class="cell c4"><h3>Draft, Balanced, Max</h3><p>Set what a task is worth. Draft moves steps down a model; Max puts Build on the plan model.</p></div>
+      <div class="cell c4"><h3>Draft, Standard, Max</h3><p>Set what a task is worth. Draft moves steps down a model; Max puts Build on the plan model.</p></div>
       <div class="cell c4"><h3>Attach anything</h3><p>Point at a file with @, or attach screenshots, PDFs and text.</p></div>
       <div class="cell c4"><h3>Scheduled tasks</h3><p>Run a task every day, on weekdays or weekly, inside your daily limit.</p></div>
       <div class="cell c4"><h3>Push and open PR</h3><p>Pushes the thread's branch with your own git sign-in, then opens the pull request page.</p></div>
