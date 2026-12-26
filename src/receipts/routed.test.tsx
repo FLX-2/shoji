@@ -89,7 +89,7 @@ describe("the routing receipt at Accept", () => {
   it("shows what the thread spent against one model over the review bar, and opens the thread's receipt", async () => {
     await openThread();
     const line = document.querySelector(".receipt")!;
-    expect(line.textContent).toMatch(/^Spent\$0\.\d+At most\$\d+\.\d+Opus for every stepabout \$0\.\d+View receipt$/);
+    expect(line.textContent).toMatch(/^Spent\$0\.\d+Limit\$\d+\.\d+Opus for every stepabout \$0\.\d+View receipt$/);
     expect(line.querySelector("[title]")?.getAttribute("title")).toBe(
       "Haiku read, Opus planned, Sonnet and Opus built, Haiku reviewed",
     );

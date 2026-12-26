@@ -27,7 +27,7 @@ export function AgentsRow({ agents, setup = false }: { agents: Agents; setup?: b
           found
         </span>
       ) : (
-        <button type="button" className="btn sm ghost" disabled={agents.status === "looking"} onClick={agents.look}>
+        <button type="button" className="btn sm" disabled={agents.status === "looking"} onClick={agents.look}>
           Look again
         </button>
       )}

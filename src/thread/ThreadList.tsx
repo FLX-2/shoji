@@ -7,6 +7,8 @@ import { focusLost } from "../shell/focus";
 import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { threadTitle } from "./title";
 import { locale } from "../shell/locale";
+import { StateMark } from "../shell/Tabs";
+import { useReorder } from "../look/motion";
 
 const STATUS: Record<Exclude<LedgerThread["runs"][number]["status"], "answered" | null>, string> = {
   ready: "Ready to accept",
@@ -145,7 +147,9 @@ interface ThreadListProps {
   unread?: Set<number>;
   /** No longer shown in the list: a thread's cost is in the thread and in Receipts. */
   showCosts?: boolean;
-  onOpen: (thread: LedgerThread) => void;
+  /** `pressed` when the pointer opened it, so what the person types next belongs to the thread. From the keyboard
+   *  the focus stays in the list, to step on from. */
+  onOpen: (thread: LedgerThread, pressed?: boolean) => void;
   /** No longer drawn: a new thread starts from the sidebar. Kept so callers needn't change. */
   onNew?: () => void;
   /** Tasks Shoji starts by itself, which their own runs list below once they've run. */
@@ -271,6 +275,8 @@ export function ThreadList({
     queue = queue.filter((q) => q.repo === only);
   }
   const [picking, setPicking] = useState<{ x: number; y: number } | null>(null);
+  // A row that goes to another group is seen going there.
+  useReorder(groups, listOrder(threads, running, asking).map((t) => t.id).join());
   const listed = threads.map((thread) => ({ thread, ...threadState(thread, running, asking) }));
   const shownNow = listed.filter((t) => !t.thread.archivedAt);
   const archived = listed.filter((t) => t.thread.archivedAt);
@@ -316,7 +322,7 @@ export function ThreadList({
             data-row={t.id}
             tabIndex={t.id === stop ? 0 : -1}
             aria-current={t.id === current || undefined}
-            onClick={() => t.id !== current && onOpen(t)}
+            onClick={(e) => t.id !== current && onOpen(t, e.detail > 0)}
             onKeyDown={(e) => {
               if (e.key === "F2" && onStartRename) {
                 e.preventDefault();
@@ -339,13 +345,10 @@ export function ThreadList({
               {raced?.has(t.id) && <span>{raced.get(t.id)}</span>}
             </span>
             <span className="meta state">
+              {/* The same mark and words as its tab, the title bar, Agents and Receipts. */}
+              <StateMark status={status} waiting={asking?.has(t.id)} />
               {asking?.has(t.id) ? (
                 <span className="waits">Waiting for you</span>
-              ) : status === "Running" ? (
-                <span className="run">
-                  <i aria-hidden="true" />
-                  Running
-                </span>
               ) : (
                 <span className={group === "Needs you" ? "waits" : status === "Failed" ? "bad" : undefined}>
                   {status}

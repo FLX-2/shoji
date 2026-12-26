@@ -1,4 +1,5 @@
 import type { ChatGPT } from "../stack/chatgpt";
+import { Confirm } from "../shell/Confirm";
 import { stop } from "../shell/focus";
 import { PERMISSIONS, type Permission } from "../../runtime/src/risk";
 import type { Agents } from "../stack/agents";
@@ -92,7 +93,7 @@ export const SETTINGS_PAGES = [
     id: "models",
     group: "Models",
     label: "Models and keys",
-    note: "Changes apply to the next thread",
+    note: "Changes apply from the next thread on",
     icon: "M8.5 9.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 11l8-7M16 7.5l2.5 3",
   },
   {
@@ -234,7 +235,7 @@ export function SettingsView({
       </aside>
 
       <div className="spage">
-        <div className="mh page">
+        <div className="mh page capped set">
           <span className="in">Settings</span>
           <h1>{shown.label}</h1>
           {"note" in shown && <span className="note">{shown.note}</span>}
@@ -329,7 +330,7 @@ export function SettingsView({
                   <PrivateRow prefs={prefs} onChange={onChange} />
                   <SwitchRow
                     label="Cost in commits and pull requests"
-                    description="Push and open PR describes what changed and lists the files, for you to change before you open it, and ends with Made with Shoji. With this on, that last line adds what the work cost, on which models, and Review's verdict, and each commit ends with a Shoji-Cost line."
+                    description="Each pull request says what changed, lists the files and ends with Made with Shoji. With this on, that line adds what the work cost, on which models, and Review's verdict, and each commit ends with a Shoji-Cost line. With GitHub's gh signed in, Push and open PR opens the pull request at once. Otherwise it opens the page where you check the text and open it yourself."
                     on={prefs.costInGit}
                     onToggle={() => onChange({ costInGit: !prefs.costInGit })}
                   />
@@ -385,7 +386,7 @@ export function SettingsView({
                   <>
                     <SwitchRow
                       label="Costs"
-                      description="What a thread or trial has spent, while it runs and on the review bar. Receipts always shows them."
+                      description="What a thread or trial has spent, while it runs and once it ends. Receipts always shows them."
                       on={prefs.showCosts}
                       onToggle={() => onChange({ showCosts: !prefs.showCosts })}
                     />
@@ -397,9 +398,15 @@ export function SettingsView({
                     />
                     <SwitchRow
                       label="Open the side panel by itself"
-                      description="In a thread, Code opens when Shoji edits a file, and Preview when it looks at a page or the dev server starts. Closing the panel keeps it closed until your next message."
+                      description="In a thread, Code opens when Shoji edits a file, and Preview when it looks at a page or the dev server starts, but never while you're writing. Closing the panel keeps it closed until your next message."
                       on={prefs.autoPanel}
                       onToggle={() => onChange({ autoPanel: !prefs.autoPanel })}
+                    />
+                    <SwitchRow
+                      label="Wrap long lines in Code"
+                      description="A line wider than the panel goes on under itself. Off, Code scrolls sideways."
+                      on={prefs.wrapCode}
+                      onToggle={() => onChange({ wrapCode: !prefs.wrapCode })}
                     />
                     <SwitchRow
                       label="Tell me when a thread needs me"
@@ -487,13 +494,7 @@ function OldDataRow({ onSize, onClear }: { onSize: () => Promise<number>; onClea
           <span className="ask">Clearing…</span>
         ) : confirming && bytes ? (
           <>
-            <span className="ask">Clear {formatBytes(bytes)} for good?</span>
-            <button type="button" className="btn sm" onClick={clear}>
-              Clear
-            </button>
-            <button type="button" className="btn sm" onClick={() => setConfirming(false)}>
-              Keep
-            </button>
+            <Confirm ask={`Clear ${formatBytes(bytes)} for good?`} yes="Clear" onYes={clear} onNo={() => setConfirming(false)} />
           </>
         ) : bytes ? (
           <button type="button" className="btn sm" onClick={() => setConfirming(true)}>
@@ -536,7 +537,7 @@ const KEY_ROWS = {
   gemini: { name: "Gemini", placeholder: "AIza…" },
 } as const;
 
-function KeyRow({
+export function KeyRow({
   provider = "anthropic",
   status,
   onSave,
@@ -577,20 +578,15 @@ function KeyRow({
         <span className="acts">
           {confirming ? (
             <>
-              <span className="ask">Forget the saved key?</span>
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => {
+              <Confirm
+                ask="Forget the saved key?"
+                yes="Forget"
+                onYes={() => {
                   setConfirming(false);
                   attempt(onForget());
                 }}
-              >
-                Forget
-              </button>
-              <button type="button" className="btn sm" onClick={() => setConfirming(false)}>
-                Keep
-              </button>
+                onNo={() => setConfirming(false)}
+              />
             </>
           ) : (
             <button type="button" className="btn sm" onClick={() => setConfirming(true)}>
@@ -627,9 +623,9 @@ function KeyRow({
 const PERMISSION_NAMES: Record<Permission, string> = { ask: "Ask", auto: "Auto", full: "Full access" };
 
 const PERMISSION_SAYS: Record<Permission, string> = {
-  ask: "Tests, builds and your checks run on their own. Any other command waits for you, once a thread, and so does an MCP tool that could change something.",
-  auto: "Commands run on their own in the thread's copy. Ones that delete folders, push or publish, use sudo, reach another computer or the system, or read secrets still wait for you, and so does an MCP tool that could change something.",
-  full: "Nothing waits for you. Commands and MCP tools run as soon as a step asks, in the thread's copy of the project, but a command can still reach past it.",
+  ask: "Tests, builds and your checks run on their own. Any other command waits for you, once a thread.",
+  auto: "Commands run on their own, except ones that delete folders, push or publish, use sudo, reach another computer or the system, or read secrets.",
+  full: "Nothing waits for you, and a command can reach past the thread's copy of the project.",
 };
 
 /** How much a thread's steps may do without asking. Changing files never asks: each thread has its own copy. */
@@ -638,7 +634,13 @@ function PermissionRow({ prefs, onChange }: { prefs: Prefs; onChange: (change: P
     <div className="srow">
       <div>
         <b>Commands</b>
-        <span className="d">{PERMISSION_SAYS[prefs.permission]}</span>
+        {/* All three are said at once, so what a mode allows is read before it's picked. */}
+        {PERMISSIONS.map((id) => (
+          <span key={id} className="d mode" data-on={prefs.permission === id || undefined}>
+            <i>{PERMISSION_NAMES[id]}</i> {PERMISSION_SAYS[id]}
+          </span>
+        ))}
+        <span className="d">On Ask and Auto, an MCP tool that could change something waits for you too.</span>
       </div>
       <div className="seg" role="radiogroup" aria-label="Commands">
         {PERMISSIONS.map((id) => (
@@ -702,7 +704,7 @@ function PrivateRow({ prefs, onChange }: { prefs: Prefs; onChange: (change: Part
       <label htmlFor="s-private">
         <b>Private files</b>
         <span className="d">
-          No role can read, change, list or search these, so they never reach a model, and the review's diff leaves them
+          No step can read, change, list or search these, so they never reach a model, and the review's diff leaves them
           out. One pattern a line, as in .gitignore. A line starting with ! keeps a file shared.
         </span>
         {!defaults && (
@@ -756,7 +758,7 @@ function McpRow({ prefs, onChange }: { prefs: Prefs; onChange: (change: Partial<
       <label htmlFor="s-mcp">
         <b>MCP servers</b>
         <span className="d">
-          Tools for every role from servers you add, such as GitHub, a database or your docs. Paste the JSON from a
+          Tools for every step from servers you add, such as GitHub, a database or your docs. Paste the JSON from a
           server's README. Shoji starts each server in the thread's copy of the project. Tools that only look run on
           their own; anything that could change something waits for you, like a command. What you paste stays on this
           computer.

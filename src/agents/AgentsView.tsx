@@ -5,6 +5,7 @@ import { SECTIONS } from "../shell/sections";
 import { doingLabel, foldRun, formatCost, stepLabel } from "../thread/fold";
 import { savedCap } from "../thread/reopen";
 import { threadCost, type Thread } from "../thread/useThread";
+import { StateMark } from "../shell/Tabs";
 import { threadTitle } from "../thread/title";
 
 export interface Agent {
@@ -36,7 +37,7 @@ interface AgentsViewProps {
  *  command it touched for a run from before Shoji said. */
 function doing(thread: Thread): { stage: string; target?: string } {
   const run = foldRun(thread.turns.at(-1)?.events ?? []);
-  if (run.asking) return { stage: "Waiting for you to allow a command", target: run.asking };
+  if (run.asking) return { stage: "Asks to run a command", target: run.asking };
   const now = run.steps.findLast((s) => s.running);
   if (!now) return { stage: "Starting" };
   return {
@@ -64,11 +65,13 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
   const waits = (a: Agent) => a.status !== "Running" || asks(a);
   const inOrder = [...agents.filter(asks), ...agents.filter((a) => waits(a) && !asks(a)), ...agents.filter((a) => !waits(a))];
   const lead = inOrder.find(waits);
+  const running = agents.length - waiting;
+  const says = [waiting > 0 && (waiting === 1 ? "1 needs you" : `${waiting} need you`), running > 0 && `${running} running`];
   return (
     <>
-      <div className="mh page">
+      <div className="mh page capped">
         <h1>Agents</h1>
-        {waiting > 0 && <span className="note">{waiting === 1 ? "1 needs you" : `${waiting} need you`}</span>}
+        {agents.length > 0 && <span className="note">{says.filter(Boolean).join(", ")}</span>}
       </div>
       {agents.length === 0 ? (
         <div className="empty">
@@ -85,10 +88,10 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
           <ul>
             {inOrder.map((agent) => {
               const { record, status, live } = agent;
-              const running = status === "Running";
+              const runs = status === "Running";
               const solid = agent === lead ? "btn sm solid" : "btn sm";
-              const now = running && live ? doing(live) : null;
-              const asking = running && live ? foldRun(live.turns.at(-1)?.events ?? []) : null;
+              const now = runs && live ? doing(live) : null;
+              const asking = runs && live ? foldRun(live.turns.at(-1)?.events ?? []) : null;
               const name = threadTitle(record);
               // Work that ended with something to read; one cut off may have nothing yet.
               const reviews = ["Ready to accept", "Changed since review", "Needs work"].includes(status);
@@ -99,26 +102,21 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
               const limit = live?.cap ?? savedCap(record);
               return (
                 <li key={record.id}>
-                  <article aria-label={threadTitle(record)}>
-                    <header>
-                      <h2>
-                        <button type="button" data-land onClick={() => onOpen(record)}>
-                          {threadTitle(record)}
-                        </button>
-                      </h2>
-                      {/* Which ones need the person is said once, in the heading's count; a card only marks
-                          that it's running. One that waits for an answer isn't. */}
-                      {running && asking?.asking === undefined && (
-                        <span className="state">
-                          <span className="dot" data-running aria-hidden="true" />
-                          running
-                        </span>
-                      )}
-                    </header>
-                    <p className="stage">
-                      {now ? now.stage : status}
+                  <article aria-label={name}>
+                    {/* As its row in the sidebar has it: the project, how it stands, then its name. */}
+                    <p className="meta top">
                       {projects > 1 && <span>{folderName(record.repo)}</span>}
+                      <span className="state" data-waits={waits(agent) || undefined}>
+                        <StateMark status={status} waiting={asks(agent)} />
+                        {asks(agent) ? "Waiting for you" : status}
+                      </span>
                     </p>
+                    <h2>
+                      <button type="button" data-land title={name} onClick={() => onOpen(record)}>
+                        {name}
+                      </button>
+                    </h2>
+                    {now && <p className="stage">{now.stage}</p>}
                     {now?.target && <p className="target">{now.target}</p>}
                     <footer>
                       {asking?.asking !== undefined && onAnswer ? (
@@ -156,10 +154,10 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                           aria-label={`Build the plan of "${name}"`}
                           onClick={() => onBuild(record)}
                         >
-                          Build it
+                          Build it{limit ? `, up to ${formatCost(Math.max(0, limit - cost))} more` : ""}
                         </button>
                       )}
-                      {running && live && onStop && (
+                      {runs && live && onStop && (
                         <button
                           type="button"
                           className="btn sm ghost"
@@ -171,7 +169,8 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
                       )}
                       <span className="meta">
                         {raced?.has(record.id) && <span>{raced.get(record.id)}</span>}
-                        {showCosts && cost > 0 && <span>{formatCost(cost) + (limit ? ` of ${formatCost(limit)}` : " spent")}</span>}
+                        {/* Beside a plan, the button says what's left to spend. */}
+                        {showCosts && cost > 0 && !(status === "Plan ready" && onBuild && limit) && <span>{formatCost(cost) + (limit ? ` of ${formatCost(limit)}` : " spent")}</span>}
                       </span>
                     </footer>
                   </article>

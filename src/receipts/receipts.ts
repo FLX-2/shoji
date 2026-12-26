@@ -105,6 +105,24 @@ export function dailySpend(threads: LedgerThread[], month: string): number[] {
   return days;
 }
 
+/** Days of a month, both counted from 0 and both in it. */
+export interface DaySpan {
+  from: number;
+  to: number;
+}
+
+/** A month's weeks, Monday to Sunday, cut where the month begins and ends. */
+export function weeksOf(month: string): DaySpan[] {
+  const [year, m] = month.split("-").map(Number);
+  const last = new Date(year, m, 0).getDate() - 1;
+  // How many days of its week come before the 1st.
+  const before = (new Date(year, m - 1, 1).getDay() + 6) % 7;
+  const weeks: DaySpan[] = [];
+  for (let from = 0; from <= last; from = weeks.at(-1)!.to + 1)
+    weeks.push({ from, to: Math.min(last, from + 6 - (from ? 0 : before)) });
+  return weeks;
+}
+
 /** What each project's threads cost in a month, the dearest first. */
 export function projectSpend(threads: LedgerThread[], month: string): { repo: string; spent: number }[] {
   const spent = new Map<string, number>();

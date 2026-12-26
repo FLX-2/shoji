@@ -140,6 +140,44 @@ describe("the thread's Code", () => {
     expect(fake.calls.reverted).toEqual(["src/Badge.tsx"]);
   });
 
+  it("goes to the next file to read once one is kept, with its Keep at hand", async () => {
+    await finishedThread();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    });
+    expect(screen.getByRole("region", { name: "src/Badge.tsx" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep" }));
+    // The last one stays where it is, kept.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    });
+    expect(screen.getByRole("region", { name: "src/Badge.tsx" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Keep" })).toBeNull();
+  });
+
+  it("goes into the open panel with Ctrl+2, and closes it from there with a second", async () => {
+    await finishedThread();
+    screen.getByRole("textbox", { name: "Message" }).focus();
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "2", ctrlKey: true });
+    });
+    const panel = screen.getByRole("tabpanel", { name: "Code" });
+    expect(panel.closest(".tpane")!.contains(document.activeElement)).toBe(true);
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement!, { key: "2", ctrlKey: true });
+    });
+    expect(screen.queryByRole("tabpanel", { name: "Code" })).toBeNull();
+  });
+
+  it("wraps long lines unless Settings says not to", async () => {
+    await finishedThread();
+    expect(document.querySelector(".codeview")!.hasAttribute("data-wrap")).toBe(true);
+    cleanup();
+    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", wrapCode: false }));
+    await finishedThread();
+    expect(document.querySelector(".codeview")!.hasAttribute("data-wrap")).toBe(false);
+  });
+
   it("edits a changed file by hand and saves it with Ctrl+S", async () => {
     const fake = await finishedThread();
     fake.project.contents["src/Card.tsx"] = "export const price = plan.annual / 12;\nexport default price;\n";

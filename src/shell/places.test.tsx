@@ -155,7 +155,7 @@ describe("going from place to place", () => {
     fireEvent.change(box("Comment on line 1"), { target: { value: "Say why" } });
     await click(button("Edit"));
     fireEvent.change(box("Edit a.css"), { target: { value: "half an edit" } });
-    expect(document.querySelector(".fl")!.textContent).toContain("not saved");
+    expect(document.querySelector(".fl")!.textContent).toContain("Not saved");
     await press("5", { ctrlKey: true });
     fireEvent.change(box("Ask on the side"), { target: { value: "Is the" } });
     await click(button("Receipts"));

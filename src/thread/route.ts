@@ -62,7 +62,7 @@ export const ROUTE_NAMES: Record<RouteKind, { label: string; does: string; note:
   answer: { label: "Answer", does: "Scout reads and replies. Nothing changes", note: "changes nothing" },
   change: { label: "Change", does: "Build, checks, Review, on top of the work", note: "builds on the work" },
   replan: { label: "Rethink the plan", does: "Plan again from what you write", note: "stops at the plan" },
-  review: { label: "Review again", does: "The checks and Review look at the work again", note: "checks and Review" },
+  review: { label: "Review again", does: "The checks and Review look at the work again", note: "runs the checks and Review" },
   checks: { label: "Run the tests", does: "The checks run on the work as it is. No model is called", note: "no model" },
   led: { label: "Lead decides", does: "A lead calls the seats it needs. Check and Review always run", note: "picks its own steps" },
 };

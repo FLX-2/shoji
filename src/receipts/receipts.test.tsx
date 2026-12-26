@@ -18,8 +18,10 @@ import {
   projectSpend,
   receipt,
   summarize,
+  threadSpend,
   toCsv,
 } from "./receipts";
+import { formatCost } from "../thread/fold";
 
 const OCT = new Date(2026, 9, 20, 14, 5).getTime();
 const SEP = new Date(2026, 8, 12, 9, 30).getTime();
@@ -256,8 +258,8 @@ describe("the Receipts view", () => {
       thread(1, "Add formatCost tests", [run("task", "stopped", [call("scout", "scout", "claude-haiku-5-5")])]),
     ]);
     expect(screen.getByText("October 2026")).toBeTruthy();
-    expect(screen.getByText("Saved against one model")).toBeTruthy();
-    expect(screen.getByText("An estimate, if every step ran on Opus 5.5")).toBeTruthy();
+    expect(screen.getByText("Saved")).toBeTruthy();
+    expect(screen.getByText("An estimate, against every step on Opus 5.5")).toBeTruthy();
     expect(screen.getByText("50%")).toBeTruthy();
     expect(screen.getByText("1 of 2 settled threads, with no request for changes")).toBeTruthy();
 
@@ -321,8 +323,46 @@ describe("the Receipts view", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Only 12 Oct/ }));
     expect(tasks()).toEqual(["On the 12th"]);
     expect(within(screen.getByRole("complementary", { name: "Receipt" })).getByText("On the 12th")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show every day" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show the whole month" }));
     expect(tasks()).toEqual(["On the 20th", "On the 12th"]);
+  });
+
+  it("totals each week, and lists one week's threads when it's pressed", async () => {
+    const at = (day: number) => new Date(2026, 9, day, 9).getTime();
+    const on = (day: number) => ({ startedAt: at(day) });
+    const calls = (day: number) => routed().map((c) => ({ ...c, at: at(day) }));
+    await openReceipts([
+      thread(3, "On the 20th", [run("task", "ready", calls(20))], on(20)),
+      thread(2, "On the 13th", [run("task", "ready", calls(13))], on(13)),
+      thread(1, "On the 12th", [run("task", "ready", calls(12))], on(12)),
+    ]);
+    const tasks = () => screen.getAllByRole("row").slice(1).map((r) => r.querySelector(".task")!.textContent);
+    // October 2026 begins on a Thursday and ends on a Saturday.
+    const weeks = within(screen.getByRole("list", { name: "What each week of October 2026 cost" })).getAllByRole("listitem");
+    expect(weeks.map((w) => w.querySelector("span")!.textContent)).toEqual(["1–4", "5–11", "12–18", "19–25", "26–31"]);
+    const spent = threadSpend(thread(1, "x", [run("task", "ready", calls(12))]));
+    expect(weeks[2].querySelector("b")!.textContent).toBe(formatCost(spent * 2));
+    fireEvent.click(within(weeks[2]).getByRole("button"));
+    expect(tasks()).toEqual(["On the 13th", "On the 12th"]);
+    fireEvent.click(within(weeks[2]).getByRole("button"));
+    expect(tasks()).toHaveLength(3);
+  });
+
+  it("lists the dearest first when Cost is pressed, and the cheapest on a second press", async () => {
+    const dear = routed().map((c) => ({ ...c, cost: 1 }));
+    await openReceipts([
+      thread(2, "Cheap", [run("task", "ready", routed())]),
+      thread(1, "Dear", [run("task", "ready", dear)]),
+      thread(0, "Free", [run("task", "failed", [])]),
+    ]);
+    const tasks = () => screen.getAllByRole("row").slice(1).map((r) => r.querySelector(".task")!.textContent);
+    const cost = () => screen.getByRole("columnheader", { name: "Cost" });
+    expect(tasks()).toEqual(["Cheap", "Dear", "Free"]);
+    fireEvent.click(within(cost()).getByRole("button"));
+    expect(tasks()).toEqual(["Dear", "Cheap", "Free"]);
+    expect(cost().getAttribute("aria-sort")).toBe("descending");
+    fireEvent.click(within(cost()).getByRole("button"));
+    expect(tasks()).toEqual(["Free", "Cheap", "Dear"]);
   });
 
   it("says when a thread never reached a model", async () => {
@@ -419,7 +459,7 @@ describe("the Receipts view", () => {
       await openReceipts([work()]);
       const pane = screen.getByRole("complementary", { name: "Receipt" });
       expect(within(pane).getByText("On Claude, estimated")).toBeTruthy();
-      expect(screen.getByText("An estimate, if every step ran on Claude's Balanced stack")).toBeTruthy();
+      expect(screen.getByText("An estimate, against every step on Claude's Balanced stack")).toBeTruthy();
 
       const drawn: string[] = [];
       const context = new Proxy({} as Record<string, unknown>, {

@@ -26,6 +26,8 @@ interface StackDrawerProps {
   /** Saves a new stack: a preset, the person's own again, or one step's model changed. */
   onSave: (stack: Stack) => void;
   onOpenStack: () => void;
+  /** The quality picked beside Send, when it moves steps off the person's own stack, and how to go back to that. */
+  quality?: { name: string; drop: () => void };
 }
 
 /** The five steps, as the drawer shows them: Check is the project's own tests, which no model runs. */
@@ -67,12 +69,18 @@ function runsOn(stack: Stack): string {
  * The stack under Home's box, joined to its lower edge: a bar that names the stack and says its route in a
  * sentence, and opens like a drawer onto the five steps, each with its model to change.
  */
-export function StackDrawer({ stack, route = "task", racing, base, own, presets, open, onToggle, onSave, onOpenStack }: StackDrawerProps) {
+export function StackDrawer({ stack, route = "task", racing, base, own, presets, open, onToggle, onSave, onOpenStack, quality }: StackDrawerProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const preset = presets.find((p) => sameStack(p.stack, base));
   const name = preset?.name ?? "Your stack";
   const runs = RUNS[route];
-  const pick = (role: Role, model: ModelId) => onSave({ ...base, [role]: { ...base[role], model } });
+  // The step the quality moved, which its pane says, so the model there isn't taken for the stack's own.
+  const moved = (role: Role | null) => !!role && !!quality && stack[role].model !== base[role].model;
+  const pick = (role: Role, model: ModelId) => {
+    // A pick there is the person's own, so the quality no longer decides that step.
+    if (moved(role)) quality!.drop();
+    onSave({ ...base, [role]: { ...base[role], model } });
+  };
   return (
     <div className="drawer" data-open={open || undefined}>
       <div className="dbar">
@@ -103,7 +111,10 @@ export function StackDrawer({ stack, route = "task", racing, base, own, presets,
           {STEPS.map(({ label, role, icon }) => (
             <li key={label} data-skipped={(runs && (role ? !runs.includes(role) : route === "answer")) || undefined}>
               <Icon d={icon} />
-              <span className="step">{label}</span>
+              <span className="step">
+                {label}
+                {moved(role) && <span title={`${quality!.name} puts this step on another model than your stack's ${labelOf(base[role!].model)}.`}> for {quality!.name}</span>}
+              </span>
               {role ? (
                 <ModelPick label={`${label} model`} value={stack[role].model} onPick={(model) => pick(role, model)} />
               ) : (
@@ -121,6 +132,7 @@ export function StackDrawer({ stack, route = "task", racing, base, own, presets,
             ...(own ? [{ label: "Your stack", checked: !preset, oneOf: true, run: () => onSave(own) }] : []),
             ...presets.map((p) => ({
               label: p.name,
+              note: `${labelOf(p.stack.build.model)} builds`,
               checked: p === preset,
               oneOf: true,
               run: () => onSave(p.stack),

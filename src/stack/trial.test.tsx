@@ -90,7 +90,7 @@ describe("trials in Stack", () => {
     ).toEqual(["2"]);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Run trial" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Run trial/ }));
     });
     expect(fake.calls.trials).toEqual([
       {
@@ -112,7 +112,7 @@ describe("trials in Stack", () => {
   it("shows the task it's on, lights the app as running, and briefs when done", async () => {
     const fake = await openStack();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Run trial" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Run trial/ }));
     });
     fake.emitTrial(
       { type: "task", index: 0, total: 2, task: "Add a toggle" },
@@ -124,7 +124,7 @@ describe("trials in Stack", () => {
     );
     expect(screen.getByText("Replaying 1 of 2: Add a toggle")).toBeTruthy();
     expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("running");
-    expect(screen.queryByRole("button", { name: "Run trial" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Run trial/ })).toBeNull();
 
     const briefing: Briefing = {
       stack: STACKS.balanced,
@@ -187,7 +187,7 @@ describe("trials in Stack", () => {
   it("stops when asked", async () => {
     const fake = await openStack();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Run trial" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Run trial/ }));
     });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Stop" }));
@@ -200,7 +200,7 @@ describe("trials in Stack", () => {
   it("says what a trial needs before it can run", async () => {
     await openStack([thread(3, "Not accepted", { committed: null })]);
     expect(screen.getByText("A trial replays accepted work. Accept a thread in pricing-page first.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Run trial" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Run trial/ })).toBeNull();
   });
 });
 

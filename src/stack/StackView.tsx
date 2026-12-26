@@ -130,10 +130,10 @@ export function StackView({
 
   return (
     <>
-      <div className={lock.versions.length ? "mh page" : "mh page capped"}>
+      <div className={lock.versions.length ? "mh page capped beside" : "mh page capped"}>
         <h1>Stack</h1>
         <span className="r">
-          <span className="note">Changes apply to the next thread</span>
+          <span className="note">Changes apply from the next thread on</span>
           <button
             type="button"
             className="btn sm"
@@ -393,7 +393,8 @@ function History({ lock, current, onUse }: { lock: StackLock; current: Stack; on
   const idWidth = Math.max(19, ...ROLES.map((role) => current[role].model.length + 2));
   return (
     <aside className="rpane spane" aria-label="History">
-      <h2>stack.lock</h2>
+      <h2>Saved versions</h2>
+      <p className="meta">The one in use, as stack.lock keeps it, and every one before it.</p>
       <pre className="lockfile">
         {ROLES.map((role) => `${role.padEnd(8)}${current[role].model.padEnd(idWidth)}${current[role].effort}`).join(
           "\n",

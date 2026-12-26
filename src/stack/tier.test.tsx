@@ -141,9 +141,9 @@ describe("the tier on Home", () => {
     fireEvent.click(how());
     // Each tier says who would build on it.
     expect(within(screen.getByRole("group", { name: "Quality" })).getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual([
-      "DraftHaiku builds",
-      "StandardSonnet builds✓",
-      "MaxOpus builds",
+      "DraftCheapest, Haiku builds",
+      "StandardYour stack, Sonnet builds✓",
+      "MaxBest, Opus builds",
     ]);
     fireEvent.click(screen.getByRole("menuitemradio", { name: /^Max/ }));
     expect(document.querySelector(".composer .est")?.textContent).toBe("$0.30–$0.50 · at most $0.50");

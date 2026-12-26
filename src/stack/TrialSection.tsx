@@ -84,7 +84,7 @@ export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, o
     ? "Open a project on Home to run a trial on its work."
     : threads && !tasks.length
       ? `A trial replays accepted work. Accept a thread in ${folderName(repo)} first.`
-      : `Replays your latest accepted tasks in ${repo ? folderName(repo) : "the project"} on the stack above, each in a scratch copy at the commit it started from. Your project isn't touched.`;
+      : `See what the stack above would change before you rely on it: what your latest accepted tasks in ${repo ? folderName(repo) : "the project"} cost on it, and whether they still pass. Each is replayed in a scratch copy, so your project isn't touched.`;
 
   return (
     <section className="trial" aria-labelledby="trial-h">
@@ -96,7 +96,7 @@ export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, o
         {repo && tasks.length > 0 && !progress?.running && (
           <button
             type="button"
-            className="btn"
+            className="btn sm"
             disabled={!(limit > 0)}
             onClick={() =>
               onStart({
@@ -108,7 +108,7 @@ export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, o
               })
             }
           >
-            Run trial
+            Run trial{limit > 0 && `, up to ${formatCost(limit)}`}
           </button>
         )}
       </div>
@@ -138,6 +138,7 @@ export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, o
                 min={0.01}
                 step={0.05}
                 value={cap}
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => setCap(e.target.value)}
               />
             </div>

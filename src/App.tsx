@@ -1026,6 +1026,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
           if (!sameStack(next, stack.stack)) stack.save(next).catch(() => {});
         }}
         onOpenStack={() => setSection("stack")}
+        {...(tier !== "balanced" && !racers && { quality: { name: TIERS[tier].label, drop: () => setTier("balanced") } })}
       />
     ),
     draft: homeDraft,
@@ -1250,6 +1251,17 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       return;
     }
     if (!e.defaultPrevented && arrowsInTray(e)) return e.preventDefault();
+    // A page is read with the keys that move down a page, also while the focus is beside it, as on its name in a list.
+    const by = { PageUp: -0.85, PageDown: 0.85, Home: -Infinity, End: Infinity }[e.key];
+    if (by && !e.defaultPrevented && !mod && !e.altKey && !e.shiftKey) {
+      const at = e.target as Element;
+      const view = document.querySelector(".smain, .settings, .agents, .rmain, .convo > .scroll");
+      if (view && !view.contains(at) && !at.closest?.('input, textarea, select, [role="menu"], [role="dialog"], [role="alertdialog"], #side-panel')) {
+        e.preventDefault();
+        view.scrollTo({ top: Number.isFinite(by) ? view.scrollTop + by * view.clientHeight : by < 0 ? 0 : view.scrollHeight });
+        return;
+      }
+    }
     // The box to write in has the focus, and an empty one has nowhere to page to: the conversation has.
     if ((e.key === "PageUp" || e.key === "PageDown") && (e.target as Element).closest?.(".convo form.composer")) {
       const view = document.querySelector(".convo > .scroll");
@@ -1373,7 +1385,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         setPrefs({ listHidden: !prefs.listHidden }), ["mod", "B"], undefined, "thread list threads panel"),
       act(
         "plan",
-        prefs.planFirst ? "Stop checking the plan first" : "Check the plan first",
+        prefs.planFirst ? "Build without checking the plan" : "Check the plan first",
         () => setPrefs({ planFirst: !prefs.planFirst }),
         undefined,
         "For new threads",
@@ -1484,6 +1496,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             agents={codingAgents}
             local={local}
             chatgpt={chatgpt}
+            openaiKey={openaiKey}
+            onSaveOpenAIKey={(key) => bridge.saveKey(key, "openai").then(refreshOpenAIKey)}
+            onForgetOpenAIKey={() => bridge.forgetKey("openai").then(refreshOpenAIKey)}
             openrouter={openrouter}
             gemini={gemini}
             stack={stack.stack}
@@ -1563,7 +1578,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 unread={unread}
                 current={section === "threads" ? (opening?.id ?? thread?.id) : undefined}
                 showCosts={prefs.showCosts}
-                onOpen={openRecord}
+                onOpen={(t, pressed) => {
+                  if (pressed) arrive();
+                  return void openRecord(t);
+                }}
                 onNew={openNew}
                 menuFor={menuFor}
                 renaming={renaming}
@@ -1846,6 +1864,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     terminals={terminals}
                     still={motion !== "full"}
                     autoPanel={prefs.autoPanel}
+                    wrapCode={prefs.wrapCode}
                     bar={bar}
                     {...(shownRecord && {
                       menu: menuFor(shownRecord),

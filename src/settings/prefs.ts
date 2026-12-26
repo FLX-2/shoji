@@ -43,6 +43,8 @@ export interface Prefs {
   /** A thread's side panel opens by itself on Code when Shoji edits a file, and on Preview when it looks at a
    *  page or a preview starts. */
   autoPanel: boolean;
+  /** Long lines in Code go on under themselves, rather than scroll sideways. */
+  wrapCode: boolean;
   /** The first-run setup was finished once, so it doesn't open on its own again. */
   setupDone: boolean;
   /** The release, such as 0.2, whose news was last shown, so What's new shows once per release. */
@@ -125,6 +127,7 @@ export const DEFAULT_PREFS: Prefs = {
   costInGit: false,
   showModels: true,
   autoPanel: true,
+  wrapCode: true,
   setupDone: false,
   seenVersion: null,
   allowedCommands: {},

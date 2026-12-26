@@ -22,7 +22,7 @@ describe("Settings", () => {
     expect(fake.calls.forgot).toBe(0);
     expect(screen.getByText("Forget the saved key?")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByText("Forget the saved key?")).toBeNull();
     expect(screen.getAllByRole("button", { name: "Forget" }).length).toBe(1);
 

@@ -6,6 +6,7 @@ import { STACKS, type Stack, type StackName } from "../../runtime/src/stack";
 import type { Bridge, FoundProject, KeyStatus } from "../bridge";
 import { folderName } from "../home/HomeView";
 import { MoneyRow } from "../settings/MoneyRow";
+import { KeyRow } from "../settings/SettingsView";
 import type { Prefs } from "../settings/prefs";
 import { Mark } from "../shell/Mark";
 import { describeStack, presetOf, PRESETS, sameStack } from "../stack/lock";
@@ -36,6 +37,9 @@ interface SetupViewProps {
   agents: Agents;
   local: LocalServer;
   chatgpt: ChatGPT;
+  openaiKey: KeyStatus | null;
+  onSaveOpenAIKey: (key: string) => Promise<void>;
+  onForgetOpenAIKey: () => Promise<void>;
   openrouter: OpenRouter;
   gemini: Gemini;
   stack: Stack;
@@ -60,10 +64,10 @@ export function SetupView(props: SetupViewProps) {
   const [choice, setChoice] = useState(props.stack);
   const anthropic = !!props.keyStatus?.saved;
   const free = props.prefs.geminiTier === "free";
-  // Only the stacks that can run on what's connected; OpenAI's key isn't asked for here.
+  // Only the stacks that can run on what's connected.
   const presets = providerPresets({
     anthropic,
-    openai: false,
+    openai: !!props.openaiKey?.saved,
     chatgpt: props.chatgpt,
     ollama: props.ollama,
     agents: props.agents,
@@ -74,6 +78,7 @@ export function SetupView(props: SetupViewProps) {
   const connected = anthropic || presets.length > 0;
   const names = [
     anthropic && "Anthropic",
+    props.openaiKey?.saved && "OpenAI",
     ...props.agents.kinds.map((kind) => AGENTS[kind].name),
     props.chatgpt.status === "signed-in" && "ChatGPT",
     props.ollama.status === "ready" && "Ollama",
@@ -127,6 +132,9 @@ export function SetupView(props: SetupViewProps) {
           chatgpt={props.chatgpt}
           openrouter={props.openrouter}
           gemini={props.gemini}
+          openai={
+            <KeyRow provider="openai" status={props.openaiKey} onSave={props.onSaveOpenAIKey} onForget={props.onForgetOpenAIKey} />
+          }
           prefs={props.prefs}
           onChange={props.onChange}
         />
@@ -199,6 +207,7 @@ function Models({
   chatgpt,
   openrouter,
   gemini,
+  openai,
   prefs,
   onChange,
 }: {
@@ -215,6 +224,8 @@ function Models({
   chatgpt: ChatGPT;
   openrouter: OpenRouter;
   gemini: Gemini;
+  /** OpenAI's key, as Settings asks for it. */
+  openai: ReactNode;
   prefs: Prefs;
   onChange: (change: Partial<Prefs>) => void;
 }) {
@@ -234,8 +245,8 @@ function Models({
       <div className="suhd">
         <h3>Connect your models</h3>
         <p>
-          One is enough to start, and a plan you already pay for is the quickest. Keys stay in your system keychain,
-          and you can change all of this later in Settings.
+          One is enough to start: a plan you already pay for, an API key, or a free model on this computer or online.
+          Keys stay in your system keychain, and you can change all of this later in Settings.
         </p>
       </div>
       {status?.fromEnv && !saved && (
@@ -290,11 +301,12 @@ function Models({
                 onChange={(e) => setKey(e.target.value)}
               />
               <button type="submit" className={typing ? "btn sm solid" : "btn sm"} disabled={!typing}>
-                Connect
+                Save
               </button>
             </form>
           )}
         </div>
+        {openai}
       </Group>
       <Group title="For free">
         <OllamaRow ollama={ollama} setup />

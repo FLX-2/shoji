@@ -60,6 +60,8 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
+  // The item whose question was last asked, which the focus goes back to when it's called off.
+  const asked = useRef<string | null>(null);
   const from = useFocusBack();
 
   // Kept inside the window: it opens up or left when there's no room below or to the right.
@@ -79,7 +81,9 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
     // A step that can't be undone starts on Keep, so a second Enter is never enough.
     const buttons = [...(box.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
     const picked = places && buttons.find((b) => b.getAttribute("aria-checked") === "true");
-    (asking ? buttons[0] : picked || buttons[0])?.focus();
+    const back = buttons.find((b) => asked.current && b.dataset.item === asked.current);
+    asked.current = asking?.label ?? null;
+    (asking ? buttons[0] : back || picked || buttons[0])?.focus();
   }, [asking]);
 
   useEffect(() => {
@@ -132,6 +136,7 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
       role={item.checked === undefined ? "menuitem" : oneOf || item.oneOf ? "menuitemradio" : "menuitemcheckbox"}
       aria-checked={item.checked}
       disabled={item.disabled}
+      data-item={item.label}
       data-needs={item.needs || undefined}
       onClick={() => pick(item)}
     >
