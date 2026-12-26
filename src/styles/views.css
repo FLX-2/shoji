@@ -2514,6 +2514,39 @@
   color: var(--z8);
 }
 
+/* What Review did, over the picture of what came of it. */
+.pvtried {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 10px 0 18px;
+  border-bottom: 1px solid var(--hair);
+  font-size: var(--t-sm);
+  color: var(--z9);
+}
+
+.pvtried .did {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pvtried .n {
+  margin-left: auto;
+  padding: 0 6px;
+  flex: none;
+  color: var(--z7);
+}
+
+.pvshot {
+  align-self: flex-start;
+  max-width: 100%;
+  max-height: calc(100% - 18px);
+  border: 1px solid var(--hair);
+}
+
 .pvstage {
   flex: 1;
   min-height: 0;

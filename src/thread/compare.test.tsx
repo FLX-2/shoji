@@ -184,6 +184,44 @@ describe("a run's pages before and after", () => {
     expect(screen.getAllByText(problem)).toHaveLength(2);
   });
 
+  it("shows what Review did in the app as it happens, and keeps each with its picture", async () => {
+    const reviewing: RuntimeEvent = { type: "step", step: "review", role: "review", model: "claude-haiku-5-5", status: "running" };
+    const reviewed: RuntimeEvent = { ...reviewing, status: "done", output: "VERDICT: APPROVE\nSEEN: yes\nLOOK: 9/10" };
+    const used = (n: number, did: string): RuntimeEvent => ({ type: "used", step: "review", did, shot: `${SHOTS}/used-${n}.png` });
+    // A second review looks at the app afresh.
+    expect(foldRun([reviewing, used(1, "Pressed \"Add\""), reviewed, reviewing]).tried).toEqual([]);
+
+    const fake = await startThread();
+    await fake.emit(build, built, reviewing, used(1, 'Pressed "Billing"'));
+    expect(panelShows()).toBe("Preview");
+    expect(screen.getAllByText(/Pressed "Billing"/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("img", { name: 'The app after Review pressed "Billing"' }).getAttribute("src")).toBe(
+      `data:image/png;base64,${btoa(`${SHOTS}/used-1.png`)}`,
+    );
+    await fake.emit(used(2, 'Pressed "Yearly"'));
+    expect(screen.getByRole("img", { name: 'The app after Review pressed "Yearly"' })).toBeTruthy();
+
+    // The pages at rest don't take its place.
+    await fake.emit(reviewed, ready, comparing, compared([{ path: "/pricing", shots: shots(1) }]));
+    await act(async () => {});
+    const show = screen.getByRole("radiogroup", { name: "Show" });
+    expect(within(show).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Live", "Before and after", "Tried"]);
+    expect(within(show).getByRole("radio", { name: "Tried" }).getAttribute("aria-checked")).toBe("true");
+    await fake.exit(0);
+
+    expect(screen.getByText("Review tried it in the app", { selector: ".sl" })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: 'Pressed "Billing"' }));
+    });
+    expect(screen.getByRole("img", { name: 'The app after Review pressed "Billing"' })).toBeTruthy();
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    });
+    expect(screen.getByRole("img", { name: 'The app after Review pressed "Yearly"' })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("leaves another tab alone, and says nothing when no page could be shown", async () => {
     const fake = await startThread();
     await fake.emit(build, look, built, ready);

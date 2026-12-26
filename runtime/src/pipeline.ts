@@ -5,17 +5,19 @@ import { BUILD_TURNS, MAX_TOKENS, OUT_OF_TURNS, runAgent, whole } from "./agent"
 import { type Attachments, withAttachments } from "./attachments";
 import fs from "node:fs";
 import path from "node:path";
-import { runCommand } from "./commands";
+import { type Hear, runCommand } from "./commands";
 import { removeCopy, scratchCopy } from "./copy";
 import type { CheckResult, Emit, ThreadResult } from "./events";
 import type { Comparison } from "./compare";
+import { tauriCommand } from "./desktop";
 import { diffOf, discardWork, nothingCommitted } from "./git";
 import { projectInstructions, projectNotes } from "./instructions";
 import { type Earlier, lastChecks, saidBefore } from "./earlier";
-import { holdToSeen, lookBlocks, LOOKED_THE_SAME, sentence, type Shown, unseenIn } from "./look";
+import { holdToSeen, lookBlocks, LOOKED_THE_SAME, sentence, type Shown, unseenIn, verdictFirst, withoutSeen } from "./look";
 import { BudgetExceeded, Meter, RefusedError } from "./meter";
 import * as prompts from "./prompts";
 import { type Mcp, NO_MCP } from "./mcp";
+import type { Page } from "./page";
 import { desktopApp, pagesFor } from "./pages";
 import { NO_PREVIEW, OPEN_PREVIEW, type Preview } from "./preview";
 import { providerOf } from "./models";
@@ -26,6 +28,7 @@ import { ROLES, type Role, type Seat, type Stack } from "./stack";
 import { NO_STEERING, type Steering } from "./steer";
 import { COMMAND_TOOLS, READ_TOOLS, WRITE_TOOLS } from "./tools";
 import { teller } from "./teller";
+import { type AppUse, appUse, MOST_USES, usesIn } from "./use";
 import { onlyTests, TEST_STARTS } from "./testing";
 import type { Workspace } from "./workspace";
 
@@ -95,7 +98,16 @@ export interface ThreadInput {
   /** The pages Build looked at, before the thread's work and as they are now, or `pages` when it looked at none.
    *  With it, Review sees them and scores the look too. Calls no model. */
   look?: (pages: string[]) => Promise<Comparison>;
+  /** Review may use the running app, not only see its pages, and keeps a screenshot of each thing it did here. */
+  useDir?: string;
+  /** Opens a desktop app's own window for Review to use, on a computer where Shoji can. It's asked about first. */
+  openWindow?: OpenWindow;
 }
+
+type OpenWindow = (options: { root: string; url: string; hear: Hear }) => Promise<Page>;
+/** The app as it stood when Review was given it: words and a picture. */
+type Stand = Awaited<ReturnType<AppUse["start"]>>;
+const words = (stand: Stand) => stand.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
 
 export interface FolderCheck {
   /** The folder, relative to the project, with / between names. "." is the whole project. */
@@ -104,6 +116,8 @@ export interface FolderCheck {
 }
 
 const MAX_FILES_CHARS = 60_000;
+/** How many times a review on one of the person's agents may ask for things to be done in the app. */
+const USE_ROUNDS = 3;
 
 /**
  * Runs one thread: scout, plan, build, check, review. A build whose checks fail gets one
@@ -338,11 +352,14 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
           }),
           "review",
         );
-      const { blocks, same, problem } = await pagesToJudge(diff, providerOf(stack.review.model) !== "codex");
+      const { blocks, same, problem, page } = await pagesToJudge(diff, providerOf(stack.review.model) !== "codex");
       let unseen = problem;
       let said: string;
       if (blocks.length) {
         const app = desktopApp(workspace.root);
+        const { window, why } = input.useDir === undefined || !page ? {} : await openToUse(page, input.useDir, !!app);
+        const real = window?.real;
+        const byHand = isAgentModel(stack.review.model);
         const seen = [
           ...blocks,
           ...(typeof prompt === "string" ? [{ type: "text" as const, text: prompt }] : prompt),
@@ -350,27 +367,133 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
             type: "text" as const,
             text: `The screenshots above show the running app, before the change and after it.${
               app
-                ? ` This is a desktop app built with ${app}, and they show its page in a plain browser, without what the app itself gives it. A page that only waits or fails for that reason isn't the change's fault: say SEEN: no.`
+                ? ` This is a desktop app built with ${app}, and they show its page in a plain browser, without what the app itself gives it. A page that only waits or fails for that reason isn't the change's fault: ${
+                    real ? "judge by the app's own window below." : "say SEEN: no."
+                  }`
+                : ""
+            }${
+              window
+                ? `\n\n${byHand ? prompts.CAN_ASK_FOR_USE : prompts.CAN_USE}\n\n${real ? "The app's own window, just started from the work as it is now, as if for the first time" : `${page} as it is now`}. ${words(window.now)}`
                 : ""
             }`,
           },
-        ];
+          // The page in a browser was shown above. The app's own window wasn't.
+          ...(real ? window.now.filter((b) => b.type === "image") : []),
+        ] as Anthropic.ContentBlockParam[];
         try {
-          said = await ask(seen);
-          unseen = unseenIn(said) ?? (same ? LOOKED_THE_SAME : undefined);
-          if (unseen && app) unseen = "This is a desktop app, and Shoji can only open its page in a browser for now.";
+          said = !window ? await ask(seen) : byHand ? await askToUse(seen, window.app, ask) : verdictFirst(await reviewByUse(seen, window.app));
+          // One that used the app and found it wrong has seen enough to say so.
+          const foundWrong = !!window?.app.tried().length && !approves(said);
+          if (foundWrong) said = withoutSeen(said);
+          else unseen = unseenIn(said) ?? (same && !window?.app.tried().length ? LOOKED_THE_SAME : undefined);
+          if (unseen && app && !real) unseen = why ?? "This is a desktop app, and Shoji can only open its page in a browser here.";
         } catch (error) {
           if (!cantSee(error)) throw error;
           unseen = "The model on the Review step couldn't read the pictures.";
           said = await ask(prompt);
+        } finally {
+          await window?.app.close().catch(() => {});
         }
       } else said = await ask(prompt);
       state.unseen = unseen;
       return holdToSeen(said, unseen);
     });
+  /** The app's window for Review to use, and how it stands: a desktop app's own where Shoji can open one and may,
+   *  or the page in a browser. Nothing when neither opens: the review goes on with the screenshots it has. */
+  const openToUse = async (page: string, dir: string, desktop: boolean): Promise<{ window?: { app: AppUse; now: Stand; real: boolean }; why?: string }> => {
+    const use = async (open: () => Promise<Page>, real: boolean) => {
+      const app = appUse({
+        open,
+        paths: !real,
+        dir,
+        onUse: ({ did, shot }) => emit({ type: "used", step: "review", did, ...(shot && { shot }), at: Date.now() }),
+      });
+      try {
+        return { app, now: await app.start(), real };
+      } catch (error) {
+        await app.close().catch(() => {});
+        throw error;
+      }
+    };
+    let why: string | undefined;
+    if (desktop && input.openWindow) {
+      const command = tauriCommand(workspace.root);
+      const allowed = await askAbout("review")?.(command, false, "To open the app's own window and try the change in it.");
+      if (allowed)
+        try {
+          return { window: await use(() => openWindow(command, input.openWindow!), true) };
+        } catch (error) {
+          why = sentence(`Shoji couldn't use the app's own window: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      else why = "This is a desktop app, and Shoji wasn't allowed to open its window.";
+    }
+    try {
+      return { window: await use(() => preview.open(page, 1280), false), why };
+    } catch {
+      return { why };
+    }
+  };
+  /** Builds the desktop app and opens its window, shown to the person as the command it is. */
+  const openWindow = async (command: string, open: OpenWindow) => {
+    const at = Date.now();
+    emit({ type: "command", step: "review", command, status: "running", at });
+    const tell = teller((text) => emit({ type: "output", step: "review", text }));
+    let ok = false;
+    try {
+      const page = await open({ root: workspace.root, url: await preview.address(), hear: tell.hear });
+      ok = true;
+      return page;
+    } finally {
+      tell.end();
+      emit({ type: "command", step: "review", command, status: "done", ok, seconds: (Date.now() - at) / 1000 });
+    }
+  };
+  /** A review that uses the app with a tool, one thing at a time, until it answers. */
+  const reviewByUse = (prompt: Anthropic.ContentBlockParam[], app: AppUse) =>
+    runAgent({
+      meter,
+      workspace,
+      allowedCommands: [],
+      role: "review",
+      step: "review",
+      seat: stack.review,
+      system: prompts.REVIEW,
+      prompt,
+      tools: app.tools,
+      app,
+      maxTurns: MOST_USES + 2,
+    });
+  /** The same on one of the person's agents, which answers whole: it writes what it wants done, and is asked again
+   *  with what came of it. */
+  const askToUse = async (
+    prompt: Anthropic.ContentBlockParam[],
+    app: AppUse,
+    ask: (content: Anthropic.ContentBlockParam[]) => Promise<string>,
+  ) => {
+    let content = prompt;
+    let said = await ask(content);
+    // It judged the code without looking, though it said it hadn't seen the change and could have.
+    if (!usesIn(said).length && approves(said) && unseenIn(said)) {
+      content = [...content, { type: "text", text: prompts.TRY_FIRST }];
+      said = await ask(content);
+    }
+    for (let round = 1; round <= USE_ROUNDS; round++) {
+      const lines = usesIn(said).slice(0, 5);
+      if (!lines.length || /^\s*VERDICT:/i.test(said)) break;
+      const seen = await app.script(lines);
+      content = [
+        ...content,
+        { type: "text", text: `You asked for:\n${lines.map((l) => `USE: ${l}`).join("\n")}\n\nWhat came of it, in order:` },
+        ...(seen as Anthropic.ContentBlockParam[]),
+        ...(round === USE_ROUNDS ? [{ type: "text" as const, text: prompts.LAST_USE }] : []),
+      ];
+      said = await ask(content);
+    }
+    return said;
+  };
   /** The pages before and after, when the work changed something: the ones Build looked at, or the ones the change
    *  touches. With `problem`, they should have been shown and couldn't be. */
-  const pagesToJudge = async (diff: string, sees: boolean): Promise<Shown & { problem?: string }> => {
+  const pagesToJudge = async (diff: string, sees: boolean): Promise<Shown & { problem?: string; page?: string }> => {
     const none = { blocks: [], same: false };
     if (!input.look || !diff.trim()) return none;
     const pages = pagesFor(workspace.root, diff);
@@ -380,7 +503,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     try {
       const compared = await input.look(pages);
       const shown = lookBlocks(compared);
-      return shown.blocks.length || !compared.problem ? shown : { ...none, problem: sentence(compared.problem) };
+      return shown.blocks.length || !compared.problem ? { ...shown, page: compared.pages[0]?.path } : { ...none, problem: sentence(compared.problem) };
     } catch (error) {
       // The review can judge the diff without them, and says it did.
       return { ...none, problem: sentence(`Couldn't open the app: ${error instanceof Error ? error.message : String(error)}`) };

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import type { Browser } from "./browser";
+import { FAVICON } from "./page";
 import { type Preview, previewFor, WIDTHS } from "./preview";
 import { removeCopy, scratchCopy } from "./copy";
 
@@ -179,9 +180,6 @@ function bringEnvFiles(root: string, copy: string) {
 /** An error without the parts that differ between two servers of the same project: the port and a cache stamp. */
 const plain = (problem: string) =>
   problem.replace(/(localhost|127\.0\.0\.1):\d+/g, "$1").replace(/\?[tv]=[\w.]+/g, "");
-
-/** A browser asks for this by itself, once and whenever it likes, so a project without one isn't at fault. */
-const FAVICON = /\/favicon\.ico\)?$/;
 
 function note(now: Map<string, Map<string, string>>, page: string, problem: string) {
   if (FAVICON.test(problem)) return;

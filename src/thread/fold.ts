@@ -32,6 +32,12 @@ export interface CommandView {
   seconds?: number;
 }
 
+/** One thing Review did in the running app, and the picture of the window after it. */
+export interface TriedView {
+  did: string;
+  shot?: string;
+}
+
 /** One pipeline step as the conversation shows it. */
 export interface StepView {
   name: string;
@@ -75,6 +81,8 @@ export interface RunView {
   unreached?: { server: string; error: string }[];
   /** The pages Build looked at, before the work and after it, once the run has changed them. */
   compare?: { running: boolean; pages: ComparedPage[]; problem?: string };
+  /** What the last review did in the running app, in order. */
+  tried: TriedView[];
   /** The commands the run ran, in order. */
   commands: CommandView[];
   /** Set while checks run between the steps: which one is going, and whether it looks at the project as it was
@@ -127,6 +135,7 @@ export function foldRun(events: RuntimeEvent[]): RunView {
   let compare: RunView["compare"];
   let heard = 0;
   const commands: CommandView[] = [];
+  const tried: TriedView[] = [];
   let checking: RunView["checking"];
   let checked: CheckResult[] | undefined;
 
@@ -135,6 +144,8 @@ export function foldRun(events: RuntimeEvent[]): RunView {
       case "step":
         checking = undefined;
         if (event.status === "running") {
+          // A second review looks at the app as the fixes left it, so what the first one did no longer stands.
+          if (event.role === "review") tried.length = 0;
           steps.push({
             name: event.step,
             role: event.role,
@@ -161,6 +172,12 @@ export function foldRun(events: RuntimeEvent[]): RunView {
         if (!step) break;
         step.tools.push({ tool: event.tool, target: event.target });
         if (step.running) step.doing = { what: "tool", tool: event.tool, target: event.target, ...(event.at && { at: event.at }) };
+        break;
+      }
+      case "used": {
+        tried.push({ did: event.did, ...(event.shot && { shot: event.shot }) });
+        const step = last(event.step);
+        if (step?.running) step.doing = { what: "tool", tool: "use_app", target: event.did, ...(event.at && { at: event.at }) };
         break;
       }
       case "doing": {
@@ -263,6 +280,7 @@ export function foldRun(events: RuntimeEvent[]): RunView {
     result,
     cost,
     heard,
+    tried,
     commands,
     ...(checking && { checking }),
     ...(checked && { checked }),
@@ -322,6 +340,8 @@ export function doingLabel(doing: Doing): string {
       return `Running ${target}`;
     case "look_at_page":
       return `Looking at ${target}`;
+    case "use_app":
+      return target;
     case "read_skill":
       return `Reading the ${target} skill`;
     default:
