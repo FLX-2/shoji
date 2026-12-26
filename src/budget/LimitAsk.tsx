@@ -43,7 +43,7 @@ export function LimitAsk({ ask, limit, onClose }: { ask: Ask; limit: number; onC
         <p id="ask-d">
           Today has cost {formatCost(ask.spent)} of your {formatCost(limit)} daily limit
           {ask.reserved >= 0.005 && `, and what's still running may spend ${formatCost(ask.reserved)} more`}. {ask.what}{" "}
-          may spend up to {formatCost(ask.cap)}, which could take today past it.
+          may spend up to {formatCost(ask.cap)}, which {ask.spent + ask.reserved >= limit ? "would go further past it" : "could take today past it"}.
         </p>
         <div className="acts">
           <button type="button" className="btn" ref={cancel} onClick={notNow}>

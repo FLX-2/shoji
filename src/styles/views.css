@@ -189,11 +189,13 @@
   border-color: rgba(var(--ink-rgb), 0.3);
 }
 
+/* The box grows with what's written in it, to a third of the window, and then scrolls. */
 .composer textarea {
   all: unset;
   display: block;
   width: 100%;
   min-height: 22px;
+  overflow-wrap: anywhere;
   font-size: var(--t-lg);
   line-height: 1.55;
   color: var(--z10);
@@ -813,6 +815,13 @@
   max-width: 100%;
 }
 
+/* While a run works its words change with each step. They keep one width, so the tabs beside them hold still, and
+   end where they always do, beside the branch. */
+.tslot .stage[data-running] {
+  width: 216px;
+  justify-content: flex-end;
+}
+
 /* The stage's words carry their own ellipsis, so the model's name goes before the step does. */
 .tslot .stage .words {
   min-width: 0;
@@ -990,7 +999,8 @@
   height: 46px;
   flex: none;
   box-sizing: border-box;
-  padding: 0 12px;
+  /* Everything in the panel starts 16px in: its trays, the files' names and its bars. */
+  padding: 0 16px;
   border-bottom: 1px solid var(--hair);
 }
 
@@ -1184,6 +1194,7 @@
   line-height: 1.6;
   color: var(--z10);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .amsg {
@@ -1776,6 +1787,7 @@
 
   .composer.resting textarea {
     height: 1.55em;
+    min-height: 0;
     overflow: hidden;
     white-space: nowrap;
   }
@@ -1979,6 +1991,7 @@
 /* The commit, on a line of its own over what comes next. */
 .review .done:not(:only-child) {
   flex-basis: 100%;
+  margin-bottom: 4px;
 }
 
 .review .done .undo {
@@ -2005,8 +2018,10 @@
 
 .swrap {
   width: min(760px, 100% - 2 * var(--page));
-  margin: 0 var(--page);
+  margin: 0 auto;
   padding: 24px 0 48px;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: var(--s-5);
 }
@@ -2034,7 +2049,7 @@
   padding-left: calc(var(--page) - 10px);
 }
 
-@media (max-width: 1160px) {
+@media (max-width: 1360px) {
   .split.byproject {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2061,16 +2076,33 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px 6px;
   display: grid;
   align-content: start;
+}
+
+/* The rows stand on the same edges as the places over them, 8px in. The scroll bar has the right one, slimmer than
+   a page's and with its room kept, so a long list's rows are as wide as a short one's. What scrolls up dissolves
+   under the head, as the conversation does. */
+.side .groups,
+.side .tlist .groups {
+  padding: 14px 0 14px 8px;
+  scrollbar-gutter: stable;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
+}
+
+.side .groups::-webkit-scrollbar {
+  width: 8px;
+}
+
+.side .groups::-webkit-scrollbar-thumb {
+  border-width: 2px;
 }
 
 /* A group's name is a quiet heading over its pages: smaller and dimmer than the pages it names,
    and each group after the first starts below a hairline. */
 .side .k,
 .tlist .groups .k {
-  padding: 0 10px 6px;
+  padding: 0 8px 6px;
   font-size: var(--t-xs);
   color: var(--z6);
 }
@@ -2120,11 +2152,6 @@
   outline-offset: -2px;
 }
 
-/* Settings' icons line up with Back's above them. */
-.split .side .groups {
-  padding-inline: 8px;
-}
-
 .side .foot .again {
   margin-left: auto;
   font-size: var(--t-sm);
@@ -2150,6 +2177,22 @@
   align-items: center;
   padding: 13px 16px;
   border-top: 1px solid var(--hair2);
+}
+
+/* With large text in a small window a row's control goes under its words, rather than squeeze them into a strip. */
+@container (max-width: 520px) {
+  .srow:not(.role, .watch, .mcp) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 10px;
+  }
+
+  .srow > .acts,
+  .srow > .themes,
+  .srow > .seg {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
 }
 
 /* The setting Search was asked for. */
@@ -2272,6 +2315,10 @@
   gap: var(--s-2);
 }
 
+.money input::-webkit-inner-spin-button {
+  display: none;
+}
+
 .keyform input,
 .money input,
 .srow.private textarea {
@@ -2291,9 +2338,14 @@
   width: 220px;
 }
 
+/* An amount is set as every other amount in the app is. */
 .money input {
   width: 80px;
   text-align: right;
+  font-family: var(--sans);
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
 }
 
 .srow.private {
@@ -2382,9 +2434,34 @@
 }
 
 .money span {
-  font-family: var(--mono);
-  font-size: var(--t-xs);
+  font-size: var(--t-sm);
   color: var(--z6);
+}
+
+/* What each permission allows, the one in use brighter. */
+.srow .d.mode {
+  margin-top: 4px;
+}
+
+.srow .d.mode i {
+  font-style: normal;
+  color: var(--z8);
+}
+
+.srow .d.mode i::after {
+  content: ".";
+}
+
+.srow .d.mode[data-on] {
+  color: var(--z8);
+}
+
+.srow .d.mode[data-on] i {
+  color: var(--z10);
+}
+
+.srow .d.mode + .d:not(.mode) {
+  margin-top: 6px;
 }
 
 /* A switch is a small tray with a lifted knob: dim and left when off, light and right when on. */
@@ -2474,7 +2551,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 18px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--hair);
 }
 
@@ -2520,7 +2597,7 @@
   align-items: center;
   gap: 4px;
   min-height: 40px;
-  padding: 0 10px 0 18px;
+  padding: 0 10px 0 16px;
   border-bottom: 1px solid var(--hair);
   font-size: var(--t-sm);
   color: var(--z9);
@@ -2552,7 +2629,7 @@
   min-height: 0;
   display: flex;
   justify-content: center;
-  padding: 18px 18px 0;
+  padding: 16px 16px 0;
   overflow: hidden;
 }
 
@@ -2760,7 +2837,7 @@
 .terminal .term {
   flex: 1;
   min-height: 0;
-  padding: 10px 0 0 14px;
+  padding: 10px 0 0 16px;
 }
 
 
@@ -2768,7 +2845,7 @@
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  padding: 8px 18px;
+  padding: 8px 16px;
   border-top: 1px solid var(--hair);
   font-size: var(--t-sm);
   color: var(--z8);
@@ -2781,7 +2858,7 @@
 /* Whose terminal: what Shoji ran in this turn, or the person's own shell. Only there once Shoji has run something. */
 .termof {
   flex: none;
-  padding: 10px 12px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--hair);
   background: var(--solid);
 }
@@ -3026,13 +3103,6 @@
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
-/* A side panel with nothing in it yet says so quietly: the thread beside it is what's going on. */
-.codeview > .empty h2 {
-  font-size: var(--t-lg);
-  letter-spacing: 0;
-  color: var(--z8);
-}
-
 .codeview > .empty {
   grid-column: 1 / -1;
 }
@@ -3044,8 +3114,9 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
+  /* The list takes what a tall window can spare, so a few files are all in view. */
   .codeview .files-list {
-    max-height: 168px;
+    max-height: clamp(168px, 34vh, 380px);
     border-right: 0;
     border-bottom: 1px solid var(--hair);
   }
@@ -3114,6 +3185,13 @@
   color: var(--z7);
 }
 
+/* Words there are the app's own, not the code's. */
+.fm .w,
+.dh .done {
+  font-family: var(--sans);
+  font-size: var(--t-xs);
+}
+
 .fl .bar {
   grid-column: 3;
   display: flex;
@@ -3144,7 +3222,7 @@
   gap: var(--s-3);
   height: 46px;
   flex: none;
-  padding: 0 14px 0 16px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--hair);
 }
 
@@ -3198,15 +3276,13 @@
 }
 
 .dh .done {
-  font-family: var(--mono);
-  font-size: var(--t-micro);
   color: var(--z8);
   padding: 0 4px 0 8px;
 }
 
 .derr {
   margin: 0;
-  padding: 8px 18px;
+  padding: 8px 16px;
   font-size: var(--t-sm);
   color: var(--z8);
   border-bottom: 1px solid var(--hair2);
@@ -3247,17 +3323,56 @@
   color: var(--z7);
 }
 
+/* The two columns of line numbers. Beside a conversation they're as narrow as four figures need. */
+.codeview {
+  --gut: 44px;
+}
+
+@container (max-width: 720px) {
+  .codeview {
+    --gut: 36px;
+  }
+
+  .diff .ln,
+  .diff button.ln {
+    padding-right: 8px;
+  }
+}
+
+/* A line wider than the panel goes on under itself, two characters in, so nothing is read sideways. */
+.codeview[data-wrap] .diff .l {
+  min-width: 0;
+}
+
+.codeview[data-wrap] .diff .tx {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-left: calc(12px + 2ch);
+  text-indent: -2ch;
+}
+
+.codeview[data-wrap] .editor {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .hk {
   height: 1px;
-  margin: 12px 0 12px 88px;
+  margin: 12px 0 12px calc(var(--gut, 44px) * 2);
   border-top: 1px dashed var(--hair);
 }
 
 .diff .l {
   display: grid;
-  grid-template-columns: 44px 44px minmax(0, 1fr);
+  grid-template-columns: var(--gut, 44px) var(--gut, 44px) minmax(0, 1fr);
   min-width: max-content;
   padding-right: 16px;
+  /* A wrapped line has its number at its start. */
+  align-items: start;
+}
+
+.diff .l > .tx {
+  align-self: stretch;
 }
 
 .diff .ln {
@@ -3297,7 +3412,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--s-3);
-  margin-left: 88px;
+  margin-left: calc(var(--gut, 44px) * 2);
   padding: 8px 16px;
   border-top: 1px solid var(--hair2);
   border-bottom: 1px solid var(--hair2);
@@ -3424,6 +3539,7 @@
 }
 
 .mh .period > span {
+  white-space: nowrap;
   padding: 0 8px;
   font-variant-numeric: tabular-nums;
 }
@@ -3464,6 +3580,10 @@
 }
 
 .mh .note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--t-sm);
   color: var(--z6);
 }
@@ -3591,17 +3711,72 @@
 }
 
 .daily li[data-day="picked"] button span,
-.daily li:hover :is(span, button span) {
+.daily li[data-over] button span {
   background: var(--z10);
   opacity: 1;
 }
 
-.daily .days {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--t-micro);
+/* Each week under its days: when it was and what it cost, on hairlines at the month's Mondays. */
+.daily ol.weeks {
+  height: auto;
+  gap: 0;
+  align-items: stretch;
+  border-bottom: 0;
+  margin-top: -2px;
+}
+
+.daily .weeks li {
+  flex: 1 1 0;
+  height: auto;
+  min-width: 0;
+}
+
+.daily .weeks li + li {
+  border-left: 1px solid var(--hair);
+}
+
+.daily .weeks :is(button, div) {
+  box-sizing: border-box;
+  display: grid;
+  align-content: start;
+  width: 100%;
+  height: auto;
+  padding: 5px 8px 6px;
+  font-size: var(--t-xs);
+  line-height: 1.45;
   color: var(--z6);
   font-variant-numeric: tabular-nums;
+}
+
+.daily .weeks :is(button, div) > * {
+  all: unset;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.daily .weeks button > b {
+  color: var(--z9);
+}
+
+.daily .weeks button:hover {
+  background: rgba(var(--ink-rgb), 0.04);
+}
+
+.daily .weeks button[aria-pressed="true"] {
+  background: var(--here);
+  box-shadow: var(--lifted-edge);
+  color: var(--z8);
+}
+
+.daily .weeks button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A week of a day or two has no room for its words: its days say them. */
+.daily .weeks li[data-short] :is(button, div) > * {
+  visibility: hidden;
 }
 
 /* A project and what it cost, on one line */
@@ -3646,7 +3821,7 @@
 .rrow {
   all: unset;
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) minmax(0, 0.9fr) 56px minmax(0, 1.2fr) minmax(0, 1.1fr) 64px;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 0.9fr) 64px minmax(0, 1.2fr) minmax(128px, 1.1fr) 64px;
   gap: var(--s-4);
   align-items: center;
   padding: 10px 10px;
@@ -3656,15 +3831,31 @@
 }
 
 .rtable.one .rrow {
-  grid-template-columns: minmax(0, 2.4fr) 56px minmax(0, 1.2fr) minmax(0, 1.1fr) 64px;
+  grid-template-columns: minmax(0, 2.4fr) 64px minmax(0, 1.2fr) minmax(128px, 1.1fr) 64px;
 }
 
-/* Beside the projects in a small window: the project's column goes, since the list names it and the receipt says
-   it, and how each came out is read whole. */
+/* In a window of the usual size the models go, which the receipt beside it names, so the threads' names are whole. */
+@container (max-width: 800px) {
+  .rtable .rrow {
+    grid-template-columns: minmax(0, 1fr) 80px 54px 122px 52px;
+    gap: var(--s-3);
+  }
+
+  .rtable.one .rrow {
+    grid-template-columns: minmax(0, 1fr) 54px 122px 52px;
+    gap: var(--s-3);
+  }
+
+  .rtable .rrow .models {
+    display: none;
+  }
+}
+
+/* In a small window: the project's column goes, since the receipt says it, and how each came out is read whole. */
 @container (max-width: 620px) {
   .rtable .rrow,
   .rtable.one .rrow {
-    grid-template-columns: minmax(0, 1.8fr) 48px 108px 56px;
+    grid-template-columns: minmax(0, 1.6fr) 54px 122px 50px;
     gap: var(--s-3);
   }
 
@@ -3695,11 +3886,58 @@
 
   .rtable .rrow,
   .rtable.one .rrow {
-    grid-template-columns: minmax(0, 1fr) 92px 48px;
+    grid-template-columns: minmax(0, 1fr) 122px 52px;
   }
 
   .rtable .rrow .on {
     display: none;
+  }
+}
+
+/* With larger text in a small window, the receipt stands under the list, and both are read whole. */
+@media (max-width: 880px) {
+  .receipts {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    overflow-y: auto;
+  }
+
+  .receipts > .rmain,
+  .receipts > .rpane {
+    min-height: auto;
+    overflow: visible;
+  }
+
+  /* What a page's header adds to its name goes first, so its name and its buttons stay on one line. */
+  .mh.page .note {
+    display: none;
+  }
+
+  /* The sidebar says it's Receipts; the month and the project need the room. */
+  .mh.page.rhead h1 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .receipts > .rpane {
+    border-left: 0;
+    border-top: 1px solid var(--hair);
+  }
+
+  .drawer .panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .drawer .panes > li {
+    border-top: 1px solid var(--hair);
+  }
+
+  .drawer .panes > li:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .drawer .panes > li > svg {
+    margin-bottom: 0;
   }
 }
 
@@ -3741,6 +3979,65 @@ button.rrow:focus-visible {
   border-bottom-color: var(--hair);
 }
 
+/* The two columns the threads can be listed by. The one in use shows its way round; the other on hover. */
+.rrow.head button {
+  all: unset;
+  cursor: pointer;
+  vertical-align: top;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.rrow.head button:hover {
+  color: var(--z10);
+}
+
+.rrow.head button:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: -1px;
+  border-radius: 2px;
+}
+
+.rrow.head svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  opacity: 0;
+}
+
+.rrow.head .n button {
+  flex-direction: row-reverse;
+}
+
+.rrow.head button:is(:hover, :focus-visible) svg,
+.rrow.head svg[data-on] {
+  opacity: 1;
+}
+
+/* How it came out, with the mark its tab has. */
+.rrow .out {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rrow .out > i {
+  flex: none;
+  width: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.rrow .out > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .rrow .n,
 .rpane .n {
   text-align: right;
@@ -3760,6 +4057,17 @@ button.rrow:focus-visible {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 14px;
+}
+
+/* A long name shows its first lines, and is whole on hover. */
+.rpane h2 {
+  /* In a low window the pane scrolls; its name never gives up its height. */
+  min-height: max-content;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .rpane h2 {
@@ -3794,6 +4102,21 @@ button.rrow:focus-visible {
   display: flex;
   justify-content: space-between;
   gap: var(--s-3);
+}
+
+/* The figures' names wrap where there's no room, rather than lose their ends. */
+.rpane .lines.quiet li > span:first-child {
+  white-space: normal;
+}
+
+.rpane .how {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.rpane .how > .tm {
+  align-self: center;
 }
 
 /* A step and its model stay on one line; a long model name gives way before the cost does. */
@@ -3861,6 +4184,7 @@ button.rrow:focus-visible {
   align-content: start;
   gap: 40px;
   container-type: inline-size;
+  scrollbar-gutter: stable;
 }
 
 .crewh .seg,
@@ -3870,7 +4194,10 @@ button.rrow:focus-visible {
 
 /* No wider than a step's name and its model read as one line. */
 .smain > * {
-  max-width: 1040px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--col);
+  margin-inline: auto;
 }
 
 .smain section {
@@ -4285,21 +4612,26 @@ button.rrow:focus-visible {
 
 .ptable {
   display: grid;
-  max-width: 560px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: rgba(var(--z1-rgb), 0.74);
 }
 
 .prow {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
   gap: var(--s-4);
-  padding: 9px 0;
+  padding: 9px 16px;
   border-bottom: 1px solid var(--hair2);
   font-size: var(--t-md);
   color: var(--z9);
 }
 
+.prow:last-child {
+  border-bottom: 0;
+}
+
 .prow.head {
-  padding-top: 0;
   font-size: var(--t-sm);
   color: var(--z6);
   border-bottom-color: var(--hair);
@@ -5537,7 +5869,7 @@ button.rrow:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 3px 8px;
   /* Their names stand under the group's. */
-  padding: 8px 8px 9px 10px;
+  padding: 8px 8px 9px;
   border-radius: var(--r-ctl);
 }
 
@@ -5609,6 +5941,8 @@ button.rrow:focus-visible {
 
 .side .tlist .meta.state {
   justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
 }
 
 .side .tlist .meta.br {
@@ -5647,32 +5981,14 @@ button.rrow:focus-visible {
   color: var(--z9);
 }
 
-/* What runs needs nothing from the person. Its red dot says enough. */
-.side .tlist .meta .run {
-  color: var(--z7);
-}
-
-.side .tlist .meta .run {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.side .tlist .meta .run i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--safe);
-}
-
 /* Scheduled tasks, above the threads they started */
 .tlist .sched {
-  padding: 10px 6px 6px;
+  padding: 10px 8px 6px;
   border-bottom: 1px solid var(--hair2);
 }
 
 .tlist .sched .k {
-  padding: 0 10px 4px;
+  padding: 0 8px 4px;
 }
 
 .tlist .sched ul {
@@ -5767,7 +6083,8 @@ button.rrow:focus-visible {
 
 .agents ul {
   list-style: none;
-  margin: 0;
+  max-width: var(--col);
+  margin: 0 auto;
   /* Bento: the cards meet on hairlines with square joins. Each draws its own edge and overlaps its neighbours'
      by one, so a short last row ends cleanly. */
   padding: 0 1px 1px 0;
@@ -5785,22 +6102,21 @@ button.rrow:focus-visible {
   height: 100%;
   box-sizing: border-box;
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr auto;
   gap: var(--s-2);
   min-height: 168px;
   padding: 16px;
 }
 
-.agents header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s-3);
-}
-
 .agents h2 button {
   all: unset;
   cursor: pointer;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .agents h2 button:hover {
@@ -5823,32 +6139,42 @@ button.rrow:focus-visible {
   color: var(--z10);
 }
 
+/* Over its name, as in the sidebar: the project, and how it stands. */
+.agents .top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--t-xs);
+}
+
+.agents .top > span {
+  white-space: nowrap;
+}
+
+.agents .top > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .agents .state {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
-  margin-top: 3px;
-  font-size: var(--t-sm);
-  color: var(--z7);
+  gap: 6px;
 }
 
-.agents .state .dot {
-  width: 6px;
-  height: 6px;
-  background: var(--safe);
+.agents .state[data-waits] {
+  color: var(--z9);
 }
 
 .agents .stage {
-  display: flex;
-  gap: 10px;
   margin: 0;
   font-size: var(--t-md);
   color: var(--z8);
-}
-
-.agents .stage span {
-  color: var(--z6);
 }
 
 .agents .target {
@@ -5862,14 +6188,14 @@ button.rrow:focus-visible {
 }
 
 .agents footer {
-  grid-row: 4;
+  grid-row: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
 }
 
-.agents .meta {
+.agents footer .meta {
   margin-left: auto;
   display: flex;
   gap: 10px;
@@ -5882,8 +6208,10 @@ button.rrow:focus-visible {
 .menu {
   position: fixed;
   z-index: 40;
+  /* As wide as its widest row, so a tick or a note is never past the edge. */
+  width: max-content;
   min-width: 200px;
-  max-width: 300px;
+  max-width: min(420px, 100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
   display: grid;
@@ -5896,6 +6224,7 @@ button.rrow:focus-visible {
 }
 
 /* A choice's name keeps to one line, with its note beside it. */
+.menu:not(.places) > button,
 .menu:not(.places) .grp > button {
   white-space: nowrap;
 }
@@ -6196,11 +6525,11 @@ input.rename {
   outline-offset: -2px;
 }
 
-/* A thread with news since the person last looked: a small light dot at the row's edge, and a brighter name. */
+/* A thread with news since the person last looked: a small light dot in the gutter beside its row, and a brighter name. */
 .tlist .groups li .unread {
   position: absolute;
   top: 15px;
-  left: 1px;
+  left: -6px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -6220,7 +6549,8 @@ input.rename {
   gap: var(--s-1);
   min-width: 0;
   max-width: 120px;
-  margin: 0 8px 0 auto;
+  /* Its chevron ends where the rows' own words do. */
+  margin: 0 -6px 0 auto;
   padding: 3px 6px;
   border-radius: 3px;
   font-size: var(--t-sm);
@@ -6686,4 +7016,58 @@ input.rename {
 .tout .open:focus-visible {
   outline: 2px solid var(--z10);
   outline-offset: 2px;
+}
+
+@supports (field-sizing: content) {
+  .composer textarea {
+    field-sizing: content;
+    /* Two lines from the start, in every state, so the box holds still while a run goes from step to step. */
+    min-height: 2lh;
+    max-height: 34vh;
+    overflow-y: auto;
+  }
+
+  .composer.hero textarea {
+    min-height: 4.65em;
+  }
+}
+
+/* A short paragraph in the middle of an empty page shares its lines evenly. */
+.empty p,
+.pvstage > .note p {
+  text-wrap: balance;
+}
+
+/* No sentence of the app's own leaves one word alone on its last line where there's room to share. */
+.d,
+.outcome,
+.trial p,
+.suhd p,
+.figures dd {
+  text-wrap: pretty;
+}
+
+/* In the smallest window, how a thread came out is its mark alone in the list, so its name can be read. The receipt
+   beside it says it in words. */
+@media (min-width: 881px) {
+  @container (max-width: 460px) {
+    .rtable .rrow,
+    .rtable.one .rrow {
+      grid-template-columns: minmax(0, 1fr) 54px 14px 50px;
+    }
+
+    .rtable .rrow .out > span,
+    .rtable .rrow.head .oh {
+      width: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+
+/* A thread's state in Search, with the mark its tab has. */
+.search [role="option"] > span > .tm {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 6px;
 }

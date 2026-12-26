@@ -73,6 +73,23 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-26: What the audit of the whole app's polish changed
+
+Area: interaction
+Compared: 0.7.1 against the version after each round's fixes, as A and B, by seven new auditors a round who weren't told which was newer. Three rounds, the kit's limit. The lines each role scores against were written before round one and didn't change.
+Chosen: the last version. All seven auditors prefer it to 0.7.1. Four of seven give it 8, and three give 7 or 7.5, so it did not pass. What a person will notice, all of it the auditors' faults answered by Claude inside the locked look and not picked by the owner, and all of it easy to change back:
+- Reading a change. Long lines of code wrap, which Settings can turn off. Keep goes on to the next file. Ctrl+2 lands on the first changed file.
+- Receipts. The month's chart has each week's cost under it, and pressing a week shows its threads. Started and Cost can be sorted. Costs and the receipt's total are shown to a tenth of a cent. Below a 1360 px window the projects are a menu in the header, and in small windows the receipt stands under the list.
+- One mark for each state, the tabs' own, wherever a thread's state is written: the sidebar, Agents, Receipts, Search and the receipt.
+- Big windows. Stack, Agents and Settings stand in the middle, as Home and a thread do.
+- Movement. The side panel slides its whole width in and out, and the conversation glides with it. A thread glides to its new place in the sidebar when its state changes. All of it follows the motion setting.
+- Words. The thread's receipt says Limit where it said At most, which the locked look had. Agents says "Read the change", because "Review and accept" only opened the thread. A button that spends says how much there too. Stack says when a change isn't saved yet. All three permissions are explained before one is picked.
+- Questions before something is lost put Cancel first and hold the focus there.
+- Setup takes an OpenAI key, and says which way in is quickest.
+Rejected: calling 7.5 a pass, or a fourth round: the owner asked for an audit, and the kit stops at three. Changing anything after the last look, since no auditor would have seen it. "At most" in the receipt: beside finished work it read as an estimate.
+Evidence: `evidence/audits/polish/` (roles, three rounds, measurements, before and after), `evidence/options/sidebar-2026-12-26/`.
+Follow-up: the first fault to repair is a second quick press on Accept and commit, which lands on Push and open PR and opens a pull request; 0.7.1 does it too. The rest is in `round-3.md`. Two choices wait for the owner, drawn side by side: where failed and stopped threads sit in the sidebar, and whether its rows keep their branch.
+
 ## 2026-12-26: Review uses the app, and opens a desktop app's own window where Windows lets it
 
 Area: interaction

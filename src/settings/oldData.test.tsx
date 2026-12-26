@@ -30,7 +30,7 @@ describe("Clear old data", () => {
     expect(fake.calls.cleared).toEqual([]);
 
     // Keep leaves everything where it is.
-    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(fake.calls.cleared).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Clear 412 MB" }));

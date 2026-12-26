@@ -83,9 +83,12 @@ describe("Home's stack drawer", () => {
   it("calls a stack by one name, Stack's own, and offers the person's own once there is one", async () => {
     const fake = await home();
     const bar = () => screen.getByRole("button", { name: /^Stack: / });
-    const offered = () => [...screen.getByRole("menu").querySelectorAll("button")].map((i) => i.textContent!.replace("✓", ""));
+    const offered = () =>
+      [...screen.getByRole("menu").querySelectorAll("button")].map((i) => i.textContent!.replace("✓", "").replace(/[A-Z][a-z]+ [\d.]+ builds$/, ""));
     fireEvent.click(bar());
     expect(offered()).toEqual(["Balanced", "Opus", "Haiku", "Edit in Stack"]);
+    // Each says the one model that tells it apart.
+    expect(screen.getByRole("menuitemradio", { name: /^Haiku/ }).textContent).toMatch(/^HaikuHaiku [\d.]+ builds$/);
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitemradio", { name: /^Opus/ }));
     });

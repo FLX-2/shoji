@@ -87,7 +87,7 @@ import { clearedNote, contextShare, contextTitle, tokensShort } from "./context"
 import { noCharge, priceLine, priceSays, type PriceGuess } from "../stack/price";
 import { riskOf, type Permission } from "../../runtime/src/risk";
 import { outcomeLine, type RaceResult, type Standing } from "./race";
-import { Arrivals, Arriving, travels, useArrived, useSettled } from "../look/motion";
+import { Arrivals, Arriving, travels, useArrived, useGlide, useSettled, useSlideOut } from "../look/motion";
 import {
   fileName,
   isRunning,
@@ -241,6 +241,8 @@ interface ThreadViewProps {
   onPreviewUrl: (url: string) => void;
   /** The side panel opens by itself when Shoji edits a file or looks at a page, or a preview starts. */
   autoPanel: boolean;
+  /** Long lines in Code go on under themselves. */
+  wrapCode?: boolean;
   /** The thread's actions, once it's in the ledger: the same list as its row's menu. */
   menu?: MenuEntry[];
   /** The title bar's slot for the thread's own controls: its stage, its branch and actions, and the side panel's toggle. */
@@ -422,6 +424,7 @@ export function ThreadView({
   terminals,
   still,
   autoPanel,
+  wrapCode = true,
   menu,
   renaming,
   onRenamed,
@@ -546,14 +549,17 @@ export function ThreadView({
   // Ask goes to the ledger with the thread, so it's there once the thread has started, until its work is thrown away.
   const panes = onAside && thread.id !== undefined && !thread.discarded ? PANES : PANES_WITHOUT_ASK;
   const tab = panes.some((p) => p.id === panel.tab) ? panel.tab : "code";
-  usePanelKeys(changePanel, panes);
+  usePanelKeys(changePanel, panes, panel);
+  const convo = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLElement>(null);
+  useGlide(convo, panel.open && !narrow);
+  useSlideOut(pane, panel.open, thread.id);
   useEffect(() => {
     if (panel.open) {
       if (!goIn.current) return;
       goIn.current = false;
       // The terminal takes the focus itself.
-      const at = document.querySelector<HTMLElement>('#side-panel .tph [aria-selected="true"]');
-      if (tab !== "terminal" && !document.activeElement?.closest("#side-panel-view")) at?.focus({ preventScroll: true });
+      if (tab !== "terminal" && !document.activeElement?.closest("#side-panel-view")) intoPanel(tab);
     } else if (cameFrom.current) {
       const back = cameFrom.current;
       cameFrom.current = null;
@@ -616,9 +622,11 @@ export function ThreadView({
   // Opens by itself while closed, and moves on with the work while nobody has picked a tab in it. A tab the person
   // chose is never pulled away, and it doesn't open again in a turn where they closed it.
   // Over the conversation it never opens by itself: it would cover what the person is reading.
-  const holds = narrow && !panel.open;
+  // Nor while the person writes: the box would move from under what they're typing.
+  const typing = useRef(false);
+  const holds = () => !panel.open && (narrow || typing.current);
   const follow = (tab: Pane, file?: string) => {
-    if (holds || !autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
+    if (holds() || !autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
     if (file) setChosenFile(file);
     setPanel({ open: true, tab, follows: true });
   };
@@ -645,7 +653,7 @@ export function ThreadView({
   // A test run that takes a moment shows live in Terminal. One that's over at once, such as a listing, doesn't.
   const followRun = useRef(() => {});
   followRun.current = () => {
-    if (holds || !autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
+    if (holds() || !autoPanel || (panel.open && !panel.follows) || closedIn.current === turnCount) return;
     setTermOf("shoji");
     follow("terminal");
   };
@@ -685,7 +693,7 @@ export function ThreadView({
       : 0;
   useOnRise(compared, () => {
     if (
-      holds ||
+      holds() ||
       !autoPanel ||
       closedIn.current === turnCount ||
       (panel.open && !panel.follows && panel.tab !== "preview") ||
@@ -712,6 +720,8 @@ export function ThreadView({
     wasRunning.current = running;
     if (!ended || !lastRun.steps.some((s) => s.tools.some((t) => EDITS.has(t.tool)))) return;
     setPanel((now) => (now.open && now.follows && now.tab === "terminal" ? { ...now, tab: "code" } : now));
+    // It followed the last edit to get here. What's read now is read from the first file.
+    if (panel.follows) setChosenFile(null);
   }, [running]);
   // Read the project again whenever a run ends or edits a file, or Code opens.
   const ended = thread.turns.filter((t) => t.exit || t.error).length;
@@ -876,6 +886,8 @@ export function ThreadView({
   };
 
   const now = lastRun.steps.findLast((s) => s.running);
+  // For the moment between two steps, the last one is still what's said to be going on, so no words flicker.
+  const lately = now ?? (running ? lastRun.steps.at(-1) : undefined);
 
   // Notes the person leaves on lines of the plan that waits. They go to the planner with Plan again, and a new
   // turn starts them over.
@@ -940,6 +952,7 @@ export function ThreadView({
   const reaches = useReaches();
   // What the person has written, and the route they picked for it, if they did. The pick lasts until it's sent.
   const [typed, setTyped] = useState("");
+  typing.current = typed.trim() !== "";
   const [picked, setPicked] = useState<RouteKind | null>(null);
   useEffect(() => {
     if (typed === "") setPicked(null);
@@ -1087,7 +1100,7 @@ export function ThreadView({
                 ? [nextStep("Fix it", () => onFixPull(news), { lead: true })]
                 : mergeable(openPull, news) && onMerge
                   ? [
-                      nextStep(merging === "merging" ? "Merging…" : "Merge", mergePull, {
+                      nextStep(merging === "merging" ? "Merging…" : `Merge pull request #${openPull.number}`, mergePull, {
                         disabled: merging === "merging",
                         lead: true,
                       }),
@@ -1254,7 +1267,7 @@ export function ThreadView({
           ? `step-${lastRun.steps.indexOf(now)}`
           : lastRun.checking
             ? "checking"
-            : (lastRun.result?.status ?? "starting")
+            : (lastRun.result?.status ?? (lately ? `step-${lastRun.steps.indexOf(lately)}` : "starting"))
     : thread.committed
       ? "committed"
       : changedSince
@@ -1265,7 +1278,7 @@ export function ThreadView({
     lastRun.asking ? (
       "Waiting for you"
     ) : lastRun.compare?.running ? (
-      "Comparing the pages before and after"
+      "Comparing before and after"
     ) : last.stoppedByYou ? (
       "Stopping"
     ) : now ? (
@@ -1277,8 +1290,11 @@ export function ThreadView({
       checkingLabel(lastRun.checking)
     ) : lastRun.result ? (
       STATUS[lastRun.result.status]
-    ) : lastRun.steps.length > 0 ? (
-      "Working"
+    ) : lately ? (
+      <>
+        {stepLabel(lastRun.steps, lastRun.steps.indexOf(lately))}
+        <span className="mn"> · {labelOf(lately.model)}</span>
+      </>
     ) : (
       "Starting"
     )
@@ -1305,7 +1321,7 @@ export function ThreadView({
           style: { gridTemplateColumns: panelColumns(panelWidth) },
         })}
     >
-      <div className="convo" inert={over}>
+      <div className="convo" inert={over} ref={convo}>
         <h1 className="sr">{title}</h1>
         {/* How a run ended or what it asks, said to a screen reader as it happens: the title bar and the buttons
             only show it. */}
@@ -1334,6 +1350,7 @@ export function ThreadView({
                 className="stage"
                 data-outcome={thread.committed && !running ? "committed" : outcome}
                 data-asking={(running && lastRun.asking !== undefined) || undefined}
+                data-running={running || undefined}
               >
                 {/* The dot and its words change as one. Only a run's own moves fade in, never an outcome. */}
                 <Arriving key={stageKey}>
@@ -1520,7 +1537,7 @@ export function ThreadView({
                   <b>{formatCost(spent)}</b>
                 </div>
                 <div>
-                  <span className="k">At most</span>
+                  <span className="k">Limit</span>
                   <b>{formatCost(thread.cap)}</b>
                 </div>
                 {routing?.line && (thread.committed || (thread.branch && fileCount > 0)) && (
@@ -1648,8 +1665,8 @@ export function ThreadView({
               running
                 ? lastRun.asking
                   ? "Answer above, or say no by writing what to do instead."
-                  : now
-                  ? `Write to ${ROLE_NAMES[now.role].label} while it works, or queue what's next.`
+                  : lately
+                  ? `Write to ${ROLE_NAMES[lately.role].label} while it works, or queue what's next.`
                   : "Write what's next. It's sent when this step can read it."
                 : wordless
                   ? picked === "checks"
@@ -1726,9 +1743,12 @@ export function ThreadView({
               <span className="runkeys">
                 {lastRun.asking && !quiet && (
                   <>
-                    <kbd>{MAC ? "⌘" : "Ctrl"} Enter</kbd> allows it{" · "}
+                    <kbd>{MAC ? "⌘" : "Ctrl"} Enter</kbd> allows it
                   </>
                 )}
+                {/* An empty box at an ask has nothing to send, and its own words say what writing there does. */}
+                {(!lastRun.asking || quiet) && (
+                <>
                 <kbd>Enter</kbd>{" "}
                 {lastRun.asking
                   ? saysYes(typed)
@@ -1738,16 +1758,18 @@ export function ThreadView({
                       : "says no, and why"
                   : queueFirst
                   ? "queues for after"
-                  : now
-                    ? `steers ${ROLE_NAMES[now.role].label}`
+                  : lately
+                    ? `steers ${ROLE_NAMES[lately.role].label}`
                     : "steers"}
                 {" · "}
                 <kbd>{MAC ? "⌥" : "Alt"} Enter</kbd>{" "}
                 {queueFirst && !lastRun.asking
-                  ? now
-                    ? `steers ${ROLE_NAMES[now.role].label}`
+                  ? lately
+                    ? `steers ${ROLE_NAMES[lately.role].label}`
                     : "steers"
                   : "queues for after"}
+                </>
+                )}
               </span>
               {showCosts && spent > 0 && (
                 <span className="est" title={`What this thread has cost so far. Shoji stops it before any call that could take it past ${formatCost(thread.cap)}.`}>
@@ -1830,7 +1852,7 @@ export function ThreadView({
       {panel.open && (
         <Arriving>
           {(arrived) => (
-            <aside className={arrived ? "tpane slide" : "tpane"} id="side-panel" aria-label="Side panel">
+            <aside ref={pane} className={arrived ? "tpane slide" : "tpane"} id="side-panel" aria-label="Side panel">
               <PanelResizer width={panelWidth} onWidth={setPanelWidth} />
               <div className="tph solid">
                 <div
@@ -1891,6 +1913,7 @@ export function ThreadView({
               >
                 {tab === "code" && (
                   <CodeView
+                    wrap={wrapCode}
                     changes={readingScopes ? null : shownScope.kind === "uncommitted" ? changes : scoped.changes}
                     error={shownScope.kind === "uncommitted" ? error : scoped.error}
                     scope={shownScope}
@@ -3113,7 +3136,7 @@ function Outcome({
       ? ending.kept || waiting
         ? ""
         : " Nothing was changed."
-      : `${ending.kept ? ` What it changed so far is kept.${unseen && turn.stoppedByYou ? ` ${unseen}` : ""}` : ""} Keep going ${does}, or say what to do differently.`;
+      : `${ending.kept ? ` What it changed so far is kept.${unseen && turn.stoppedByYou ? ` ${unseen}` : ""}` : ""} Press Keep going ${does}, or say what to do differently.`;
   let text: string;
   if (turn.error) text = turn.error;
   // Accepted: what there was to do about how it ended is behind the person.
@@ -3133,7 +3156,7 @@ function Outcome({
     text = turn.stoppedWhy
       ? turn.stoppedWhy
       : turn.stoppedByYou
-      ? `You stopped this thread.${goesOn("picks the work up from here")}`
+      ? `You stopped this thread.${goesOn("to pick the work up from here")}`
       : turn.exit?.error || "The runtime quit before it finished.";
   else if (result.status === "ready" && open && ending?.stale && !ending.kept)
     text = "You put back everything this changed, so there's nothing to accept. Say what to do instead.";
@@ -3153,7 +3176,7 @@ function Outcome({
   else if (result.status === "needs-work")
     text =
       result.reason ??
-      "The review found problems, listed above. Fix it has Shoji work through them. You can also ask for changes of your own, or accept the work as it is.";
+      "The review found problems, listed above. Press Fix it to have them worked through, ask for changes of your own, or accept the work as it is.";
   else if (result.status === "planned")
     text =
       `Here's the ${ending?.kept ? "new " : ""}plan. Build it as it is, or say what to change first. ${
@@ -3170,11 +3193,11 @@ function Outcome({
     text = [
       `Stopped at ${ending.spent}: the next call could pass the ${ending.cap} limit.`,
       ending.kept && unseen,
-      `Keep going allows up to ${ending.more} more${ending.kept ? ", or accept the work as it is" : ""}.`,
+      `Press Keep going to allow up to ${ending.more} more${ending.kept ? ", or accept the work as it is" : ""}.`,
     ]
       .filter(Boolean)
       .join(" ");
-  } else text = `${result.reason ?? STATUS[result.status]}${goesOn("has Shoji try again")}`;
+  } else text = `${result.reason ?? STATUS[result.status]}${goesOn("to try again")}`;
   // How it ended is its first sentence, so that one stands out from the steps above it. A long one, as an error can
   // be, stays plain.
   const first = /^[^\n]{1,90}?[.!?](?=\s|$)/.exec(text)?.[0];
@@ -3215,26 +3238,35 @@ function Outcome({
   );
 }
 
-/** Ctrl+2 to Ctrl+5 (⌘ on a Mac) open the side panel on Code, Preview, Terminal or Ask, or close it when
- *  it already shows that tab; Ctrl+1 closes it. */
-function usePanelKeys(setPanel: (change: SetStateAction<Panel>) => void, panes: typeof PANES) {
+/** Puts the focus into the side panel: on the changed file on show, whose arrow keys step through the rest, or on
+ *  the panel's tab. A press on a tab leaves it there. */
+function intoPanel(tab: Pane) {
+  const on = document.querySelector<HTMLElement>('#side-panel .tph [aria-selected="true"]');
+  const file = tab === "code" && document.querySelector<HTMLElement>('#side-panel-view .fl[aria-current="true"]');
+  const shell = tab === "terminal" && document.querySelector<HTMLElement>("#side-panel-view .terminal textarea");
+  const ask = tab === "ask" && document.querySelector<HTMLElement>("#side-panel-view .asbox textarea");
+  const inTabs = document.activeElement?.closest("#side-panel .tph");
+  ((!inTabs && (file || shell || ask)) || on)?.focus({ preventScroll: true });
+}
+
+/** Ctrl+2 to Ctrl+5 (⌘ on a Mac) open the side panel on Code, Preview, Terminal or Ask, or go into it when it's
+ *  already there. From inside it they close it, and so does Ctrl+1 from anywhere. */
+function usePanelKeys(setPanel: (change: SetStateAction<Panel>) => void, panes: typeof PANES, panel: Panel) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(MAC ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;
       const tab = panes.find((p) => p.key === e.key)?.id;
       if (e.key === "1") setPanel((now) => ({ ...now, open: false }));
-      else if (tab)
-        setPanel((now) =>
-          now.open && now.tab === tab
-            ? { ...now, open: false }
-            : { open: true, tab },
-        );
-      else return;
+      else if (tab) {
+        const here = panel.open && panel.tab === tab;
+        if (here && !document.activeElement?.closest("#side-panel")) intoPanel(tab);
+        else setPanel((now) => (here ? { ...now, open: false } : { open: true, tab }));
+      } else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setPanel, panes]);
+  }, [setPanel, panes, panel]);
 }
 
 /** Calls `onRise` after a draw in which `value` went up. */
@@ -3327,6 +3359,7 @@ function checksText(checks: CheckResult[]): string {
   const failed = checks.filter((c) => !c.ok && !c.failedBefore).length;
   const before = checks.filter((c) => c.failedBefore && !c.unsure).length;
   const unsure = checks.filter((c) => c.unsure).length;
+  if (failed && checks.length === 1) return "The check failed";
   if (failed) return `${failed} of ${count(checks.length, "check")} failed`;
   if (unsure) {
     const passed = checks.length - before - unsure;
@@ -3350,7 +3383,7 @@ function checksSummary(checks: CheckResult[] | undefined, short = false): ReactN
   return (
     <span className={failed ? "bad" : before ? undefined : "good"}>
       {/* One check says only how it came out: "1 passed" reads as one test. */}
-      {short ? checksText(checks).replace(/ checks?\b/g, "").replace(/^1( of 1)? (passed|failed)$/, "$2") : checksText(checks)}
+      {short ? checksText(checks).replace(/ checks?\b/g, "").replace(/^1 passed$/, "passed").replace(/^The check failed$/, "failed") : checksText(checks)}
     </span>
   );
 }

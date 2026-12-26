@@ -155,7 +155,7 @@ describe("going from place to place", () => {
     fireEvent.change(box("Comment on line 1"), { target: { value: "Say why" } });
     await click(button("Edit"));
     fireEvent.change(box("Edit a.css"), { target: { value: "half an edit" } });
-    expect(document.querySelector(".fl")!.textContent).toContain("not saved");
+    expect(document.querySelector(".fl")!.textContent).toContain("Not saved");
     await press("5", { ctrlKey: true });
     fireEvent.change(box("Ask on the side"), { target: { value: "Is the" } });
     await click(button("Receipts"));
@@ -269,7 +269,7 @@ describe("going from place to place", () => {
   it("is one stop for Tab in the list and in the tabs, with the arrows inside", async () => {
     await launch(thread(1, "Fix the footer", "needs-work"), thread(2, "Add a FAQ", "ready"));
     await click(row(/^Add a FAQ/));
-    const rows = [...document.querySelectorAll<HTMLElement>(".tlist [data-row]")];
+    const rows = [...document.querySelectorAll<HTMLElement>(".tlist button[data-row]")];
     expect(rows.map((r) => r.tabIndex)).toEqual([-1, 0]);
     await press("ArrowRight", {}, rows[1]);
     expect(document.activeElement).toBe(button('More for "Add a FAQ"'));

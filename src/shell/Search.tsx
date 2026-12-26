@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFocusBack } from "./focus";
 import { Name, endings } from "./Name";
 
@@ -7,8 +7,9 @@ export interface SearchItem {
   /** The group it's listed under: Threads, Projects, Go to or Settings. */
   group: string;
   label: string;
-  /** A second, quieter line, such as a thread's status. */
+  /** A second, quieter line, such as a thread's status, and that status's mark. */
   detail?: string;
+  mark?: ReactNode;
   /** Other words it goes by, which find it but aren't shown, such as "budget" for the daily limit. */
   terms?: string;
   /** Words that mean this as much as its own name does, such as "review" for Stack, which says who reviews. */
@@ -155,7 +156,12 @@ export function Search({ items, onClose }: SearchProps) {
                   <b>
                     <Name text={item.label} end={ends.get(item.label)} />
                   </b>
-                  {item.detail && <span>{item.detail}</span>}
+                  {item.detail && (
+                    <span>
+                      {item.mark}
+                      {item.detail}
+                    </span>
+                  )}
                   {item.keys && (
                     <span className="kbds" aria-hidden="true">
                       {item.keys.map((key) => (

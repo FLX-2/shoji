@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Confirm } from "../shell/Confirm";
 import { stop } from "../shell/focus";
 import type { Gemini, GeminiTier } from "../stack/gemini";
 
@@ -57,20 +58,15 @@ export function GeminiRow({
         {gemini.saved ? (
           confirming ? (
             <>
-              <span className="ask">Forget the saved key?</span>
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => {
+              <Confirm
+                ask="Forget the saved key?"
+                yes="Forget"
+                onYes={() => {
                   setConfirming(false);
                   attempt(gemini.forget());
                 }}
-              >
-                Forget
-              </button>
-              <button type="button" className="btn sm ghost" onClick={() => setConfirming(false)}>
-                Keep
-              </button>
+                onNo={() => setConfirming(false)}
+              />
             </>
           ) : (
             <button type="button" className="btn sm" onClick={() => setConfirming(true)}>

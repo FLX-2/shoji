@@ -273,7 +273,7 @@ describe("a thread in the app", () => {
     expect(document.querySelector(".outcome")?.textContent).toMatch(/^Ready to accept\. The review approved the change/);
     // The outcome has said so, and it isn't said again beside the buttons.
     expect(document.querySelector(".review .sum")?.textContent).toBe("");
-    expect(document.querySelector(".receipt")?.textContent).toMatch(/^Spent\$0\.12At most\$/);
+    expect(document.querySelector(".receipt")?.textContent).toMatch(/^Spent\$0\.12Limit\$/);
 
     const notes = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(notes, { target: { value: "Make the badge smaller" } });
@@ -681,7 +681,7 @@ describe("a thread in the app", () => {
     expect(screen.getByText(/^Stopped at .*the next call could pass the .* limit/)).toBeTruthy();
     const keep = screen.getByRole("button", { name: "Keep going, up to $0.50 more" });
     // The line above the buttons offers the same money.
-    expect(document.querySelector(".outcome")?.textContent).toContain("Keep going allows up to $0.50 more");
+    expect(document.querySelector(".outcome")?.textContent).toContain("Press Keep going to allow up to $0.50 more");
     expect(keep.className).toBe("btn solid");
     await act(async () => {
       fireEvent.click(keep);
@@ -752,7 +752,7 @@ describe("a thread in the app", () => {
     fake.emit(result("needs-work", 0.2, { failingBefore: ["pnpm test"], checks }));
     fake.exit(1);
 
-    expect(screen.getAllByText("1 of 1 check failed").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("The check failed").length).toBeGreaterThan(0);
     expect(screen.getByText("· failed before the change too, with 1 new failure")).toBeTruthy();
   });
 

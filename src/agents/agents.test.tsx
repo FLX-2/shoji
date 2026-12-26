@@ -60,7 +60,7 @@ describe("Agents", () => {
     expect(cards[1].textContent).toContain("Making the change · Sonnet 5.5");
     expect(cards[1].textContent).toContain("src/Faq.tsx");
     expect(cards[0].textContent).toContain("Needs work");
-    expect(screen.getByText("1 needs you")).toBeTruthy();
+    expect(screen.getByText("1 needs you, 1 running")).toBeTruthy();
 
     fake.logs[5] = [];
     await act(async () => {

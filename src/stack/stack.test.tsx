@@ -163,7 +163,7 @@ describe("the Stack view", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "How threads run" }));
     expect(screen.getByText(describeStack(STACKS.balanced))).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Change in Stack" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit in Stack" }));
     expect(screen.getByRole("heading", { level: 2, name: "Which model takes each step" })).toBeTruthy();
   });
 });

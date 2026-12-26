@@ -35,7 +35,7 @@ export function OllamaRow({ ollama, setup = false }: { ollama: Ollama; setup?: b
           connected
         </span>
       ) : (
-        <button type="button" className="btn sm ghost" disabled={ollama.status === "looking"} onClick={ollama.look}>
+        <button type="button" className="btn sm" disabled={ollama.status === "looking"} onClick={ollama.look}>
           Look again
         </button>
       )}

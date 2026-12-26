@@ -25,6 +25,7 @@
   --d-travel: 0ms;
   --d-panel: var(--d-fade);
   --panel-x: 0px;
+  --panel-from: 0.6;
   --d-swap: var(--d-fade);
   --d-draw: var(--d-fade);
 }
@@ -291,16 +292,16 @@
   box-shadow: none;
 }
 
-/* The side panel comes in from the right as the person opens it. The conversation takes its new width at once, so
-   its text never reflows while the panel moves; closing is immediate. */
+/* The side panel slides in from the window's edge as a shoji panel does on its track, and the conversation glides over
+   to its new place beside it (useGlide in src/look/motion.ts). It has its new width from the first frame, so its text
+   never wraps again on the way. Closing takes the panel away at once, and the conversation glides back. */
 .tpane.slide {
   animation: z-panel var(--d-panel) var(--e-out) backwards;
 }
 
-/* The panel is there from the first frame, so the room the conversation gave up is never empty. */
 @keyframes z-panel {
   from {
-    opacity: 0.6;
+    opacity: var(--panel-from);
     transform: translateX(var(--panel-x));
   }
 }

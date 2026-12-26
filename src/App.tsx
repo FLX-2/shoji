@@ -54,7 +54,7 @@ import { Mark } from "./shell/Mark";
 import { threadsMentioned, type SlashCommand } from "./shell/mention";
 import { Sidebar } from "./shell/Sidebar";
 import { StackDrawer } from "./home/StackDrawer";
-import { Tabs, type TabItem } from "./shell/Tabs";
+import { StateMark, Tabs, type TabItem } from "./shell/Tabs";
 import { WindowControls } from "./shell/WindowControls";
 import { Search, type SearchItem } from "./shell/Search";
 import { Toast, type Note } from "./shell/Toast";
@@ -81,6 +81,9 @@ import { ASIDE_MOST, atLimit, isRunning, threadCost, useThreads } from "./thread
 import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
 import { guessCommand, serverRunning, useServers } from "./thread/useServers";
 import { useTerminals } from "./thread/useTerminals";
+
+/** Said in place of the clipboard's own error, which names a function. */
+const NOT_COPIED = "Couldn't copy. The system kept the clipboard to itself, so try once more.";
 
 /** Why a thread can't start in this folder yet, or null when it can. Each thread works in its own copy of the
  *  project, so changes the person hasn't committed are no reason to wait. */
@@ -808,7 +811,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       stackTest: testFound(),
     });
   const copyDiagnostics = () =>
-    navigator.clipboard.writeText(diagnosticsNow()).then(() => setNote({ text: "Copied diagnostics" }), failed);
+    navigator.clipboard.writeText(diagnosticsNow()).then(() => setNote({ text: "Copied diagnostics" }), () => failed(NOT_COPIED));
   // Opens a bug report on GitHub with the diagnostics filled in, and what went wrong when it starts from a failure.
   // The person submits it there, or doesn't.
   const reportProblem = (problem?: string | null, details = diagnosticsNow()) =>
@@ -864,7 +867,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     reveal: (t) =>
       bridge.revealFolder(t.workdir && !t.committed && !t.discardedAt ? t.workdir : t.repo).catch(failed),
     copyBranch: (t) =>
-      navigator.clipboard.writeText(t.branch).then(() => setNote({ text: `Copied ${t.branch}` }), failed),
+      navigator.clipboard.writeText(t.branch).then(() => setNote({ text: `Copied ${t.branch}` }), () => failed(NOT_COPIED)),
   };
   const menuFor = (t: LedgerThread) => threadMenu(t, actions, liveIds.has(t.id));
   const renamed = (t: LedgerThread, title: string | null) => {
@@ -891,6 +894,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       id: `thread-${t.id}`,
       group: "Threads",
       label: threadTitle(t),
+      mark: <StateMark status={threadState(t, liveIds).status} waiting={askingIds.has(t.id)} />,
       detail: `${t.archivedAt ? "Archived" : askingIds.has(t.id) ? "Waiting for you" : threadState(t, liveIds).status} · ${folderName(t.repo)} · ${when(t.startedAt, new Date())}`,
       terms: `${t.branch} ${t.task} thread ${t.committed ?? ""} ${folderName(t.repo)} changes diff ${dayWords(t.startedAt, new Date())}`,
       run: () => {
@@ -1026,6 +1030,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
           if (!sameStack(next, stack.stack)) stack.save(next).catch(() => {});
         }}
         onOpenStack={() => setSection("stack")}
+        {...(tier !== "balanced" && !racers && { quality: { name: TIERS[tier].label, drop: () => setTier("balanced") } })}
       />
     ),
     draft: homeDraft,
@@ -1250,6 +1255,17 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       return;
     }
     if (!e.defaultPrevented && arrowsInTray(e)) return e.preventDefault();
+    // A page is read with the keys that move down a page, also while the focus is beside it, as on its name in a list.
+    const by = { PageUp: -0.85, PageDown: 0.85, Home: -Infinity, End: Infinity }[e.key];
+    if (by && !e.defaultPrevented && !mod && !e.altKey && !e.shiftKey) {
+      const at = e.target as Element;
+      const view = document.querySelector(".smain, .settings, .agents, .rmain, .convo > .scroll");
+      if (view && !view.contains(at) && !at.closest?.('input, textarea, select, [role="menu"], [role="dialog"], [role="alertdialog"], #side-panel')) {
+        e.preventDefault();
+        view.scrollTo({ top: Number.isFinite(by) ? view.scrollTop + by * view.clientHeight : by < 0 ? 0 : view.scrollHeight });
+        return;
+      }
+    }
     // The box to write in has the focus, and an empty one has nowhere to page to: the conversation has.
     if ((e.key === "PageUp" || e.key === "PageDown") && (e.target as Element).closest?.(".convo form.composer")) {
       const view = document.querySelector(".convo > .scroll");
@@ -1373,7 +1389,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         setPrefs({ listHidden: !prefs.listHidden }), ["mod", "B"], undefined, "thread list threads panel"),
       act(
         "plan",
-        prefs.planFirst ? "Stop checking the plan first" : "Check the plan first",
+        prefs.planFirst ? "Build without checking the plan" : "Check the plan first",
         () => setPrefs({ planFirst: !prefs.planFirst }),
         undefined,
         "For new threads",
@@ -1410,7 +1426,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       data-models={prefs.showModels ? undefined : "hidden"}
       style={lookStyle(prefs, theme)}
     >
-      <header className="titlebar solid" data-many={tabThreads.length > 4 || undefined} data-tauri-drag-region>
+      <header className="titlebar solid" data-many={tabThreads.length > 2 || undefined} data-tauri-drag-region>
         <span className="lockup" data-tauri-drag-region>
           <Mark />
           <span className="word">shoji</span>
@@ -1484,6 +1500,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             agents={codingAgents}
             local={local}
             chatgpt={chatgpt}
+            openaiKey={openaiKey}
+            onSaveOpenAIKey={(key) => bridge.saveKey(key, "openai").then(refreshOpenAIKey)}
+            onForgetOpenAIKey={() => bridge.forgetKey("openai").then(refreshOpenAIKey)}
             openrouter={openrouter}
             gemini={gemini}
             stack={stack.stack}
@@ -1563,7 +1582,10 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 unread={unread}
                 current={section === "threads" ? (opening?.id ?? thread?.id) : undefined}
                 showCosts={prefs.showCosts}
-                onOpen={openRecord}
+                onOpen={(t, pressed) => {
+                  if (pressed) arrive();
+                  return void openRecord(t);
+                }}
                 onNew={openNew}
                 menuFor={menuFor}
                 renaming={renaming}
@@ -1846,6 +1868,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     terminals={terminals}
                     still={motion !== "full"}
                     autoPanel={prefs.autoPanel}
+                    wrapCode={prefs.wrapCode}
                     bar={bar}
                     {...(shownRecord && {
                       menu: menuFor(shownRecord),

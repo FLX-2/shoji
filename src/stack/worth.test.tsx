@@ -61,7 +61,7 @@ describe("a model worth a trial", () => {
     expect(savedPrefs().seenModels).not.toContain(SONNET_6);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Run trial" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Run trial/ }));
     });
     expect(fake.calls.trials[0].stack).toEqual({ ...STACKS.balanced, build: { model: SONNET_6, effort: "medium" } });
     expect(fake.calls.lockWrites).toEqual([]);

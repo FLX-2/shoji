@@ -34,7 +34,7 @@ export function LocalRow({ local, setup = false }: { local: LocalServer; setup?:
       ) : (
         <button
           type="button"
-          className="btn sm ghost"
+          className="btn sm"
           aria-label="Look for LM Studio or llama.cpp again"
           disabled={local.status === "looking"}
           onClick={local.look}

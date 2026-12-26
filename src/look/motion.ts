@@ -1,4 +1,14 @@
-import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 /** How much the interface moves. Full: things rise, slide and hand over. Reduced: short fades only, nothing travels
  *  and nothing loops. Off: nothing moves. Match system follows the system's reduce-motion setting. */
@@ -118,4 +128,114 @@ export function useCount(value: number, known = true): number {
     return () => cancelAnimationFrame(frame);
   }, [value, known]);
   return shown;
+}
+
+/** Slides a part from where it stood to where the page has just put it, over one motion token. Its size is the new
+ *  one from the first frame, so its words don't wrap again on the way. Only at Full motion. */
+function slideFrom(el: Element, x: number, y: number, token: string, ease: string, over: Keyframe = {}) {
+  if (!x && !y) return;
+  el.animate?.([{ ...over, transform: `translate(${x}px, ${y}px)` }, { ...over, transform: "none" }], {
+    duration: tokenMs(token, 220),
+    easing: tokenText(ease, "ease-out"),
+  });
+}
+
+const tokenText = (name: string, fallback: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+
+/** Eases a column to its new middle when `key` changes, as the conversation does when the side panel takes room
+ *  beside it. A change of the window's size moves it at once. */
+export function useGlide(ref: RefObject<HTMLElement | null>, key: unknown) {
+  const middle = useRef<number | null>(null);
+  const was = useRef(key);
+  // Where the page puts it, whatever slide it's in the middle of.
+  const at = (el: HTMLElement) => {
+    let left = el.offsetWidth / 2;
+    for (let e: Element | null = el; e instanceof HTMLElement; e = e.offsetParent) left += e.offsetLeft;
+    return left;
+  };
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(() => (middle.current = at(el)));
+    sizes.observe(el);
+    return () => sizes.disconnect();
+  }, [ref]);
+  useLayoutEffect(() => {
+    if (was.current === key) return;
+    was.current = key;
+    const el = ref.current;
+    const from = middle.current;
+    if (!el || from === null) return;
+    const now = at(el);
+    middle.current = now;
+    if (travels()) slideFrom(el, from - now, 0, "--d-panel", "--e-out");
+  }, [ref, key]);
+}
+
+/** Slides a part out over the edge it came in from, as a picture of itself: the part is gone from the page at once, so
+ *  nothing in it can be pressed or read out on the way. `open` says it's there. Only at Full motion. */
+export function useSlideOut(ref: RefObject<HTMLElement | null>, open: boolean, still: unknown) {
+  const last = useRef<{ el: HTMLElement; box: DOMRect; still: unknown } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (open && el) {
+      const note = () => (last.current = { el, box: el.getBoundingClientRect(), still });
+      note();
+      if (typeof ResizeObserver === "undefined") return;
+      const sizes = new ResizeObserver(note);
+      sizes.observe(el);
+      return () => sizes.disconnect();
+    }
+    const gone = last.current;
+    last.current = null;
+    // Leaving the thread takes its panel along: only closing it slides.
+    if (open || !gone || gone.still !== still || !travels()) return;
+    const copy = gone.el.cloneNode(true) as HTMLElement;
+    copy.removeAttribute("id");
+    for (const named of copy.querySelectorAll("[id]")) named.removeAttribute("id");
+    copy.classList.remove("slide");
+    copy.inert = true;
+    copy.setAttribute("aria-hidden", "true");
+    const { top, width, height } = gone.box;
+    Object.assign(copy.style, { position: "fixed", top: `${top}px`, right: "0", width: `${width}px`, height: `${height}px`, zIndex: "5" });
+    document.querySelector(".app")?.append(copy);
+    const leave = copy.animate?.([{ transform: "none" }, { transform: "translateX(100%)" }], {
+      duration: tokenMs("--d-panel", 360),
+      easing: tokenText("--e-out", "ease-out"),
+      fill: "forwards",
+    });
+    if (!leave) return copy.remove();
+    leave.finished.then(() => copy.remove(), () => copy.remove());
+    return () => copy.remove();
+  }, [ref, open, still]);
+}
+
+/** Moves the rows of a list to their new places when their order changes, so a row that goes from one group to
+ *  another is seen going there. Rows say who they are with `data-row`. Only at Full motion. */
+export function useReorder(ref: RefObject<HTMLElement | null>, order: string) {
+  const places = useRef(new Map<string, number>());
+  const was = useRef(order);
+  useLayoutEffect(() => {
+    const list = ref.current;
+    if (!list || !list.offsetParent) return;
+    const top = list.getBoundingClientRect().top - list.scrollTop;
+    const now = new Map<string, number>();
+    const moved = was.current !== order && travels();
+    was.current = order;
+    const shifts: [Element, number][] = [];
+    for (const row of list.querySelectorAll<HTMLElement>("[data-row]")) {
+      const id = row.dataset.row!;
+      const item = row.closest("li") ?? row;
+      const y = item.getBoundingClientRect().top - top;
+      now.set(id, y);
+      const from = places.current.get(id);
+      if (moved && from !== undefined && Math.abs(from - y) > 1) shifts.push([item, from - y]);
+    }
+    // The row that goes furthest is the one that changed. It passes over the rows that make room for it.
+    const furthest = Math.max(...shifts.map(([, by]) => Math.abs(by)));
+    for (const [item, by] of shifts)
+      slideFrom(item, 0, by, "--d-arrive", "--e-out", Math.abs(by) === furthest ? { zIndex: 1, background: "var(--z1)" } : {});
+    places.current = now;
+  });
 }

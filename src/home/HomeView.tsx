@@ -402,7 +402,7 @@ export function HomeView({
                       ? [{ label: "Check the plan first", checked: planFirst, run: onTogglePlanFirst }]
                       : []),
                     ...(full && onRace && racers.length > 0
-                      ? [{ label: raceLabel(racers), checked: race, run: () => setRacing(!racing) }]
+                      ? [{ label: raceLabel(racers), note: "Cheapest to pass wins", checked: race, run: () => setRacing(!racing) }]
                       : []),
                   ]}
                   onClose={() => setAdding(null)}
@@ -423,6 +423,11 @@ export function HomeView({
               <path d="M3 6h6l2 2h10v11H3z" />
             </svg>
             {repo ? folderName(repo) : "Choose a project"}
+            {others.length > 0 && onChooseProject && (
+              <svg className="dn" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="m3 4.5 3 3 3-3" />
+              </svg>
+            )}
           </button>
           {/* A race runs the task more than once, so it's said in the box while it's on. */}
           {race && (
@@ -494,7 +499,12 @@ export function HomeView({
           <Menu
             at={removing}
             label="Remove from the list"
-            items={others.map((p) => ({ label: folderName(p), run: () => onRemoveProject(p) }))}
+            items={[
+              {
+                group: "Remove which? Its threads stay",
+                items: others.map((p) => ({ label: folderName(p), run: () => onRemoveProject(p) })),
+              },
+            ]}
             onClose={() => setRemoving(null)}
           />
         )}
@@ -536,18 +546,11 @@ export function HomeView({
             <p>{SECTIONS.home.body}</p>
             <ul>
               <li>
-                <kbd>@</kbd> mentions a file, so the plan reads it in full, or hands the task to one step, as in{" "}
-                <code>@plan on sonnet</code>.
+                <kbd>@</kbd> names a file to read, <kbd>/</kbd> starts with one of the project's own commands.
               </li>
+              <li>The words beside Send say how your task will run. Press them to change it.</li>
               <li>
-                The words beside Send say which route Shoji will take: the full task, a quick change that skips the
-                plan, or an answer that changes nothing. Pick another if it reads you wrong, or let a lead decide.
-              </li>
-              <li>
-                <kbd>/</kbd> starts with one of the project's commands from <code>.claude/commands</code>.
-              </li>
-              <li>
-                <b>Check the plan first</b> stops after the plan, so you can change it before anything is built.
+                <b>Check the plan first</b> is on, under <kbd>+</kbd>: you see the plan before anything is built.
               </li>
               <li>Nothing is committed or pushed until you say so.</li>
             </ul>

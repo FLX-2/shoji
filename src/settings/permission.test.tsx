@@ -36,7 +36,9 @@ describe("what runs without asking", () => {
     const ask = screen.getByRole("radio", { name: "Ask" });
     expect(ask.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Auto" }));
-    expect(screen.getByText(/^Commands run on their own in the thread's copy\./)).toBeTruthy();
+    // All three are explained at once, the one in use brighter.
+    expect(document.querySelectorAll(".d.mode")).toHaveLength(3);
+    expect(document.querySelector(".d.mode[data-on]")!.textContent).toMatch(/^Auto Commands run on their own, except/);
     expect(JSON.parse(localStorage.getItem("shoji.prefs")!).permission).toBe("auto");
 
     await act(async () => {

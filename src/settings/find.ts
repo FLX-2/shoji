@@ -17,6 +17,7 @@ export const SETTINGS_ROWS: SettingEntry[] = [
   { page: "interface", label: "Costs", terms: "price money spend spending hide show" },
   { page: "interface", label: "Model names", terms: "hide show" },
   { page: "interface", label: "Open the side panel by itself", terms: "code preview auto follow" },
+  { page: "interface", label: "Wrap long lines in Code", terms: "diff sideways scroll word wrap" },
   { page: "interface", label: "Tell me when a thread needs me", terms: "notifications notify alert badge" },
   { page: "models", label: "Anthropic API key", terms: "claude sign in token credentials provider" },
   { page: "models", label: "OpenAI API key", terms: "gpt token credentials provider" },

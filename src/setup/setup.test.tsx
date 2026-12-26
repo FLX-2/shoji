@@ -43,7 +43,10 @@ describe("first-run setup", () => {
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     expect(screen.getByRole("button", { name: "Start using Shoji" }).hasAttribute("disabled")).toBe(true);
     fireEvent.change(screen.getByLabelText("Anthropic API key"), { target: { value: "sk-ant-test" } });
-    await click("Connect");
+    // The first is Anthropic's; OpenAI's row has its own.
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    });
     expect(fake.calls.savedKeys).toEqual(["sk-ant-test"]);
     // The key is saved, so this is no longer a first run, but setup stays until it's finished.
     expect(screen.getByText("connected")).toBeTruthy();
@@ -184,7 +187,10 @@ describe("first-run setup", () => {
     // Nothing to test until a provider is connected.
     expect(screen.queryByText("Test the stack")).toBeNull();
     fireEvent.change(screen.getByLabelText("Anthropic API key"), { target: { value: "sk-ant-test" } });
-    await click("Connect");
+    // The first is Anthropic's; OpenAI's row has its own.
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    });
     expect(screen.getByText(/Each model answers one short message.*It costs under a cent\./)).toBeTruthy();
 
     await click("Test");

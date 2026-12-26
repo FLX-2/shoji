@@ -58,7 +58,7 @@ export function AsideView({
         {asides.length === 0 ? (
           <div className="empty">
             <h2>Ask on the side</h2>
-            <p>Scout reads the work and answers here, changing nothing. The run never sees it, so ask while it works.</p>
+            <p>Scout reads the work and answers here, changing nothing. A run doesn't see what you ask, so you can ask while it works.</p>
           </div>
         ) : (
           asides.map((aside, i) => <AsideTurn key={i} aside={aside} showCosts={showCosts} />)

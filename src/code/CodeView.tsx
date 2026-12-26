@@ -3,6 +3,7 @@ import { commentOn, isOn, type LineComment } from "./comments";
 import type { DiffLine, FileDiff, Hunk } from "./diff";
 import { highlight, languageOf } from "./syntax";
 import type { Changes } from "./useChanges";
+import { Confirm } from "../shell/Confirm";
 import { stop } from "../shell/focus";
 import { Menu, under } from "../shell/Menu";
 import { nothingIn, UNCOMMITTED, type DiffScope, type Scopes } from "./scope";
@@ -54,6 +55,8 @@ interface CodeViewProps {
   onWriting?: (writing: boolean) => void;
   /** Something is written in the thread's box, whose Send has the one filled button. */
   quiet?: boolean;
+  /** Long lines go on under themselves, so a file is read without scrolling sideways. */
+  wrap?: boolean;
 }
 
 /** The thread's Code: every changed file, its diff, and accept or revert for each. */
@@ -78,6 +81,7 @@ export function CodeView({
   onDrafts,
   onWriting,
   quiet,
+  wrap = true,
 }: CodeViewProps) {
   const [own] = useState(noDrafts);
   const drafts = given ?? own;
@@ -89,6 +93,16 @@ export function CodeView({
   const file = files.find((f) => f.path === chosen) ?? files[0];
   const list = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState(false);
+  // The person keeps files one after another: the next one still to read opens with its own Keep in focus.
+  const [keeping, setKeeping] = useState<string | null>(null);
+  const keep = (path: string) => {
+    onAccept(path);
+    const at = files.findIndex((f) => f.path === path);
+    const next = [...files.slice(at + 1), ...files.slice(0, at)].find((f) => !changes?.accepted.has(f.path));
+    if (!next) return;
+    setKeeping(next.path);
+    onChoose(next.path);
+  };
   const writing = editing || comments.length > 0;
   useEffect(() => {
     onWriting?.(writing);
@@ -121,7 +135,7 @@ export function CodeView({
   }
 
   return (
-    <div className={bar ? "codeview scoped" : "codeview"}>
+    <div className={bar ? "codeview scoped" : "codeview"} data-wrap={wrap || undefined}>
       {bar}
       <nav className="files-list" aria-label="Changed files" ref={list} onKeyDown={move}>
         {files.map((f) => {
@@ -140,11 +154,11 @@ export function CodeView({
               </span>
               <span className="fm">
                 {editable && drafts.edits.has(f.path) ? (
-                  "not saved"
+                  <span className="w">Not saved</span>
                 ) : accepted ? (
-                  "kept"
+                  <span className="w">Kept</span>
                 ) : f.binary ? (
-                  "binary"
+                  <span className="w">Binary</span>
                 ) : (
                   <>
                     {/* A side with nothing to say is left out, so no red mark stands beside a new file. */}
@@ -166,9 +180,10 @@ export function CodeView({
           accepted={editable && !!changes?.accepted.has(file.path)}
           running={running}
           error={error}
-          {...(editable && { onAccept: () => onAccept(file.path), onRevert: () => onRevert(file.path) })}
+          {...(editable && { onAccept: () => keep(file.path), onRevert: () => onRevert(file.path) })}
           comments={comments}
           onComments={onComments}
+          keeping={keeping === file.path}
           onRead={() => onRead(file.path)}
           onEditing={setEditing}
           quiet={quiet}
@@ -205,6 +220,8 @@ function FilePane(props: {
   /** Left out where the view isn't the uncommitted work, which is the only work that can be kept or reverted. */
   onAccept?: () => void;
   onRevert?: () => void;
+  /** Reached by keeping the file before it, so its Keep has the focus. */
+  keeping: boolean;
   comments: LineComment[];
   onComments?: (comments: LineComment[]) => void;
   onRead: () => Promise<string>;
@@ -302,35 +319,15 @@ function FilePane(props: {
             </Fragment>
           ) : confirming ? (
             <Fragment key="confirming">
-              <span className="ask">
-                {file.status === "added" ? "Delete this new file?" : "Discard this file's changes?"}
-              </span>
-              {/* It stands where Revert stood and takes the focus, so neither a second press nor Enter throws the work away. */}
-              <button
-                type="button"
-                className="btn sm"
-                autoFocus
-                onClick={() => setConfirming(false)}
-                onKeyDown={(e) => {
-                  if (e.key !== "Escape") return;
-                  // Esc backs out of the question, rather than closing the panel or stopping a run.
-                  e.stopPropagation();
-                  e.preventDefault();
-                  setConfirming(false);
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => {
+              <Confirm
+                ask={file.status === "added" ? "Delete this new file?" : "Discard this file's changes?"}
+                yes={file.status === "added" ? "Delete" : "Discard"}
+                onYes={() => {
                   setConfirming(false);
                   props.onRevert?.();
                 }}
-              >
-                {file.status === "added" ? "Delete" : "Discard"}
-              </button>
+                onNo={() => setConfirming(false)}
+              />
             </Fragment>
           ) : (
             <Fragment key="actions">
@@ -358,8 +355,10 @@ function FilePane(props: {
                   type="button"
                   className="btn sm"
                   disabled={running}
-                  title={busy ?? "Keep this file's changes and stage it"}
-                  onClick={props.onAccept}
+                  title={busy ?? "Marks this file as read and goes to the next. Nothing is committed yet."}
+                  autoFocus={props.keeping}
+                  // The second half of a double press lands on the next file's Keep, unread.
+                  onClick={(e) => e.detail < 2 && props.onAccept?.()}
                 >
                   Keep
                 </button>
@@ -579,7 +578,7 @@ function Bar({ file }: { file: FileDiff }) {
 }
 
 /** What to say of a file beside its path. That it changed goes without saying. */
-const STATUS = { added: "new file", deleted: "deleted", modified: null };
+const STATUS = { added: "New file", deleted: "Deleted", modified: null };
 
 function baseName(path: string) {
   return path.split("/").pop();

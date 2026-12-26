@@ -160,7 +160,8 @@ button {
   align-items: center;
   /* Room for a mark, the first words of its name and its close. */
   min-width: 112px;
-  max-width: 220px;
+  /* A name is whole where there's room for it, and gives way as more threads open. */
+  max-width: clamp(290px, 23vw, 360px);
   border-radius: var(--r-ctl);
   color: var(--z6);
   font-size: var(--t-md);
@@ -388,7 +389,7 @@ svg.tm {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 260px;
+  max-width: clamp(180px, 17vw, 420px);
   height: 28px;
   padding: 0 10px;
   border: 1px solid var(--hair);
@@ -610,10 +611,6 @@ svg.tm {
 /* When the title bar is short of room, the branch's name goes first, then Search's word, and last the brand's: the
    tabs keep their names. The branch still says its name on hover, and in the thread's row. */
 @media (max-width: 1480px) {
-  .titlebar .branch {
-    max-width: 180px;
-  }
-
   .titlebar[data-many] .bname,
   .titlebar[data-many] .find > :is(.fw, kbd) {
     display: none;
@@ -818,9 +815,18 @@ svg.tm {
   padding-inline: var(--page) calc(var(--page) + 12px);
 }
 
-/* Stack's column stops at a width a row can be read across, and its header stops with it. */
+/* Every page but Receipts reads down one column in the middle, as Home and a thread do, and its header stands over
+   that column: Stack and Agents at --col, Settings at the width of its rows. */
+.app {
+  --col: 1040px;
+}
+
 .mh.page.capped {
-  padding-right: max(calc(var(--page) + 12px), calc(100% - var(--page) - 1040px));
+  padding-inline: max(var(--page), calc((100% - 12px - var(--col)) / 2)) max(calc(var(--page) + 12px), calc((100% - 12px - var(--col)) / 2 + 12px));
+}
+
+.mh.page.capped.set {
+  --col: 760px;
 }
 
 /* Receipts' header ends where the open receipt under it does. */
@@ -831,6 +837,7 @@ svg.tm {
 .mh h1,
 .mh .title {
   margin: 0;
+  white-space: nowrap;
   font-size: var(--t-lg);
   font-weight: 600;
   letter-spacing: -0.01em;

@@ -138,7 +138,7 @@ describe("a pull request after Push", () => {
     expect(document.querySelector(".review .done")?.textContent).toBe("Pull request #12 · 1 check running");
     // While a check runs there's nothing to press: no Push again, no Merge.
     expect(screen.queryByRole("button", { name: /^Push/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Merge pull request/ })).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pull request #12" })));
     expect(fake.calls.revealed).toContain("https://github.com/bob/app/pull/12");
   });
@@ -178,10 +178,10 @@ describe("a pull request after Push", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Push and open PR" })));
     expect(document.querySelector(".review .done")?.textContent).toBe("Pull request #12 · Checks passed");
     expect(fake.calls.merges).toEqual([]);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Merge" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Merge pull request/ })));
     expect(fake.calls.merges).toEqual([{ repo: "/work/pricing-page", number: 12 }]);
     expect(document.querySelector(".review .done")?.textContent).toBe("Pull request #12 · Merged");
-    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Merge pull request/ })).toBeNull();
   });
 
   it("says why GitHub wouldn't merge", async () => {
@@ -189,7 +189,7 @@ describe("a pull request after Push", () => {
     fake.github.pull = pull({ checks: [{ name: "test", state: "passed", url: null, job: 7 }] });
     fake.github.mergeError = "GitHub won't merge it yet: a required check or review is missing.";
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Push and open PR" })));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Merge" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Merge pull request/ })));
     expect(screen.getByText(/GitHub won't merge it yet/)).toBeTruthy();
   });
 

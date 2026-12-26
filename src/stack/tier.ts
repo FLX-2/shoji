@@ -4,11 +4,11 @@ import type { Stack } from "../../runtime/src/stack";
 /** How much a task is worth: the stack moves down for a draft and up for the best result. */
 export type Tier = "draft" | "balanced" | "max";
 
-export const TIERS: Record<Tier, { label: string; does: string }> = {
-  draft: { label: "Draft", does: "Build and Review each move down one model" },
+export const TIERS: Record<Tier, { label: string; does: string; is: string }> = {
+  draft: { label: "Draft", does: "Build and Review each move down one model", is: "Cheapest" },
   // Not "Balanced", which is a stack: one word for one thing.
-  balanced: { label: "Standard", does: "Every role runs on your stack" },
-  max: { label: "Max", does: "Build runs on the Plan model" },
+  balanced: { label: "Standard", does: "Every step runs on your stack", is: "Your stack" },
+  max: { label: "Max", does: "Build runs on the Plan model", is: "Best" },
 };
 
 /** Who makes a model. OpenRouter carries many makers' models, named openrouter/maker/model; everywhere else the
