@@ -103,6 +103,7 @@ const TAURI = `#!/usr/bin/env node
 const { spawn } = require("child_process"), fs = require("fs");
 const config = JSON.parse(fs.readFileSync(process.argv[process.argv.indexOf("--config") + 1], "utf8"));
 fs.writeFileSync("told.json", JSON.stringify({ config, args: process.argv.slice(2, 4) }));
+fs.writeFileSync("src-tauri/Cargo.toml", "rewritten"); fs.writeFileSync("src-tauri/Cargo.lock", "");
 if (fs.existsSync("broken")) { console.error("error[E0308]: mismatched types"); process.exit(101); }
 console.log("     Running \`target/debug/app\`");
 if (fs.existsSync("deaf")) return setTimeout(() => {}, 60000);
@@ -111,7 +112,7 @@ spawn(process.env.SHOJI_TEST_BROWSER, ["--headless", "--no-sandbox", process.env
 
 describe.skipIf(!browser || process.platform === "win32")("a desktop app's own window", () => {
   const project = (more: Record<string, string> = {}) => {
-    const root = tempRepo({ "server.js": SERVER, "page.html": APP, "package.json": '{"devDependencies":{"@tauri-apps/cli":"2"}}', "node_modules/.bin/tauri": TAURI, ...more });
+    const root = tempRepo({ "server.js": SERVER, "page.html": APP, "package.json": '{"devDependencies":{"@tauri-apps/cli":"2"}}', "src-tauri/Cargo.toml": "[package]\n", "node_modules/.bin/tauri": TAURI, ...more });
     fs.chmodSync(path.join(root, "node_modules/.bin/tauri"), 0o755);
     return root;
   };
@@ -131,6 +132,9 @@ describe.skipIf(!browser || process.platform === "win32")("a desktop app's own w
       expect(told.args).toEqual(["dev", "--no-watch"]);
       expect(told.config).toEqual({ identifier: expect.stringMatching(/^app\.shoji\.look\.p[0-9a-f]{12}$/), build: { beforeDevCommand: null, devUrl: url } });
       expect(heard.join("")).toContain("Running");
+      // What the tool changed in the project is put back.
+      expect(fs.readFileSync(path.join(root, "src-tauri/Cargo.toml"), "utf8")).toBe("[package]\n");
+      expect(fs.existsSync(path.join(root, "src-tauri/Cargo.lock"))).toBe(false);
     } finally {
       await preview.close();
     }

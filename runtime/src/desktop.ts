@@ -58,6 +58,7 @@ export async function openTauriWindow({ root, url, hear, buildMs = BUILD_MS, win
   // The preview's own server is up, so Tauri starts none. Null takes a setting out.
   fs.writeFileSync(config, JSON.stringify({ identifier, build: { beforeDevCommand: null, devUrl: url } }));
   forget();
+  const asItWas = keep(path.join(root, "src-tauri"));
   const child = spawn(`${tauriCommand(root)} --no-watch --config "${config}"`, {
     cwd: root,
     shell: true,
@@ -87,6 +88,7 @@ export async function openTauriWindow({ root, url, hear, buildMs = BUILD_MS, win
   child.on("exit", (code) => (ended = code));
   const close = async () => {
     stopTree(child);
+    asItWas();
     // WebView2 lets go of its folder a moment after its window is gone.
     await new Promise((resolve) => setTimeout(resolve, 500));
     try {
@@ -110,7 +112,7 @@ export async function openTauriWindow({ root, url, hear, buildMs = BUILD_MS, win
         return page;
       }
       if (ended !== undefined) throw new Error(running ? "The app closed as soon as it opened." : `The app didn't build:\n${tail(said)}`);
-      if (running && Date.now() - running > windowMs) throw new Error("The app started, but Shoji couldn't connect to its window.");
+      if (running && Date.now() - running > windowMs) throw new Error(`The app started, but Shoji couldn't connect to its window.${process.platform === "win32" ? " If Shoji is running as administrator, open it as usual instead: Windows shuts that connection for administrators." : ""}`);
       if (Date.now() > late) throw new Error(`The app hadn't finished building after ${Math.round(buildMs / 60_000)} minutes.`);
       await new Promise((resolve) => setTimeout(resolve, 300));
     }
@@ -118,6 +120,24 @@ export async function openTauriWindow({ root, url, hear, buildMs = BUILD_MS, win
     await close();
     throw error;
   }
+}
+
+/** Tauri's tool rewrites a project's Cargo files as it starts, and its build writes schemas. Neither is part of the
+ *  thread's change, so this returns a way to put them back. */
+function keep(dir: string): () => void {
+  const files = ["Cargo.toml", "Cargo.lock"].map((name) => {
+    const file = path.join(dir, name);
+    return { file, held: fs.existsSync(file) ? fs.readFileSync(file) : undefined };
+  });
+  const schemas = path.join(dir, "gen");
+  const hadSchemas = fs.existsSync(schemas);
+  return () => {
+    for (const { file, held } of files) {
+      if (!held) fs.rmSync(file, { force: true });
+      else if (!fs.existsSync(file) || !fs.readFileSync(file).equals(held)) fs.writeFileSync(file, held);
+    }
+    if (!hadSchemas) fs.rmSync(schemas, { recursive: true, force: true });
+  };
 }
 
 /** The app's page behind a DevTools port, once it's there. */
