@@ -1,0 +1,26 @@
+# An experiment, not for main: can Shoji see and click a Tauri app's own window on Windows?
+name: Spike window
+on:
+  push:
+    branches: [claude/project-thread-0d3t25]
+    paths: ["spike/**", ".github/workflows/spike-window.yml"]
+permissions:
+  contents: read
+  checks: write
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm install --no-audit --no-fund
+        working-directory: spike/tauri
+      - run: Copy-Item -Recurse src-tauri/icons spike/tauri/src-tauri/icons
+      - run: node spike/look.mjs
+      # Artifacts can't be read where this is written, so what it found goes on check runs.
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: node spike/report.mjs
