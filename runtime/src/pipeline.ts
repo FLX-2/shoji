@@ -5,10 +5,11 @@ import { BUILD_TURNS, MAX_TOKENS, OUT_OF_TURNS, runAgent, whole } from "./agent"
 import { type Attachments, withAttachments } from "./attachments";
 import fs from "node:fs";
 import path from "node:path";
-import { runCommand } from "./commands";
+import { type Hear, runCommand } from "./commands";
 import { removeCopy, scratchCopy } from "./copy";
 import type { CheckResult, Emit, ThreadResult } from "./events";
 import type { Comparison } from "./compare";
+import { tauriCommand } from "./desktop";
 import { diffOf, discardWork, nothingCommitted } from "./git";
 import { projectInstructions, projectNotes } from "./instructions";
 import { type Earlier, lastChecks, saidBefore } from "./earlier";
@@ -16,6 +17,7 @@ import { holdToSeen, lookBlocks, LOOKED_THE_SAME, sentence, type Shown, unseenIn
 import { BudgetExceeded, Meter, RefusedError } from "./meter";
 import * as prompts from "./prompts";
 import { type Mcp, NO_MCP } from "./mcp";
+import type { Page } from "./page";
 import { desktopApp, pagesFor } from "./pages";
 import { NO_PREVIEW, OPEN_PREVIEW, type Preview } from "./preview";
 import { providerOf } from "./models";
@@ -98,7 +100,14 @@ export interface ThreadInput {
   look?: (pages: string[]) => Promise<Comparison>;
   /** Review may use the running app, not only see its pages, and keeps a screenshot of each thing it did here. */
   useDir?: string;
+  /** Opens a desktop app's own window for Review to use, on a computer where Shoji can. It's asked about first. */
+  openWindow?: OpenWindow;
 }
+
+type OpenWindow = (options: { root: string; url: string; hear: Hear }) => Promise<Page>;
+/** The app as it stood when Review was given it: words and a picture. */
+type Stand = Awaited<ReturnType<AppUse["start"]>>;
+const words = (stand: Stand) => stand.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
 
 export interface FolderCheck {
   /** The folder, relative to the project, with / between names. "." is the whole project. */
@@ -348,7 +357,8 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       let said: string;
       if (blocks.length) {
         const app = desktopApp(workspace.root);
-        const window = input.useDir === undefined || !page ? undefined : await openToUse(page, input.useDir);
+        const { window, why } = input.useDir === undefined || !page ? {} : await openToUse(page, input.useDir, !!app);
+        const real = window?.real;
         const byHand = isAgentModel(stack.review.model);
         const seen = [
           ...blocks,
@@ -357,18 +367,26 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
             type: "text" as const,
             text: `The screenshots above show the running app, before the change and after it.${
               app
-                ? ` This is a desktop app built with ${app}, and they show its page in a plain browser, without what the app itself gives it. A page that only waits or fails for that reason isn't the change's fault: say SEEN: no.`
+                ? ` This is a desktop app built with ${app}, and they show its page in a plain browser, without what the app itself gives it. A page that only waits or fails for that reason isn't the change's fault: ${
+                    real ? "judge by the app's own window below." : "say SEEN: no."
+                  }`
                 : ""
-            }${window ? `\n\n${byHand ? prompts.CAN_ASK_FOR_USE : prompts.CAN_USE}\n\n${page} as it is now. ${window.now}` : ""}`,
+            }${
+              window
+                ? `\n\n${byHand ? prompts.CAN_ASK_FOR_USE : prompts.CAN_USE}\n\n${real ? "The app's own window, just started from the work as it is now, as if for the first time" : `${page} as it is now`}. ${words(window.now)}`
+                : ""
+            }`,
           },
-        ];
+          // The page in a browser was shown above. The app's own window wasn't.
+          ...(real ? window.now.filter((b) => b.type === "image") : []),
+        ] as Anthropic.ContentBlockParam[];
         try {
           said = !window ? await ask(seen) : byHand ? await askToUse(seen, window.app, ask) : verdictFirst(await reviewByUse(seen, window.app));
           // One that used the app and found it wrong has seen enough to say so.
           const foundWrong = !!window?.app.tried().length && !approves(said);
           if (foundWrong) said = withoutSeen(said);
           else unseen = unseenIn(said) ?? (same && !window?.app.tried().length ? LOOKED_THE_SAME : undefined);
-          if (unseen && app) unseen = "This is a desktop app, and Shoji can only open its page in a browser for now.";
+          if (unseen && app && !real) unseen = why ?? "This is a desktop app, and Shoji can only open its page in a browser here.";
         } catch (error) {
           if (!cantSee(error)) throw error;
           unseen = "The model on the Review step couldn't read the pictures.";
@@ -380,20 +398,54 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
       state.unseen = unseen;
       return holdToSeen(said, unseen);
     });
-  /** The app's window for Review to use, and what can be used on it. Nothing when it can't be opened: the review
-   *  goes on with the screenshots it has. */
-  const openToUse = async (page: string, dir: string) => {
-    const app = appUse({
-      open: () => preview.open(page, 1280),
-      dir,
-      onUse: ({ did, shot }) => emit({ type: "used", step: "review", did, ...(shot && { shot }), at: Date.now() }),
-    });
+  /** The app's window for Review to use, and how it stands: a desktop app's own where Shoji can open one and may,
+   *  or the page in a browser. Nothing when neither opens: the review goes on with the screenshots it has. */
+  const openToUse = async (page: string, dir: string, desktop: boolean): Promise<{ window?: { app: AppUse; now: Stand; real: boolean }; why?: string }> => {
+    const use = async (open: () => Promise<Page>, real: boolean) => {
+      const app = appUse({
+        open,
+        paths: !real,
+        dir,
+        onUse: ({ did, shot }) => emit({ type: "used", step: "review", did, ...(shot && { shot }), at: Date.now() }),
+      });
+      try {
+        return { app, now: await app.start(), real };
+      } catch (error) {
+        await app.close().catch(() => {});
+        throw error;
+      }
+    };
+    let why: string | undefined;
+    if (desktop && input.openWindow) {
+      const command = tauriCommand(workspace.root);
+      const allowed = await askAbout("review")?.(command, false, "To open the app's own window and try the change in it.");
+      if (allowed)
+        try {
+          return { window: await use(() => openWindow(command, input.openWindow!), true) };
+        } catch (error) {
+          why = sentence(`Shoji couldn't use the app's own window: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      else why = "This is a desktop app, and Shoji wasn't allowed to open its window.";
+    }
     try {
-      const now = (await app.start()).flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
-      return { app, now };
+      return { window: await use(() => preview.open(page, 1280), false), why };
     } catch {
-      await app.close().catch(() => {});
-      return undefined;
+      return { why };
+    }
+  };
+  /** Builds the desktop app and opens its window, shown to the person as the command it is. */
+  const openWindow = async (command: string, open: OpenWindow) => {
+    const at = Date.now();
+    emit({ type: "command", step: "review", command, status: "running", at });
+    const tell = teller((text) => emit({ type: "output", step: "review", text }));
+    let ok = false;
+    try {
+      const page = await open({ root: workspace.root, url: await preview.address(), hear: tell.hear });
+      ok = true;
+      return page;
+    } finally {
+      tell.end();
+      emit({ type: "command", step: "review", command, status: "done", ok, seconds: (Date.now() - at) / 1000 });
     }
   };
   /** A review that uses the app with a tool, one thing at a time, until it answers. */

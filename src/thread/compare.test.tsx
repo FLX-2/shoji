@@ -194,7 +194,7 @@ describe("a run's pages before and after", () => {
     const fake = await startThread();
     await fake.emit(build, built, reviewing, used(1, 'Pressed "Billing"'));
     expect(panelShows()).toBe("Preview");
-    expect(screen.getAllByText(/Pressed "Billing" in the app/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Pressed "Billing"/).length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: 'The app after Review pressed "Billing"' }).getAttribute("src")).toBe(
       `data:image/png;base64,${btoa(`${SHOTS}/used-1.png`)}`,
     );

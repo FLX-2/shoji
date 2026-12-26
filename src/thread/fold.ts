@@ -341,7 +341,7 @@ export function doingLabel(doing: Doing): string {
     case "look_at_page":
       return `Looking at ${target}`;
     case "use_app":
-      return `${target} in the app`;
+      return target;
     case "read_skill":
       return `Reading the ${target} skill`;
     default:

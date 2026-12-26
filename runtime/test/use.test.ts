@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentJob, AgentOutcome } from "../src/agentCli";
 import { Browser, findBrowser } from "../src/browser";
 import type { Comparison } from "../src/compare";
+import { canOpenWindow, openTauriWindow, tauriCommand } from "../src/desktop";
 import type { RuntimeEvent } from "../src/events";
 import { agentModels } from "../src/found";
 import { unseenIn, verdictFirst } from "../src/look";
@@ -96,6 +97,60 @@ describe.skipIf(!browser)("using a running app in a headless browser", () => {
   }, 90_000);
 });
 
+/** Stands in for Tauri's tool on Linux: "builds", then opens a browser at the address its settings give, on the
+ *  port WebView2 would be told of. */
+const TAURI = `#!/usr/bin/env node
+const { spawn } = require("child_process"), fs = require("fs");
+const config = JSON.parse(fs.readFileSync(process.argv[process.argv.indexOf("--config") + 1], "utf8"));
+fs.writeFileSync("told.json", JSON.stringify({ config, args: process.argv.slice(2, 4) }));
+if (fs.existsSync("broken")) { console.error("error[E0308]: mismatched types"); process.exit(101); }
+console.log("     Running \`target/debug/app\`");
+if (fs.existsSync("deaf")) return setTimeout(() => {}, 60000);
+spawn(process.env.SHOJI_TEST_BROWSER, ["--headless", "--no-sandbox", process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, "--user-data-dir=" + process.env.WEBVIEW2_USER_DATA_FOLDER, config.build.devUrl], { stdio: "ignore" });
+`;
+
+describe.skipIf(!browser || process.platform === "win32")("a desktop app's own window", () => {
+  const project = (more: Record<string, string> = {}) => {
+    const root = tempRepo({ "server.js": SERVER, "page.html": APP, "package.json": '{"devDependencies":{"@tauri-apps/cli":"2"}}', "node_modules/.bin/tauri": TAURI, ...more });
+    fs.chmodSync(path.join(root, "node_modules/.bin/tauri"), 0o755);
+    return root;
+  };
+
+  it("opens under an identifier of its own, on the server that's already up, and is used like a page", async () => {
+    process.env.SHOJI_TEST_BROWSER = browser!;
+    const root = project();
+    const preview = previewFor(root, "node server.js", () => Browser.launch(browser!));
+    const heard: string[] = [];
+    try {
+      const url = await preview.address();
+      const app = appUse({ open: () => openTauriWindow({ root, url, hear: (t) => heard.push(t) }), paths: false });
+      expect(textOf(await app.start())).toContain('1. switch "Evil mode" (off)');
+      expect(textOf(await app.use({ action: "press", target: "Evil mode", text: "" }))).toContain('"Evil mode" (on)');
+      await app.close();
+      const told = JSON.parse(fs.readFileSync(path.join(root, "told.json"), "utf8"));
+      expect(told.args).toEqual(["dev", "--no-watch"]);
+      expect(told.config).toEqual({ identifier: expect.stringMatching(/^app\.shoji\.look\.p[0-9a-f]{12}$/), build: { beforeDevCommand: null, devUrl: url } });
+      expect(heard.join("")).toContain("Running");
+    } finally {
+      await preview.close();
+    }
+  }, 90_000);
+
+  it("says why when the app doesn't build, or its window can't be reached", async () => {
+    const url = "http://localhost:1/";
+    await expect(openTauriWindow({ root: project({ broken: "" }), url })).rejects.toThrow(/didn't build:\nerror\[E0308\]/);
+    await expect(openTauriWindow({ root: project({ deaf: "" }), url, windowMs: 500 })).rejects.toThrow("couldn't connect to its window");
+  }, 90_000);
+
+  it("is offered only where Shoji can see into it", () => {
+    expect(canOpenWindow("Tauri", "win32")).toBe(true);
+    expect(canOpenWindow("Tauri", "darwin")).toBe(false);
+    expect(canOpenWindow("Electron", "win32")).toBe(false);
+    expect(canOpenWindow(undefined, "win32")).toBe(false);
+    expect(tauriCommand(tempRepo({ "src-tauri/Cargo.toml": "" }))).toBe("cargo tauri dev");
+  });
+});
+
 /** An app's window without a browser: one switch, which `works` says whether it does anything. */
 function fakePage(works = true) {
   let on = false;
@@ -157,9 +212,9 @@ describe("a review that uses the app", () => {
   /** A thread that changes a stylesheet, reviewed by `answer`, with `works` saying whether the switch does anything. */
   async function run(
     answer: (request: ModelRequest, nth: number) => ReturnType<typeof reply>,
-    { works = true, stack = STACKS.balanced as Stack, agent }: { works?: boolean; stack?: Stack; agent?: (job: AgentJob) => Promise<AgentOutcome> } = {},
+    { works = true, stack = STACKS.balanced as Stack, agent, window }: { works?: boolean; stack?: Stack; agent?: (job: AgentJob) => Promise<AgentOutcome>; window?: { allow: boolean; open?: () => Promise<Page> } } = {},
   ) {
-    const root = tempRepo({ "src/app.css": "a {}\n" });
+    const root = tempRepo({ "src/app.css": "a {}\n", ...(window && { "src-tauri/tauri.conf.json": "{}" }) });
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shoji-use-"));
     const png = (name: string) => {
       const file = path.join(dir, name);
@@ -172,6 +227,7 @@ describe("a review that uses the app", () => {
     const opened: ReturnType<typeof fakePage>[] = [];
     const preview: Preview = {
       ...NO_PREVIEW,
+      address: async () => "http://localhost:5173/",
       open: async () => {
         opened.push(fakePage(works));
         return opened.at(-1)!.page;
@@ -199,6 +255,7 @@ describe("a review that uses the app", () => {
       emit: (e) => events.push(e),
       look: async () => compared,
       useDir: dir,
+      ...(window && { ask: async () => window.allow, openWindow: window.open }),
       preview,
     });
     return { result, events, opened, reviews: provider.requests.filter((r) => roleOf(r) === "reviewer") };
@@ -245,5 +302,35 @@ describe("a review that uses the app", () => {
     expect(asked[0]).toContain('each starting with "USE:"');
     expect(asked[1]).toMatch(/What came of it, in order:[\s\S]*\(on\)[\s\S]*\(off\)/);
     expect(opened[0].calls).toEqual(["Evil mode", "Evil mode", "closed"]);
+  });
+
+  it("asks before it opens a desktop app, then judges by its own window", async () => {
+    const window = fakePage();
+    const { result, events, reviews, opened } = await run(
+      (_, nth) => (nth ? reply([{ text: "VERDICT: APPROVE\nSEEN: yes\nLOOK: 9/10" }]) : press()),
+      { window: { allow: true, open: async () => window.page } },
+    );
+    expect(events).toContainEqual(expect.objectContaining({ type: "ask", step: "review", command: "cargo tauri dev" }));
+    expect(events).toContainEqual(expect.objectContaining({ type: "command", command: "cargo tauri dev", status: "done", ok: true }));
+    expect(JSON.stringify(reviews[0].messages[0].content)).toContain("The app's own window, just started");
+    expect(window.calls).toEqual(["Evil mode", "closed"]);
+    expect(opened).toHaveLength(0);
+    expect(result.unseen).toBeUndefined();
+  });
+
+  it("says why it saw only a browser's copy of a desktop app", async () => {
+    const no = () => reply([{ text: "VERDICT: APPROVE\nSEEN: no, it was still loading" }]);
+    const refused = await run(no, { window: { allow: false, open: async () => fakePage().page } });
+    expect(refused.result.unseen).toBe("This is a desktop app, and Shoji wasn't allowed to open its window.");
+    const broken = await run(no, {
+      window: {
+        allow: true,
+        open: async () => {
+          throw new Error("The app closed as soon as it opened.");
+        },
+      },
+    });
+    expect(broken.result.unseen).toBe("Shoji couldn't use the app's own window: The app closed as soon as it opened.");
+    expect(broken.opened).toHaveLength(1);
   });
 });

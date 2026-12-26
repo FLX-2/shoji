@@ -2514,14 +2514,16 @@
   color: var(--z8);
 }
 
-.pvbar .pvtried {
-  flex: 1;
-  min-width: 0;
+/* What Review did, over the picture of what came of it. */
+.pvtried {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-height: 40px;
+  padding: 0 10px 0 18px;
+  border-bottom: 1px solid var(--hair);
   font-size: var(--t-sm);
-  color: var(--z8);
+  color: var(--z9);
 }
 
 .pvtried .did {

@@ -14,7 +14,8 @@ import { writeNotes, type NotesEvent } from "./notes";
 import { runThread } from "./pipeline";
 import { NO_PREVIEW, previewFor } from "./preview";
 import { comparer } from "./compare";
-import { canServe } from "./pages";
+import { canOpenWindow, openTauriWindow } from "./desktop";
+import { canServe, desktopApp } from "./pages";
 import { defaultChecks, folderChecks } from "./project";
 import { connect, unreachable } from "./connect";
 import { inbox } from "./inbox";
@@ -515,6 +516,7 @@ async function main() {
       preview,
       ...(values["can-serve"] && values.json && { canServe: true }),
       ...(pages && values["look-review"] && { look: (paths) => pages.take(opens ? paths : []), useDir: values["shots-dir"] }),
+      ...(canOpenWindow(desktopApp(root)) && { openWindow: openTauriWindow }),
     });
     process.exitCode = ["ready", "planned", "answered"].includes(result.status) ? 0 : 1;
     // The pages Build or Review looked at, before and after the work, for the person to compare. No model is called.

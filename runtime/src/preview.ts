@@ -54,6 +54,8 @@ export interface Preview {
   shoot(path: string, width: number): Promise<Look>;
   /** A page to use, with cookies and storage of its own. Close it after. Throws when the page can't be shown. */
   open(path: string, width: number): Promise<Page>;
+  /** The dev server's address, starting it if it isn't up. Throws when it can't start. */
+  address(): Promise<string>;
   /** Stops the dev server until the next look, so another can have its port. False when it isn't this one's to stop. */
   rest(): Promise<boolean>;
   close(): Promise<void>;
@@ -70,6 +72,9 @@ export const NO_PREVIEW: Preview = {
   open: async () => {
     throw new Error("There is no preview.");
   },
+  address: async () => {
+    throw new Error("There is no preview.");
+  },
   rest: async () => false,
   close: async () => {},
 };
@@ -82,7 +87,7 @@ export function localUrl(line: string): string | undefined {
   return found?.[0].replace(/[.,;]+$/, "");
 }
 
-function freePort(): Promise<number> {
+export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.unref();
@@ -213,6 +218,7 @@ export function previewFor(root: string, devCommand: string, launch: () => Promi
       const { url, browser } = await ready();
       return browser.open(new URL(path || "/", url).href, width, 800, true);
     },
+    address: async () => (await ready()).url,
     async rest() {
       const live = await started?.catch(() => null);
       if (!live?.child) return false;

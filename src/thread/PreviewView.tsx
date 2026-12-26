@@ -270,26 +270,6 @@ export function PreviewView({
           </div>
         )}
         {comparing && compare.pages.length === 1 && <span className="pvpath">{compare.pages[0].path}</span>}
-        {trying && (
-          <div className="pvtried">
-            <span className="did" title={trying.did}>
-              {trying.did}
-            </span>
-            {tried.length > 1 && (
-              <>
-                <span className="n">
-                  {place + 1} of {tried.length}
-                </span>
-                <button type="button" className="btn sm ghost" disabled={place === 0} onClick={() => setAt(place - 1)}>
-                  Back
-                </button>
-                <button type="button" className="btn sm ghost" disabled={place === tried.length - 1} onClick={() => setAt(place + 1)}>
-                  Next
-                </button>
-              </>
-            )}
-          </div>
-        )}
         {live && (
           <>
             <form
@@ -345,6 +325,26 @@ export function PreviewView({
           </div>
         )}
       </div>
+      {trying && (
+        <div className="pvtried">
+          <span className="did" title={trying.did}>
+            {trying.did}
+          </span>
+          {tried.length > 1 && (
+            <>
+              <span className="n">
+                {place + 1} of {tried.length}
+              </span>
+              <button type="button" className="btn sm ghost" disabled={place === 0} onClick={() => setAt(place - 1)}>
+                Back
+              </button>
+              <button type="button" className="btn sm ghost" disabled={place === tried.length - 1} onClick={() => setAt(place + 1)}>
+                Next
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <div className="pvstage" ref={stage}>
         {trying ? (
           <TriedShot tried={trying} readShot={readShot} />
