@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-26: A double press does one thing
+
+Repeated: nothing.
+Generic: nothing.
+Missed: a second quick press on Accept and commit pushed the branch and opened a pull request, and one on Send stopped the run just sent. The box had guarded the opposite swap, Stop to Send, since an earlier audit, and nobody asked where else one button takes another's place. The tests press each button once.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-26: An audit of the whole app's polish
 
 Repeated: the owner asked for an audit "once more", this time of the complete app. The three before it were narrow and none looked at every place.

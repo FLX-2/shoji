@@ -143,6 +143,20 @@ describe("a pull request after Push", () => {
     expect(fake.calls.revealed).toContain("https://github.com/bob/app/pull/12");
   });
 
+  it("doesn't push with the second half of a double press on Accept and commit", async () => {
+    const fake = await committedThread();
+    fake.github.pull = pull();
+    const push = screen.getByRole("button", { name: "Push and open PR" });
+    await act(async () => fireEvent.click(push, { detail: 2 }));
+    await act(async () => fireEvent.keyDown(document.body, { key: "Enter", ctrlKey: true }));
+    expect(fake.calls.pushes).toHaveLength(0);
+
+    // A moment later the press is meant for it.
+    await act(async () => new Promise((done) => setTimeout(done, 550)));
+    await act(async () => fireEvent.click(push, { detail: 1 }));
+    expect(fake.calls.pushes).toHaveLength(1);
+  });
+
   it("turns a failed check and a comment into a fix on the person's press, then pushes the fix", async () => {
     const fake = await committedThread();
     fake.github.pull = failing();

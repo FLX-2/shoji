@@ -98,6 +98,25 @@ describe("a composer that rests", () => {
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Changes" }).value).toBe("Make it green");
   });
 
+  it("doesn't stop the run it just sent with the second press of a double click", () => {
+    vi.useFakeTimers();
+    const onStop = vi.fn();
+    function Sending() {
+      const [on, setOn] = useState(false);
+      return <Composer label="Changes" placeholder="" onSend={() => setOn(true)} onQueue={() => {}} {...(on && { onStop })} />;
+    }
+    render(<Sending />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Changes" }), { target: { value: "Make it green" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Send/ }), { detail: 1 });
+    const stop = screen.getByRole("button", { name: /^Stop/ });
+    fireEvent.click(stop, { detail: 2 });
+    expect(onStop).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(600);
+    fireEvent.click(stop, { detail: 1 });
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
   it("never rests unless it is asked to", () => {
     const { form } = composer({ rests: false });
     expect(form.className).toBe("composer");

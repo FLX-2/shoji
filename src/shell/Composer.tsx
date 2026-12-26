@@ -129,12 +129,13 @@ export function Composer({
   // While a run works, what's written can go to the step that's working, or wait for the run's end.
   const whileRunning = !!onStop && !!(onSteer || onQueue);
   const ready = (text.trim() !== "" || (!!wordless && !onStop)) && !blocked && (!onStop || whileRunning);
-  // Send takes Stop's place once the run has ended. A second press meant for Stop mustn't send what's written.
-  const stopGone = useRef(-Infinity);
+  // Send and Stop take each other's place as a run starts and ends. A second press meant for the one that was there
+  // mustn't press the other: it would stop the run just sent, or send what's written.
+  const swapped = useRef(-Infinity);
   const hadStop = useRef(!!onStop);
   if (hadStop.current !== !!onStop) {
     hadStop.current = !!onStop;
-    if (!onStop) stopGone.current = performance.now();
+    swapped.current = performance.now();
   }
   const box = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
@@ -232,8 +233,8 @@ export function Composer({
       // mustn't pick one of them.
       onClickCapture={(e) => {
         const early = (at: number) => performance.now() - at < 500;
-        const onSend = !!(e.target as Element).closest?.(".send:not(.stop)");
-        if (e.detail > 0 && e.target !== box.current && (early(openedAt.current) || (onSend && early(stopGone.current)))) {
+        const onSend = !!(e.target as Element).closest?.(".send");
+        if (e.detail > 0 && e.target !== box.current && (early(openedAt.current) || (onSend && early(swapped.current)))) {
           e.preventDefault();
           e.stopPropagation();
         }
