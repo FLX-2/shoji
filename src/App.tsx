@@ -54,7 +54,7 @@ import { Mark } from "./shell/Mark";
 import { threadsMentioned, type SlashCommand } from "./shell/mention";
 import { Sidebar } from "./shell/Sidebar";
 import { StackDrawer } from "./home/StackDrawer";
-import { Tabs, type TabItem } from "./shell/Tabs";
+import { StateMark, Tabs, type TabItem } from "./shell/Tabs";
 import { WindowControls } from "./shell/WindowControls";
 import { Search, type SearchItem } from "./shell/Search";
 import { Toast, type Note } from "./shell/Toast";
@@ -81,6 +81,9 @@ import { ASIDE_MOST, atLimit, isRunning, threadCost, useThreads } from "./thread
 import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
 import { guessCommand, serverRunning, useServers } from "./thread/useServers";
 import { useTerminals } from "./thread/useTerminals";
+
+/** Said in place of the clipboard's own error, which names a function. */
+const NOT_COPIED = "Couldn't copy. The system kept the clipboard to itself, so try once more.";
 
 /** Why a thread can't start in this folder yet, or null when it can. Each thread works in its own copy of the
  *  project, so changes the person hasn't committed are no reason to wait. */
@@ -808,7 +811,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       stackTest: testFound(),
     });
   const copyDiagnostics = () =>
-    navigator.clipboard.writeText(diagnosticsNow()).then(() => setNote({ text: "Copied diagnostics" }), failed);
+    navigator.clipboard.writeText(diagnosticsNow()).then(() => setNote({ text: "Copied diagnostics" }), () => failed(NOT_COPIED));
   // Opens a bug report on GitHub with the diagnostics filled in, and what went wrong when it starts from a failure.
   // The person submits it there, or doesn't.
   const reportProblem = (problem?: string | null, details = diagnosticsNow()) =>
@@ -864,7 +867,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     reveal: (t) =>
       bridge.revealFolder(t.workdir && !t.committed && !t.discardedAt ? t.workdir : t.repo).catch(failed),
     copyBranch: (t) =>
-      navigator.clipboard.writeText(t.branch).then(() => setNote({ text: `Copied ${t.branch}` }), failed),
+      navigator.clipboard.writeText(t.branch).then(() => setNote({ text: `Copied ${t.branch}` }), () => failed(NOT_COPIED)),
   };
   const menuFor = (t: LedgerThread) => threadMenu(t, actions, liveIds.has(t.id));
   const renamed = (t: LedgerThread, title: string | null) => {
@@ -891,6 +894,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       id: `thread-${t.id}`,
       group: "Threads",
       label: threadTitle(t),
+      mark: <StateMark status={threadState(t, liveIds).status} waiting={askingIds.has(t.id)} />,
       detail: `${t.archivedAt ? "Archived" : askingIds.has(t.id) ? "Waiting for you" : threadState(t, liveIds).status} · ${folderName(t.repo)} · ${when(t.startedAt, new Date())}`,
       terms: `${t.branch} ${t.task} thread ${t.committed ?? ""} ${folderName(t.repo)} changes diff ${dayWords(t.startedAt, new Date())}`,
       run: () => {
@@ -1422,7 +1426,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       data-models={prefs.showModels ? undefined : "hidden"}
       style={lookStyle(prefs, theme)}
     >
-      <header className="titlebar solid" data-many={tabThreads.length > 4 || undefined} data-tauri-drag-region>
+      <header className="titlebar solid" data-many={tabThreads.length > 3 || undefined} data-tauri-drag-region>
         <span className="lockup" data-tauri-drag-region>
           <Mark />
           <span className="word">shoji</span>

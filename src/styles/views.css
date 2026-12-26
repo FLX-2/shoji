@@ -818,7 +818,7 @@
 /* While a run works its words change with each step. They keep one width, so the tabs beside them hold still, and
    end where they always do, beside the branch. */
 .tslot .stage[data-running] {
-  width: 196px;
+  width: 216px;
   justify-content: flex-end;
 }
 
@@ -1787,6 +1787,7 @@
 
   .composer.resting textarea {
     height: 1.55em;
+    min-height: 0;
     overflow: hidden;
     white-space: nowrap;
   }
@@ -2735,12 +2736,13 @@
   color: var(--z7);
 }
 
-/* Named as quietly as the panel's other empty pages are. */
+/* Named as the app's other empty pages are. */
 .pvstage > .note h2 {
   margin: 0 0 8px;
-  font-size: var(--t-lg);
+  font-size: var(--t-2xl);
   font-weight: 500;
-  color: var(--z8);
+  letter-spacing: -0.02em;
+  color: var(--z10);
 }
 
 .pvstage > .note p + p {
@@ -3066,13 +3068,6 @@
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
-}
-
-/* A side panel with nothing in it yet says so quietly: the thread beside it is what's going on. */
-.codeview > .empty h2 {
-  font-size: var(--t-lg);
-  letter-spacing: 0;
-  color: var(--z8);
 }
 
 .codeview > .empty {
@@ -3858,7 +3853,7 @@
 
   .rtable .rrow,
   .rtable.one .rrow {
-    grid-template-columns: minmax(0, 1fr) 116px 52px;
+    grid-template-columns: minmax(0, 1fr) 122px 52px;
   }
 
   .rtable .rrow .on {
@@ -3866,8 +3861,8 @@
   }
 }
 
-/* With text at twice its size in the smallest window, the receipt stands under the list. */
-@media (max-width: 760px) {
+/* With larger text in a small window, the receipt stands under the list, and both are read whole. */
+@media (max-width: 880px) {
   .receipts {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: max-content;
@@ -4032,8 +4027,9 @@ button.rrow:focus-visible {
 }
 
 /* A long name shows its first lines, and is whole on hover. */
-.rpane h2,
-.agents h2 button {
+.rpane h2 {
+  /* In a low window the pane scrolls; its name never gives up its height. */
+  min-height: max-content;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -4073,6 +4069,21 @@ button.rrow:focus-visible {
   display: flex;
   justify-content: space-between;
   gap: var(--s-3);
+}
+
+/* The figures' names wrap where there's no room, rather than lose their ends. */
+.rpane .lines.quiet li > span:first-child {
+  white-space: normal;
+}
+
+.rpane .how {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.rpane .how > .tm {
+  align-self: center;
 }
 
 /* A step and its model stay on one line; a long model name gives way before the cost does. */
@@ -6058,6 +6069,7 @@ button.rrow:focus-visible {
   height: 100%;
   box-sizing: border-box;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto 1fr auto;
   gap: var(--s-2);
   min-height: 168px;
@@ -6068,7 +6080,10 @@ button.rrow:focus-visible {
   all: unset;
   cursor: pointer;
   display: -webkit-box;
+  -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .agents h2 button:hover {
@@ -6160,8 +6175,10 @@ button.rrow:focus-visible {
 .menu {
   position: fixed;
   z-index: 40;
+  /* As wide as its widest row, so a tick or a note is never past the edge. */
+  width: max-content;
   min-width: 200px;
-  max-width: 300px;
+  max-width: min(420px, 100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
   display: grid;
@@ -6174,6 +6191,7 @@ button.rrow:focus-visible {
 }
 
 /* A choice's name keeps to one line, with its note beside it. */
+.menu:not(.places) > button,
 .menu:not(.places) .grp > button {
   white-space: nowrap;
 }
@@ -6970,7 +6988,8 @@ input.rename {
 @supports (field-sizing: content) {
   .composer textarea {
     field-sizing: content;
-    min-height: 3.1em;
+    /* Two lines from the start, in every state, so the box holds still while a run goes from step to step. */
+    min-height: 2lh;
     max-height: 34vh;
     overflow-y: auto;
   }
@@ -6978,8 +6997,44 @@ input.rename {
   .composer.hero textarea {
     min-height: 4.65em;
   }
+}
 
-  .composer.resting textarea {
-    min-height: 0;
+/* A short paragraph in the middle of an empty page shares its lines evenly. */
+.empty p,
+.pvstage > .note p {
+  text-wrap: balance;
+}
+
+/* No sentence of the app's own leaves one word alone on its last line where there's room to share. */
+.d,
+.outcome,
+.trial p,
+.suhd p,
+.figures dd {
+  text-wrap: pretty;
+}
+
+/* In the smallest window, how a thread came out is its mark alone in the list, so its name can be read. The receipt
+   beside it says it in words. */
+@media (min-width: 881px) {
+  @container (max-width: 460px) {
+    .rtable .rrow,
+    .rtable.one .rrow {
+      grid-template-columns: minmax(0, 1fr) 54px 14px 50px;
+    }
+
+    .rtable .rrow .out > span,
+    .rtable .rrow.head .oh {
+      width: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
+}
+
+/* A thread's state in Search, with the mark its tab has. */
+.search [role="option"] > span > .tm {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 6px;
 }

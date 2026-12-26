@@ -49,9 +49,9 @@ function doing(thread: Thread): { stage: string; target?: string } {
 /** The way into a thread from its card, named for what the person does there. */
 const WAY: Record<string, string> = {
   Running: "Follow along",
-  "Plan ready": "Check the plan",
-  "Ready to accept": "Review and accept",
-  "Changed since review": "Review and accept",
+  "Plan ready": "Read the plan",
+  "Ready to accept": "Read the change",
+  "Changed since review": "Read the change",
   "Needs work": "See what to fix",
 };
 

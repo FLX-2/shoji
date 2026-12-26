@@ -148,9 +148,11 @@ const tokenText = (name: string, fallback: string) =>
 export function useGlide(ref: RefObject<HTMLElement | null>, key: unknown) {
   const middle = useRef<number | null>(null);
   const was = useRef(key);
-  const at = (el: Element) => {
-    const box = el.getBoundingClientRect();
-    return box.left + box.width / 2;
+  // Where the page puts it, whatever slide it's in the middle of.
+  const at = (el: HTMLElement) => {
+    let left = el.offsetWidth / 2;
+    for (let e: Element | null = el; e instanceof HTMLElement; e = e.offsetParent) left += e.offsetLeft;
+    return left;
   };
   useEffect(() => {
     const el = ref.current;
@@ -169,6 +171,44 @@ export function useGlide(ref: RefObject<HTMLElement | null>, key: unknown) {
     middle.current = now;
     if (travels()) slideFrom(el, from - now, 0, "--d-panel", "--e-out");
   }, [ref, key]);
+}
+
+/** Slides a part out over the edge it came in from, as a picture of itself: the part is gone from the page at once, so
+ *  nothing in it can be pressed or read out on the way. `open` says it's there. Only at Full motion. */
+export function useSlideOut(ref: RefObject<HTMLElement | null>, open: boolean, still: unknown) {
+  const last = useRef<{ el: HTMLElement; box: DOMRect; still: unknown } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (open && el) {
+      const note = () => (last.current = { el, box: el.getBoundingClientRect(), still });
+      note();
+      if (typeof ResizeObserver === "undefined") return;
+      const sizes = new ResizeObserver(note);
+      sizes.observe(el);
+      return () => sizes.disconnect();
+    }
+    const gone = last.current;
+    last.current = null;
+    // Leaving the thread takes its panel along: only closing it slides.
+    if (open || !gone || gone.still !== still || !travels()) return;
+    const copy = gone.el.cloneNode(true) as HTMLElement;
+    copy.removeAttribute("id");
+    for (const named of copy.querySelectorAll("[id]")) named.removeAttribute("id");
+    copy.classList.remove("slide");
+    copy.inert = true;
+    copy.setAttribute("aria-hidden", "true");
+    const { top, width, height } = gone.box;
+    Object.assign(copy.style, { position: "fixed", top: `${top}px`, right: "0", width: `${width}px`, height: `${height}px`, zIndex: "5" });
+    document.querySelector(".app")?.append(copy);
+    const leave = copy.animate?.([{ transform: "none" }, { transform: "translateX(100%)" }], {
+      duration: tokenMs("--d-panel", 360),
+      easing: tokenText("--e-out", "ease-out"),
+      fill: "forwards",
+    });
+    if (!leave) return copy.remove();
+    leave.finished.then(() => copy.remove(), () => copy.remove());
+    return () => copy.remove();
+  }, [ref, open, still]);
 }
 
 /** Moves the rows of a list to their new places when their order changes, so a row that goes from one group to

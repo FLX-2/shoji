@@ -278,7 +278,7 @@ export function SettingsView({
                     <span className="d">{describeStack(stack)}</span>
                   </div>
                   <button type="button" className="btn sm" onClick={onOpenStack}>
-                    Change in Stack
+                    Edit in Stack
                   </button>
                 </div>
                 <SwitchRow
@@ -330,7 +330,7 @@ export function SettingsView({
                   <PrivateRow prefs={prefs} onChange={onChange} />
                   <SwitchRow
                     label="Cost in commits and pull requests"
-                    description="Each pull request says what changed, lists the files and ends with Made with Shoji. With this on, that line adds what the work cost, on which models, and Review's verdict, and each commit ends with a Shoji-Cost line. With GitHub's gh signed in, Push and open PR opens the pull request at once. Otherwise it opens the page where you check the text and open it yourself."
+                    description="Adds what the work cost, the models it ran on and Review's verdict to the end of each pull request, and a Shoji-Cost line to each commit. Anyone who can see the project can read them."
                     on={prefs.costInGit}
                     onToggle={() => onChange({ costInGit: !prefs.costInGit })}
                   />
@@ -486,7 +486,7 @@ function OldDataRow({ onSize, onClear }: { onSize: () => Promise<number>; onClea
         <b>Old data</b>
         <span className="d">
           {error ??
-            "Clears the steps and screenshots of committed or discarded threads you archived over 30 days ago, trials and pasted images that old, and the copies of committed threads' projects. Those threads then open without their steps. Receipts, your projects and their branches stay."}
+            "Frees space taken by threads you archived over 30 days ago: their steps, screenshots, pasted images and copies of the project. Trials that old go too. Receipts, your projects and their branches stay."}
         </span>
       </div>
       <span className="acts">

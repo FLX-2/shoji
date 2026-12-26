@@ -133,7 +133,7 @@ export function StackView({
       <div className={lock.versions.length ? "mh page capped beside" : "mh page capped"}>
         <h1>Stack</h1>
         <span className="r">
-          <span className="note">Changes apply from the next thread on</span>
+          <span className="note">{draft ? "Not saved yet. Threads still start on the saved stack" : "Applies from the next thread on"}</span>
           <button
             type="button"
             className="btn sm"

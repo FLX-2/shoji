@@ -84,7 +84,7 @@ export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, o
     ? "Open a project on Home to run a trial on its work."
     : threads && !tasks.length
       ? `A trial replays accepted work. Accept a thread in ${folderName(repo)} first.`
-      : `See what the stack above would change before you rely on it: what your latest accepted tasks in ${repo ? folderName(repo) : "the project"} cost on it, and whether they still pass. Each is replayed in a scratch copy, so your project isn't touched.`;
+      : `Runs your latest accepted tasks in ${repo ? folderName(repo) : "the project"} again on the stack above, to show what they'd cost and whether they still pass. Your project isn't touched.`;
 
   return (
     <section className="trial" aria-labelledby="trial-h">

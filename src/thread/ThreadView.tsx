@@ -86,7 +86,7 @@ import { clearedNote, contextShare, contextTitle, tokensShort } from "./context"
 import { noCharge, priceLine, priceSays, type PriceGuess } from "../stack/price";
 import { riskOf, type Permission } from "../../runtime/src/risk";
 import { outcomeLine, type RaceResult, type Standing } from "./race";
-import { Arrivals, Arriving, travels, useArrived, useGlide, useSettled } from "../look/motion";
+import { Arrivals, Arriving, travels, useArrived, useGlide, useSettled, useSlideOut } from "../look/motion";
 import {
   fileName,
   isRunning,
@@ -550,7 +550,9 @@ export function ThreadView({
   const tab = panes.some((p) => p.id === panel.tab) ? panel.tab : "code";
   usePanelKeys(changePanel, panes, panel);
   const convo = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLElement>(null);
   useGlide(convo, panel.open && !narrow);
+  useSlideOut(pane, panel.open, thread.id);
   useEffect(() => {
     if (panel.open) {
       if (!goIn.current) return;
@@ -1838,7 +1840,7 @@ export function ThreadView({
       {panel.open && (
         <Arriving>
           {(arrived) => (
-            <aside className={arrived ? "tpane slide" : "tpane"} id="side-panel" aria-label="Side panel">
+            <aside ref={pane} className={arrived ? "tpane slide" : "tpane"} id="side-panel" aria-label="Side panel">
               <PanelResizer width={panelWidth} onWidth={setPanelWidth} />
               <div className="tph solid">
                 <div
@@ -3194,8 +3196,9 @@ function intoPanel(tab: Pane) {
   const on = document.querySelector<HTMLElement>('#side-panel .tph [aria-selected="true"]');
   const file = tab === "code" && document.querySelector<HTMLElement>('#side-panel-view .fl[aria-current="true"]');
   const shell = tab === "terminal" && document.querySelector<HTMLElement>("#side-panel-view .terminal textarea");
+  const ask = tab === "ask" && document.querySelector<HTMLElement>("#side-panel-view .asbox textarea");
   const inTabs = document.activeElement?.closest("#side-panel .tph");
-  ((!inTabs && (file || shell)) || on)?.focus({ preventScroll: true });
+  ((!inTabs && (file || shell || ask)) || on)?.focus({ preventScroll: true });
 }
 
 /** Ctrl+2 to Ctrl+5 (⌘ on a Mac) open the side panel on Code, Preview, Terminal or Ask, or go into it when it's

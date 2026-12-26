@@ -245,7 +245,8 @@ function Models({
       <div className="suhd">
         <h3>Connect your models</h3>
         <p>
-          One is enough to start: a plan you already pay for, an API key, or a free model on this computer or online.
+          One is enough to start. A Claude or ChatGPT plan you already pay for is the quickest. An API key or a free
+          model, on this computer or online, works too.
           Keys stay in your system keychain, and you can change all of this later in Settings.
         </p>
       </div>

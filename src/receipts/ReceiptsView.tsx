@@ -57,7 +57,7 @@ function counted(threads: number, trials: number, notes: number, tests: number):
 }
 
 /** The window whose receipt stands under the list, as views.css draws it. */
-const STACKED = "(max-width: 760px)";
+const STACKED = "(max-width: 880px)";
 
 /** A column's name, which lists the threads by it: the latest or dearest first, and turned round on a second press. */
 function SortHead({
@@ -216,6 +216,7 @@ export function ReceiptsView({
     // Asked for one receipt: its row is in view and in focus, so the arrows go on from it.
     const row = pane.current?.querySelector<HTMLElement>("button.rrow[aria-current]");
     row?.scrollIntoView?.({ block: "nearest" });
+    if (window.matchMedia?.(STACKED).matches) document.querySelector(".receipts .rpane")?.scrollIntoView?.();
   }, [read, first]);
   useEffect(() => {
     if (read && focusLost()) pane.current?.querySelector<HTMLElement>("[data-land]")?.focus({ preventScroll: true });
@@ -423,7 +424,7 @@ export function ReceiptsView({
             {projects && <span role="columnheader" className="where">Project</span>}
             <SortHead name="Started" by="started" className="on" sort={sort} onSort={setSort} />
             <span role="columnheader" className="models">Models</span>
-            <span role="columnheader">Outcome</span>
+            <span role="columnheader" className="oh">Outcome</span>
             <SortHead name="Cost" by="cost" className="n" sort={sort} onSort={setSort} />
           </div>
           {listed.map((t) => (
@@ -718,8 +719,8 @@ function ReceiptPane({
       )}
       <p className="total">
         <span>Total</span>
-        {/* The total reads as it does everywhere else; the steps above keep three places to line up. */}
-        <span className="n">{formatCost(r.total)}</span>
+        {/* To the same three places as the steps it adds up and its row in the list. */}
+        <span className="n">{dollars(r.total, 3)}</span>
       </p>
       {race?.result && (
         <>
@@ -748,7 +749,8 @@ function ReceiptPane({
           <p className="meta">{outcomeLine(race.result)}</p>
         </>
       )}
-      <p className="meta">
+      <p className="meta how">
+        <StateMark status={outcome(thread)} waiting={waiting} />
         {thread.committed ? `Committed as ${thread.committed} on ${thread.branch}` : waiting ? "Waiting for you" : outcome(thread)}
         {changes > 0 && ` · ${changes} ${changes === 1 ? "request" : "requests"} for changes`}
       </p>

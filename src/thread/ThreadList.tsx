@@ -526,7 +526,8 @@ export function ThreadList({
           const here = open ? shown : shown.filter((t) => t.thread.id === current);
           return (
             <section key={group} aria-label={LABEL[group]} data-settled={group === "Earlier" || undefined} data-running={group === "Running" || undefined}>
-              <h2 className="k">
+              {/* Glides with its rows, so none crosses it on the way to another group. */}
+              <h2 className="k" data-row={group}>
                 <button type="button" className="fold" aria-expanded={open} onClick={() => onFold?.(group)}>
                   {LABEL[group]}
                   {!open && <span>{shown.length}</span>}
