@@ -19,6 +19,7 @@ jobs:
       - run: npm install --no-audit --no-fund
         working-directory: spike/tauri
       - run: Copy-Item -Recurse src-tauri/icons spike/tauri/src-tauri/icons
+      - uses: oven-sh/setup-bun@v2
       - run: node spike/look.mjs
       # Artifacts can't be read where this is written, so what it found goes on check runs.
       - if: always()
