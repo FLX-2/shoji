@@ -15,6 +15,17 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-26: The 0.7 film and today's screens on the website and README
+
+Repeated: nothing.
+Generic: nothing.
+Missed:
+- One day after the website's screens were taken, the audits had renamed a quality and changed the thread, Receipts and Agents, so the pictures were behind the app again. The sidebar changed once more while that was being checked. Taking them again took a few minutes each time, because the harness was kept.
+- The film's own poster frame put words where the page's Play button sits. The page uses an earlier frame.
+- The film's first cut said Review can't click yet, which the next release makes untrue. A film shouldn't state a limit that is about to go.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-26: Two-line sidebar rows, failed threads under Needs you, and 0.7.2
 
 Repeated: nothing.
