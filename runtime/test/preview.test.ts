@@ -71,6 +71,41 @@ describe("a dev server that can't start", () => {
   });
 });
 
+describe("a dev server whose port is taken", () => {
+  /** Ends as Node does when the port is held: always for a project with its own port, else on the first start only. */
+  const busy = (own?: number) => `
+const fs = require("fs");
+const port = ${own ?? "process.env.PORT"};
+fs.appendFileSync("starts.log", port + "\\n");
+if (${own ? "true" : 'fs.readFileSync("starts.log", "utf8").split("\\n").length === 2'})
+  require("net").createServer().emit("error", Object.assign(new Error("listen EADDRINUSE: address already in use :::" + port), { code: "EADDRINUSE", port }));
+else {
+  console.log("Local: http://localhost:" + port + "/");
+  setInterval(() => {}, 1000);
+}`;
+  const none = { look: async () => ({ title: "Plans", problems: [], png: "iVBORw0KGgo" }), close: async () => {} } as unknown as Browser;
+  const starts = (root: string) => fs.readFileSync(`${root}/starts.log`, "utf8").trim().split("\n");
+
+  it("is started once more on another port", async () => {
+    const root = tempRepo({ "server.js": busy() });
+    const preview = previewFor(root, "node server.js", async () => none);
+    try {
+      const url = await preview.address();
+      expect(starts(root)).toHaveLength(2);
+      expect(url).toBe(`http://localhost:${starts(root)[1]}/`);
+    } finally {
+      await preview.close();
+    }
+  });
+
+  it("isn't tried again when the port is the project's own", async () => {
+    const root = tempRepo({ "server.js": busy(3000) });
+    const preview = previewFor(root, "node server.js", async () => none);
+    await expect(preview.address()).rejects.toThrow(/EADDRINUSE[^]*\b3000\b/);
+    expect(starts(root)).toEqual(["3000"]);
+  });
+});
+
 describe("Build looking at its work", () => {
   it("gets the look_at_page tool and sees the screenshot", async () => {
     const looks: string[] = [];

@@ -3,11 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Browser } from "./browser";
 import { FAVICON } from "./page";
-import { type Preview, previewFor, WIDTHS } from "./preview";
+import { PORT_TAKEN, type Preview, previewFor, WIDTHS } from "./preview";
 import { removeCopy, scratchCopy } from "./copy";
-
-/** What a dev server says when another holds the port it wants. */
-const PORT_TAKEN = /EADDRINUSE|(address|port)\b.{0,40}\b(already )?(in use|being used|taken|occupied)/i;
 
 /** Most pages compared after a run: the last ones Build looked at. */
 const MOST_PAGES = 3;
