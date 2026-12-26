@@ -3,6 +3,7 @@ import net from "node:net";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Browser, Look } from "./browser";
 import { commandEnv, stopTree } from "./commands";
+import type { Page } from "./page";
 
 /** How long a dev server may take to print its address. */
 const SERVER_MS = 60_000;
@@ -51,6 +52,8 @@ export interface Preview {
   looked(): string[];
   /** A page at a width, as a PNG, for the person rather than a role. Throws when the page can't be shown. */
   shoot(path: string, width: number): Promise<Look>;
+  /** A page to use, with cookies and storage of its own. Close it after. Throws when the page can't be shown. */
+  open(path: string, width: number): Promise<Page>;
   /** Stops the dev server until the next look, so another can have its port. False when it isn't this one's to stop. */
   rest(): Promise<boolean>;
   close(): Promise<void>;
@@ -62,6 +65,9 @@ export const NO_PREVIEW: Preview = {
   look: async () => "Error: there is no preview.",
   looked: () => [],
   shoot: async () => {
+    throw new Error("There is no preview.");
+  },
+  open: async () => {
     throw new Error("There is no preview.");
   },
   rest: async () => false,
@@ -202,6 +208,10 @@ export function previewFor(root: string, devCommand: string, launch: () => Promi
     async shoot(path, width) {
       const { url, browser } = await ready();
       return browser.look(new URL(path || "/", url).href, width);
+    },
+    async open(path, width) {
+      const { url, browser } = await ready();
+      return browser.open(new URL(path || "/", url).href, width, 800, true);
     },
     async rest() {
       const live = await started?.catch(() => null);

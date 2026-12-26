@@ -12,7 +12,7 @@ import type { Comparison } from "./compare";
 import { diffOf, discardWork, nothingCommitted } from "./git";
 import { projectInstructions, projectNotes } from "./instructions";
 import { type Earlier, lastChecks, saidBefore } from "./earlier";
-import { holdToSeen, lookBlocks, LOOKED_THE_SAME, sentence, type Shown, unseenIn } from "./look";
+import { holdToSeen, lookBlocks, LOOKED_THE_SAME, sentence, type Shown, unseenIn, verdictFirst, withoutSeen } from "./look";
 import { BudgetExceeded, Meter, RefusedError } from "./meter";
 import * as prompts from "./prompts";
 import { type Mcp, NO_MCP } from "./mcp";
@@ -26,6 +26,7 @@ import { ROLES, type Role, type Seat, type Stack } from "./stack";
 import { NO_STEERING, type Steering } from "./steer";
 import { COMMAND_TOOLS, READ_TOOLS, WRITE_TOOLS } from "./tools";
 import { teller } from "./teller";
+import { type AppUse, appUse, MOST_USES, usesIn } from "./use";
 import { onlyTests, TEST_STARTS } from "./testing";
 import type { Workspace } from "./workspace";
 
@@ -95,6 +96,8 @@ export interface ThreadInput {
   /** The pages Build looked at, before the thread's work and as they are now, or `pages` when it looked at none.
    *  With it, Review sees them and scores the look too. Calls no model. */
   look?: (pages: string[]) => Promise<Comparison>;
+  /** Review may use the running app, not only see its pages, and keeps a screenshot of each thing it did here. */
+  useDir?: string;
 }
 
 export interface FolderCheck {
@@ -104,6 +107,8 @@ export interface FolderCheck {
 }
 
 const MAX_FILES_CHARS = 60_000;
+/** How many times a review on one of the person's agents may ask for things to be done in the app. */
+const USE_ROUNDS = 3;
 
 /**
  * Runs one thread: scout, plan, build, check, review. A build whose checks fail gets one
@@ -338,11 +343,13 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
           }),
           "review",
         );
-      const { blocks, same, problem } = await pagesToJudge(diff, providerOf(stack.review.model) !== "codex");
+      const { blocks, same, problem, page } = await pagesToJudge(diff, providerOf(stack.review.model) !== "codex");
       let unseen = problem;
       let said: string;
       if (blocks.length) {
         const app = desktopApp(workspace.root);
+        const window = input.useDir === undefined || !page ? undefined : await openToUse(page, input.useDir);
+        const byHand = isAgentModel(stack.review.model);
         const seen = [
           ...blocks,
           ...(typeof prompt === "string" ? [{ type: "text" as const, text: prompt }] : prompt),
@@ -352,25 +359,84 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
               app
                 ? ` This is a desktop app built with ${app}, and they show its page in a plain browser, without what the app itself gives it. A page that only waits or fails for that reason isn't the change's fault: say SEEN: no.`
                 : ""
-            }`,
+            }${window ? `\n\n${byHand ? prompts.CAN_ASK_FOR_USE : prompts.CAN_USE}\n\n${page} as it is now. ${window.now}` : ""}`,
           },
         ];
         try {
-          said = await ask(seen);
-          unseen = unseenIn(said) ?? (same ? LOOKED_THE_SAME : undefined);
+          said = !window ? await ask(seen) : byHand ? await askToUse(seen, window.app, ask) : verdictFirst(await reviewByUse(seen, window.app));
+          // One that used the app and found it wrong has seen enough to say so.
+          const foundWrong = !!window?.app.tried().length && !approves(said);
+          if (foundWrong) said = withoutSeen(said);
+          else unseen = unseenIn(said) ?? (same && !window?.app.tried().length ? LOOKED_THE_SAME : undefined);
           if (unseen && app) unseen = "This is a desktop app, and Shoji can only open its page in a browser for now.";
         } catch (error) {
           if (!cantSee(error)) throw error;
           unseen = "The model on the Review step couldn't read the pictures.";
           said = await ask(prompt);
+        } finally {
+          await window?.app.close().catch(() => {});
         }
       } else said = await ask(prompt);
       state.unseen = unseen;
       return holdToSeen(said, unseen);
     });
+  /** The app's window for Review to use, and what can be used on it. Nothing when it can't be opened: the review
+   *  goes on with the screenshots it has. */
+  const openToUse = async (page: string, dir: string) => {
+    const app = appUse({
+      open: () => preview.open(page, 1280),
+      dir,
+      onUse: ({ did, shot }) => emit({ type: "used", step: "review", did, ...(shot && { shot }), at: Date.now() }),
+    });
+    try {
+      const now = (await app.start()).flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
+      return { app, now };
+    } catch {
+      await app.close().catch(() => {});
+      return undefined;
+    }
+  };
+  /** A review that uses the app with a tool, one thing at a time, until it answers. */
+  const reviewByUse = (prompt: Anthropic.ContentBlockParam[], app: AppUse) =>
+    runAgent({
+      meter,
+      workspace,
+      allowedCommands: [],
+      role: "review",
+      step: "review",
+      seat: stack.review,
+      system: prompts.REVIEW,
+      prompt,
+      tools: app.tools,
+      app,
+      maxTurns: MOST_USES + 2,
+    });
+  /** The same on one of the person's agents, which answers whole: it writes what it wants done, and is asked again
+   *  with what came of it. */
+  const askToUse = async (
+    prompt: Anthropic.ContentBlockParam[],
+    app: AppUse,
+    ask: (content: Anthropic.ContentBlockParam[]) => Promise<string>,
+  ) => {
+    let content = prompt;
+    let said = await ask(content);
+    for (let round = 1; round <= USE_ROUNDS; round++) {
+      const lines = usesIn(said).slice(0, 5);
+      if (!lines.length || /^\s*VERDICT:/i.test(said)) break;
+      const seen = await app.script(lines);
+      content = [
+        ...content,
+        { type: "text", text: `You asked for:\n${lines.map((l) => `USE: ${l}`).join("\n")}\n\nWhat came of it, in order:` },
+        ...(seen as Anthropic.ContentBlockParam[]),
+        ...(round === USE_ROUNDS ? [{ type: "text" as const, text: prompts.LAST_USE }] : []),
+      ];
+      said = await ask(content);
+    }
+    return said;
+  };
   /** The pages before and after, when the work changed something: the ones Build looked at, or the ones the change
    *  touches. With `problem`, they should have been shown and couldn't be. */
-  const pagesToJudge = async (diff: string, sees: boolean): Promise<Shown & { problem?: string }> => {
+  const pagesToJudge = async (diff: string, sees: boolean): Promise<Shown & { problem?: string; page?: string }> => {
     const none = { blocks: [], same: false };
     if (!input.look || !diff.trim()) return none;
     const pages = pagesFor(workspace.root, diff);
@@ -380,7 +446,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     try {
       const compared = await input.look(pages);
       const shown = lookBlocks(compared);
-      return shown.blocks.length || !compared.problem ? shown : { ...none, problem: sentence(compared.problem) };
+      return shown.blocks.length || !compared.problem ? { ...shown, page: compared.pages[0]?.path } : { ...none, problem: sentence(compared.problem) };
     } catch (error) {
       // The review can judge the diff without them, and says it did.
       return { ...none, problem: sentence(`Couldn't open the app: ${error instanceof Error ? error.message : String(error)}`) };
