@@ -19,6 +19,8 @@ const thread = (id: number, task: string, status: LedgerThread["runs"][number]["
   runs: [{ id: id * 10, kind: "task", startedAt: Date.now(), status, calls: [] }],
 });
 
+const committed = (id: number, task: string): LedgerThread => ({ ...thread(id, task, "ready"), committed: "abc1234", committedAt: Date.now() - id * 1000 });
+
 const press = async (key: string, more: Partial<KeyboardEventInit> = {}, on: Element | Window = window) =>
   act(async () => {
     fireEvent.keyDown(on, { key, ...more });
@@ -55,14 +57,14 @@ describe("the keyboard", () => {
   });
 
   it("steps through the list with Alt and the arrows, and to the next that needs you", async () => {
-    await launch(thread(1, "Fix the footer", "needs-work"), thread(2, "Add a FAQ", "failed"), thread(3, "Write docs", "ready"));
+    await launch(thread(1, "Fix the footer", "needs-work"), committed(2, "Add a FAQ"), thread(3, "Write docs", "ready"));
     await press("ArrowDown", { altKey: true });
     expect(shown()).toBe("Fix the footer");
     await press("ArrowDown", { altKey: true });
     expect(shown()).toBe("Write docs");
     await press("ArrowUp", { altKey: true });
     expect(shown()).toBe("Fix the footer");
-    // Add a FAQ failed, so it's under Earlier and doesn't need the person.
+    // Add a FAQ is committed, so it's under Settled and doesn't need the person.
     await press("A", { ctrlKey: true, shiftKey: true });
     expect(shown()).toBe("Write docs");
     await press("A", { ctrlKey: true, shiftKey: true });
@@ -76,7 +78,7 @@ describe("the keyboard", () => {
   });
 
   it("goes along the open tabs with Ctrl+Tab, Home first, and closes the one on show with Ctrl+W", async () => {
-    await launch(thread(1, "Fix the footer", "needs-work"), thread(2, "Add a FAQ", "failed"), thread(3, "Write docs", "ready"));
+    await launch(thread(1, "Fix the footer", "needs-work"), committed(2, "Add a FAQ"), thread(3, "Write docs", "ready"));
     const tab = () => screen.getByRole("tab", { selected: true });
     for (const name of [/^Fix the footer/, /^Add a FAQ/])
       await act(async () => void fireEvent.click(within(list()).getByRole("button", { name })));

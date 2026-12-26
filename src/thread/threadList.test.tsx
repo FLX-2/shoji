@@ -130,9 +130,9 @@ describe("the thread list", () => {
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     expect(rows).toHaveLength(2);
-    // The name, how it stands, its branch, and when it was last at work.
-    expect(rows[0]).toMatch(/^Fix the footerNeeds workshoji\/fix-the-footer\S+/);
-    expect(rows[1]).toMatch(/^Add a FAQCommittedshoji\/add-a-faq\S+/);
+    // The name and how it stands. Its branch and when it was last at work are in its title.
+    expect(rows).toEqual(["Fix the footerNeeds work", "Add a FAQCommitted"]);
+    expect(within(list).getByRole("button", { name: /^Add a FAQ/ }).title).toMatch(/^Add a FAQ\npricing-page, .+\nshoji\/add-a-faq$/);
     // With nothing on show, Home takes a new task.
     expect(screen.getByRole("textbox", { name: "Task" })).toBeTruthy();
   });
@@ -167,8 +167,9 @@ describe("the thread list", () => {
         .getAllByRole("listitem")
         .map((row) => row.querySelector("b")!.textContent);
     expect(within(list).queryByRole("region", { name: "Working" })).toBeNull();
-    expect(group("Needs you")).toEqual(["Fix the footer"]);
-    expect(group("Settled")).toEqual(["Tidy the header", "Add a FAQ"]);
+    // What stopped waits to be picked up, with the rest that needs the person.
+    expect(group("Needs you")).toEqual(["Fix the footer", "Tidy the header"]);
+    expect(group("Settled")).toEqual(["Add a FAQ"]);
     expect(within(list).getByText("Stopped")).toBeTruthy();
 
     await act(async () => {

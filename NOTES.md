@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-26: Two-line sidebar rows, failed threads under Needs you, and 0.7.2
+
+Repeated: nothing.
+Generic: nothing.
+Missed: the picture the owner picked from had marks of two sizes, so the words beside them didn't line up, and the row's ⋯ sat where the three-line row had it. Both showed once it was built for real and looked at. An option drawn with a few lines of CSS is close, not finished.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-26: A double press does one thing
 
 Repeated: nothing.

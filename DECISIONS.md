@@ -73,6 +73,16 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-26: A sidebar row is two lines, and what didn't finish waits under Needs you
+
+Area: layout
+Compared: two choices the audit of the whole app's polish left to the owner, each drawn side by side in the running app. The row: three lines (project and state, name, branch and time) against two (name, then state and project). Failed and stopped threads: under Settled as before, under Needs you, or in a group of their own, "Didn't finish".
+Chosen: two lines, and under Needs you, both picked by the owner. In a 1280x800 window with 46 threads, 8 whole rows are on show where 5 were; at 1920x1080 it is 13 where 8 were. The branch and when it last worked moved to the row's tooltip.
+Failed and stopped threads count wherever "needs you" is counted: Agents shows them as cards, a project's note counts them, and Ctrl+Shift+A stops at them. Archiving or discarding one puts it away.
+Rejected: a third line for the branch, which the title bar shows once the thread is open. A group of their own, which adds a heading for something the person has to act on anyway.
+Evidence: `evidence/options/sidebar-2026-12-26/`; `evidence/proof/sidebar-rows/`; the [board](https://claude.ai/artifact/QmS9N3LtJjXorvwgz7LE6D).
+Follow-up: none.
+
 ## 2026-12-26: What the audit of the whole app's polish changed
 
 Area: interaction
@@ -88,7 +98,7 @@ Chosen: the last version. All seven auditors prefer it to 0.7.1. Four of seven g
 - Setup takes an OpenAI key, and says which way in is quickest.
 Rejected: calling 7.5 a pass, or a fourth round: the owner asked for an audit, and the kit stops at three. Changing anything after the last look, since no auditor would have seen it. "At most" in the receipt: beside finished work it read as an estimate.
 Evidence: `evidence/audits/polish/` (roles, three rounds, measurements, before and after), `evidence/options/sidebar-2026-12-26/`.
-Follow-up: the first fault to repair is a second quick press on Accept and commit, which lands on Push and open PR and opens a pull request; 0.7.1 does it too. The rest is in `round-3.md`. Two choices wait for the owner, drawn side by side: where failed and stopped threads sit in the sidebar, and whether its rows keep their branch.
+Follow-up: the first fault to repair was a second quick press on Accept and commit, which landed on Push and open PR and opened a pull request; it is repaired. The rest is in `round-3.md`. The two choices left to the owner are picked, in the entry above.
 
 ## 2026-12-26: Review uses the app, and opens a desktop app's own window where Windows lets it
 
