@@ -80,6 +80,15 @@ export function holdToLook(review: string): string {
   return review.replace(/^\s*VERDICT:\s*APPROVE\w*/i, "VERDICT: FIX");
 }
 
+/** The review with its verdict first, where the rest of Shoji reads it. One that has used the app may write a line or
+ *  two before it. */
+export function verdictFirst(review: string): string {
+  if (/^\s*VERDICT:/i.test(review)) return review;
+  const verdict = review.match(/^[ \t*]*(VERDICT:[ \t*]*(?:APPROVE|FIX)\w*)[ \t*]*$/im);
+  if (!verdict) return review;
+  return `${verdict[1].replace(/\*/g, "")}\n${review.replace(verdict[0], "").trim()}`;
+}
+
 const SEEN = /^[ \t*]*SEEN:[ \t*]*(yes|no)\b[ \t*]*[,.:;–—-]*[ \t]*(.*)$/im;
 /** The most of the review's own reason the thread's last line keeps. */
 const MOST_REASON = 240;
@@ -90,6 +99,9 @@ export function unseenIn(review: string): string | undefined {
   if (!found || found[1].toLowerCase() !== "no") return undefined;
   return sentence(found[2]) || "The pages it was shown don't show the change.";
 }
+
+/** The review without its SEEN line. */
+export const withoutSeen = (review: string) => review.replace(new RegExp(`${SEEN.source}\\r?\\n?`, "gim"), "");
 
 /** The page looked the same on both sides, whatever the review made of it. */
 export const LOOKED_THE_SAME = "The pages it opened look exactly the same as before the change.";

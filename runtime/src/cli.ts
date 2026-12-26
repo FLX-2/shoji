@@ -14,7 +14,8 @@ import { writeNotes, type NotesEvent } from "./notes";
 import { runThread } from "./pipeline";
 import { NO_PREVIEW, previewFor } from "./preview";
 import { comparer } from "./compare";
-import { canServe } from "./pages";
+import { canOpenWindow, openTauriWindow } from "./desktop";
+import { canServe, desktopApp } from "./pages";
 import { defaultChecks, folderChecks } from "./project";
 import { connect, unreachable } from "./connect";
 import { inbox } from "./inbox";
@@ -176,6 +177,8 @@ function describe(event: RuntimeEvent): string | null {
       return event.status === "running" ? `${event.step} · ${labelOf(event.model)}` : null;
     case "tool":
       return `  ${event.tool} ${event.target}`;
+    case "used":
+      return `  in the app: ${event.did}`;
     case "call":
       return `  $${event.call.cost.toFixed(4)}  ${event.call.inputTokens} in, ${event.call.outputTokens} out, ${event.call.cacheReadTokens} cached`;
     case "checks":
@@ -512,7 +515,8 @@ async function main() {
       mcp,
       preview,
       ...(values["can-serve"] && values.json && { canServe: true }),
-      ...(pages && values["look-review"] && { look: (paths) => pages.take(opens ? paths : []) }),
+      ...(pages && values["look-review"] && { look: (paths) => pages.take(opens ? paths : []), useDir: values["shots-dir"] }),
+      ...(canOpenWindow(desktopApp(root)) && { openWindow: openTauriWindow }),
     });
     process.exitCode = ["ready", "planned", "answered"].includes(result.status) ? 0 : 1;
     // The pages Build or Review looked at, before and after the work, for the person to compare. No model is called.

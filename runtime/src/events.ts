@@ -57,6 +57,8 @@ export type RuntimeEvent =
   /** What the command going now has printed since the last of these. */
   | { type: "output"; step: string; text: string }
   | { type: "call"; call: CallRecord }
+  /** Review did something in the running app, such as pressing a button, and saw what came of it. */
+  | { type: "used"; step: string; did: string; shot?: string; at?: number }
   | { type: "checks"; step: string; results: CheckResult[] }
   /** Build was asked to run the app: once the run ends, the app starts the dev server and shows it in Preview. */
   | { type: "preview"; step: string }

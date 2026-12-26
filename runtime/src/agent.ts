@@ -9,6 +9,7 @@ import type { Role, Seat } from "./stack";
 import type { CheckResult } from "./events";
 import { withoutTrim } from "./testing";
 import { runTool } from "./tools";
+import type { AppUse } from "./use";
 import type { Workspace } from "./workspace";
 
 export const MAX_TOKENS = 16000;
@@ -73,6 +74,8 @@ export interface AgentRun {
   skills?: Skills;
   /** The project's pages, which a role with the look_at_page tool can see. */
   preview?: Preview;
+  /** The running app, which Review can use with the use_app tool. */
+  app?: AppUse;
   /** Asks the app to start the dev server for the person once the run ends, for a role with the open_preview tool. */
   openPreview?: () => void;
   /** What the person writes while the step works. It's read at each turn, and once more before the step answers. */
@@ -112,6 +115,7 @@ export async function runAgent(run: AgentRun): Promise<string> {
     mcp,
     skills,
     preview,
+    app,
     openPreview,
     steering,
     onSteer,
@@ -135,6 +139,7 @@ export async function runAgent(run: AgentRun): Promise<string> {
       onTool?.(name, input);
       return preview.look(input.path, input.width);
     }
+    if (app?.owns(name)) return app.use(input);
     if (name === OPEN_PREVIEW.name && openPreview) {
       openPreview();
       return PREVIEW_OPENS;

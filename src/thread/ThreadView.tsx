@@ -52,6 +52,7 @@ import {
   lookScore,
   reviewNotes,
   stepLabel,
+  type TriedView,
   unseen,
   type Doing,
   type RunView,
@@ -633,6 +634,12 @@ export function ThreadView({
     follow("code", liveEdits[liveEdits.length - 1]),
   );
   useOnRise(liveLooks, () => follow("preview"));
+  // Review using the app shows as it happens, each picture as it's taken.
+  const liveTried = running ? lastRun.tried.length : 0;
+  useOnRise(liveTried, () => {
+    setCompareAsk({ turn: turnCount - 1, page: "live", tried: liveTried - 1, at: Date.now() });
+    follow("preview");
+  });
   // What Shoji ran in the latest turn that ran anything, for Terminal to show beside the person's own shell.
   const ranAt = runs.findLastIndex((run) => run.commands.length > 0);
   const ran = ranAt < 0 ? [] : runs[ranAt].commands;
@@ -660,6 +667,8 @@ export function ThreadView({
   const [compareAsk, setCompareAsk] = useState<{
     turn?: number;
     page: number | "live";
+    /** One of the things Review did in the app, which shows instead of a page. */
+    tried?: number;
     at: number;
   } | null>(null);
   useEffect(() => setCompareAsk(null), [turnCount]);
@@ -671,8 +680,8 @@ export function ThreadView({
       ? compareRun.compare
       : undefined;
   const showLive = () => setCompareAsk({ page: "live", at: Date.now() });
-  const openCompare = (turn: number, page: number) => {
-    setCompareAsk({ turn, page, at: Date.now() });
+  const openCompare = (turn: number, page: number, tried?: number) => {
+    setCompareAsk({ turn, page, ...(tried !== undefined && { tried }), at: Date.now() });
     changePanel({ open: true, tab: "preview" });
   };
   const serving = !!server?.url && serverRunning(server);
@@ -688,6 +697,8 @@ export function ThreadView({
       !autoPanel ||
       closedIn.current === turnCount ||
       (panel.open && !panel.follows && panel.tab !== "preview") ||
+      // What Review did in the app is already on show there, and says more than the pages at rest.
+      lastRun.tried.length > 0 ||
       // With no before to show, the running app says more.
       (serving && !lastRun.compare?.pages.some((p) => p.shots.some((shot) => shot.before)))
     )
@@ -1452,6 +1463,7 @@ export function ThreadView({
                   {...(i === workAt && redoable && { redo: redoFor, onRedo })}
                   onOpenFile={openFile}
                   onCompare={(page) => openCompare(i, page)}
+                  onTried={(tried) => openCompare(i, 0, tried)}
                   onReport={onReport}
                   onOpenRuns={ranAt === i ? openRuns : undefined}
                   {...(i === workAt && {
@@ -1988,6 +2000,7 @@ export function ThreadView({
                     onStartServer={(command) => onStartServer(here, command)}
                     onStopServer={() => onStopServer(here)}
                     compare={compare}
+                    tried={compareRun?.tried}
                     compareAsk={compareAsk}
                     readShot={bridge.readShot}
                     proxy={bridge.previewProxy}
@@ -2151,6 +2164,7 @@ function TurnView({
   onRedo,
   onOpenFile,
   onCompare,
+  onTried,
   onReport,
   onEditFrom,
   onOpenRuns,
@@ -2183,6 +2197,7 @@ function TurnView({
   onOpenFile: (path: string) => void;
   /** Opens the side panel on Preview, comparing this run's page before and after. */
   onCompare: (page: number) => void;
+  onTried: (tried: number) => void;
 }) {
   // A finished turn folds its steps into one line, the route it took, and keeps what it said in view. The line
   // opens the steps again.
@@ -2238,9 +2253,10 @@ function TurnView({
           )}
           {said && <Markdown className="say" text={said} />}
           {folded && <Edited steps={run.steps} also={ending?.also ?? []} onOpenFile={onOpenFile} />}
-          {folded && run.compare && !run.compare.running && (
+          {folded && (run.tried.length > 0 || (run.compare && !run.compare.running)) && (
             <ol className="steps">
-              <CompareRow compare={run.compare} live={false} onCompare={onCompare} />
+              {run.tried.length > 0 && <TriedRow tried={run.tried} onTried={onTried} />}
+              {run.compare && !run.compare.running && <CompareRow compare={run.compare} live={false} onCompare={onCompare} />}
             </ol>
           )}
           {(run.steps.length > 0 || run.checked || (live && run.checking)) && !folded && (
@@ -2291,6 +2307,9 @@ function TurnView({
                     )}
                   </div>
                 </li>
+              )}
+              {run.tried.length > 0 && !run.steps.some((s) => s.running && s.role === "review") && (
+                <TriedRow tried={run.tried} onTried={onTried} />
               )}
               {run.compare && (live || !run.compare.running) && (
                 <CompareRow
@@ -2734,6 +2753,35 @@ function CompareRow({
             )}
           </div>
         )}
+      </div>
+    </li>
+  );
+}
+
+/** What Review did in the running app, in order. Each opens the picture of what came of it. */
+function TriedRow({ tried, onTried }: { tried: TriedView[]; onTried: (tried: number) => void }) {
+  return (
+    <li className="st done">
+      <span className="c" aria-hidden="true">
+        <svg className="tick" viewBox="0 0 12 12">
+          <path d="M2.5 6.5l2.5 2.5 4.5-5.5" />
+        </svg>
+      </span>
+      <div className="sb">
+        <div className="sl">Review tried it in the app</div>
+        <div className="work">
+          {tried.map((one, i) => (
+            <button key={i} type="button" className="wk wkbtn" onClick={() => onTried(i)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={ICONS.press} />
+              </svg>
+              <span>{one.did}</span>
+              <svg className="chev" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" />
+              </svg>
+            </button>
+          ))}
+        </div>
       </div>
     </li>
   );
@@ -3375,6 +3423,7 @@ const ICONS = {
   term: "M4 17l6-6-6-6M12 19h8",
   note: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3",
   compare: "M4 5h16v14H4zM12 3v18",
+  press: "M5 5l5 13 2-5 5-2z",
 };
 
 const RACE_STATE: Record<Standing["state"], string> = {

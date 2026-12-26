@@ -124,6 +124,7 @@ Before you send, the box says what a task like it has cost you and the most it c
 - **Commands and skills.** Reads the same files Claude Code does: your commands, your skills, `AGENTS.md` and `CLAUDE.md`.
 - **MCP servers.** Paste a server's JSON. Tools that could change something wait for you, like commands.
 - **Pages it can see.** Build opens your page in a headless browser at 360, 768 or 1280 px and checks what it shows.
+- **A review that tries it.** Review uses the running app the way you would, and judges by what happens. For a Tauri app on Windows, it uses the app's own window.
 - **Check the plan first.** Pause after the plan, then build it or ask for another.
 - **Draft, Standard, Max.** Set what a task is worth. Draft moves steps down a model; Max puts Build on the plan model.
 - **Attach anything.** Point at a file with @, or attach screenshots, PDFs and text.

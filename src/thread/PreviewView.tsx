@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { stop } from "../shell/focus";
 import type { ComparedPage, ComparedShot } from "../../runtime/src/compare";
 import { serverRunning, type Server } from "./useServers";
+import type { TriedView } from "./fold";
 import { isPicked, pickedName, type Picked } from "./pick";
 
 /** The widths the spec asks for: a phone, a tablet and a laptop. */
@@ -38,8 +39,11 @@ interface PreviewViewProps {
   onStopServer: () => void;
   /** The pages the work changed, before it and after it, once a run has compared them. */
   compare?: { pages: ComparedPage[]; problem?: string };
-  /** Shows the comparison at a page when it changes to a new time, as when the conversation asks for it. */
-  compareAsk?: { page: number | "live"; at: number } | null;
+  /** What Review did in the running app, each with its picture. */
+  tried?: TriedView[];
+  /** Shows the comparison at a page, or one of the things Review tried, when it changes to a new time, as when the
+   *  conversation asks for it. */
+  compareAsk?: { page: number | "live"; tried?: number; at: number } | null;
   readShot: (path: string) => Promise<string>;
   /** The address that shows the page through Shoji's proxy, which adds the picker. */
   proxy: (url: string) => Promise<string>;
@@ -68,6 +72,7 @@ export function PreviewView({
   onStartServer,
   onStopServer,
   compare,
+  tried = [],
   compareAsk,
   readShot,
   proxy,
@@ -85,12 +90,23 @@ export function PreviewView({
   const [room, setRoom] = useState<{ width: number; height: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const local = isLocal(url);
-  // Live is the dev server; Before and after is the comparison a run made, while there is one.
-  const [mode, setMode] = useState<"live" | "compare">(compareAsk && compareAsk.page !== "live" ? "compare" : "live");
+  // Live is the dev server; Before and after is the comparison a run made, and Tried is what Review did in the app,
+  // while there is one.
+  const [mode, setMode] = useState<"live" | "compare" | "tried">(
+    compareAsk?.tried !== undefined ? "tried" : compareAsk && compareAsk.page !== "live" ? "compare" : "live",
+  );
   const [page, setPage] = useState(typeof compareAsk?.page === "number" ? compareAsk.page : 0);
+  const [at, setAt] = useState(compareAsk?.tried ?? 0);
   const comparing = mode === "compare" && !!compare;
+  const trying = mode === "tried" ? tried[Math.min(at, tried.length - 1)] : undefined;
+  const place = trying ? tried.indexOf(trying) : 0;
+  const live = !comparing && !trying;
   useEffect(() => {
     if (!compareAsk) return;
+    if (compareAsk.tried !== undefined) {
+      setAt(compareAsk.tried);
+      return setMode("tried");
+    }
     if (compareAsk.page === "live") return setMode("live");
     setMode("compare");
     setPage(compareAsk.page);
@@ -113,7 +129,7 @@ export function PreviewView({
     return () => onWriting?.(false);
   }, [onWriting, noting]);
   const through = proxied?.url === url ? proxied.at : null;
-  const canPick = !!onPick && local && !comparing;
+  const canPick = !!onPick && local && live;
   useEffect(() => {
     if (canPick) return;
     setPicking(false);
@@ -227,14 +243,21 @@ export function PreviewView({
   return (
     <div className="preview">
       <div className="pvbar">
-        {compare && (
+        {(compare || tried.length > 0) && (
           <div className="seg" role="radiogroup" aria-label="Show">
-            <button type="button" role="radio" aria-checked={!comparing} tabIndex={stop(!comparing)} onClick={() => setMode("live")}>
+            <button type="button" role="radio" aria-checked={live} tabIndex={stop(live)} onClick={() => setMode("live")}>
               Live
             </button>
-            <button type="button" role="radio" aria-checked={comparing} tabIndex={stop(!!comparing)} onClick={() => setMode("compare")}>
-              Before and after
-            </button>
+            {compare && (
+              <button type="button" role="radio" aria-checked={comparing} tabIndex={stop(comparing)} onClick={() => setMode("compare")}>
+                Before and after
+              </button>
+            )}
+            {tried.length > 0 && (
+              <button type="button" role="radio" aria-checked={!!trying} tabIndex={stop(!!trying)} onClick={() => setMode("tried")}>
+                Tried
+              </button>
+            )}
           </div>
         )}
         {comparing && compare.pages.length > 1 && (
@@ -247,7 +270,7 @@ export function PreviewView({
           </div>
         )}
         {comparing && compare.pages.length === 1 && <span className="pvpath">{compare.pages[0].path}</span>}
-        {!comparing && (
+        {live && (
           <>
             <form
               onSubmit={(e) => {
@@ -292,16 +315,40 @@ export function PreviewView({
             Pick
           </button>
         )}
-        <div className="seg" role="radiogroup" aria-label="Width">
-          {WIDTHS.map((w) => (
-            <button key={w} type="button" role="radio" aria-checked={width === w} tabIndex={stop(width === w)} onClick={() => setWidth(w)}>
-              {w} px
-            </button>
-          ))}
-        </div>
+        {!trying && (
+          <div className="seg" role="radiogroup" aria-label="Width">
+            {WIDTHS.map((w) => (
+              <button key={w} type="button" role="radio" aria-checked={width === w} tabIndex={stop(width === w)} onClick={() => setWidth(w)}>
+                {w} px
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+      {trying && (
+        <div className="pvtried">
+          <span className="did" title={trying.did}>
+            {trying.did}
+          </span>
+          {tried.length > 1 && (
+            <>
+              <span className="n">
+                {place + 1} of {tried.length}
+              </span>
+              <button type="button" className="btn sm ghost" disabled={place === 0} onClick={() => setAt(place - 1)}>
+                Back
+              </button>
+              <button type="button" className="btn sm ghost" disabled={place === tried.length - 1} onClick={() => setAt(place + 1)}>
+                Next
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <div className="pvstage" ref={stage}>
-        {comparing && shown ? (
+        {trying ? (
+          <TriedShot tried={trying} readShot={readShot} />
+        ) : comparing && shown ? (
           <div className="bawrap">
             {shot && <BeforeAfter key={shot.width} path={shown.path} shot={shot} room={room} readShot={readShot} />}
             {compare.problem && <p className="banote">{compare.problem}</p>}
@@ -398,6 +445,26 @@ export function PreviewView({
       )}
     </div>
   );
+}
+
+/** The app's window after one thing Review did in it. The last picture stays until the next one is read. */
+function TriedShot({ tried, readShot }: { tried: TriedView; readShot: (path: string) => Promise<string> }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    setError(null);
+    if (tried.shot)
+      readShot(tried.shot).then(
+        (read) => current && setSrc(read),
+        (e) => current && setError(String(e)),
+      );
+    return () => {
+      current = false;
+    };
+  }, [tried.shot, readShot]);
+  if (error || !tried.shot) return <p className="banote">{error ? `Couldn't show the screenshot: ${error}` : "No screenshot was kept."}</p>;
+  return src && <img className="pvshot" src={src} alt={`The app after Review ${tried.did[0].toLowerCase()}${tried.did.slice(1)}`} />;
 }
 
 /** How tall a page's screenshot is, as the runtime takes it. */
