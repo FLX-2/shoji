@@ -91,8 +91,9 @@ const LABEL: Record<(typeof GROUPS)[number], string> = {
 
 export function groupOf(status: string): ThreadGroup {
   if (status === "Running") return "Running";
-  // A run cut off by Shoji closing waits to be picked up.
-  if (["Ready to accept", "Changed since review", "Plan ready", "Needs work", "Cut off"].includes(status)) return "Needs you";
+  // Work that didn't finish, whether it failed, was stopped or was cut off by Shoji closing, waits to be picked up or put away.
+  if (["Ready to accept", "Changed since review", "Plan ready", "Needs work", "Cut off", "Failed", "Stopped"].includes(status))
+    return "Needs you";
   return "Earlier";
 }
 
@@ -298,7 +299,7 @@ export function ThreadList({
 
   const row = ({ thread: t, status, group }: (typeof listed)[number]) => {
     const title = threadTitle(t);
-    // What the row is cut short of, and when it was last at work.
+    // When it was last at work, which the row says on hover, with its branch.
     const last = Math.max(t.startedAt, t.committedAt ?? 0, ...t.runs.map((run) => run.startedAt));
     return (
       <li
@@ -318,7 +319,7 @@ export function ThreadList({
         ) : (
           <button
             type="button"
-            title={`${title}\n${folderName(t.repo)}, ${new Date(last).toLocaleString(locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`}
+            title={`${title}\n${folderName(t.repo)}, ${new Date(last).toLocaleString(locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${t.branch && !t.discardedAt ? `\n${t.branch}` : ""}`}
             data-row={t.id}
             tabIndex={t.id === stop ? 0 : -1}
             aria-current={t.id === current || undefined}
@@ -339,32 +340,19 @@ export function ThreadList({
             <b>
               <Name text={title} end={ends.get(title)} />
             </b>
-            {/* Above the name: where it is, and how it stands or when it started. Under it: its branch. */}
-            <span className="meta where">
-              {projects > 1 && <span>{folderName(t.repo)}</span>}
-              {raced?.has(t.id) && <span>{raced.get(t.id)}</span>}
-            </span>
+            {/* Under the name: how it stands, then where it is. */}
             <span className="meta state">
               {/* The same mark and words as its tab, the title bar, Agents and Receipts. */}
               <StateMark status={status} waiting={asking?.has(t.id)} />
               {asking?.has(t.id) ? (
                 <span className="waits">Waiting for you</span>
               ) : (
-                <span className={group === "Needs you" ? "waits" : status === "Failed" ? "bad" : undefined}>
-                  {status}
-                </span>
+                <span className={group === "Needs you" ? "waits" : undefined}>{status}</span>
               )}
             </span>
-            <span className="meta br">
-              {t.branch && !t.discardedAt && (
-                <>
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M5 2.5v11M5 10.5c0-3 6-2 6-5.5M11 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
-                  </svg>
-                  <span>{t.branch}</span>
-                </>
-              )}
-              <time dateTime={new Date(last).toISOString()}>{when(last, now)}</time>
+            <span className="meta where">
+              {projects > 1 && <span>{folderName(t.repo)}</span>}
+              {raced?.has(t.id) && <span>{raced.get(t.id)}</span>}
             </span>
             {unread?.has(t.id) && <i className="unread" role="img" aria-label="Unread" />}
           </button>

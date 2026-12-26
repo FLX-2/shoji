@@ -87,6 +87,9 @@ export function localUrl(line: string): string | undefined {
   return found?.[0].replace(/[.,;]+$/, "");
 }
 
+/** What a dev server says when another holds the port it wants. */
+export const PORT_TAKEN = /EADDRINUSE|(address|port)\b.{0,40}\b(already )?(in use|being used|taken|occupied)/i;
+
 export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -99,8 +102,21 @@ export function freePort(): Promise<number> {
   });
 }
 
-/** Runs the dev command in the project and resolves to the address it prints. */
+/** Runs the dev command in the project and resolves to the address it prints. The port it's given can be taken
+ *  before the command gets to it, so then it's run once more with another. */
 async function startServer(command: string, cwd: string): Promise<{ child: ChildProcess; url: string }> {
+  const port = await freePort();
+  try {
+    return await serve(command, cwd, port);
+  } catch (error) {
+    const says = error instanceof Error ? error.message : String(error);
+    // A project with a port of its own would only fail again.
+    if (!PORT_TAKEN.test(says) || !new RegExp(`\\b${port}\\b`).test(says)) throw error;
+    return serve(command, cwd, await freePort());
+  }
+}
+
+async function serve(command: string, cwd: string, port: number): Promise<{ child: ChildProcess; url: string }> {
   const child = spawn(command, {
     cwd,
     shell: true,
@@ -108,7 +124,7 @@ async function startServer(command: string, cwd: string): Promise<{ child: Child
     // Its own process group, so stopping it stops what it started.
     detached: process.platform !== "win32",
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...commandEnv(), PORT: String(await freePort()), BROWSER: "none" },
+    env: { ...commandEnv(), PORT: String(port), BROWSER: "none" },
   });
   const said: string[] = [];
   try {

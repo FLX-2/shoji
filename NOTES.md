@@ -15,6 +15,16 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-26: Two-line sidebar rows, failed threads under Needs you, and 0.7.2
+
+Repeated: nothing.
+Generic: nothing.
+Missed:
+- The picture the owner picked from had marks of two sizes, so the words beside them didn't line up, and the row's ⋯ sat where the three-line row had it. Both showed once it was built for real and looked at. An option drawn with a few lines of CSS is close, not finished.
+- Another thread's Mac build failed because the port Shoji gave a dev server was taken before the server got to it. Shoji now starts the server once more on another port. A person could have met it in Preview, and it looked like a test that fails now and then.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-26: A double press does one thing
 
 Repeated: nothing.
