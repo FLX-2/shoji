@@ -28,7 +28,7 @@ interface TabsProps {
 /** What a tab's thread is, in words: where it stands, or that it waits. */
 const says = ({ status, waiting }: TabItem) => (waiting ? "Waiting for you" : status);
 
-/** It waits for the person: to answer, to say the plan is right, to accept, or to send it back. */
+/** It waits for the person: to answer, to say the plan is right, to accept, to send it back, or to pick it up. */
 const needsYou = ({ status, waiting }: TabItem) => waiting || groupOf(status) === "Needs you";
 
 /** How a tab says where its thread stands. What waits for the person is bright: a full dot for an answer, a ring for

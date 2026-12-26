@@ -53,6 +53,7 @@ const WAY: Record<string, string> = {
   "Ready to accept": "Read the change",
   "Changed since review": "Read the change",
   "Needs work": "See what to fix",
+  Failed: "See what went wrong",
 };
 
 /** Every thread that's running or needs the person, side by side, to follow several at once. */
@@ -103,7 +104,7 @@ export function AgentsView({ agents, raced, showCosts, onOpen, onReview = onOpen
               return (
                 <li key={record.id}>
                   <article aria-label={name}>
-                    {/* As its row in the sidebar has it: the project, how it stands, then its name. */}
+                    {/* What its row in the sidebar says: the project, how it stands and its name. */}
                     <p className="meta top">
                       {projects > 1 && <span>{folderName(record.repo)}</span>}
                       <span className="state" data-waits={waits(agent) || undefined}>

@@ -5859,17 +5859,17 @@ button.rrow:focus-visible {
   color: var(--z9);
 }
 
-/* A row in the sidebar: where and how it stands on top, the name, then the branch. The name comes first for screen readers. */
+/* A row in the sidebar: the name, then how it stands and where it is. Its branch and when it last worked are in its title. */
 .side .tlist .groups li > button:not(.more) {
   all: unset;
   box-sizing: border-box;
   width: 100%;
   cursor: pointer;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 3px 8px;
   /* Their names stand under the group's. */
-  padding: 8px 8px 9px;
+  padding: 7px 8px 8px;
   border-radius: var(--r-ctl);
 }
 
@@ -5898,7 +5898,6 @@ button.rrow:focus-visible {
 
 .side .tlist b {
   grid-column: 1 / -1;
-  order: 2;
   font-weight: 400;
   font-size: var(--t-md);
   color: var(--z9);
@@ -5934,41 +5933,20 @@ button.rrow:focus-visible {
   white-space: nowrap;
 }
 
-.side .tlist .meta.where,
 .side .tlist .meta.state {
-  order: 1;
-}
-
-.side .tlist .meta.state {
-  justify-content: flex-end;
   align-items: center;
   gap: 6px;
 }
 
-.side .tlist .meta.br {
-  grid-column: 1 / -1;
-  order: 3;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--mono);
-}
-
-/* When it was last at work, at the end of the branch's line. */
-.side .tlist .meta.br time {
-  flex: none;
-  margin-left: auto;
-  font-family: var(--sans);
-  font-variant-numeric: tabular-nums;
-}
-
-.side .tlist .meta.br svg {
+/* A drawn mark is as wide as the round ones, so the words beside them stand in one column. */
+.side .tlist .meta.state svg.tm {
   width: 12px;
   height: 12px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.2;
-  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.side .tlist .meta.where {
+  justify-content: flex-end;
 }
 
 .side .tlist .meta > span {
@@ -6434,7 +6412,7 @@ button.rrow:focus-visible {
 .tlist .groups li .more {
   all: unset;
   position: absolute;
-  top: 24px;
+  top: 6px;
   right: 6px;
   width: 22px;
   height: 22px;

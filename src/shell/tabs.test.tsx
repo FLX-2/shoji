@@ -23,7 +23,7 @@ describe("the tabs' marks", () => {
       tab(8, "Stopped"),
     );
     const tabs = [...document.querySelectorAll(".strip .tab")];
-    expect(tabs.map((t) => t.hasAttribute("data-needs"))).toEqual([true, true, true, true, false, false, false, false]);
+    expect(tabs.map((t) => t.hasAttribute("data-needs"))).toEqual([true, true, true, true, false, false, true, true]);
     // Shape and colour together: no two states are drawn alike.
     const drawn = tabs.map((t) => {
       const mark = t.querySelector(".tm")!;
