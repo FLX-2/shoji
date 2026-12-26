@@ -7,6 +7,7 @@ import { commandEnv, type Hear, stopTree } from "./commands";
 import { DevTools } from "./devtools";
 import { Page } from "./page";
 import { freePort } from "./preview";
+import { plain } from "./teller";
 
 /** A first Rust build takes minutes; later ones take seconds. */
 const BUILD_MS = 15 * 60_000;
@@ -79,8 +80,8 @@ export async function openTauriWindow({ root, url, hear, buildMs = BUILD_MS, win
     const text = String(chunk);
     hear?.(text);
     said = (said + text).slice(-20_000);
-    // Cargo says so once the build is over and the app starts.
-    if (!running && /^\s*Running `/m.test(said)) running = Date.now();
+    // Cargo says so once the build is over and the app starts. Tauri has it print in colour.
+    if (!running && /^\s*Running `/m.test(plain(said))) running = Date.now();
   };
   child.stdout!.on("data", listen);
   child.stderr!.on("data", listen);
@@ -151,4 +152,4 @@ async function pageAt(port: number, origin: string): Promise<string | undefined>
   }
 }
 
-const tail = (said: string) => said.trim().split(/\r?\n/).slice(-12).join("\n");
+const tail = (said: string) => plain(said).trim().split(/\r?\n/).slice(-12).join("\n");

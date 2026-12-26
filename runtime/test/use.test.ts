@@ -97,15 +97,15 @@ describe.skipIf(!browser)("using a running app in a headless browser", () => {
   }, 90_000);
 });
 
-/** Stands in for Tauri's tool on Linux: "builds", then opens a browser at the address its settings give, on the
+/** Stands in for Tauri's tool on Linux: "builds" in colour, as Tauri has cargo do even into a pipe, then opens a browser at the address its settings give, on the
  *  port WebView2 would be told of. */
 const TAURI = `#!/usr/bin/env node
 const { spawn } = require("child_process"), fs = require("fs");
 const config = JSON.parse(fs.readFileSync(process.argv[process.argv.indexOf("--config") + 1], "utf8"));
 fs.writeFileSync("told.json", JSON.stringify({ config, args: process.argv.slice(2, 4) }));
 fs.writeFileSync("src-tauri/Cargo.toml", "rewritten"); fs.writeFileSync("src-tauri/Cargo.lock", "");
-if (fs.existsSync("broken")) { console.error("error[E0308]: mismatched types"); process.exit(101); }
-console.log("     Running \`target/debug/app\`");
+if (fs.existsSync("broken")) { console.error("\\x1b[1m\\x1b[91merror[E0308]\\x1b[0m: mismatched types"); process.exit(101); }
+console.log("\\x1b[1m\\x1b[92m     Running\\x1b[0m \`target/debug/app\`");
 if (fs.existsSync("deaf")) return setTimeout(() => {}, 60000);
 spawn(process.env.SHOJI_TEST_BROWSER, ["--headless", "--no-sandbox", process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, "--user-data-dir=" + process.env.WEBVIEW2_USER_DATA_FOLDER, config.build.devUrl], { stdio: "ignore" });
 `;
@@ -143,7 +143,7 @@ describe.skipIf(!browser || process.platform === "win32")("a desktop app's own w
   it("says why when the app doesn't build, or its window can't be reached", async () => {
     const url = "http://localhost:1/";
     await expect(openTauriWindow({ root: project({ broken: "" }), url })).rejects.toThrow(/didn't build:\nerror\[E0308\]/);
-    await expect(openTauriWindow({ root: project({ deaf: "" }), url, windowMs: 500 })).rejects.toThrow("couldn't connect to its window");
+    await expect(openTauriWindow({ root: project({ deaf: "" }), url, windowMs: 500, buildMs: 20_000 })).rejects.toThrow("couldn't connect to its window");
   }, 90_000);
 
   it("is offered only where Shoji can see into it", () => {
