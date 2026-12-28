@@ -16,7 +16,10 @@ import { folderName, type HomeDraft, HomeView } from "./home/HomeView";
 import { startersIn } from "./home/starters";
 import { baselineName, oneModelCost, routingLine, threadSpend } from "./receipts/receipts";
 import { prBody } from "./receipts/prBody";
-import { useLook } from "./look/look";
+import { lookOf, useLook } from "./look/look";
+import { COULDNT_START, press } from "./phone/press";
+import { usePhone } from "./phone/usePhone";
+import { phoneRows, phoneThread } from "./phone/view";
 import { useTheme } from "./look/theme";
 import { useCount, useMotion } from "./look/motion";
 import { useTrays } from "./look/trays";
@@ -40,7 +43,7 @@ import { StackView } from "./stack/StackView";
 import { tierOf, tierStack, TIERS, type Tier } from "./stack/tier";
 import { noCharge, routePrice, taskPrice } from "./stack/price";
 import type { Route } from "./thread/route";
-import { stackFor } from "./thread/route";
+import { readMessage, stackFor } from "./thread/route";
 import { SETTINGS_ROWS } from "./settings/find";
 import { keyLabel } from "./settings/shortcuts";
 import { draftFor } from "./shell/drafts";
@@ -50,11 +53,11 @@ import { useStack } from "./stack/useStack";
 import { testLines, testProgress, useStackTest } from "./stack/useStackTest";
 import { trialProgress, useTrial } from "./stack/useTrial";
 import { Broken, Crash, crashReport } from "./shell/Crash";
-import { Mark } from "./shell/Mark";
+import { Mark, StateMark } from "./shell/Mark";
 import { threadsMentioned, type SlashCommand } from "./shell/mention";
 import { Sidebar } from "./shell/Sidebar";
 import { StackDrawer } from "./home/StackDrawer";
-import { StateMark, Tabs, type TabDrag, type TabItem } from "./shell/Tabs";
+import { Tabs, type TabDrag, type TabItem } from "./shell/Tabs";
 import { WindowControls } from "./shell/WindowControls";
 import { Search, type SearchItem } from "./shell/Search";
 import { Toast, type Note } from "./shell/Toast";
@@ -205,6 +208,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     stop,
     open,
     openBeside,
+    bring,
     goTo,
     closeSide,
     showId,
@@ -327,7 +331,11 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // One that starts waiting while the person is elsewhere in Shoji says so in words here too: a mark in its tab is
   // easy to miss, and its row may be out of sight.
   const [called, setCalled] = useState<{ id: number; says: string } | null>(null);
-  useNotify(bridge, threads, inView, prefs.notify, (id, says) => setCalled({ id, says }));
+  // The thread the person last had open on their phone, and when. One they're reading there needs no word here.
+  const onPhone = useRef({ id: 0, at: 0 });
+  useNotify(bridge, threads, inView, prefs.notify, (id, says) => {
+    if (onPhone.current.id !== id || Date.now() - onPhone.current.at > 30_000) setCalled({ id, says });
+  });
   const pulls = usePullRequests(bridge, prefs.notify);
   // A committed thread may have a pull request opened outside Shoji: it's looked for once when the thread shows.
   const lookForPull = pulls.lookFor;
@@ -418,11 +426,16 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const reserved =
     live.reduce((sum, t) => sum + Math.max(0, t.cap - threadCost(t)), 0) +
     (trials.trial && trialRunning ? Math.max(0, trials.trial.request.cap - trialProgress(trials.trial).spent) : 0);
+  /** Whether starting this could take the day past its limit, past what the person has already said yes to. */
+  const pastDay = (cap: number): boolean => {
+    const allowed = agreed.current.day === new Date().toDateString() ? agreed.current.upTo : 0;
+    return spentToday + reserved + cap > Math.max(prefs.dailyLimit, allowed + 1e-6);
+  };
+  const agree = (cap: number) => {
+    agreed.current = { day: new Date().toDateString(), upTo: spentToday + reserved + cap };
+  };
   const withinDay = (what: string, cap: number, go: () => void, no?: () => void): boolean => {
-    const upTo = spentToday + reserved + cap;
-    const day = new Date().toDateString();
-    const allowed = agreed.current.day === day ? agreed.current.upTo : 0;
-    if (upTo <= Math.max(prefs.dailyLimit, allowed + 1e-6)) {
+    if (!pastDay(cap)) {
       go();
       return true;
     }
@@ -432,7 +445,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       cap,
       what,
       go: () => {
-        agreed.current = { day, upTo };
+        agree(cap);
         go();
       },
       ...(no && { no }),
@@ -1173,6 +1186,83 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.races, ledger, spentKey, elsewhere]);
 
+  /** What the phone is told instead when starting this could take the day past its limit, unless they've said yes. */
+  const phoneLimit = (what: string, cap: number, on: Stack, over?: boolean): { past: string } | null => {
+    if (noCharge(on) || !pastDay(cap)) return null;
+    if (over) {
+      agree(cap);
+      return null;
+    }
+    return {
+      past: `Today has cost ${formatCost(spentToday)} of your ${formatCost(prefs.dailyLimit)} daily limit. ${what} may spend up to ${formatCost(cap)}, which could take today past it.`,
+    };
+  };
+  // Shoji on the person's phone: it reads the same threads, and its presses do what the same buttons do here.
+  const phone = usePhone(bridge, prefs.phone, {
+    look: lookOf(prefs),
+    list: () => ({
+      rows: phoneRows(pastThreads, threads, liveIds, askingIds),
+      ...(prefs.showCosts && { today: { spent: formatCost(spentToday), limit: formatCost(prefs.dailyLimit) } }),
+      projects: [...new Set([...(prefs.repo ? [prefs.repo] : []), ...projects.map((p) => p.repo)])].map((repo) => ({
+        repo,
+        name: folderName(repo),
+      })),
+      ...(!hasKey && { cantStart: "Finish setting up a provider on your computer first." }),
+      cap: formatCost(prefs.cap),
+      planFirst: prefs.planFirst,
+    }),
+    held: (id) => threads.find((t) => t.id === id),
+    record: (id) => pastThreads.find((t) => t.id === id),
+    shown: (id) => {
+      onPhone.current = { id, at: Date.now() };
+      const record = pastThreads.find((t) => t.id === id);
+      if (record && prefs.seen && prefs.seen[id] !== seenMark(record)) {
+        setPrefs((now) => ({ seen: { ...now.seen, [id]: seenMark(record) } }));
+      }
+      if (called?.id === id) setCalled(null);
+    },
+    reopen: (record) => reopen(bridge, record, prefs.cap),
+    view: (thread, files) =>
+      phoneThread(thread, {
+        files,
+        more: prefs.cap,
+        showCosts: prefs.showCosts,
+        handEdited: !!pastThreads.find((t) => t.id === thread.id)?.handEdited,
+      }),
+    press: (thread, asked) => {
+      const held = bring(thread);
+      return press(held.thread, asked, {
+        on: actionsOn(held),
+        more: prefs.cap,
+        noGuess: !prefs.routeForMe,
+        reaches,
+        limit: phoneLimit,
+        allow: (yes) => actionsOn(held).answer(yes, prefs.permission),
+        commit: () => actionsOn(held).commit(prefs.costInGit).then(reread),
+        retry: async () => {
+          const open = await start(thread.task, thread.repo, thread.stack, thread.cap, prefs.planFirst, thread.attachments, true);
+          // The first try ended before it had a plan, so it holds no work, as when it's tried again here.
+          if (open !== undefined && thread.id !== undefined) bridge.discardThread(thread.id).then(reread, () => {});
+          return open;
+        },
+      });
+    },
+    start: async ({ repo, task, over }) => {
+      const problem = await folderProblem(bridge, repo);
+      if (problem) return { problem };
+      const tiered = tierStack(stack.stack, tier);
+      const said = readMessage(task, { place: "home", can: () => false, reaches, noGuess: !prefs.routeForMe });
+      const route: Route = "route" in said ? said.route : { kind: "task" };
+      const refused = phoneLimit("This task", prefs.cap, tiered, over);
+      if (refused) return refused;
+      const open = await start(task, repo, tiered, prefs.cap, prefs.planFirst, [], true, undefined, undefined, {
+        ...(route.kind === "quick" && { quick: true }),
+        ...(route.kind === "answer" && { answer: true }),
+        ...(route.model && { once: stackFor(route, tiered) }),
+      });
+      return open === undefined ? { problem: COULDNT_START } : { done: true, open };
+    },
+  });
   useEffect(() => {
     bridge.setZoom(prefs.textSize).catch(() => {});
   }, [bridge, prefs.textSize]);
@@ -2052,6 +2142,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onReportProblem={() => reportProblem()}
                 onOldDataSize={bridge.oldDataSize}
                 onClearOldData={bridge.clearOldData}
+                phone={phone}
+                onPhoneCopied={() => setNote({ text: "Copied the link. Open it on your phone" })}
                 onRunSetup={() => setInSetup(true)}
               />
             ) : (

@@ -119,6 +119,10 @@ Every thread has its own branch and copy, so threads never step on each other. A
 
 Before you send, the box says what a task like it has cost you and the most it can. Each thread has a spending limit, and Shoji stops before any call that could pass it. A daily limit asks before a new thread could take the day past it.
 
+## From the sofa, on your phone
+
+Scan a code in Settings and your threads open in your phone's browser. Read a plan, answer when a step asks to run a command, see what changed, accept it, or start something new. Your computer serves the page itself and seals what's sent, so there's no account, no app to install and no server in between. It works on your home network, and from anywhere if you use Tailscale.
+
 ## Fits the way you already work
 
 - **Commands and skills.** Reads the same files Claude Code does: your commands, your skills, `AGENTS.md` and `CLAUDE.md`.

@@ -366,6 +366,18 @@ export interface AvailableUpdate {
   notes: string | null;
 }
 
+/** Where the person's phone finds this computer, and the key that goes with it. */
+export interface PhoneOpen {
+  key: string;
+  port: number;
+  /** This computer's address on the network it's on, or null when it's on none. */
+  home: string | null;
+  /** Its Tailscale address, when Tailscale is running. */
+  tailscale: string | null;
+  /** What this computer is called. */
+  name: string;
+}
+
 export const bridge = {
   /** A provider's API key: Anthropic's unless another is named. */
   keyStatus: (provider?: KeyedProvider) => invoke<KeyStatus>("key_status", { provider }),
@@ -510,6 +522,15 @@ export const bridge = {
   onTestEvent: (handler: (run: number, event: TestEvent) => void) =>
     listen<{ run: number; event: TestEvent }>("runtime-event", (e) => handler(e.payload.run, e.payload.event)),
   onExit: (handler: (exit: RunExit) => void) => listen<RunExit>("runtime-exit", (e) => handler(e.payload)),
+  /** Opens the phone's page on this computer's network, or says where it's open already. */
+  openPhone: () => invoke<PhoneOpen>("open_phone"),
+  closePhone: () => invoke<void>("close_phone"),
+  /** Makes a new key, which cuts off every phone that has the old one, and returns it. */
+  newPhoneKey: () => invoke<string>("new_phone_key"),
+  /** A sealed message from a phone. The Rust side only carries it. */
+  onPhoneAsk: (handler: (ask: { id: number; body: string }) => void) =>
+    listen<{ id: number; body: string }>("phone-ask", (e) => handler(e.payload)),
+  answerPhone: (id: number, body: string) => invoke<void>("answer_phone", { id, body }),
   /** One of the thread's changed files, as text, for the person to edit by hand. */
   readFile: (repo: string, path: string) => invoke<string>("read_file", { repo, path }),
   /** Saves the person's own edit to one of the thread's changed files. */

@@ -32,7 +32,9 @@ import { hasScopes, stillThere, UNCOMMITTED, type DiffScope } from "../code/scop
 import { createPortal } from "react-dom";
 import { ClipIcon } from "../shell/ClipIcon";
 import { ROLE_NAMES } from "../stack/lock";
-import { opensAt, type HandOff, type Route } from "../stack/routes";
+import { type HandOff, type Route } from "../stack/routes";
+import { CHANGED_SINCE, type Ending, outcomeOf, STATUS } from "./outcome";
+import { standing } from "./standing";
 import { modelGroups } from "../stack/ModelPick";
 import { useReaches } from "../stack/reach";
 import { TIERS, type Tier } from "../stack/tier";
@@ -40,13 +42,12 @@ import { Composer } from "../shell/Composer";
 import { Copy } from "../shell/Copy";
 import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { qualityGroup, routeGroup, routeSays, SendMenu } from "../shell/SendMenu";
-import { Working } from "../shell/Mark";
+import { StateMark, Working } from "../shell/Mark";
 import type { SlashCommand } from "../shell/mention";
 import {
   approves,
   checkingLabel,
   doingLabel,
-  foldRun,
   formatCost,
   modelName,
   lookScore,
@@ -80,7 +81,6 @@ import { pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { focusLost, land, stop } from "../shell/focus";
-import { StateMark } from "../shell/Tabs";
 import { RenameField } from "./ThreadList";
 import { liveTitle } from "./title";
 import { clearedNote, contextShare, contextTitle, tokensShort } from "./context";
@@ -91,7 +91,6 @@ import { Arrivals, Arriving, travels, useArrived, useGlide, useSettled, useSlide
 import {
   fileName,
   isRunning,
-  threadCost,
   type Redo,
   type Thread,
   type Turn,
@@ -352,15 +351,6 @@ const ASKED_FOR = /^(can|could|would|will|should|shouldn'?t|couldn'?t|wouldn'?t|
 /** The next steps said in words that start a run which spends. */
 const SPENDS = new Set<Move>(["build", "retry", "resume", "keep-going", "fix"]);
 
-const STATUS = {
-  ready: "Ready to accept",
-  "needs-work": "Needs work",
-  stopped: "Stopped",
-  failed: "Failed",
-  planned: "Plan ready",
-  answered: "Answered",
-};
-
 /** A thread: its Conversation, where each ask is followed by the steps that answered it,
  *  and its Code, the files it changed. */
 
@@ -446,21 +436,28 @@ export function ThreadView({
   // Held from the first render: a thread the person opened swaps in once, and later renders don't change that.
   const [swapped] = useState(swap);
   const title = liveTitle(thread);
-  const last = thread.turns[thread.turns.length - 1];
-  const running = isRunning(last);
-  const runs = thread.turns.map((turn) => foldRun(turn.events));
-  const lastRun = runs[runs.length - 1];
-  // A question changes nothing, so where the thread stands comes from the last run that did the work.
-  // One sent as a change can turn out to be a question too, and is answered without touching the work.
-  const asks = (t: Turn) => t.kind === "question" || t.kind === "checks";
-  const works = (t: Turn, i: number) => !asks(t) && runs[i].result?.status !== "answered";
-  const workAt = thread.turns.some(works)
-    ? thread.turns.findLastIndex(works)
-    : thread.turns.findLastIndex((t) => !asks(t));
-  const lastWork = workAt < 0 ? lastRun : runs[workAt];
-  const workTurn = workAt < 0 ? last : thread.turns[workAt];
-  // How the checks stand: as the last work left them, or as they came out when they were last run since.
-  const lastChecks = (runs.slice(workAt + 1).findLast((run) => run.checked)?.checked ?? lastWork.result?.checks);
+  const {
+    last,
+    running,
+    runs,
+    lastRun,
+    workAt,
+    lastWork,
+    workTurn,
+    lastChecks,
+    status,
+    spent,
+    hasWork,
+    stopped,
+    limited,
+    planned,
+    fixable,
+    spentOut,
+    canChange,
+    outcome,
+    retryable,
+    resumable,
+  } = standing(thread);
   // A finished step of the latest work can be done again on another model, until the work is accepted or thrown away.
   const redoable =
     !!onRedo &&
@@ -468,7 +465,6 @@ export function ThreadView({
     thread.id !== undefined &&
     !thread.committed &&
     !thread.discarded;
-  const status = lastWork.result?.status;
   const redoFor = (steps: StepView[], index: number): Redo | undefined => {
     const step = steps[index];
     if (step.running || step.unfinished) return undefined;
@@ -486,7 +482,6 @@ export function ThreadView({
         : undefined;
     return undefined;
   };
-  const spent = threadCost(thread);
   // Where the thread's work is: its own copy of the project, or the project itself for an older thread. Once
   // the work is committed the copy is put away, and its branch holds the work.
   const place = thread.workdir ?? thread.repo;
@@ -503,10 +498,6 @@ export function ThreadView({
   );
   // The composer stays under the conversation in every state: each message goes where its words send it, and
   // while a run works it reaches the step that's working, or waits for the run's end.
-  // A change asked for after a question is work too, though no plan came before it.
-  const hasWork = runs.some(
-    (run) => run.result?.plan || run.result?.status === "ready" || run.result?.status === "needs-work",
-  );
   // The box is open in every state of a thread, until its work is thrown away.
   const talking = !thread.discarded;
   // The project's files and commands, for @ and / in the composer.
@@ -790,56 +781,10 @@ export function ThreadView({
     return true;
   };
 
-  // Stopped at its limit, so the way on is more to spend.
-  const stopped =
-    lastWork.result?.status === "stopped" && !lastWork.result.limit;
-  // A free tier or plan ran out, so the way on is another provider, or the same one once it opens again.
-  const limited =
-    !running &&
-    !thread.committed &&
-    !thread.discarded &&
-    lastWork.result?.status === "stopped" &&
-    !!lastWork.result.limit;
   const routes =
     limited && routesFor ? routesFor(lastWork.result!.limit!.provider) : [];
-  // Paused after the plan, for the person to build it or ask for a different one.
-  const planned = lastWork.result?.status === "planned";
-  // The review sent it back. Fixing can't help a check whose program isn't on this computer.
-  const fixable =
-    lastWork.result?.status === "needs-work" &&
-    !lastWork.result.checks.some((c) => c.missing);
-  // The limit is spent. The thread isn't closed by that: what's sent next allows `more`, and says so.
-  const spentOut = spent >= thread.cap || stopped;
-  // The work can take changes: there is some, and it isn't committed.
   // Words at an ask that want to know something first, which isn't a no.
   const asksAtAsk = (text: string) => !!onAside && /\?\s*$/.test(text) && !thread.asides?.some(isRunning);
-  const canChange = !running && !thread.committed && hasWork;
-  const outcome = running
-    ? undefined
-    : lastWork.result
-      ? lastWork.result.status
-      : workTurn.stoppedByYou
-        ? "stopped"
-        : "failed";
-
-  // Ended before there was a plan or any work, so there's nothing to carry on: the task can only start again.
-  const retryable =
-    !running &&
-    !thread.committed &&
-    !thread.discarded &&
-    !hasWork &&
-    !stopped &&
-    outcome !== "answered";
-  // Broke off or was stopped after the plan, or after earlier work: the work so far can be picked up.
-  const resumable =
-    !running &&
-    !thread.committed &&
-    !thread.discarded &&
-    hasWork &&
-    !planned &&
-    !stopped &&
-    !fixable &&
-    (outcome === "failed" || outcome === "stopped");
   // A run that ended well arrives in reading order. One that went wrong is shown at once: warnings never move.
   const calm = outcome === "ready" || outcome === "planned" || outcome === "answered";
 
@@ -2360,29 +2305,8 @@ function TurnView({
   );
 }
 
-/** What the outcome line says of the money, the work and where it goes, for the turn the person decides about. */
-interface Ending {
-  spent: string;
-  cap: string;
-  /** What going on may take. */
-  more: string;
-  /** It changed files, which are still there. */
-  kept: boolean;
-  /** It can be picked up with Keep going. */
-  goesOn: boolean;
-  /** Files the work changed that no edit names. */
-  also: string[];
-  /** The person changed the work after the review. */
-  stale: boolean;
-  /** The thread's own branch, when it has a copy of the project to itself. */
-  branch?: string;
-}
-
 /** Opens Terminal on what Shoji ran, for a check's name to lead to what it printed. */
 const OpenRuns = createContext<(() => void) | undefined>(undefined);
-
-/** What Review is asked once the person has changed the work it approved. */
-const CHANGED_SINCE = "I changed the work since the last review. Review it as it is now.";
 
 /** A step's name on a folded turn's route line. */
 const SHORT: Record<string, string> = {
@@ -3154,84 +3078,7 @@ function Outcome({
   const result = run.result;
   // Once the plan has gone on to a build, what to do with it is behind the person.
   if (result?.status === "planned" && !turn.error && !waiting) return null;
-  // What nothing has looked at yet, for work that was cut short.
-  const checked = run.steps.some((s) => s.checks?.length);
-  const reviewed = run.steps.some((s) => s.name === "review" && !s.unfinished);
-  const unseen = reviewed ? "" : checked ? "The review hasn't run." : "The checks and the review haven't run.";
-  /** What became of the work, and what the button does about it, after a first sentence on what happened. */
-  const goesOn = (does: string) =>
-    !open || !ending
-      ? ""
-      : !ending.goesOn
-      ? ending.kept || waiting
-        ? ""
-        : " Nothing was changed."
-      : `${ending.kept ? ` What it changed so far is kept.${unseen && turn.stoppedByYou ? ` ${unseen}` : ""}` : ""} Press Keep going ${does}, or say what to do differently.`;
-  let text: string;
-  if (turn.error) text = turn.error;
-  // Accepted: what there was to do about how it ended is behind the person.
-  else if (committed)
-    text = `Committed. ${
-      result?.status === "ready"
-        ? ending?.stale
-          ? "You had changed the work after the review, so its approval and the checks were for the version before that."
-          : result.reason || "The review approved the change."
-        : result?.status === "needs-work"
-          ? "The review had found problems, and you accepted the work as it is."
-          : result?.status === "failed" || (!result && !turn.stoppedByYou)
-            ? "The run had failed, and you committed what it changed."
-            : "You accepted the work as it was when Shoji stopped."
-    }`;
-  else if (!result)
-    text = turn.stoppedWhy
-      ? turn.stoppedWhy
-      : turn.stoppedByYou
-      ? `You stopped this thread.${goesOn("to pick the work up from here")}`
-      : turn.exit?.error || "The runtime quit before it finished.";
-  else if (result.status === "ready" && open && ending?.stale && !ending.kept)
-    text = "You put back everything this changed, so there's nothing to accept. Say what to do instead.";
-  else if (result.status === "ready" && open && ending?.stale)
-    text = "You changed the work after the review. Its approval and the checks were for the version before that.";
-  else if (result.status === "ready")
-    text =
-      (open ? "Ready to accept. " : "") +
-      (result.reason ||
-        (result.checks.length
-          ? // The steps above say how the checks came out.
-            "The review approved the change."
-          : "The review approved the change. This project has no checks to run.")) +
-      (open && ending?.branch ? " Accepting commits it to this thread's own branch, and you can undo that until you push." : "");
-  // An earlier turn's way on was taken, or passed by.
-  else if (result.status === "needs-work" && !open) text = result.reason ?? "The review found problems.";
-  else if (result.status === "needs-work")
-    text =
-      result.reason ??
-      "The review found problems, listed above. Press Fix it to have them worked through, ask for changes of your own, or accept the work as it is.";
-  else if (result.status === "planned")
-    text =
-      `Here's the ${ending?.kept ? "new " : ""}plan. Build it as it is, or say what to change first. ${
-        ending?.kept ? "What's built so far stays as it is until then." : "Nothing in the project has changed yet."
-      }`;
-  else if (result.status === "stopped" && result.limit)
-    text = `${result.reason ?? "The provider's limit ran out for now."}${
-      result.limit.resetsAt
-        ? ` It opens again ${opensAt(result.limit.resetsAt)}.`
-        : ""
-    }${result.plan ? " The work so far is kept." : ""}`;
-  else if (result.status === "stopped" && !ending) text = "Shoji stopped before the next call could pass the thread's limit.";
-  else if (result.status === "stopped" && ending) {
-    text = [
-      `Stopped at ${ending.spent}: the next call could pass the ${ending.cap} limit.`,
-      ending.kept && unseen,
-      `Press Keep going to allow up to ${ending.more} more${ending.kept ? ", or accept the work as it is" : ""}.`,
-    ]
-      .filter(Boolean)
-      .join(" ");
-  } else text = `${result.reason ?? STATUS[result.status]}${goesOn("to try again")}`;
-  // How it ended is its first sentence, so that one stands out from the steps above it. A long one, as an error can
-  // be, stays plain.
-  const first = /^[^\n]{1,90}?[.!?](?=\s|$)/.exec(text)?.[0];
-  const lead = (open || committed || result?.status !== "ready") && first ? first : "";
+  const { text, lead } = outcomeOf(turn, run, { open, waiting, committed, ending });
   // Approved from the code alone: said right under Ready, so nobody takes it for seen and working.
   const unwatched = !turn.error && result?.status === "ready" ? result.unseen : undefined;
   // A run that failed, as against one the person stopped, a limit that held or a review that sent it back, may

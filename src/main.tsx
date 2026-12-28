@@ -9,6 +9,7 @@ import "@fontsource/geist-sans/600.css";
 import "@fontsource/geist-mono/400.css";
 import "@fontsource/geist-mono/500.css";
 import "./styles/tokens.css";
+import "./styles/shared.css";
 import "./styles/shell.css";
 import "./styles/views.css";
 import "./styles/motion.css";

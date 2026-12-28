@@ -7,7 +7,7 @@ import { focusLost } from "../shell/focus";
 import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { threadTitle } from "./title";
 import { locale } from "../shell/locale";
-import { StateMark } from "../shell/Tabs";
+import { StateMark } from "../shell/Mark";
 import { useReorder } from "../look/motion";
 
 const STATUS: Record<Exclude<LedgerThread["runs"][number]["status"], "answered" | null>, string> = {

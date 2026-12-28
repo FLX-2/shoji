@@ -5,7 +5,7 @@ import { SECTIONS } from "../shell/sections";
 import { doingLabel, foldRun, formatCost, stepLabel } from "../thread/fold";
 import { savedCap } from "../thread/reopen";
 import { threadCost, type Thread } from "../thread/useThread";
-import { StateMark } from "../shell/Tabs";
+import { StateMark } from "../shell/Mark";
 import { threadTitle } from "../thread/title";
 
 export interface Agent {

@@ -97,6 +97,8 @@ export interface Prefs {
   /** Tell the person through the system when a thread asks for them or ends, and count waiting threads on the
    *  app's icon. */
   notify: boolean;
+  /** The person's phone can open Shoji's page on this computer (src/phone). Off until they turn it on. */
+  phone: boolean;
   /** How each thread stood when the person last looked at it, by ledger id, to mark the ones with news. Unset
    *  until the ledger is first read, when every thread then counts as seen. */
   seen?: Record<number, string>;
@@ -170,6 +172,7 @@ export const DEFAULT_PREFS: Prefs = {
   permission: "ask",
   races: [],
   notify: true,
+  phone: false,
   tabs: [],
   stepsOpen: false,
   listHidden: false,
