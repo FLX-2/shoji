@@ -54,11 +54,11 @@ describe("Home's stack drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review model" }));
     const models = screen.getByRole("listbox", { name: "Review model" });
     await act(async () => {
-      fireEvent.click(within(models).getByRole("option", { name: /Sonnet 5\.5/ }));
+      fireEvent.click(within(models).getByRole("option", { name: /Sonnet 5\.6/ }));
     });
     const saved = parseLock(fake.files.stackLock!).versions.at(-1)!.stack;
-    expect(saved.review.model).toBe("claude-sonnet-5-5");
-    expect(screen.getByRole("button", { name: "Review model" }).textContent).toBe("Sonnet 5.5");
+    expect(saved.review.model).toBe("claude-sonnet-5-6");
+    expect(screen.getByRole("button", { name: "Review model" }).textContent).toBe("Sonnet 5.6");
     fireEvent.click(screen.getByRole("button", { name: "Hide steps" }));
     expect(screen.getByText(describeStack(saved))).toBeTruthy();
   });
@@ -76,7 +76,7 @@ describe("Home's stack drawer", () => {
       fireEvent.click(await screen.findByRole("menuitemradio", { name: /On my Claude plan/ }));
     });
     const plan = screen.getByRole("button", { name: "Plan model" });
-    expect(plan.textContent).toBe("Opus 5.5 in Claude Code");
+    expect(plan.textContent).toBe("Opus 5.6 in Claude Code");
     expect(plan.querySelector(".agent")!.textContent).toBe("in Claude Code");
   });
 
@@ -98,7 +98,7 @@ describe("Home's stack drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show steps" }));
     fireEvent.click(screen.getByRole("button", { name: "Review model" }));
     await act(async () => {
-      fireEvent.click(within(screen.getByRole("listbox", { name: "Review model" })).getByRole("option", { name: /Sonnet 5\.5/ }));
+      fireEvent.click(within(screen.getByRole("listbox", { name: "Review model" })).getByRole("option", { name: /Sonnet 5\.6/ }));
     });
     expect(bar().textContent).toBe("Your stack");
     fireEvent.click(bar());

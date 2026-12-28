@@ -11,6 +11,11 @@ body,
   margin: 0;
 }
 
+::selection {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
 body {
   background: var(--matte);
   color: var(--z9);
@@ -148,7 +153,7 @@ button {
 }
 
 .tabs button:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
   border-radius: var(--r-ctl);
 }
@@ -273,6 +278,12 @@ button {
   padding-right: 28px;
 }
 
+/* The thread beside the one the person is at, when two share the page. */
+.tab[data-beside] {
+  background: rgba(var(--ink-rgb), 0.045);
+  color: var(--z9);
+}
+
 .tab .x:hover {
   color: var(--z10);
   background: rgba(var(--ink-rgb), 0.06);
@@ -323,69 +334,7 @@ button {
   background: rgba(var(--ink-rgb), 0.05);
 }
 
-/* Where a tab's thread stands: red only while it runs. */
-.tm {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
-
-svg.tm {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tm.good {
-  color: var(--good);
-}
-
-.tm.done {
-  color: var(--z6);
-}
-
-.tm.bad {
-  color: var(--bad);
-}
-
-.tm.run {
-  width: 7px;
-  height: 7px;
-  margin: 0 2.5px;
-  border-radius: 50%;
-}
-
-.tm.full,
-.tm.ring {
-  width: 8px;
-  height: 8px;
-  margin: 0 2px;
-  border-radius: 50%;
-}
-
-.tm.full {
-  background: var(--z10);
-}
-
-.tm.run {
-  background: var(--safe);
-}
-
-.tm.ring {
-  box-shadow: inset 0 0 0 1.5px var(--z10);
-}
-
-.tm.halt {
-  width: 7px;
-  height: 7px;
-  margin: 0 2.5px;
-  border-radius: 1px;
-  background: var(--z6);
-}
-
-.titlebar .branch {
+:is(.titlebar, .shead) .branch {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -403,36 +352,36 @@ svg.tm {
 }
 
 /* With a thread's actions, the branch is the button that opens them, and says so with a caret. */
-.titlebar button.branch {
+:is(.titlebar, .shead) button.branch {
   cursor: pointer;
   background: none;
   transition: color var(--d-feedback) linear, border-color var(--d-feedback) linear;
 }
 
-.titlebar button.branch:hover,
-.titlebar button.branch[aria-expanded="true"] {
+:is(.titlebar, .shead) button.branch:hover,
+:is(.titlebar, .shead) button.branch[aria-expanded="true"] {
   color: var(--z10);
   border-color: var(--z4);
 }
 
-.titlebar button.branch:focus-visible {
-  outline: 2px solid var(--z10);
+:is(.titlebar, .shead) button.branch:focus-visible {
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
-.titlebar .branch .bname {
+:is(.titlebar, .shead) .branch .bname {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.titlebar .branch svg.chev {
+:is(.titlebar, .shead) .branch svg.chev {
   width: 10px;
   height: 10px;
   stroke-width: 1.4;
 }
 
-.titlebar .branch svg {
+:is(.titlebar, .shead) .branch svg {
   width: 13px;
   height: 13px;
   flex: none;
@@ -491,7 +440,7 @@ svg.tm {
 }
 
 .winctl button:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -544,7 +493,7 @@ svg.tm {
   box-sizing: border-box;
   padding: 0 6px 0 9px;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   font-size: var(--t-sm);
   color: var(--z7);
   transition: border-color var(--d-feedback) linear;
@@ -556,7 +505,7 @@ svg.tm {
 }
 
 .find:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -598,7 +547,7 @@ svg.tm {
   min-width: 40px;
   min-height: 40px;
   border: 4px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r-rail);
   background: rgba(var(--ink-rgb), 0.18) padding-box;
 }
 
@@ -613,6 +562,13 @@ svg.tm {
 @media (max-width: 1480px) {
   .titlebar[data-many] .bname,
   .titlebar[data-many] .find > :is(.fw, kbd) {
+    display: none;
+  }
+}
+
+/* Two tabs need less, so the branch gives way a little later. */
+@media (max-width: 1360px) {
+  .titlebar[data-two] .bname {
     display: none;
   }
 }
@@ -710,7 +666,7 @@ svg.tm {
 
 .side .places button:focus-visible,
 .side .foot .gear:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -765,7 +721,7 @@ svg.tm {
 }
 
 .side .foot .today:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 

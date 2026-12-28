@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Name, endings } from "./Name";
 import { Menu, below, type MenuAt } from "./Menu";
+import { StateMark } from "./Mark";
 import { groupOf } from "../thread/ThreadList";
 
 /** An open thread, as its tab shows it. */
@@ -18,12 +19,27 @@ interface TabsProps {
   open: TabItem[];
   /** The ledger id of the thread on show, or null when Home or another place is. */
   current: number | null;
+  /** The thread beside it, when two are side by side. */
+  beside?: number | null;
   home: boolean;
   onHome: () => void;
   onOpen: (id: number) => void;
   onClose: (id: number) => void;
   onNew: () => void;
+  /** A tab is being dragged, to this place in the window; null once it's let go or given up. `drop` says it was let
+   *  go there. Missing where a tab can't be dragged out. */
+  onDrag?: (drag: TabDrag | null, drop?: TabDrag) => void;
 }
+
+export interface TabDrag {
+  id: number;
+  title: string;
+  x: number;
+  y: number;
+}
+
+/** How far the pointer goes with a tab before it counts as dragging it. */
+const DRAGS = 8;
 
 /** What a tab's thread is, in words: where it stands, or that it waits. */
 const says = ({ status, waiting }: TabItem) => (waiting ? "Waiting for you" : status);
@@ -37,34 +53,6 @@ const needsYou = ({ status, waiting }: TabItem) => waiting || groupOf(status) ==
  *  square when it was stopped. */
 function Mark({ tab }: { tab: TabItem }) {
   return <StateMark status={tab.status} waiting={tab.waiting} label={says(tab)} />;
-}
-
-/** The mark alone, also beside the stage in the title bar. Without a label it stands by words that say the same. */
-export function StateMark({ status, waiting, label }: { status: string; waiting?: boolean; label?: string }) {
-  const named = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
-  if (waiting) return <span className="tm full" {...named} />;
-  if (status === "Plan ready" || status === "Cut off") return <span className="tm ring" {...named} />;
-  if (status === "Needs work" || status === "Changed since review")
-    return (
-      <svg className="tm" viewBox="0 0 16 16" {...named}>
-        <path d="M8 3v6M8 12.6v.1" />
-      </svg>
-    );
-  if (status === "Running") return <span className="tm run" {...named} />;
-  if (status === "Ready to accept" || status === "Committed")
-    return (
-      <svg className={status === "Committed" ? "tm done" : "tm good"} viewBox="0 0 16 16" {...named}>
-        <path d="m3.5 8.5 3 3 6-7" />
-      </svg>
-    );
-  if (status === "Failed")
-    return (
-      <svg className="tm bad" viewBox="0 0 16 16" {...named}>
-        <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" />
-      </svg>
-    );
-  if (status === "Stopped") return <span className="tm halt" {...named} />;
-  return null;
 }
 
 /** Marks the sides of the strip that hold more tabs, where the one cut off fades out. */
@@ -85,7 +73,7 @@ function outOfSight(el: HTMLElement) {
 /** Home, then each open thread as a tab, in the title bar. Home and + always show; the threads between them scroll
  *  when they don't fit, with a list of them all. Middle-click closes a tab, as in a browser. The tabs are one stop
  *  for Tab, and the arrow keys move along them. */
-export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: TabsProps) {
+export function Tabs({ open, current, beside = null, home, onHome, onOpen, onClose, onNew, onDrag }: TabsProps) {
   const strip = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
   const [away, setAway] = useState("");
@@ -128,6 +116,36 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
     sizes.observe(strip.current);
     return () => sizes.disconnect();
   }, [show, some]);
+
+  // Followed on the window: the pointer leaves the tab at once. The system's own drag isn't used, since the desktop
+  // window keeps that for files.
+  const dropped = useRef(false);
+  const startDrag = (e: React.PointerEvent, { id, title }: TabItem) => {
+    dropped.current = false;
+    if (!onDrag || e.button !== 0) return;
+    const from = { x: e.clientX, y: e.clientY };
+    let last: TabDrag | null = null;
+    const move = (e: PointerEvent) => {
+      if (!last && Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAGS) return;
+      last = { id, title, x: e.clientX, y: e.clientY };
+      onDrag(last);
+    };
+    const end = (drop: boolean) => {
+      for (const [name, on] of listens) window.removeEventListener(name, on as EventListener, true);
+      if (!last) return;
+      dropped.current = drop;
+      onDrag(null, drop ? last : undefined);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !last) return;
+      // Only the drag ends: Esc would stop the run.
+      e.preventDefault();
+      e.stopPropagation();
+      end(false);
+    };
+    const listens = [["pointermove", move], ["pointerup", () => end(true)], ["pointercancel", () => end(false)], ["keydown", key]] as const;
+    for (const [name, on] of listens) window.addEventListener(name, on as EventListener, true);
+  };
 
   const picked = open.some((t) => t.id === current);
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -176,14 +194,16 @@ export function Tabs({ open, current, home, onHome, onOpen, onClose, onNew }: Ta
             const { id, title } = tab;
             const on = id === current;
             return (
-              <div key={id} className="tab" role="presentation" data-on={on || undefined} data-needs={needsYou(tab) || undefined} data-tab={id}>
+              <div key={id} className="tab" role="presentation" data-on={on || undefined} data-beside={id === beside || undefined} data-needs={needsYou(tab) || undefined} data-tab={id}>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={on}
                   tabIndex={on ? 0 : -1}
                   title={`${title} · ${says(tab)}`}
-                  onClick={() => !on && onOpen(id)}
+                  onPointerDown={(e) => startDrag(e, tab)}
+                  // Letting go over the tab itself after a drag isn't a press on it.
+                  onClick={() => !on && !dropped.current && onOpen(id)}
                   onAuxClick={(e) => e.button === 1 && onClose(id)}
                 >
                   <Mark tab={tab} />

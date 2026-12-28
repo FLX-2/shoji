@@ -49,6 +49,7 @@ Options:
   --plan-file <file>  The plan of the work being changed, built or planned again
   --question <text>   Answer the person's question about the work in the project, changing
                       nothing. The stack's scout answers; with --plan-file it reads the plan too
+  --parts             Let the planner split a large plan between several builders at once.
   --quick             A small change: skip scout and plan, build the task as written, then
                       check and review it
   --lead              A lead on the scout's model runs the task, calling the seats it needs;
@@ -175,6 +176,10 @@ function describe(event: RuntimeEvent): string | null {
   switch (event.type) {
     case "step":
       return event.status === "running" ? `${event.step} · ${labelOf(event.model)}` : null;
+    case "parts":
+      return `  ${event.parts.length} builders at once: ${event.parts.map((p) => `${p.name} (${labelOf(p.model)})`).join(", ")}`;
+    case "part":
+      return `  ${event.step} ${event.broke ? "couldn't finish" : "done"}`;
     case "tool":
       return `  ${event.tool} ${event.target}`;
     case "used":
@@ -289,6 +294,7 @@ async function main() {
       check: { type: "string", multiple: true },
       changes: { type: "string" },
       "plan-only": { type: "boolean", default: false },
+      parts: { type: "boolean", default: false },
       quick: { type: "boolean", default: false },
       lead: { type: "boolean", default: false },
       build: { type: "boolean", default: false },
@@ -489,6 +495,7 @@ async function main() {
       cap,
       changes,
       planOnly: values["plan-only"],
+      ...(values.parts && { parts: true }),
       ...(values.quick && { quick: true }),
       ...(values.lead && { lead: true }),
       steering,

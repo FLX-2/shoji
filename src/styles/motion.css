@@ -213,10 +213,10 @@
 }
 
 
-/* The conversation's top edge fades out over a few pixels, so text scrolled under the thread bar dissolves
-   rather than being sliced. */
+/* The conversation fades out over a few pixels at both edges, so text scrolled under the title bar or behind the
+   receipt dissolves rather than being sliced. At its end the fade falls on the room kept under the last line. */
 .thread .scroll {
-  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--s-5));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
 }
 
 /* A theme change turns the whole window over in one frame. */
@@ -249,13 +249,12 @@
 }
 
 .send:not(:disabled):hover {
-  background: var(--z10);
+  background: var(--accent-over);
 }
 
 .send:not(:disabled):active,
 .btn.solid:not(:disabled):active {
-  background: var(--z8);
-  border-color: var(--z8);
+  opacity: 0.8;
 }
 
 /* A tray's pick is one lifted tile that moves to the new pick (src/look/trays.ts puts it there). Only the tile
@@ -297,6 +296,23 @@
    never wraps again on the way. Closing slides a still copy of the panel out (useSlideOut). */
 .tpane.slide {
   animation: z-panel var(--d-panel) var(--e-out) backwards;
+}
+
+/* A second thread slides in from its edge beside the first, which glides over to make room. */
+.tside.slide {
+  z-index: 1;
+  animation: z-panel var(--d-panel) var(--e-out) backwards;
+}
+
+.tside.slide[data-at="left"] {
+  animation-name: z-panel-left;
+}
+
+@keyframes z-panel-left {
+  from {
+    opacity: var(--panel-from);
+    transform: translateX(calc(-1 * var(--panel-x)));
+  }
 }
 
 @keyframes z-panel {

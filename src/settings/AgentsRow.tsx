@@ -1,5 +1,6 @@
 import { AGENTS } from "../../runtime/src/agents";
 import type { Agents } from "../stack/agents";
+import { ProviderMark } from "./ProviderMark";
 
 /** What Shoji found of the person's coding agents, in a sentence. */
 export function agentsNote(agents: Agents): string {
@@ -16,7 +17,8 @@ export function agentsNote(agents: Agents): string {
 /** The person's coding agents: which Shoji found, and a way to look again after installing one. */
 export function AgentsRow({ agents, setup = false }: { agents: Agents; setup?: boolean }) {
   return (
-    <div className="srow">
+    <div className="srow marked">
+      <ProviderMark of={["claudecode", "codex"]} />
       <div>
         <b>Your coding agents</b>
         <span className="d">{agentsNote(agents)}</span>

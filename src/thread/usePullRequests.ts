@@ -11,13 +11,15 @@ interface Watched {
 }
 
 const KEY = "shoji.pulls";
+/** The threads whose pull request was merged, so their rows still say so once it's let go. */
+const MERGED = "shoji.merged";
 /** How often a pull request is read again while a check is running, and while nothing is. */
 export const BUSY_EVERY = 30_000;
 export const QUIET_EVERY = 120_000;
 
-const load = (): Watched[] => {
+const load = <T,>(key: string): T[] => {
   try {
-    const kept = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const kept = JSON.parse(localStorage.getItem(key) ?? "[]");
     return Array.isArray(kept) ? kept : [];
   } catch {
     return [];
@@ -30,8 +32,9 @@ const load = (): Watched[] => {
  * one is wanted. A merged or closed pull request is read once more, then let go.
  */
 export function usePullRequests(bridge: Bridge, notify: boolean) {
-  const [watched, setWatched] = useState<Watched[]>(load);
+  const [watched, setWatched] = useState<Watched[]>(() => load<Watched>(KEY));
   const [pulls, setPulls] = useState<Record<number, Pull>>({});
+  const [merged, setMerged] = useState<number[]>(() => load<number>(MERGED));
   const told = useRef(new Set<string>());
   // The clock reads what's followed now, so what was marked seen since it started counts.
   const now = useRef(watched);
@@ -39,6 +42,11 @@ export function usePullRequests(bridge: Bridge, notify: boolean) {
   const asked = useRef(new Set<number>());
 
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(watched)), [watched]);
+  useEffect(() => localStorage.setItem(MERGED, JSON.stringify(merged)), [merged]);
+  useEffect(() => {
+    const now = Object.keys(pulls).map(Number).filter((id) => pulls[id].state === "merged");
+    setMerged((all) => (now.every((id) => all.includes(id)) ? all : [...new Set([...all, ...now])]));
+  }, [pulls]);
 
   const read = useCallback(
     async (w: Watched) => {
@@ -141,5 +149,5 @@ export function usePullRequests(bridge: Bridge, notify: boolean) {
 
   const seenOf = useCallback((thread: number) => watched.find((w) => w.thread === thread)?.seen ?? [], [watched]);
 
-  return { pulls, watch, lookFor, markSeen, refresh, merge, seenOf };
+  return { pulls, merged, watch, lookFor, markSeen, refresh, merge, seenOf };
 }

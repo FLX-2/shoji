@@ -51,7 +51,7 @@ pub async fn start(proxies: &Proxies, address: &str) -> Result<u16, String> {
 }
 
 /// Reads up to the blank line that ends an HTTP head, and gives back the head and whatever came after it.
-async fn read_head(stream: &mut TcpStream) -> std::io::Result<(String, Vec<u8>)> {
+pub(crate) async fn read_head(stream: &mut TcpStream) -> std::io::Result<(String, Vec<u8>)> {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 8192];
     loop {
@@ -71,7 +71,7 @@ async fn read_head(stream: &mut TcpStream) -> std::io::Result<(String, Vec<u8>)>
 }
 
 /// A head's first line and its headers, in order.
-fn split_head(head: &str) -> (String, Vec<(String, String)>) {
+pub(crate) fn split_head(head: &str) -> (String, Vec<(String, String)>) {
     let mut lines = head.split("\r\n").filter(|l| !l.is_empty());
     let first = lines.next().unwrap_or_default().to_string();
     let headers = lines
@@ -80,7 +80,7 @@ fn split_head(head: &str) -> (String, Vec<(String, String)>) {
     (first, headers)
 }
 
-fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+pub(crate) fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
     headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
 }
 

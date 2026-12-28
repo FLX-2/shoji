@@ -4,7 +4,7 @@ import { folderName } from "../home/HomeView";
 import { Name, endings } from "../shell/Name";
 import { focusLost } from "../shell/focus";
 import { Menu, below, type MenuAt } from "../shell/Menu";
-import { StateMark } from "../shell/Tabs";
+import { StateMark } from "../shell/Mark";
 import { SECTIONS } from "../shell/sections";
 import { formatCost } from "../thread/fold";
 import {
@@ -38,6 +38,7 @@ const STEPS: Record<string, string> = {
   scout: "Scout",
   plan: "Plan",
   build: "Build",
+  join: "Joining the parts",
   changes: "Changes",
   "fix-1": "Fix",
   "fix-2": "Second fix",

@@ -73,6 +73,8 @@ export interface RunRequest {
   planOnly?: boolean;
   /** A small change in a new thread: Build, checks and Review, skipping Scout and Plan. */
   quick?: boolean;
+  /** A plan with separate pieces can go to several builders at once. */
+  parts?: boolean;
   /** A new thread a lead runs, calling the seats it needs. Check and Review still run on what it changes. */
   lead?: boolean;
   /** A new thread that starts with a question, which Scout answers without changing anything. */
@@ -178,6 +180,8 @@ export interface Carried {
   servedAt?: (thread: number) => string | undefined;
   /** Review sees the pages Build looked at and scores the look. */
   lookReview?: boolean;
+  /** A plan with separate pieces can go to several builders at once. */
+  parts?: boolean;
   /** How much a thread's runs do without asking. */
   permission?: Permission;
 }
@@ -213,11 +217,12 @@ export function carrying(bridge: Bridge, carried: () => Carried): Bridge {
   return {
     ...bridge,
     startRun: (request) => {
-      const { mcpServers, devCommandFor, lookReview, permission, canServe, servedAt } = carried();
+      const { mcpServers, devCommandFor, lookReview, parts, permission, canServe, servedAt } = carried();
       const devCommand = devCommandFor?.(request.repo);
       const devUrl = request.changes && servedAt?.(request.changes.thread);
       return bridge.startRun({
         ...add(request),
+        ...(parts && { parts }),
         ...(permission && permission !== "ask" && { permission }),
         ...(mcpServers?.length && { mcpServers: serversJson(mcpServers) }),
         ...(devCommand && { devCommand, ...(lookReview && { lookReview }), ...(devUrl && { devUrl }) }),
@@ -324,6 +329,8 @@ export interface LedgerThread {
   discardedAt?: number | null;
   /** The person put back or edited its files after its last review. The app's own note; the ledger doesn't hold it. */
   handEdited?: boolean;
+  /** Its pull request was merged. The app's own note, too. */
+  merged?: boolean;
   runs: LedgerRun[];
 }
 
@@ -364,6 +371,18 @@ export interface FoundProject {
 export interface AvailableUpdate {
   version: string;
   notes: string | null;
+}
+
+/** Where the person's phone finds this computer, and the key that goes with it. */
+export interface PhoneOpen {
+  key: string;
+  port: number;
+  /** This computer's address on the network it's on, or null when it's on none. */
+  home: string | null;
+  /** Its Tailscale address, when Tailscale is running. */
+  tailscale: string | null;
+  /** What this computer is called. */
+  name: string;
 }
 
 export const bridge = {
@@ -510,6 +529,15 @@ export const bridge = {
   onTestEvent: (handler: (run: number, event: TestEvent) => void) =>
     listen<{ run: number; event: TestEvent }>("runtime-event", (e) => handler(e.payload.run, e.payload.event)),
   onExit: (handler: (exit: RunExit) => void) => listen<RunExit>("runtime-exit", (e) => handler(e.payload)),
+  /** Opens the phone's page on this computer's network, or says where it's open already. */
+  openPhone: () => invoke<PhoneOpen>("open_phone"),
+  closePhone: () => invoke<void>("close_phone"),
+  /** Makes a new key, which cuts off every phone that has the old one, and returns it. */
+  newPhoneKey: () => invoke<string>("new_phone_key"),
+  /** A sealed message from a phone. The Rust side only carries it. */
+  onPhoneAsk: (handler: (ask: { id: number; body: string }) => void) =>
+    listen<{ id: number; body: string }>("phone-ask", (e) => handler(e.payload)),
+  answerPhone: (id: number, body: string) => invoke<void>("answer_phone", { id, body }),
   /** One of the thread's changed files, as text, for the person to edit by hand. */
   readFile: (repo: string, path: string) => invoke<string>("read_file", { repo, path }),
   /** Saves the person's own edit to one of the thread's changed files. */

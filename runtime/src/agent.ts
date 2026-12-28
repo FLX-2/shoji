@@ -8,7 +8,7 @@ import { steerNote, type Steering } from "./steer";
 import type { Role, Seat } from "./stack";
 import type { CheckResult } from "./events";
 import { withoutTrim } from "./testing";
-import { runTool } from "./tools";
+import { runTool, WRITE_TOOLS } from "./tools";
 import type { AppUse } from "./use";
 import type { Workspace } from "./workspace";
 
@@ -78,6 +78,8 @@ export interface AgentRun {
   app?: AppUse;
   /** Asks the app to start the dev server for the person once the run ends, for a role with the open_preview tool. */
   openPreview?: () => void;
+  /** Why this step may not write a file, or undefined when it may: with several builders at work, some are another's. */
+  notYours?: (path: string) => string | undefined;
   /** What the person writes while the step works. It's read at each turn, and once more before the step answers. */
   steering?: Steering;
   /** Called with what the person wrote, once the step has taken it in. */
@@ -86,6 +88,8 @@ export interface AgentRun {
    *  turns has half-done work, which is stopped rather than summed up. */
   wrapUp?: boolean;
 }
+
+const WRITES = new Set(WRITE_TOOLS.map((tool) => tool.name));
 
 type ToolContent = Exclude<Anthropic.ToolResultBlockParam["content"], undefined>;
 
@@ -171,6 +175,8 @@ export async function runAgent(run: AgentRun): Promise<string> {
       const result = await run.command(command);
       return `${result.ok ? "Passed" : "Failed"}.\n${result.output}`;
     }
+    const owner = WRITES.has(name) ? run.notYours?.(input.path ?? "") : undefined;
+    if (owner) return `Error: ${input.path} belongs to the builder of "${owner}". Leave it, and if your part can't work without a change there, say so on a NEEDS: line at the end.`;
     onTool?.(name, input);
     return runTool(workspace, name, input);
   };

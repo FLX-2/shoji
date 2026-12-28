@@ -38,13 +38,13 @@ function stateOf(thread: Thread): string {
 
 /**
  * Tells the person through the system when a thread starts waiting for them, asking to run a command or having
- * ended, unless they're looking at that thread in Shoji right now. `viewing` is the ledger id of the thread on
- * screen, if any.
+ * ended, unless they're looking at that thread in Shoji right now. `viewing` holds the ledger ids of the
+ * threads on screen: two when they stand side by side.
  */
 export function useNotify(
   bridge: Bridge,
   threads: Thread[],
-  viewing: number | undefined,
+  viewing: ReadonlySet<number>,
   on: boolean,
   /** The same news in a few words, for the app to show when the person is in Shoji but not at that thread. */
   onElsewhere?: (thread: number, says: string) => void,
@@ -62,7 +62,7 @@ export function useNotify(
       known.current.set(thread.id, state);
       // A thread seen for the first time, as when it's reopened, has nothing new to tell.
       if (before === undefined || before === state || !on) continue;
-      if (thread.id === view.current && document.hasFocus()) continue;
+      if (view.current.has(thread.id) && document.hasFocus()) continue;
       const last = thread.turns.at(-1)!;
       const run = isRunning(last) ? foldRun(last.events) : undefined;
       const body = run?.asking

@@ -9,6 +9,8 @@ export interface ThreadActions {
   discard: (thread: LedgerThread) => void;
   reveal: (thread: LedgerThread) => void;
   copyBranch: (thread: LedgerThread) => void;
+  /** Shows the thread beside the one on the page, where it can go there now. */
+  beside?: (thread: LedgerThread) => (() => void) | undefined;
   /** Shows what the thread cost in Receipts, step by step. */
   receipt?: (thread: LedgerThread) => void;
 }
@@ -20,7 +22,9 @@ export const canDiscard = (t: LedgerThread) => !t.committed && !t.discardedAt &&
  *  looked at. */
 export function threadMenu(t: LedgerThread, actions: ThreadActions, running: boolean): MenuEntry[] {
   const busy = running ? { disabled: true } : {};
+  const beside = actions.beside?.(t);
   return [
+    ...(beside ? [{ label: "Open beside", run: beside }] : []),
     { label: "Rename", hint: "F2", run: () => actions.rename(t) },
     ...(t.discardedAt ? [] : [{ label: t.pinned ? "Unpin" : "Pin", run: () => actions.pin(t, !t.pinned) }]),
     t.archivedAt

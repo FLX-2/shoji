@@ -70,8 +70,8 @@ export function useAgents(bridge: Bridge): Agents {
  *  reviews, as the balanced stack routes them on a key. */
 export const CLAUDE_PLAN_STACK: Stack = {
   scout: { model: "claude-code/claude-haiku-5-5", effort: "low" },
-  plan: { model: "claude-code/claude-opus-5-5", effort: "medium" },
-  build: { model: "claude-code/claude-sonnet-5-5", effort: "medium" },
+  plan: { model: "claude-code/claude-opus-5-6", effort: "medium" },
+  build: { model: "claude-code/claude-sonnet-5-6", effort: "medium" },
   review: { model: "claude-code/claude-haiku-5-5", effort: "low" },
 };
 

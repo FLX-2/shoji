@@ -1,5 +1,6 @@
 import { labelOf } from "../../runtime/src/models";
 import type { ChatGPT } from "../stack/chatgpt";
+import { ProviderMark } from "./ProviderMark";
 
 /** What the person's ChatGPT plan gives Shoji, in a sentence. */
 export function chatgptNote(chatgpt: ChatGPT): string {
@@ -33,7 +34,8 @@ export function ChatGPTRow({
   const signedIn = chatgpt.status === "signed-in";
   return (
     <>
-      <div className="srow">
+      <div className="srow marked">
+        <ProviderMark of="openai" />
         <div>
           <b>ChatGPT</b>
           <span className="d" role="status">

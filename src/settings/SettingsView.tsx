@@ -18,14 +18,8 @@ import { type McpServer, parseMcpServers } from "../../runtime/src/mcpConfig";
 import { DEFAULT_PRIVATE } from "../../runtime/src/private";
 import type { Stack } from "../../runtime/src/stack";
 import type { KeyedProvider, KeyStatus } from "../bridge";
-import {
-  AccentRow,
-  DensityRow,
-  MotionRow,
-  SwitchRow,
-  TextSizeRow,
-  ThemeRow,
-} from "../look/LookRows";
+import { LookPage } from "../look/LookPage";
+import { SwitchRow } from "./SwitchRow";
 import { listedDay } from "../stack/catalog";
 import { describeStack } from "../stack/lock";
 import { fileName } from "../thread/useThread";
@@ -36,6 +30,9 @@ import { formatBytes } from "./size";
 
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 import type { Prefs } from "./prefs";
+import type { PhoneLink } from "../phone/usePhone";
+import { PhonePage } from "./PhonePage";
+import { ProviderMark } from "./ProviderMark";
 
 interface SettingsViewProps {
   page: SettingsPage;
@@ -45,6 +42,8 @@ interface SettingsViewProps {
   /** Closes Settings, back to what was on show before it opened. */
   onClose: () => void;
   prefs: Prefs;
+  /** The theme Shoji draws in now, which Match system leaves to the system. */
+  theme: "dark" | "light";
   onChange: (change: Partial<Prefs>) => void;
   stack: Stack;
   onOpenStack: () => void;
@@ -61,6 +60,9 @@ interface SettingsViewProps {
   onForgetOpenAIKey: () => Promise<void>;
   onSaveKey: (key: string) => Promise<void>;
   onForgetKey: () => Promise<void>;
+  /** The person's phone, and what to say once its link is copied. */
+  phone: PhoneLink;
+  onPhoneCopied: () => void;
   onRunSetup: () => void;
   /** Copies what a bug report needs, with no keys or code. */
   onCopyDiagnostics: () => void;
@@ -88,6 +90,12 @@ export const SETTINGS_PAGES = [
     group: "App",
     label: "Shortcuts",
     icon: "M3 7h18v10H3zM6.5 10.5h.01M10 10.5h.01M13.5 10.5h.01M17 10.5h.01M8 14h8",
+  },
+  {
+    id: "phone",
+    group: "App",
+    label: "Phone",
+    icon: "M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM10.8 17.5h2.4",
   },
   {
     id: "models",
@@ -145,6 +153,7 @@ export function SettingsView({
   at,
   onClose,
   prefs,
+  theme,
   onChange,
   stack,
   onOpenStack,
@@ -161,6 +170,8 @@ export function SettingsView({
   onForgetOpenAIKey,
   onSaveKey,
   onForgetKey,
+  phone,
+  onPhoneCopied,
   onRunSetup,
   onCopyDiagnostics,
   onReportProblem,
@@ -242,8 +253,12 @@ export function SettingsView({
         </div>
         <div className="settings" ref={pane}>
           <div className="swrap">
-            {shown.id === "shortcuts" ? (
+            {shown.id === "look" ? (
+              <LookPage prefs={prefs} theme={theme} onChange={onChange} />
+            ) : shown.id === "shortcuts" ? (
               <Shortcuts />
+            ) : shown.id === "phone" ? (
+              <PhonePage prefs={prefs} onChange={onChange} phone={phone} onCopied={onPhoneCopied} />
             ) : shown.id === "models" ? (
               <>
                 <Group id="s-keys" title="API keys">
@@ -286,6 +301,12 @@ export function SettingsView({
                   description="Each thread pauses once its plan is written, so you can build it or change it first."
                   on={prefs.planFirst}
                   onToggle={() => onChange({ planFirst: !prefs.planFirst })}
+                />
+                <SwitchRow
+                  label="Several builders at once"
+                  description="When a plan has two to four pieces that change different files, each gets a builder of its own and they work at the same time. The simple pieces go to Scout's model when it costs less. In Shoji's own test it took about a quarter less time and cost about a sixth more. Off, one builder makes the whole plan."
+                  on={prefs.severalBuilders}
+                  onToggle={() => onChange({ severalBuilders: !prefs.severalBuilders })}
                 />
                 <SwitchRow
                   label="Pick the route for me"
@@ -373,15 +394,6 @@ export function SettingsView({
               </>
             ) : (
               <div className="card">
-                {shown.id === "look" && (
-                  <>
-                    <ThemeRow prefs={prefs} onChange={onChange} />
-                    <MotionRow prefs={prefs} onChange={onChange} />
-                    <AccentRow prefs={prefs} onChange={onChange} />
-                    <DensityRow prefs={prefs} onChange={onChange} />
-                    <TextSizeRow prefs={prefs} onChange={onChange} />
-                  </>
-                )}
                 {shown.id === "interface" && (
                   <>
                     <SwitchRow
@@ -560,7 +572,8 @@ export function KeyRow({
     );
 
   return (
-    <div className="srow">
+    <div className="srow marked">
+      <ProviderMark of={provider === "anthropic" ? "claude" : provider} />
       <label htmlFor={field}>
         <b>{name} API key</b>
         <span className="d">

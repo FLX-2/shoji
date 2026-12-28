@@ -22,11 +22,19 @@ const ledgerCall = {
 
 describe("a race", () => {
   it("runs every tier from Draft up to the one chosen", () => {
-    expect(raceTiers("draft")).toEqual([]);
-    expect(raceTiers("balanced")).toEqual(["draft", "balanced"]);
-    expect(raceTiers("max")).toEqual(["draft", "balanced", "max"]);
-    expect(raceLabel(raceTiers("balanced"))).toBe("Race Draft and Standard");
-    expect(raceLabel(raceTiers("max"))).toBe("Race all three");
+    expect(raceTiers("draft", STACKS.balanced)).toEqual([]);
+    expect(raceTiers("balanced", STACKS.balanced)).toEqual(["draft", "balanced"]);
+    expect(raceTiers("max", STACKS.balanced)).toEqual(["draft", "balanced", "max"]);
+    expect(raceLabel(raceTiers("balanced", STACKS.balanced))).toBe("Race Draft and Standard");
+    expect(raceLabel(raceTiers("max", STACKS.balanced))).toBe("Race all three");
+  });
+
+  it("leaves out a quality that would run the same models as a higher one", () => {
+    // One model takes every step, and nothing cheaper is on the same plan.
+    const seat = STACKS.haiku.plan;
+    const one = { scout: seat, plan: seat, build: seat, review: seat };
+    expect(raceTiers("max", one)).toEqual([]);
+    expect(raceTiers("max", STACKS.opus)).toEqual(["draft", "max"]);
   });
 
   const at = (draft: Partial<Standing>, balanced: Partial<Standing>, max?: Partial<Standing>): Standing[] => [

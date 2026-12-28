@@ -49,6 +49,15 @@ export function pickedName(p: Picked): string {
   return `${p.tag} “${words.length > 24 ? `${words.slice(0, 24)}…` : words}”`;
 }
 
+/** The person's words and the element, out of what pickNote wrote; undefined for any other message. */
+export function pickedIn(ask: string): { note: string; page: string; element: string } | undefined {
+  const [, page, note, selector, component] =
+    ask.match(/^On the page (\S+), change this element: ([\s\S]*?)\n\n- Element: `(.*)`\n(?:- Drawn by: (\S+))?/) ?? [];
+  if (!page) return undefined;
+  const tag = selector.split(/[\s>]+/).at(-1)!.match(/^[a-z][a-z0-9-]*/i)?.[0] ?? "element";
+  return { note, page, element: component ? `${tag} in ${component}` : tag };
+}
+
 /** The person's words about one element, with what Build needs to find it and see how it looks now. */
 export function pickNote(p: Picked, note: string): string {
   const lines = [`On the page ${p.page}, change this element: ${note.trim()}`, "", `- Element: \`${p.selector}\``];

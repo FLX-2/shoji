@@ -56,7 +56,8 @@ describe("quality tiers", () => {
       build: { model: "claude-haiku-5-5", effort: "medium" },
       review: { model: "claude-haiku-5-5", effort: "low" },
     });
-    expect(tierStack(STACKS.opus, "draft").build.model).toBe("claude-sonnet-5-5");
+    // Two Sonnets cost the same, so a draft takes the newer.
+    expect(tierStack(STACKS.opus, "draft").build.model).toBe("claude-sonnet-5-6");
     expect(tierStack(STACKS.balanced, "max")).toEqual({ ...STACKS.balanced, build: STACKS.balanced.plan });
   });
 

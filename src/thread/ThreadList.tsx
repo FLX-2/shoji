@@ -7,7 +7,7 @@ import { focusLost } from "../shell/focus";
 import { Menu, SEPARATOR, under, type MenuEntry } from "../shell/Menu";
 import { threadTitle } from "./title";
 import { locale } from "../shell/locale";
-import { StateMark } from "../shell/Tabs";
+import { StateMark } from "../shell/Mark";
 import { useReorder } from "../look/motion";
 
 const STATUS: Record<Exclude<LedgerThread["runs"][number]["status"], "answered" | null>, string> = {
@@ -22,7 +22,7 @@ const STATUS: Record<Exclude<LedgerThread["runs"][number]["status"], "answered" 
 /** Where a thread got to: committed, or how its latest run ended. A question leaves the work as it was. */
 export function threadStatus(record: LedgerThread): string {
   if (record.discardedAt) return "Discarded";
-  if (committedNow(record)) return "Committed";
+  if (committedNow(record)) return record.merged ? "Merged" : "Committed";
   // A question asked on the side leaves the thread where its work stands.
   const thread = { ...record, runs: record.runs.filter((run) => run.kind !== "aside") };
   if (thread.runs.at(-1)?.status === null) return "Running";

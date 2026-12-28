@@ -196,6 +196,9 @@ describe("a pull request after Push", () => {
     expect(fake.calls.merges).toEqual([{ repo: "/work/pricing-page", number: 12 }]);
     expect(document.querySelector(".review .done")?.textContent).toBe("Pull request #12 · Merged");
     expect(screen.queryByRole("button", { name: /^Merge pull request/ })).toBeNull();
+    // The thread says so from then on, after Shoji stops following the pull request.
+    expect(document.querySelector(".stage")?.textContent).toBe("Merged");
+    expect(JSON.parse(localStorage.getItem("shoji.merged")!)).toHaveLength(1);
   });
 
   it("says why GitHub wouldn't merge", async () => {

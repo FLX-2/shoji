@@ -32,8 +32,9 @@ A quiet control room for agents: one sidebar of what needs you, open threads as 
 - Surfaces, darkest to lightest: ground, chrome (sidebar and title bar), raised (box, cards, your messages) and lifted (the pick in a tray). Panes meet on hairlines with square joins.
 - Type: Geist. Display 30 / 500 for Home's one line, reading 15, body 14, interface 13.5, labels 12.5, meta 12, keys 11.5. Geist Mono only for code, paths, branches and commands. The text matches Claude desktop's size at 100%.
 - Width: at 1280 the sidebar is 252, the column 640, the side pane 452 and Home's box 680. In bigger windows each grows to a cap (296, 860, 640 and 800). When the window is narrow or the text is enlarged, the side pane opens over the conversation.
+- Two threads stand side by side from 1200 up, each half of the page, on one shared hairline, each with a head of its own.
 - Corners: 0 on panes, 3 on the lifted tile, 5 on controls, 8 on the box, cards and menus. The scroll bar is the one pill: 4px, faint, with no track and no arrows.
-- Colour: one ink in each theme. Red (`--safe`) only means running or spending, and is darker on paper so it reads. Green and the softer red only mark how something came out. White fill is only for the button that moves the work on.
+- Colour: one ink in each theme. Red (`--safe`) only means running or spending, and is darker on paper so it reads. Green and the softer red only mark how something came out. The accent fill is only for the button that moves the work on; it is ink (white in the dark, black on paper) until the person picks another in Look. Providers' marks are drawn in ink, never in their brands' colours.
 
 ## Voice
 
@@ -50,6 +51,7 @@ Says what happened, then stops. No hype, no emoji, no apologies. Wording names t
 - Home's drawer opens by sliding its panes down from under the box, the way a shoji panel slides along its track. The steps of a running thread arrive one station at a time, then fold into one line when it's done.
 - The side panel slides its whole width from the window's edge and back, and the conversation glides beside it. A thread's row glides to its new group in the sidebar.
 - Only a change of state moves, numbers move once, and warnings never animate. Full, Reduced and Off are in Settings.
+- A second thread slides in from its own edge, and back out over it, on the side panel's clock.
 
 ## Extending it
 

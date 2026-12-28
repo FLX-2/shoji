@@ -7,7 +7,7 @@ import App from "../App";
 import { fakeBridge } from "../test/fakeBridge";
 import { outcomeFor, testLines, testProgress, type StackTest } from "./useStackTest";
 
-const GONE = "Anthropic doesn't offer Opus 5.5 to your API key. Pick another model in Stack.";
+const GONE = "Anthropic doesn't offer Opus 5.6 to your API key. Pick another model in Stack.";
 
 const asking = (role: "scout" | "plan" | "build" | "review"): TestEvent => ({
   type: "seat",
@@ -110,7 +110,7 @@ describe("Test the stack, in Stack", () => {
     expect(within(row("Build")).getByText("answered in 1.3 s")).toBeTruthy();
     expect(within(row("Plan")).getByText("can't run")).toBeTruthy();
     // The role's line says why, in place of what the role does.
-    expect(within(row("Plan")).getByText("Anthropic doesn't offer Opus 5.5 to your API key. Pick another model.")).toBeTruthy();
+    expect(within(row("Plan")).getByText("Anthropic doesn't offer Opus 5.6 to your API key. Pick another model.")).toBeTruthy();
     expect(within(row("Plan")).queryByText("Writes the steps the build follows.")).toBeNull();
     expect(screen.getByText("Plan can't run as it is. Pick another model, then test again.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Test the stack" }).hasAttribute("disabled")).toBe(false);
@@ -132,7 +132,7 @@ describe("Test the stack, in Stack", () => {
 
     // The draft is what gets tested next, before it's saved.
     await press("Test the stack");
-    expect(fake.calls.tests[1].stack.plan).toEqual({ model: "claude-opus-5-5", effort: "high" });
+    expect(fake.calls.tests[1].stack.plan).toEqual({ model: "claude-opus-5-6", effort: "high" });
   });
 
   it("says why when the test can't start", async () => {

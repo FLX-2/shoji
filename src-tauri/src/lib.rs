@@ -6,6 +6,7 @@ mod scopes;
 mod keys;
 mod ledger;
 mod old;
+mod phone;
 mod local;
 mod ollama;
 mod gemini;
@@ -361,6 +362,9 @@ struct RunRequest {
     /// A small change: skip Scout and Plan, build the task as written, then check and review it.
     #[serde(default)]
     quick: bool,
+    /// A plan with separate pieces can go to several builders at once.
+    #[serde(default)]
+    parts: bool,
     /// A lead on the Scout seat's model runs the task, calling the seats it needs. Check and Review still run.
     #[serde(default)]
     lead: bool,
@@ -557,6 +561,9 @@ fn start_run(
     ];
     if request.plan_only {
         args.push("--plan-only".into());
+    }
+    if request.parts {
+        args.push("--parts".into());
     }
     if request.quick && request.changes.is_none() {
         args.push("--quick".into());
@@ -1756,6 +1763,7 @@ pub fn run() {
         .manage(Servers::default())
         .manage(Terminals::default())
         .manage(proxy::Proxies::default())
+        .manage(phone::Phone::default())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             fs::create_dir_all(&data)?;
@@ -1845,6 +1853,10 @@ pub fn run() {
             write_terminal,
             resize_terminal,
             close_terminal,
+            phone::open_phone,
+            phone::close_phone,
+            phone::new_phone_key,
+            phone::answer_phone,
             updates::check_update,
             updates::install_update
         ])

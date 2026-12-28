@@ -26,7 +26,7 @@ export function qualityGroup(base: Stack | undefined, tier: Tier | null, onTier:
 /** The routes a place offers, each with what it does in a few words. */
 export function routeGroup(place: Place, route: RouteKind | undefined, onRoute: (kind: RouteKind) => void): MenuGroup {
   return {
-    group: "Send as",
+    group: "Route",
     items: ROUTES[place].map((kind) => ({
       label: ROUTE_NAMES[kind].label,
       note: ROUTE_NAMES[kind].note,

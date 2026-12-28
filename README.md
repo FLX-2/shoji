@@ -36,7 +36,7 @@ A change is a series of steps. Shoji gives each step the model that suits it. Th
 | **Review** | Reads the diff and says if it's ready. | Haiku 5.5 | $0.001 |
 | **You** | Accept it. Nothing is committed until you do. | | **$0.098** |
 
-<sub>One sample task: an annual billing toggle on a pricing page. Change any role's model in Stack.</sub>
+<sub>One sample task: an annual billing toggle on a pricing page, on the models of October 2026. Shoji now starts with Opus 5.6 and Sonnet 5.6, at the same prices per token. Change any role's model in Stack.</sub>
 
 In a test on six real tasks in October 2026, routing each step this way cost 55% less per accepted change than running every step on Opus 5.5, and all six were accepted, the same as Opus alone.
 
@@ -119,6 +119,14 @@ Every thread has its own branch and copy, so threads never step on each other. A
 
 Before you send, the box says what a task like it has cost you and the most it can. Each thread has a spending limit, and Shoji stops before any call that could pass it. A daily limit asks before a new thread could take the day past it.
 
+## Several builders on one plan
+
+When a plan has pieces that don't touch the same files, each gets its own builder and they work at the same time, side by side in the thread. The simple pieces go to the cheaper model. Then the checks run once and Review reads the whole change. Building the same plans both ways, several builders took 23% less time and cost 17% more ([how it was measured](evidence/measurements/several-builders-2026-12-28.md)).
+
+## From the sofa, on your phone
+
+Scan a code in Settings and your threads open in your phone's browser. Read a plan, answer when a step asks to run a command, see what changed, accept it, or start something new. Your computer serves the page itself and seals what's sent, so there's no account, no app to install and no server in between. It works on your home network, and from anywhere if you use Tailscale.
+
 ## Fits the way you already work
 
 - **Commands and skills.** Reads the same files Claude Code does: your commands, your skills, `AGENTS.md` and `CLAUDE.md`.
@@ -135,7 +143,7 @@ The [guide](docs/guide.md) covers each of these in detail.
 
 ## Dark, or light like paper
 
-The light theme takes after the paper screens the app is named for. Every effect, motion and accent can be turned off in Settings.
+The light theme takes after the paper screens the app is named for. Look, in Settings, gives each theme four shades, an accent of your own, your own fonts, and a choice of width, corners and contrast. Every effect, motion and accent can be turned off there.
 
 <table>
   <tr>
@@ -162,11 +170,11 @@ Pick the installer for your system. Each link downloads it straight away.
 <!-- downloads: scripts/packages.mjs writes this table when a release is published -->
 | System | Download |
 | --- | --- |
-| macOS 12 or later | [Apple silicon](https://github.com/FLX-2/shoji/releases/download/v0.7.1/Shoji_0.7.1_aarch64.dmg) (M chips) · [Intel](https://github.com/FLX-2/shoji/releases/download/v0.7.1/Shoji_0.7.1_x64.dmg) |
-| Windows 10 or 11 | [Installer](https://github.com/FLX-2/shoji/releases/download/v0.7.1/Shoji_0.7.1_x64-setup.exe) · [.msi](https://github.com/FLX-2/shoji/releases/download/v0.7.1/Shoji_0.7.1_x64_en-US.msi) |
-| Linux | [AppImage](https://github.com/FLX-2/shoji/releases/download/v0.7.1/Shoji_0.7.1_amd64.AppImage) · [.deb](https://github.com/FLX-2/shoji/releases/download/v0.7.1/Shoji_0.7.1_amd64.deb) · [.rpm](https://github.com/FLX-2/shoji/releases/download/v0.7.1/Shoji-0.7.1-1.x86_64.rpm) |
+| macOS 12 or later | [Apple silicon](https://github.com/FLX-2/shoji/releases/download/v0.7.2/Shoji_0.7.2_aarch64.dmg) (M chips) · [Intel](https://github.com/FLX-2/shoji/releases/download/v0.7.2/Shoji_0.7.2_x64.dmg) |
+| Windows 10 or 11 | [Installer](https://github.com/FLX-2/shoji/releases/download/v0.7.2/Shoji_0.7.2_x64-setup.exe) · [.msi](https://github.com/FLX-2/shoji/releases/download/v0.7.2/Shoji_0.7.2_x64_en-US.msi) |
+| Linux | [AppImage](https://github.com/FLX-2/shoji/releases/download/v0.7.2/Shoji_0.7.2_amd64.AppImage) · [.deb](https://github.com/FLX-2/shoji/releases/download/v0.7.2/Shoji_0.7.2_amd64.deb) · [.rpm](https://github.com/FLX-2/shoji/releases/download/v0.7.2/Shoji-0.7.2-1.x86_64.rpm) |
 
-This is Shoji 0.7.1. Every version is on the [releases page](https://github.com/FLX-2/shoji/releases).
+This is Shoji 0.7.2. Every version is on the [releases page](https://github.com/FLX-2/shoji/releases).
 <!-- /downloads -->
 
 **The first time you open it:** the builds aren't signed yet, so your system asks once.

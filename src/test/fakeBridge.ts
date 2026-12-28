@@ -46,6 +46,24 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     /** Changed files' text, for the editor. */
     contents: {} as Record<string, string>,
   };
+  /** The person's phone: where the page would be, and what's been asked and not answered. */
+  const phone = {
+    open: false,
+    error: null as string | null,
+    key: "A".repeat(43),
+    home: "192.168.1.20" as string | null,
+    tailscale: null as string | null,
+    listeners: [] as ((ask: { id: number; body: string }) => void)[],
+    answers: new Map<number, (body: string) => void>(),
+    asks: 0,
+    /** Carries a sealed message to the app, as the Rust side does, and resolves with its answer. */
+    carry: (body: string) =>
+      new Promise<string>((resolve) => {
+        const id = ++phone.asks;
+        phone.answers.set(id, resolve);
+        phone.listeners.forEach((hear) => hear({ id, body }));
+      }),
+  };
   /** What the ledger holds; tests fill it. */
   const ledger: LedgerThread[] = [];
   /** Each ledger run's events, as its log on disk would hold them; tests fill it. */
@@ -383,6 +401,23 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
       onExit.push(handler);
       return () => onExit.splice(onExit.indexOf(handler), 1);
     },
+    openPhone: async () => {
+      if (phone.error) throw new Error(phone.error);
+      phone.open = true;
+      return { key: phone.key, port: 47465, home: phone.home, tailscale: phone.tailscale, name: "Studio PC" };
+    },
+    closePhone: async () => {
+      phone.open = false;
+    },
+    newPhoneKey: async () => (phone.key = "B".repeat(42) + "A"),
+    onPhoneAsk: async (handler) => {
+      phone.listeners.push(handler);
+      return () => phone.listeners.splice(phone.listeners.indexOf(handler), 1);
+    },
+    answerPhone: async (id, body) => {
+      phone.answers.get(id)?.(body);
+      phone.answers.delete(id);
+    },
     readFile: async (_, path) => {
       if (!(path in project.contents)) throw new Error(`${path} isn't one of this project's changes.`);
       return project.contents[path];
@@ -440,6 +475,7 @@ export function fakeBridge(key: KeyStatus = { saved: true, fromEnv: false }) {
     calls,
     project,
     github,
+    phone,
     ledger,
     logs,
     files,

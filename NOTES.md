@@ -23,6 +23,39 @@ Missed: nothing. The line was held back until 0.7.2 was published, so the page n
 Too much: three timed checks for the release found nothing. Waiting for the owner's word would have done.
 Asked for: nothing.
 
+## 2026-12-28: The big release, third part: several builders on one plan
+
+Repeated: nothing.
+Generic: nothing. The panes are the ones drawn for the options page, less a "Step 1" in each foot that told the reader nothing.
+Missed:
+- Every test passed while a builder that needed nothing wrote "NEEDS: none" and cost an extra step. Only paid runs write what a model writes.
+- A planner told when not to split explained in the plan that it hadn't. Found in the real app, on the first plan.
+- The last audit left eight small faults and nobody owned them. Seven are fixed here: a merged thread says Merged, Push names the branch it pushes, a change picked in Preview shows your words without the markup, a race leaves out a quality that would run the same models, the box's menu says Route as Settings does, two tabs keep their names, and the conversation fades where it meets the receipt.
+- Stopping a run ends it with no last event, so three parts cut off halfway wore ticks. A picture of the stopped state showed it.
+Too much: nothing.
+Asked for: several builders, picked from four options.
+
+## 2026-12-28: The big release, second part: Shoji on the person's phone
+
+Repeated: nothing.
+Generic: nothing. The phone wears the tokens, type and marks of the app, and the look the person picked.
+Missed:
+- The page passed every check against a stand-in computer, and the real app then said "This computer isn't on a network". The address was guessed from the way out to the internet, which a VPN would have broken for many people too. Only running it for real showed it.
+- A press on a thread the app hadn't read yet was refused. A test that pressed first and looked later found it.
+Too much: the thread's own page worked out how it stood while drawing it. The phone needed the same answers, so that moved to `src/thread/standing.ts` first.
+Asked for: the phone, picked from four options.
+
+## 2026-12-28: The big release, first part: 5.6, two threads side by side, Look, marks and Run trial
+
+Repeated: nothing.
+Generic: nothing.
+Missed:
+- Opus 5.6, Sonnet 5.6 and Fable 5.2 were out and Shoji didn't list them. Nothing in the repository notices a new model: it was found by looking for something else.
+- Holding the panel's slide at its first frame showed a second fault beside the one the audit named: the conversation read through the closing panel, which is slightly clear.
+- Three audits passed over the Look page and the Run trial button. Auditors scored tasks and screens as they stood, and nobody asked whether a page had kept up with the app around it.
+Too much: moving the default models touched 14 test files that name the default instead of reading it.
+Asked for: provider icons in Settings, a Run trial button that looks like one, and a fuller Look page with an accent.
+
 ## 2026-12-26: The 0.7 film and today's screens on the website and README
 
 Repeated: nothing.

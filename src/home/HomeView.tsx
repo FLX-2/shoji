@@ -22,7 +22,7 @@ import type { SlashCommand } from "../shell/mention";
 import { costSoFar, fileName } from "../thread/useThread";
 import { TIERS, type Tier } from "../stack/tier";
 import { priceLine, priceSays, type PriceGuess } from "../stack/price";
-import { raceLabel, raceSays, raceTiers } from "../thread/race";
+import { raceLabel, raceSays } from "../thread/race";
 import { formatCost } from "../thread/fold";
 import { threadTitle } from "../thread/title";
 
@@ -83,6 +83,8 @@ interface HomeViewProps {
    *  when it didn't start. */
   onRace?: (task: string, attachments: string[], from?: string) => void | boolean | Promise<void | boolean>;
   /** What earlier races in this project say, shown beside Send once a race is on. */
+  /** The qualities a race would run the task on, cheapest first; fewer than two is no race. */
+  racers?: Tier[];
   raceHint?: string | null;
   /** Shoji picks the route from the words. Off, a task takes the full route unless the person picks another. */
   routeForMe?: boolean;
@@ -153,6 +155,7 @@ export function HomeView({
   onSavePasted,
   onStart,
   onRace,
+  racers = [],
   raceHint,
   routeForMe = true,
   stack,
@@ -226,7 +229,6 @@ export function HomeView({
   const free = priced && price.free(route);
   // A race runs the task on every tier up to the one chosen, so there's one only above Draft, for a full task.
   const [racing, setRacing] = useState(false);
-  const racers = raceTiers(tier);
   // Words that read as a quick change don't undo a race the person asked for.
   const full = route.kind === "task" || (racing && route.kind === "quick" && picked === null);
   const race = racing && !!onRace && !repeat && full && racers.length > 0;
