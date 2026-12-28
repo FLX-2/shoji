@@ -85,7 +85,7 @@ export function TerminalView({ session, history, follow, onOpen, onInput, onResi
             Object.assign(terminal.options, { theme: theme(), ...type() });
             fitter.fit();
           });
-    turned?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-shade", "style"] });
+    turned?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-ground", "style"] });
     const stop = follow((data) => terminal.write(data));
     let size = `${terminal.cols}x${terminal.rows}`;
     const observer =

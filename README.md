@@ -143,7 +143,7 @@ The [guide](docs/guide.md) covers each of these in detail.
 
 ## Dark, or light like paper
 
-The light theme takes after the paper screens the app is named for. Look, in Settings, gives each theme four shades, an accent of your own, your own fonts, and a choice of width, corners and contrast. Every effect, motion and accent can be turned off there.
+The light theme takes after the paper screens the app is named for. Look, in Settings, has 14 theme colours, each for dark and for light, an accent of your own, your own fonts, and a choice of width, corners and contrast. Every effect, motion and accent can be turned off there.
 
 <table>
   <tr>

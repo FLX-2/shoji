@@ -42,6 +42,7 @@ Likes:
 - The workspace window on the identity page: solid title bar, small centred lockup, a running dot on the right.
 - An action looks like one: "not noticeable" and "kind of tucked right under" was the owner's word on a small outlined Run trial (2026-12-28).
 - Settings pages that keep pace with the app: Look "stayed the same" while everything around it grew, and wanted "some love" and "customizability" (2026-12-28).
+- Nothing said twice: with the themes drawn as small pictures of the app, a sample above them was "a little extraneous" (2026-12-28).
 - Motion that is slow and smooth. The owner liked the motion after the 2026-12-10 council on the Mac build.
 - For the 2026-12 revamp, T3 Code's UI is the owner's favourite reference.
 - Revamp round 1 (2026-12-16), direction A "Quiet control" (one sidebar grouped by what needs the person, no rail, roomy composer, diff in a side pane): "A's base is solid." The way forward is "A's base, some inspirations from C, and an integration of D's tab feature somehow. But everything should remain pretty close to A." C is "Route and receipt" (the route as a line of steps with their models, a receipt beside the work); D's tab feature is open threads as tabs.
@@ -74,6 +75,15 @@ Dislikes:
 ---
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
+
+## 2026-12-28: Look's themes are colours, under a sun and moon switch, and its sample goes
+
+Area: look
+Compared: where the theme colours past the first few open, in a mock-up on the app's own code: a drop down in the page, or a panel over it. The layout itself was the owner's: a sun and moon switch at the top right of Theme, the small pictures of the app as theme colours drawn in that switch's mode, a few in view, and a tile of the same size at the far right for more.
+Chosen: the drop down, the owner's pick ("Do the recommended"). The colours stay beside Accent and Contrast, and each pick shows on the whole app with nothing over it. The switch has three places, light, dark and match system. Fourteen colours, and one pick holds for dark and light. Four are in view, and one picked from the rest takes the last place in the row. The owner also took out the sample thread at the top: "a little extraneous given that our themes already display a simplified preview".
+Rejected: the panel, which covers part of what it changes. A separate Shade row, whose shades are now theme colours: a shade picked before carries over to the colour nearest it. A colour picked for dark and another for light, which would need a second choice for a small gain.
+Evidence: `evidence/options/theme-colours-2026-12/`, `evidence/proof/theme-colours/`. A test reads every colour from `tokens.css` and holds its faint and outcome words to 4.5:1 and its running mark to 3:1, on every surface, in both themes.
+Follow-up: this replaces the four shades, the sample and "Rejected: tinted surfaces" in "Look gets an accent, shades, type, width, corners and contrast" (2026-12-28), and the three pictures for Dark, Light and Match system in "Settings › Look picks a theme from small pictures of the app" (2026-12-16). The set of 14 and their names were seen in the mock-up, but not picked one by one.
 
 ## 2026-12-28: The big release is Shoji 1.0, once three checks pass
 

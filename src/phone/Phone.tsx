@@ -30,7 +30,7 @@ function wear(look: Look) {
   Object.assign(root.dataset, {
     theme,
     motion,
-    shade: theme === "dark" ? look.shadeDark : look.shadeLight,
+    ground: look.ground,
     corners: look.corners,
     contrast: look.contrast,
   });

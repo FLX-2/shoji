@@ -4,7 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 /** Darkroom or paper, or whichever the system is using. */
 export type ThemeId = "dark" | "light" | "system";
 
-export const THEME_NAMES: Record<ThemeId, string> = { dark: "Dark", light: "Light", system: "Match system" };
+export const THEME_NAMES: Record<ThemeId, string> = { light: "Light", dark: "Dark", system: "Match system" };
 
 const LIGHT_QUERY = "(prefers-color-scheme: light)";
 

@@ -5,8 +5,7 @@ import { accentParts, runningRgb } from "./accent";
 /** What Look sets, as a person sees it before touching anything. Putting Shoji's own look back writes these. */
 export const OWN_LOOK = {
   theme: "dark",
-  shadeDark: "darkroom",
-  shadeLight: "paper",
+  ground: "shoji",
   accent: "ink",
   running: "safelight",
   uiFont: "",
@@ -62,8 +61,8 @@ export function useLook(prefs: Prefs, theme: "dark" | "light") {
   const look = lookOf(prefs);
   useLayoutEffect(() => {
     const root = document.documentElement;
-    const { shadeDark, shadeLight, corners, contrast, column } = look;
-    const attributes = { shade: theme === "dark" ? shadeDark : shadeLight, corners, contrast, column };
+    const { ground, corners, contrast, column } = look;
+    const attributes = { ground, corners, contrast, column };
     const vars = lookVars(look, theme);
     Object.assign(root.dataset, attributes);
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);

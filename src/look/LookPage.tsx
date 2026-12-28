@@ -1,11 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { stop } from "../shell/focus";
-import { Working } from "../shell/Mark";
 import { TEXT_SIZES, type Prefs } from "../settings/prefs";
 import { ACCENTS, accentParts, isHex, RUNNING, runningRgb, type Accent, type AccentId, type RunningId } from "./accent";
+import { GROUNDS, type Ground } from "./ground";
 import { isOwnLook, lookOf, lookVars, OWN_LOOK, SYSTEM_FONT, type Look } from "./look";
 import { MOTION_NAMES, type MotionId } from "./motion";
-import { SHADES, type DarkShade, type LightShade } from "./shade";
 import { THEME_NAMES, type ThemeId } from "./theme";
 
 interface RowProps {
@@ -15,9 +14,9 @@ interface RowProps {
 
 /** A small drawing of Shoji's layout in a theme's own colours: the title bar with its tabs, the sidebar with its
  *  running light, and Home's line over the box, with Send in the accent. */
-function Mini({ theme, shade, look }: { theme: "dark" | "light"; shade: string; look: Look }) {
+function Mini({ theme, ground, look }: { theme: "dark" | "light"; ground: Ground; look: Look }) {
   return (
-    <span className="mini" data-theme={theme} data-shade={shade} style={lookVars(look, theme)}>
+    <span className="mini" data-theme={theme} data-ground={ground} style={lookVars(look, theme)}>
       <span className="mt">
         <i className="ml" />
         <i className="tab on" />
@@ -86,66 +85,117 @@ function Tray<T extends string | number>({
 
 const picks = <T extends string>(names: Record<T, string>) => Object.entries(names) as [T, string][];
 
-function ThemeRow({ prefs, onChange }: RowProps) {
-  const look = lookOf(prefs);
-  const mini = (theme: "dark" | "light") => (
-    <Mini theme={theme} shade={theme === "dark" ? prefs.shadeDark : prefs.shadeLight} look={look} />
-  );
+const MODE_ICONS: Record<ThemeId, ReactNode> = {
+  light: (
+    <>
+      <circle cx="8" cy="8" r="2.7" />
+      <path d="M8 1.7v1.5M8 12.8v1.5M1.7 8h1.5M12.8 8h1.5M3.55 3.55l1.05 1.05M11.4 11.4l1.05 1.05M3.55 12.45l1.05-1.05M11.4 4.6l1.05-1.05" />
+    </>
+  ),
+  dark: <path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8Z" />,
+  system: (
+    <>
+      <rect x="2" y="2.8" width="12" height="8.4" rx="1.2" />
+      <path d="M5.6 13.6h4.8M8 11.2v2.4" />
+    </>
+  ),
+};
+
+/** Light, dark or the computer's own, as a sun, a moon and a screen. */
+function ModeTray({ prefs, onChange }: RowProps) {
   return (
-    <Row name="Theme" note="Dark is the darkroom. Light is paper, like the screens Shoji is named for." stack>
-      <div className="themes" role="radiogroup" aria-label="Theme">
-        {picks<ThemeId>(THEME_NAMES).map(([id, name]) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={prefs.theme === id}
-            tabIndex={stop(prefs.theme === id)}
-            onClick={() => onChange({ theme: id })}
-          >
-            <span className="pic" aria-hidden="true">
-              {id === "system" ? (
-                <>
-                  {mini("dark")}
-                  {mini("light")}
-                </>
-              ) : (
-                mini(id)
-              )}
-            </span>
-            {name}
-          </button>
-        ))}
-      </div>
-    </Row>
+    <div className="seg modes" role="radiogroup" aria-label="Light or dark">
+      {picks<ThemeId>(THEME_NAMES).map(([id, name]) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={prefs.theme === id}
+          aria-label={name}
+          title={name}
+          tabIndex={stop(prefs.theme === id)}
+          onClick={() => onChange({ theme: id })}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            {MODE_ICONS[id]}
+          </svg>
+        </button>
+      ))}
+    </div>
   );
 }
 
-/** A theme's grounds, each a chip of its own surfaces: the page, the bars over it and what's lifted. */
-function ShadeRow({ theme, both, prefs, onChange }: RowProps & { theme: "dark" | "light"; both: boolean }) {
-  const value = theme === "dark" ? prefs.shadeDark : prefs.shadeLight;
-  const name = both ? `Shade in the ${theme}` : "Shade";
+const ALL = Object.keys(GROUNDS) as Ground[];
+
+/** How many pictures a row holds: five, or three with large text in a small window. */
+function useAcross(row: RefObject<HTMLElement | null>) {
+  const [across, setAcross] = useState(5);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    // Without a layout to measure, as in tests, it holds five.
+    const fit = () => el.offsetWidth && setAcross(el.offsetWidth < 480 ? 3 : 5);
+    fit();
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(el);
+    return () => sizes.disconnect();
+  }, [row]);
+  return across;
+}
+
+/** The theme: light or dark, and the colour under everything, drawn in whichever of the two is on. */
+function ThemeRow({ prefs, theme, onChange }: RowProps & { theme: "dark" | "light" }) {
+  const look = lookOf(prefs);
+  const row = useRef<HTMLDivElement>(null);
+  const across = useAcross(row);
+  const places = across - 1;
+  const [open, setOpen] = useState(false);
+  // The colours in the order they stand. While the rest are away the pick always shows: one from the rest takes the
+  // last place of the row, and stays there after another in the row is picked. While they're out nothing moves.
+  const [order, setOrder] = useState(ALL);
+  if (!open && order.indexOf(prefs.ground) >= places) {
+    const others = order.filter((id) => id !== prefs.ground);
+    setOrder([...others.slice(0, places - 1), prefs.ground, ...others.slice(places - 1)]);
+  }
   return (
-    <Row name={name}>
-      <div className="swatches" role="radiogroup" aria-label={name}>
-        {picks<string>(SHADES[theme]).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            className="swc"
-            aria-checked={value === id}
-            tabIndex={stop(value === id)}
-            onClick={() =>
-              onChange(theme === "dark" ? { shadeDark: id as DarkShade } : { shadeLight: id as LightShade })
-            }
-          >
-            <i className="ground" data-theme={theme} data-shade={id} aria-hidden="true" />
-            {label}
-          </button>
-        ))}
+    <div className="srow stack">
+      <div className="themeh">
+        <div>
+          <b>Theme</b>
+          <span className="d">The colour under everything. Each has a dark and a light version.</span>
+        </div>
+        <ModeTray prefs={prefs} onChange={onChange} />
       </div>
-    </Row>
+      <div className="themes" ref={row} style={{ "--across": across } as CSSProperties}>
+        <div role="radiogroup" aria-label="Theme colour">
+          {(open ? order : order.slice(0, places)).map((id, i) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              className={i < places ? undefined : "rest"}
+              style={i < places ? undefined : ({ "--row": Math.floor((i - places) / across) } as CSSProperties)}
+              aria-checked={prefs.ground === id}
+              tabIndex={stop(prefs.ground === id)}
+              onClick={() => onChange({ ground: id })}
+            >
+              <span className="pic" aria-hidden="true">
+                <Mini theme={theme} ground={id} look={look} />
+              </span>
+              {GROUNDS[id]}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="pic" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <path d={open ? "M3.5 8h9" : "M8 3.5v9M3.5 8h9"} />
+            </svg>
+          </span>
+          {open ? "Fewer" : "More"}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -304,58 +354,6 @@ function FontRow({
   );
 }
 
-/** A piece of a thread as the look draws it, so a change is seen where it counts: Settings itself has no running
- *  step, no code and no button that moves the work on. */
-function Sample() {
-  return (
-    <div className="sample" aria-hidden="true">
-      <div className="talk">
-        <p className="said">Remember the reader's theme</p>
-        <div className="now">
-          <Working />
-          <b>Making the change</b>
-          <span>Sonnet</span>
-        </div>
-        <p className="reply">The switch keeps its place between visits, and follows the system until it's touched.</p>
-        <div className="acts">
-          <span className="btn solid">Accept and commit</span>
-          <span className="btn">See changes</span>
-        </div>
-      </div>
-      <div className="lines">
-        <span>
-          <i>11</i>
-          {"export function theme() {"}
-        </span>
-        <span data-line="del">
-          <i>12</i>
-          {'  return "dark";'}
-        </span>
-        <span data-line="add">
-          <i>12</i>
-          {"  return ("}
-        </span>
-        <span data-line="add">
-          <i>13</i>
-          {'    localStorage.getItem("theme")'}
-        </span>
-        <span data-line="add">
-          <i>14</i>
-          {"    ?? system()"}
-        </span>
-        <span data-line="add">
-          <i>15</i>
-          {"  );"}
-        </span>
-        <span>
-          <i>16</i>
-          {"}"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 const CODE_SIZES = [
   [11.5, "Small"],
   [12.5, "Standard"],
@@ -374,7 +372,7 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
   );
 }
 
-/** Settings' Look page: a piece of a thread on top, and everything about how Shoji looks under it. */
+/** Settings' Look page: everything about how Shoji looks. The app around it wears each choice as it's made. */
 export function LookPage({ prefs, theme, onChange }: RowProps & { theme: "dark" | "light" }) {
   const row = { prefs, onChange };
   // What was there before Shoji's own look was put back, to undo it until something else is changed.
@@ -382,11 +380,8 @@ export function LookPage({ prefs, theme, onChange }: RowProps & { theme: "dark" 
   const own = isOwnLook(prefs);
   return (
     <>
-      <Sample />
       <Part id="s-colour" title="Colour">
-        <ThemeRow {...row} />
-        {prefs.theme !== "light" && <ShadeRow theme="dark" both={prefs.theme === "system"} {...row} />}
-        {prefs.theme !== "dark" && <ShadeRow theme="light" both={prefs.theme === "system"} {...row} />}
+        <ThemeRow theme={theme} {...row} />
         <AccentRow theme={theme} {...row} />
         <RunningRow theme={theme} {...row} />
         <Row name="Contrast" note="High brightens the quiet words and the lines between things.">

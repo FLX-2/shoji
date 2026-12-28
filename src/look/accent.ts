@@ -60,8 +60,8 @@ export function contrast(a: string, b: string) {
 
 /** The colour, moved towards the theme's ink until it stands out from the surface by this much. */
 function clear(rgb: Rgb, theme: Theme, least: number): Rgb {
-  // The lifted surface of the shade closest to the ink, where anything is hardest to see.
-  const surface = theme === "dark" ? "#26201c" : "#ebeff4";
+  // The lifted surface of the theme colour closest to the ink, where anything is hardest to see.
+  const surface = theme === "dark" ? "#2d2d2c" : "#e7ecfc";
   const ink = theme === "dark" ? WHITE : BLACK;
   for (let by = 0; by < 1; by += 0.05) {
     const now = mix(rgb, ink, by);

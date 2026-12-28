@@ -104,7 +104,7 @@ export function arrowsInTray(e: KeyboardEvent): boolean {
   const by = NEXT[e.key];
   const at = e.target as HTMLElement;
   const tray = at.parentElement;
-  if (!by || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !tray?.matches?.(".seg, .swatches, .themes")) return false;
+  if (!by || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !tray?.matches?.(".seg, .swatches, .themes > div, .accents")) return false;
   // Tabs lie side by side, so only ← and → move along them: ↓ belongs to what the tab shows.
   if (tray.role === "tablist" && (e.key === "ArrowDown" || e.key === "ArrowUp")) return false;
   const all = [...tray.children].filter((el): el is HTMLButtonElement => el instanceof HTMLButtonElement && !el.disabled);

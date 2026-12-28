@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-28: Settings, Look picks a theme colour
+
+Repeated: nothing.
+Generic: nothing.
+Missed: the small pictures of the app had shipped with Home's drawer 19px too high, because the real drawer's margin reached into them. Seen only once they were drawn larger. The accents, and the pictures before them, had never answered to the arrow keys: a real key press in the page found it, after the tests had passed. The page that screens are captured from lacked one of the app's stylesheets, so the running mark showed as a black block there and not in the app.
+Too much: nothing.
+Asked for: taking the sample off the top of Look. It had gone in the same day, with pictures of the app right under it.
+
 ## 2026-12-28: The website says Review uses the running app
 
 Repeated: nothing.

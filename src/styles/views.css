@@ -5475,21 +5475,54 @@ button.rrow:focus-visible {
   color: var(--z7);
 }
 
-/* Look's theme picker: each theme as a small drawing of the layout in its own colours. The drawing is the choice;
-   the pick holds a ring around it, the label under it brightens. */
+/* A row whose control goes under its words, and takes the row's whole width. */
 .srow.stack {
   grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
   gap: var(--s-3);
 }
 
-/* Three pictures that shrink together when the window or the text size leaves no room. */
-.themes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 148px));
+/* Theme's words, with sun, moon and system at the far end. */
+.themeh {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   gap: var(--s-4);
 }
 
-.themes > button {
+.seg.modes {
+  flex: none;
+}
+
+.seg.modes button {
+  padding: 0 10px;
+}
+
+.seg.modes svg,
+.themes .more svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The theme colours, each a small drawing of the layout in its own colours. The drawing is the choice: the pick holds
+   a ring around it, and the label under it brightens. More keeps the last place of the first row, and the rest open
+   under it. */
+.themes {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: var(--s-4) var(--s-3);
+}
+
+.themes > [role="radiogroup"] {
+  display: contents;
+}
+
+.themes button {
   display: grid;
   gap: var(--s-2);
   justify-items: start;
@@ -5501,8 +5534,17 @@ button.rrow:focus-visible {
   cursor: pointer;
 }
 
-.themes > button[aria-checked="true"] {
+.themes button[aria-checked="true"] {
   color: var(--z10);
+}
+
+.themes .more {
+  order: 1;
+}
+
+.themes .rest {
+  order: 2;
+  animation: z-arrive var(--d-arrive) var(--e-out) calc(var(--row) * var(--arrive-stagger)) backwards;
 }
 
 .themes .pic {
@@ -5516,29 +5558,37 @@ button.rrow:focus-visible {
   transition: box-shadow var(--d-feedback) var(--e-out);
 }
 
-.themes > button:hover .pic {
+.themes button:hover .pic {
   box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.3);
 }
 
-.themes > button[aria-checked="true"] .pic {
-  box-shadow:
-    0 0 0 2px var(--matte),
-    0 0 0 3.5px var(--accent-line);
+.themes .more .pic {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--z5);
+  box-shadow: none;
+  color: var(--z8);
 }
 
-.themes > button:focus-visible {
+.themes .more:hover .pic {
+  border-color: var(--z7);
+  box-shadow: none;
+}
+
+.themes .more svg {
+  width: 20px;
+  height: 20px;
+}
+
+.themes button:focus-visible {
   outline: none;
 }
 
-.themes > button:focus-visible .pic {
+.themes button[aria-checked="true"] .pic,
+.themes button:focus-visible .pic {
   box-shadow:
-    0 0 0 2px var(--matte),
+    0 0 0 2px var(--z1),
     0 0 0 3.5px var(--accent-line);
-}
-
-/* Match system draws both: the dark one, and the light one over it from the far corner. */
-.themes .pic .mini + .mini {
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 
 .mini {
@@ -5593,82 +5643,81 @@ button.rrow:focus-visible {
   top: 12px;
   bottom: 0;
   left: 0;
-  width: 36px;
+  width: 24.3%;
   background: var(--solid);
   border-right: 1px solid var(--hair);
 }
 
 .mini .ms i {
-  left: 4px;
-  width: 26px;
+  left: 11%;
+  width: 72%;
   height: 3px;
   border-radius: 1px;
   background: rgba(var(--ink-rgb), 0.16);
 }
 
 .mini .ms i:nth-child(1) {
-  top: 6px;
-  left: 3px;
-  width: 29px;
-  height: 6px;
+  top: 7.5%;
+  left: 8%;
+  width: 81%;
+  height: 7.5%;
   background: var(--z3);
 }
 
 .mini .ms i:nth-child(2) {
-  top: 17px;
+  top: 21%;
 }
 
 .mini .ms i:nth-child(3) {
-  top: 24px;
+  top: 30%;
 }
 
 .mini .ms i.short {
-  top: 31px;
-  width: 17px;
+  top: 39%;
+  width: 47%;
 }
 
 .mini .mm {
   position: absolute;
   top: 12px;
   bottom: 0;
-  left: 36px;
+  left: 24.3%;
   right: 0;
 }
 
 .mini .mm .hello {
-  top: 18px;
-  left: 50%;
-  width: 40px;
+  top: 22.5%;
+  left: 32%;
+  width: 36%;
   height: 4px;
-  margin-left: -20px;
   border-radius: 1px;
   background: var(--z8);
 }
 
 .mini .mm .box {
-  top: 28px;
-  left: 50%;
-  width: 70px;
-  height: 22px;
-  margin-left: -35px;
+  top: 35%;
+  left: 19%;
+  width: 62%;
+  height: 27.5%;
   border: 1px solid rgba(var(--ink-rgb), 0.14);
   border-radius: 3px 3px 0 0;
   background: rgba(var(--z2-rgb), 0.82);
 }
 
 .mini .mm .drawer {
-  top: 49px;
-  left: 50%;
-  width: 70px;
-  height: 7px;
-  margin-left: -35px;
+  /* Home's own drawer is pulled up under its box. */
+  margin: 0;
+  top: 61.5%;
+  left: 19%;
+  width: 62%;
+  height: 9%;
   border: 1px solid rgba(var(--ink-rgb), 0.14);
   border-radius: 0 0 3px 3px;
   background: rgba(var(--z1-rgb), 0.9);
 }
 
 .mini .ms i.light {
-  top: 38px;
+  top: 48%;
   width: 4px;
   height: 4px;
   border-radius: 50%;
@@ -5676,124 +5725,12 @@ button.rrow:focus-visible {
 }
 
 .mini .mm .go {
-  top: 41px;
-  left: 50%;
+  bottom: 41%;
+  right: 21.5%;
   width: 6px;
   height: 6px;
-  margin-left: 26px;
   border-radius: 1.5px;
   background: var(--accent);
-}
-
-/* A piece of a thread on top of Look, wearing every choice under it. */
-.sample {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  border: 1px solid var(--hair);
-  border-radius: var(--r-box);
-  background: var(--matte);
-  overflow: hidden;
-}
-
-.sample .talk {
-  display: grid;
-  gap: 14px;
-  align-content: start;
-  padding: 18px 20px;
-}
-
-.sample p {
-  margin: 0;
-}
-
-.sample .said {
-  justify-self: end;
-  padding: 8px 13px;
-  border: 1px solid var(--hair);
-  border-radius: var(--r-ctl);
-  background: var(--z2);
-  color: var(--z10);
-}
-
-.sample .now {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sample .now b {
-  flex: 1;
-  font-weight: 600;
-  color: var(--z10);
-}
-
-.sample .now span {
-  font-size: var(--t-xs);
-  color: var(--z6);
-}
-
-.sample .reply {
-  color: var(--z8);
-}
-
-.sample .acts {
-  display: flex;
-  gap: 8px;
-}
-
-.sample .btn {
-  cursor: default;
-}
-
-.sample .lines {
-  display: grid;
-  align-content: center;
-  padding: 14px 0;
-  border-left: 1px solid var(--hair);
-  background: var(--solid);
-  font-family: var(--mono);
-  font-size: var(--code);
-  line-height: 1.8;
-  color: var(--z8);
-  white-space: pre;
-  overflow: hidden;
-}
-
-.sample .lines i {
-  display: inline-block;
-  width: 44px;
-  margin-right: 12px;
-  text-align: right;
-  font-style: normal;
-  color: var(--z6);
-}
-
-.sample .lines [data-line="add"] {
-  color: var(--z10);
-  background: rgba(var(--ink-rgb), 0.03);
-  box-shadow: inset 2px 0 0 rgba(var(--good-rgb), 0.7);
-}
-
-.sample .lines [data-line="del"] {
-  color: var(--z7);
-  box-shadow: inset 2px 0 0 rgba(var(--bad-rgb), 0.85);
-}
-
-@container (max-width: 560px) {
-  .sample {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sample .lines {
-    border-left: 0;
-    border-top: 1px solid var(--hair);
-  }
-}
-
-/* A shade is its page and the lifted surface on it. */
-.swc i.ground {
-  border: 1px solid rgba(var(--ink-rgb), 0.3);
-  background: linear-gradient(135deg, var(--matte) 50%, var(--z4) 50%);
 }
 
 /* The accents, as large as the colour needs to be judged by. */
