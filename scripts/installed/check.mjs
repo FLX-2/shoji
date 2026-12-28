@@ -142,6 +142,19 @@ async function press(name, seconds = 30) {
   }
 }
 
+/** Waits for words in an app that was just replaced. On a Mac a window can then show everything while nothing in it
+ *  can be read from outside, so it's opened again, as often as three times. */
+async function untilRead(wanted) {
+  for (let tries = 0; !windows && tries < 3; tries++) {
+    if (await until(wanted, 20).catch(() => null)) return;
+    say("the window can't be read, so it's opened again");
+    await app.close().catch(() => {});
+    await wait(3000);
+    await app.open();
+  }
+  await until(wanted, 90);
+}
+
 async function setUp() {
   await until("Connect your models");
   await until("haiku-5.5-recorded");
@@ -207,7 +220,7 @@ const steps = {
     // It closes and opens itself again now.
     await wait(6000);
     await app.settled?.();
-    await until("Make the failing tests", 90);
+    await untilRead("Make the failing tests");
     await picture("after-own-update");
     await task();
     // The next version, put in place as the updater puts it.
@@ -216,21 +229,10 @@ const steps = {
     app.install(option("new"), true);
     say(`installed ${app.version()} over it`);
     await app.open();
-    // On a Mac whose app was just replaced, the words can stay out of reach of anything that reads the window while
-    // it shows them all. The picture has the note then, and opening the app once more lets the walk go on.
-    if (windows) await until("follows you to your phone", 60);
+    if (windows) await until("follows you to your phone");
     await picture("whats-new");
-    const read = await until("follows you to your phone", 20).catch((e) => {
-      if (windows) throw e;
-    });
-    for (let tries = 0; !read && tries < 3 && !(await app.text().catch(() => "")).includes("Ready to accept"); tries++) {
-      say("the window can't be read, so it's opened again; see the picture for the note");
-      await app.close();
-      await wait(3000);
-      await app.open();
-    }
     // It opens on the thread that was left waiting, so there's nothing to look for.
-    await until("Accept and commit");
+    await untilRead("Accept and commit");
     await accept();
   },
 };
