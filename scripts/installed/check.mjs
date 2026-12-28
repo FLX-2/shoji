@@ -68,8 +68,7 @@ function onWindows() {
 function onMac() {
   const app = "/Applications/Shoji.app";
   const ax = join(process.cwd(), out, "ax");
-  // Read while it opens, a WebKit window can stay blank, in 0.7.2 as much as now, so until it has drawn it's only
-  // looked at.
+  // Read while it opens, the window can stay blank, in 0.7.2 as much as now, so until it has drawn it's only looked at.
   const settled = async () => {
     const [file, end] = [join(out, "opening.png"), Date.now() + 60_000];
     for (let drawn = false; !drawn && Date.now() < end; ) {
@@ -142,19 +141,6 @@ async function press(name, seconds = 30) {
   }
 }
 
-/** Waits for words in an app that was just replaced. On a Mac a window can then show everything while nothing in it
- *  can be read from outside, so it's opened again, as often as three times. */
-async function untilRead(wanted) {
-  for (let tries = 0; !windows && tries < 3; tries++) {
-    if (await until(wanted, 20).catch(() => null)) return;
-    say("the window can't be read, so it's opened again");
-    await app.close().catch(() => {});
-    await wait(3000);
-    await app.open();
-  }
-  await until(wanted, 90);
-}
-
 async function setUp() {
   await until("Connect your models");
   await until("haiku-5.5-recorded");
@@ -220,7 +206,7 @@ const steps = {
     // It closes and opens itself again now.
     await wait(6000);
     await app.settled?.();
-    await untilRead("Make the failing tests");
+    await until("Make the failing tests", 90);
     await picture("after-own-update");
     await task();
     // The next version, put in place as the updater puts it.
@@ -229,10 +215,10 @@ const steps = {
     app.install(option("new"), true);
     say(`installed ${app.version()} over it`);
     await app.open();
-    if (windows) await until("follows you to your phone");
+    await until("follows you to your phone");
     await picture("whats-new");
     // It opens on the thread that was left waiting, so there's nothing to look for.
-    await untilRead("Accept and commit");
+    await until("Accept and commit");
     await accept();
   },
 };

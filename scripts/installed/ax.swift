@@ -35,7 +35,10 @@ func name(_ element: AXUIElement) -> [String] {
   return found
 }
 
-let root = AXUIElementCreateApplication(app.processIdentifier)
+// Only the windows. Asking for the menus too makes macOS look up every app that can share, which on a new machine can
+// keep the app from answering for minutes.
+let windows = value(AXUIElementCreateApplication(app.processIdentifier), "AXWindows") as? [AXUIElement] ?? []
+func walkAll(_ visit: (AXUIElement, String) -> Bool) -> Bool { windows.contains { walk($0, 0, visit) } }
 if args[2] == "drawn" {
   guard let picture = NSBitmapImageRep(data: try Data(contentsOf: URL(fileURLWithPath: args[3]))) else { print("no picture"); exit(6) }
   var colours = Set<String>()
@@ -46,15 +49,14 @@ if args[2] == "drawn" {
   }
   print("\(colours.count) colours"); exit(colours.count > 40 ? 0 : 7)
 } else if args[2] == "text" {
-  _ = walk(root, 0) { e, role in
-    if role == "AXMenuBar" { return false }
+  _ = walkAll { e, role in
     if role == "AXStaticText" { words(e, ["AXValue"]).forEach { print($0) } }
     if role == "AXButton" { print("[" + name(e).joined(separator: " / ") + "]") }
     return false
   }
 } else {
   for exact in [true, false] {
-    let pressed = walk(root, 0) { e, role in
+    let pressed = walkAll { e, role in
       guard ["AXButton", "AXLink", "AXPopUpButton", "AXMenuItem"].contains(role), value(e, "AXEnabled") as? Bool ?? true else { return false }
       guard name(e).contains(where: { exact ? $0 == args[3] : $0.hasPrefix(args[3]) }) else { return false }
       return AXUIElementPerformAction(e, "AXPress" as CFString) == .success
