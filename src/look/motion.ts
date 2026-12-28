@@ -177,6 +177,39 @@ export function useGlide(ref: RefObject<HTMLElement | null>, key: unknown, withi
   }, [ref, key, within]);
 }
 
+/** Slides a still copy of a part, put into `page`, out over an edge. Nothing in it can be pressed or read out on the
+ *  way. Returns what takes it away early. Only at Full motion. */
+export function slideAway(
+  el: HTMLElement,
+  page: HTMLElement,
+  box: { left: number; top: number; width: number; height: number },
+  edge: "left" | "right",
+  position: "absolute" | "fixed" = "absolute",
+): (() => void) | undefined {
+  if (!travels()) return;
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.removeAttribute("id");
+  for (const named of copy.querySelectorAll("[id]")) named.removeAttribute("id");
+  copy.classList.remove("slide");
+  copy.inert = true;
+  copy.setAttribute("aria-hidden", "true");
+  for (const name of ["left", "top", "width", "height"] as const) copy.style[name] = `${box[name]}px`;
+  // What widens under it shouldn't read through.
+  Object.assign(copy.style, { position, zIndex: "5", background: "var(--solid)" });
+  page.append(copy);
+  const leave = copy.animate?.([{ transform: "none" }, { transform: `translateX(${edge === "left" ? -100 : 100}%)` }], {
+    duration: tokenMs("--d-panel", 360),
+    easing: tokenText("--e-out", "ease-out"),
+    fill: "forwards",
+  });
+  if (!leave) {
+    copy.remove();
+    return;
+  }
+  leave.finished.then(() => copy.remove(), () => copy.remove());
+  return () => copy.remove();
+}
+
 /** Slides a part out over the edge it came in from, as a picture of itself: the part is gone from the page at once, so
  *  nothing in it can be pressed or read out on the way. `open` says it's there. Only at Full motion. */
 export function useSlideOut(ref: RefObject<HTMLElement | null>, open: boolean, still: unknown) {
@@ -195,25 +228,9 @@ export function useSlideOut(ref: RefObject<HTMLElement | null>, open: boolean, s
     last.current = null;
     // Leaving the thread takes its panel along: only closing it slides.
     if (open || !gone || gone.still !== still || !travels()) return;
-    const copy = gone.el.cloneNode(true) as HTMLElement;
-    copy.removeAttribute("id");
-    for (const named of copy.querySelectorAll("[id]")) named.removeAttribute("id");
-    copy.classList.remove("slide");
-    copy.inert = true;
-    copy.setAttribute("aria-hidden", "true");
     const { top, width, height } = gone.box;
-    Object.assign(copy.style, { position: "fixed", top: `${top}px`, right: "0", width: `${width}px`, height: `${height}px`, zIndex: "5" });
-    // The conversation widens under it, and shouldn't read through.
-    copy.style.background = "var(--solid)";
-    document.querySelector(".app")?.append(copy);
-    const leave = copy.animate?.([{ transform: "none" }, { transform: "translateX(100%)" }], {
-      duration: tokenMs("--d-panel", 360),
-      easing: tokenText("--e-out", "ease-out"),
-      fill: "forwards",
-    });
-    if (!leave) return copy.remove();
-    leave.finished.then(() => copy.remove(), () => copy.remove());
-    return () => copy.remove();
+    const app = document.querySelector<HTMLElement>(".app");
+    if (app) return slideAway(gone.el, app, { left: window.innerWidth - width, top, width, height }, "right", "fixed");
   }, [ref, open, still]);
 }
 

@@ -10,6 +10,7 @@ export const SHORTCUTS: { group: string; keys: string[]; what: string }[] = [
   { group: "Anywhere", keys: ["mod", "B"], what: "Hide or show the sidebar" },
   { group: "Anywhere", keys: ["Ctrl", "Tab"], what: "The next open tab, or with Shift the one before" },
   { group: "Anywhere", keys: ["Ctrl", "W"], what: "Close the tab on show" },
+  { group: "Anywhere", keys: ["mod", "\\"], what: "Put the next tab beside this thread, or put it away again" },
   { group: "Anywhere", keys: ["Alt", "↓"], what: "The next thread in the list, or with ↑ the one before" },
   { group: "Anywhere", keys: ["mod", "Shift", "A"], what: "The next thread that needs you" },
   { group: "Writing a task", keys: ["Enter"], what: "Send it" },

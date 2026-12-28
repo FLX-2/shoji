@@ -34,8 +34,10 @@ export function useFocusBack() {
 export function land() {
   const main = document.querySelector<HTMLElement>("main.main");
   if (!main) return;
-  const marked = main.querySelector<HTMLElement>("[data-land]");
-  const box = main.querySelector<HTMLTextAreaElement>("form.composer textarea");
+  // Of two threads side by side, the one the person is at.
+  const place = main.querySelector<HTMLElement>(".tside[data-on]") ?? main;
+  const marked = place.querySelector<HTMLElement>("[data-land]");
+  const box = place.querySelector<HTMLTextAreaElement>("form.composer textarea");
   const to = marked ?? box ?? main;
   if (to === box) {
     box.form!.dataset.quiet = "";

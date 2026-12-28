@@ -5699,7 +5699,167 @@ button.rrow:focus-visible {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.threads:has(> .tside[data-at]) {
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: clip;
+}
+
+/* A thread's place on the page. Two stand on one shared edge, as the mark's panels do, each with a head of its own. */
+.tside {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tside[data-at] {
+  position: relative;
+  background: var(--matte);
+}
+
+.tside[data-at="right"] {
+  border-left: 1px solid var(--hair);
+}
+
+.shead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--solid);
+  color: var(--z7);
+  transition: color var(--d-feedback) linear;
+}
+
+/* The one the person is at has its name lit; where the keys go is never a guess. */
+.tside[data-on] > .shead {
+  color: var(--z10);
+}
+
+.shead .sname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-md);
+}
+
+.tside[data-on] > .shead .sname {
+  font-weight: 500;
+}
+
+/* The mark beside the name says where the thread stands, and its steps say the rest. */
+.shead .tslot .stage {
+  display: none;
+}
+
+.shead .branch {
+  max-width: 180px;
+}
+
+.shead > .x {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--z6);
+  cursor: pointer;
+}
+
+.shead > .x:hover {
+  color: var(--z10);
+  background: rgba(var(--ink-rgb), 0.06);
+}
+
+.shead > .x:focus-visible {
+  outline: 2px solid var(--z10);
+  outline-offset: -2px;
+}
+
+.shead > .x svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* Beside another thread the side panel lies over its own conversation, as in a narrow window. */
+.tside[data-at] > .thread:has(> .tpane) {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.tside[data-at] > .thread > .tpane {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 0 auto;
+  width: min(560px, 100% - 56px);
+  background: var(--solid);
+}
+
+.tside[data-at] > .thread > .tpane .presize {
+  display: none;
+}
+
+/* Where a dragged tab would land: a side of the page, or all of it. */
+.drops {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  pointer-events: none;
+}
+
+.drops > i {
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--ink-rgb), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), 0.35);
+}
+
+.drops[data-landing="left"] > i {
+  right: 50%;
+}
+
+.drops[data-landing="right"] > i {
+  left: 50%;
+}
+
+.dragged {
+  position: fixed;
+  z-index: 50;
+  left: 0;
+  top: 0;
+  max-width: 260px;
+  padding: 5px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: var(--t-sm);
+  color: var(--z10);
+  background: var(--z3);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-ctl);
+}
+
+.main:has(> .drops) {
+  position: relative;
+}
+
 .threads > .thread,
+.threads > .tside,
+.tside > .thread,
 .threads > .home,
 .threads > .empty {
   min-width: 0;

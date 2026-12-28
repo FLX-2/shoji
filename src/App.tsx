@@ -54,7 +54,7 @@ import { Mark } from "./shell/Mark";
 import { threadsMentioned, type SlashCommand } from "./shell/mention";
 import { Sidebar } from "./shell/Sidebar";
 import { StackDrawer } from "./home/StackDrawer";
-import { StateMark, Tabs, type TabItem } from "./shell/Tabs";
+import { StateMark, Tabs, type TabDrag, type TabItem } from "./shell/Tabs";
 import { WindowControls } from "./shell/WindowControls";
 import { Search, type SearchItem } from "./shell/Search";
 import { Toast, type Note } from "./shell/Toast";
@@ -77,7 +77,8 @@ import { AgentsView } from "./agents/AgentsView";
 import { projectsFrom, projectSays } from "./home/projects";
 import { ThreadList } from "./thread/ThreadList";
 import { type Pane, type ThreadKept, ThreadView } from "./thread/ThreadView";
-import { ASIDE_MOST, atLimit, isRunning, threadCost, useThreads } from "./thread/useThread";
+import { ASIDE_MOST, atLimit, isRunning, threadCost, useThreads, type Held, type SideAt } from "./thread/useThread";
+import { Drops, Side, useRoomy, type Landing } from "./thread/Side";
 import { decide, raceHint, raceOf, raceTiers, standings, type Race } from "./thread/race";
 import { guessCommand, serverRunning, useServers } from "./thread/useServers";
 import { useTerminals } from "./thread/useTerminals";
@@ -195,29 +196,16 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     thread,
     shownKey,
     threads,
+    shown,
+    pair,
     start,
-    requestChanges,
-    reviewAgain,
-    runChecks,
-    steer,
-    queue,
-    unqueue,
-    keepGoing,
-    carryOnWith,
-    fix,
-    fixPull,
-    resume,
+    actionsOn,
     build,
-    replan,
-    redo,
-    question,
-    aside,
     stop,
-    answer,
-    rewind,
-    commit,
-    uncommit,
     open,
+    openBeside,
+    goTo,
+    closeSide,
     showId,
     patch,
     close,
@@ -327,12 +315,18 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const liveIdsKey = live.map((t) => t.id).join();
   const liveIds = useMemo(() => new Set(live.flatMap((t) => (t.id === undefined ? [] : [t.id]))), [liveIdsKey]);
 
-  // The thread the person is looking at, which has no news for them and needs no notification.
+  // The thread the person is at. What's in view, which is two threads side by side, has no news for them.
   const viewing = section === "threads" ? thread?.id : undefined;
+  // Two side by side need the room for two: in a narrower window the one the person is at has the page, and the
+  // other comes back with the room.
+  const roomy = useRoomy();
+  const sides = roomy ? pair : null;
+  const inViewKey = section === "threads" ? (sides ?? (shown ? [shown] : [])).map((h) => h.thread.id).join() : "";
+  const inView = useMemo(() => new Set(inViewKey.split(",").filter(Boolean).map(Number)), [inViewKey]);
   // One that starts waiting while the person is elsewhere in Shoji says so in words here too: a mark in its tab is
   // easy to miss, and its row may be out of sight.
   const [called, setCalled] = useState<{ id: number; says: string } | null>(null);
-  useNotify(bridge, threads, viewing, prefs.notify, (id, says) => setCalled({ id, says }));
+  useNotify(bridge, threads, inView, prefs.notify, (id, says) => setCalled({ id, says }));
   const pulls = usePullRequests(bridge, prefs.notify);
   // A committed thread may have a pull request opened outside Shoji: it's looked for once when the thread shows.
   const lookForPull = pulls.lookFor;
@@ -347,20 +341,18 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       setPrefs({ seen: Object.fromEntries(pastThreads.map((t) => [t.id, seenMark(t)])) });
       return;
     }
-    const shown = pastThreads.find((t) => t.id === viewing);
-    if (shown && prefs.seen[shown.id] !== seenMark(shown)) {
-      setPrefs((now) => ({ seen: { ...now.seen, [shown.id]: seenMark(shown) } }));
-    }
-  }, [ledgerRead, pastThreads, viewing, prefs.seen]);
+    const news = pastThreads.filter((t) => inView.has(t.id) && prefs.seen![t.id] !== seenMark(t));
+    if (news.length) setPrefs((now) => ({ seen: { ...now.seen, ...Object.fromEntries(news.map((t) => [t.id, seenMark(t)])) } }));
+  }, [ledgerRead, pastThreads, inView, prefs.seen]);
   const unread = useMemo(
     () =>
       new Set(
         keptThreads
           .filter((t) => prefs.seen && !(t.id in prefs.seen && prefs.seen[t.id] === seenMark(t)))
-          .filter((t) => t.id !== viewing && !liveIds.has(t.id) && !t.discardedAt)
+          .filter((t) => !inView.has(t.id) && !liveIds.has(t.id) && !t.discardedAt)
           .map((t) => t.id),
       ),
-    [keptThreads, prefs.seen, viewing, liveIds],
+    [keptThreads, prefs.seen, inView, liveIds],
   );
   // The icon counts what waits for the person: unread threads that need them, and running ones asking to run a
   // command.
@@ -446,42 +438,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     });
     return false;
   };
-  // Once the thread on show has spent its limit, what's sent to it next raises the limit by the per-thread amount,
-  // as Keep going does. Before that it has what's left. Either way the day is asked about first, and a send held at
-  // that ask keeps what was written until the person answers.
-  const spentOut = !!thread && (threadCost(thread) >= thread.cap || atLimit(thread));
-  const onward = (what: string, go: (extra: number) => void, no?: () => void, on = thread?.stack) => {
-    const extra = spentOut ? prefs.cap : 0;
-    const most = spentOut ? prefs.cap : thread ? Math.max(0, thread.cap - threadCost(thread)) : 0;
-    return !on || noCharge(on) ? go(extra) : void withinDay(what, most, () => go(extra), no);
-  };
-  const sending =
-    (send: (text: string, extra?: number, once?: Stack) => void) =>
-    (text: string, once?: Stack): Promise<boolean> =>
-      new Promise((sent) => {
-        onward(
-          "Carrying this thread on",
-          (extra) => {
-            send(text, extra, once);
-            sent(true);
-          },
-          () => sent(false),
-          once,
-        );
-      });
-  // A question on the side is held to a small part of what the thread has left, which its run has already counted
-  // while one works.
-  const asideMost = !thread || spentOut ? ASIDE_MOST : Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread)));
-  const askAside = (text: string): Promise<boolean> =>
-    new Promise((sent) => {
-      const go = () => {
-        aside(text, spentOut ? ASIDE_MOST : 0);
-        sent(true);
-      };
-      if (!thread || isRunning(thread.turns.at(-1)) || noCharge(thread.stack)) go();
-      else withinDay("This question", asideMost, go, () => sent(false));
-    });
-
   const anthropicKey = !!keyStatus && (keyStatus.saved || keyStatus.fromEnv);
   // Each step's provider must be connected: Anthropic by its key, ChatGPT by a sign-in. Ollama not running is said
   // when the thread starts.
@@ -645,7 +601,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   // Opens a thread on what it changed, from Agents.
   const [showing, setShowing] = useState<{ id: number; pane: Pane } | null>(null);
-  const shown = useCallback(() => setShowing(null), []);
+  const showed = useCallback(() => setShowing(null), []);
 
   // Receipts opened on one thread's receipt, from the thread.
   const [receiptFor, setReceiptFor] = useState<number | null>(null);
@@ -683,6 +639,53 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     const held = live.find((t) => t.id === id);
     return held ? [{ id, title: liveTitle(held), status: "Running", waiting: askingIds.has(id) }] : [];
   });
+  // Two threads side by side: a tab dragged into the page, or Open beside in a thread's menu.
+  const openThreadBeside = (id: number, at: SideAt = "right") => {
+    const held = threads.find((t) => t.id === id);
+    const record = pastThreads.find((t) => t.id === id);
+    setSection("threads");
+    if (held) openBeside(held, at);
+    else if (record) reopen(bridge, record, prefs.cap).then((past) => openBeside(past, at), failed);
+  };
+  const [drag, setDrag] = useState<TabDrag | null>(null);
+  /** Where a tab let go here would land: the half of the page it's over, or all of it when no thread is there. */
+  const landingOf = ({ id, x, y }: TabDrag): Landing | null => {
+    const page = document.querySelector("main.main")?.getBoundingClientRect();
+    if (!page || x < page.left || x > page.right || y < page.top || y > page.bottom) return null;
+    if (section !== "threads" || !shown || opening) return "all";
+    // The thread that has the page has nothing to stand beside but itself.
+    if (!sides && shown.thread.id === id) return null;
+    return x < page.left + page.width / 2 ? "left" : "right";
+  };
+  // Whether two were on the page before this draw, and which one the person is closing: only those slide.
+  const wereTwo = useRef(false);
+  const leavingSide = useRef<number | null>(null);
+  useEffect(() => {
+    wereTwo.current = !!sides && section === "threads";
+    leavingSide.current = null;
+  });
+  const putSideAway = (key: number) => {
+    leavingSide.current = key;
+    closeSide(key);
+    arrive();
+  };
+  /** Takes a thread off the page, leaving the one beside it if there is one. */
+  const letGo = (id: number) => {
+    const side = pair?.find((h) => h.thread.id === id);
+    if (side) putSideAway(side.key);
+    else if (thread?.id === id) close();
+  };
+  // Puts the next tab beside the thread on show, or, with two on the page, puts the other one away.
+  const turnBeside = () => {
+    if (section !== "threads" || !shown) return;
+    const other = sides?.find((h) => h.key !== shown.key);
+    if (other) return putSideAway(other.key);
+    if (!roomy) return setNote({ text: "Two threads need a wider window" });
+    const at = tabThreads.findIndex((t) => t.id === shown.thread.id);
+    const next = tabThreads[at + 1] ?? tabThreads[at - 1];
+    if (next) openThreadBeside(next.id);
+    else setNote({ text: "Open another thread, and it can stand beside this one" });
+  };
   const openTab = (id: number) => {
     const record = pastThreads.find((t) => t.id === id);
     if (record) openRecord(record).catch(() => {});
@@ -694,8 +697,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     const rest = tabThreads.filter((t) => t.id !== id);
     setPrefs({ tabs: rest.map((t) => t.id) });
     arrive();
-    const shown = section === "threads" && (opening?.id ?? thread?.id) === id;
-    if (!shown) return;
+    const beside = pair?.find((h) => h.thread.id === id);
+    if (beside && !opening) return putSideAway(beside.key);
+    if (section !== "threads" || (opening?.id ?? thread?.id) !== id) return;
     const next = rest[Math.min(at, rest.length - 1)];
     if (next) openTab(next.id);
     else {
@@ -851,7 +855,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       bridge.archiveThread(t.id, archived).then(() => {
         reread();
         if (!archived) return setNote({ text: `Brought back "${threadTitle(t)}"` });
-        if (thread?.id === t.id) close();
+        letGo(t.id);
         setNote({
           text: `Archived "${threadTitle(t)}"`,
           undo: () => bridge.archiveThread(t.id, false).then(reread, failed),
@@ -861,11 +865,15 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       bridge.discardThread(t.id).then(() => {
         reread();
         patch(t.id, { discarded: true, workdir: undefined });
-        if (thread?.id === t.id) close();
+        letGo(t.id);
         setNote({ text: `Discarded the work of "${threadTitle(t)}"` });
       }, failed),
     reveal: (t) =>
       bridge.revealFolder(t.workdir && !t.committed && !t.discardedAt ? t.workdir : t.repo).catch(failed),
+    beside: (t) =>
+      roomy && section === "threads" && shown && !inView.has(t.id) && !t.archivedAt && !t.discardedAt
+        ? () => openThreadBeside(t.id)
+        : undefined,
     copyBranch: (t) =>
       navigator.clipboard.writeText(t.branch).then(() => setNote({ text: `Copied ${t.branch}` }), () => failed(NOT_COPIED)),
   };
@@ -1136,19 +1144,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     () => new Map(prefs.races.flatMap((r) => r.entrants.flatMap((e) => (e.thread === undefined ? [] : [[e.thread, TIERS[e.tier].label] as const])))),
     [prefs.races],
   );
-  // The race the thread on show is in, and once it's decided, the other entrants whose work is still there.
-  const raceHere = raceOf(prefs.races, thread?.id);
-  const raceLosers = raceHere?.result
-    ? pastThreads.filter(
-        (t) =>
-          t.id !== thread?.id &&
-          raceHere.entrants.some((e) => e.thread === t.id) &&
-          !t.committed &&
-          !t.discardedAt &&
-          !liveIds.has(t.id),
-      )
-    : [];
-
   // A race is decided once an entrant passes and none still running can come in cheaper. Those are stopped, as
   // they can't win, and the result is kept as it was then.
   const spentKey = [...spent].join();
@@ -1259,7 +1254,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     const by = { PageUp: -0.85, PageDown: 0.85, Home: -Infinity, End: Infinity }[e.key];
     if (by && !e.defaultPrevented && !mod && !e.altKey && !e.shiftKey) {
       const at = e.target as Element;
-      const view = document.querySelector(".smain, .settings, .agents, .rmain, .convo > .scroll");
+      const view = document.querySelector(".smain, .settings, .agents, .rmain, .tside[data-on] .convo > .scroll");
       if (view && !view.contains(at) && !at.closest?.('input, textarea, select, [role="menu"], [role="dialog"], [role="alertdialog"], #side-panel')) {
         e.preventDefault();
         view.scrollTo({ top: Number.isFinite(by) ? view.scrollTop + by * view.clientHeight : by < 0 ? 0 : view.scrollHeight });
@@ -1268,7 +1263,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     }
     // The box to write in has the focus, and an empty one has nowhere to page to: the conversation has.
     if ((e.key === "PageUp" || e.key === "PageDown") && (e.target as Element).closest?.(".convo form.composer")) {
-      const view = document.querySelector(".convo > .scroll");
+      const view = document.querySelector(".tside[data-on] .convo > .scroll");
       e.preventDefault();
       view?.scrollBy({ top: (e.key === "PageUp" ? -0.85 : 0.85) * view.clientHeight });
       return;
@@ -1307,6 +1302,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       // Hides the thread list, or shows it again, for more room for the thread.
       b: () => setPrefs((now) => ({ listHidden: !now.listHidden })),
       n: openNew,
+      "\\": turnBeside,
       ",": () => {
         if (section === "settings") return closeSettings();
         fromGear.current = false;
@@ -1383,6 +1379,18 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         undefined,
         "task start tab",
       ),
+      ...(onShow && (sides || (roomy && tabThreads.length > 1))
+        ? [
+            act(
+              "beside",
+              sides ? "Put the other thread away" : "Put the next tab beside this",
+              turnBeside,
+              ["mod", "\\"],
+              onShow,
+              "split side by side two threads close",
+            ),
+          ]
+        : []),
       act("next", "Next thread that needs you", nextNeedingYou, ["mod", "Shift", "A"], undefined, "waiting review accept approve"),
       ...threadActions,
       act("list", prefs.listHidden ? "Show the sidebar" : "Hide the sidebar", () =>
@@ -1414,6 +1422,278 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       act("setup", "Run setup again", () => setInSetup(true), undefined, undefined, "first run welcome connect help"),
       act("report", "Report a problem", () => reportProblem(), undefined, undefined, "bug help support feedback"),
     ];
+  };
+
+  /** One thread on the page, with everything that acts on it, so two can stand side by side and each keep to itself.
+   *  `slot` is where its own controls go: the title bar, or the head of its side. */
+  const threadPane = (held: Held, active: boolean, slot: HTMLElement | null) => {
+    const thread = held.thread;
+    const record = thread.id === undefined ? undefined : pastThreads.find((t) => t.id === thread.id);
+    const {
+      requestChanges,
+      reviewAgain,
+      runChecks,
+      steer,
+      queue,
+      unqueue,
+      keepGoing,
+      carryOnWith,
+      fix,
+      fixPull,
+      resume,
+      build,
+      replan,
+      redo,
+      question,
+      aside,
+      stop,
+      answer,
+      rewind,
+      commit,
+      uncommit,
+    } = actionsOn(held);
+    // Once the thread has spent its limit, what's sent to it next raises the limit by the per-thread amount,
+    // as Keep going does. Before that it has what's left. Either way the day is asked about first, and a send held at
+    // that ask keeps what was written until the person answers.
+    const spentOut = threadCost(thread) >= thread.cap || atLimit(thread);
+    const onward = (what: string, go: (extra: number) => void, no?: () => void, on = thread.stack) => {
+      const extra = spentOut ? prefs.cap : 0;
+      const most = spentOut ? prefs.cap : Math.max(0, thread.cap - threadCost(thread));
+      return noCharge(on) ? go(extra) : void withinDay(what, most, () => go(extra), no);
+    };
+    const sending =
+      (send: (text: string, extra?: number, once?: Stack) => void) =>
+      (text: string, once?: Stack): Promise<boolean> =>
+        new Promise((sent) => {
+          onward(
+            "Carrying this thread on",
+            (extra) => {
+              send(text, extra, once);
+              sent(true);
+            },
+            () => sent(false),
+            once,
+          );
+        });
+    // A question on the side is held to a small part of what the thread has left, which its run has already counted
+    // while one works.
+    const asideMost = spentOut ? ASIDE_MOST : Math.min(ASIDE_MOST, Math.max(0, thread.cap - threadCost(thread)));
+    const askAside = (text: string): Promise<boolean> =>
+      new Promise((sent) => {
+        const go = () => {
+          aside(text, spentOut ? ASIDE_MOST : 0);
+          sent(true);
+        };
+        if (isRunning(thread.turns.at(-1)) || noCharge(thread.stack)) go();
+        else withinDay("This question", asideMost, go, () => sent(false));
+      });
+
+    // The race it is in, and once it's decided, the other entrants whose work is still there.
+    const raceHere = raceOf(prefs.races, thread.id);
+    const raceLosers = raceHere?.result
+      ? pastThreads.filter(
+          (t) =>
+            t.id !== thread.id &&
+            raceHere.entrants.some((e) => e.thread === t.id) &&
+            !t.committed &&
+            !t.discardedAt &&
+            !liveIds.has(t.id),
+        )
+      : [];
+
+    return (
+      <ThreadView
+                swap={swapNext && held.key === shownKey}
+        active={active}
+        tight={!!sides}
+        kept={threadsKept.current}
+        show={thread.id !== undefined && showing?.id === thread.id ? showing.pane : undefined}
+        onShown={showed}
+        handEdited={!!record?.handEdited}
+        onHandEdit={() => {
+          const run = record && workRun(record)?.id;
+          if (run !== undefined) setPrefs((now) => ({ handEdited: { ...now.handEdited, [record!.id]: run } }));
+        }}
+        bridge={bridge}
+        thread={thread}
+        {...(raceHere && {
+          race: { entrants: standings(raceHere, ledger, spent), result: raceHere.result },
+          onOpenThread: (id: number) => {
+            const record = pastThreads.find((t) => t.id === id);
+            if (record) openRecord(record).catch(() => {});
+          },
+        })}
+        {...(raceHere?.result?.winner &&
+          raceHere.entrants.find((e) => e.tier === raceHere.result!.winner)?.thread === thread.id &&
+          raceLosers.length > 0 && {
+            onDiscardOthers: () => raceLosers.forEach((t) => actions.discard(t)),
+          })}
+        onReport={reportProblem}
+        onStop={stop}
+        onRequestChanges={sending(requestChanges)}
+        onReviewAgain={sending(reviewAgain)}
+        onRunChecks={runChecks}
+        onSteer={steer}
+        onQueue={queue}
+        onUnqueue={(at) => {
+          const text = at === undefined ? undefined : thread.queued?.[at];
+          unqueue(at);
+          // The words are the person's own, so one press doesn't lose them.
+          if (text !== undefined) setNote({ text: "Took your message out of line", undo: () => queue(text, at) });
+        }}
+        queueFirst={prefs.queueFirst}
+        routeForMe={prefs.routeForMe}
+        onKeepGoing={() => withinDay("Keeping this thread going", prefs.cap, () => keepGoing(prefs.cap))}
+        onFix={() => onward("Fixing what the review found", fix)}
+        more={prefs.cap}
+        onRetry={() =>
+          withinDay("This thread", thread.cap, () => {
+            const first = thread.id;
+            start(thread.task, thread.repo, thread.stack, thread.cap, prefs.planFirst, thread.attachments);
+            // The first try ended before it had a plan, so it holds no work: its copy goes, and the
+            // thread is put away, its costs kept for Receipts.
+            if (first !== undefined) bridge.discardThread(first).then(reread, () => {});
+          })
+        }
+        onEditTask={() =>
+          bringHome(thread.repo, { task: thread.task, attachments: thread.attachments ?? [] })
+        }
+        onResume={() => onward("Keeping this thread going", resume)}
+        routesFor={routesFor(thread.stack)}
+        onCarryOnWith={(route, fresh) =>
+          fresh
+            ? withinDay("This thread", thread.cap, () => {
+                const first = thread.id;
+                start(thread.task, thread.repo, route.stack, thread.cap, prefs.planFirst, thread.attachments);
+                if (first !== undefined) bridge.discardThread(first).then(reread, () => {});
+              })
+            : spentOut
+              ? withinDay("Carrying this thread on", prefs.cap, () => carryOnWith(route.stack, route.name, prefs.cap))
+              : carryOnWith(route.stack, route.name)
+        }
+        onContinue={() =>
+          bringHome(thread.repo, {
+            task: "",
+            attachments: [],
+            ...(thread.branch && { from: { branch: thread.branch, title: liveTitle(thread) } }),
+          })
+        }
+        onBuild={() => onward("Building this plan", () => build())}
+        tier={tierOf(thread.stack, stack.stack)}
+        base={stack.stack}
+        {...(record && {
+          routing: {
+            line: routingLine(record),
+            spent: threadSpend(record),
+            oneModel: oneModelCost(record),
+            baseline: baselineName(record).split(" ")[0],
+          },
+          onViewReceipt: () => viewReceipt(record.id),
+        })}
+        onTier={(t) => keepStack(thread.id, tierStack(stack.stack, t))}
+        handOffs={handOffsFor(thread.stack)}
+        runsOn={whoRuns(thread.stack, nameOf)}
+        onHandOff={(to) => keepStack(thread.id, to.stack)}
+        onReplan={sending(replan)}
+        onRedo={(role, model) => onward("Doing this step again", (extra) => redo(role, model, extra))}
+        onQuestion={sending(question)}
+        onAside={askAside}
+        asideMost={asideMost}
+        onCommit={() => commit(prefs.costInGit)}
+        {...(thread.committed && { onUncommit: () => uncommit().then(reread) })}
+        onRewind={rewind}
+        onPush={async () => {
+          const pushed = await bridge.pushThread(
+            thread.repo,
+            thread.branch!,
+            prBody(thread, record ?? null, prefs.costInGit),
+            threadTitle(thread),
+          );
+          if (thread.id !== undefined && pushed.pull)
+            pulls.watch(thread.id, thread.repo, thread.branch!, pushed.pull);
+          return pushed;
+        }}
+        pull={thread.id !== undefined ? pulls.pulls[thread.id] : undefined}
+        pullSeen={thread.id !== undefined ? pulls.seenOf(thread.id) : undefined}
+        onFixPull={(news: PullNews) => {
+          const id = thread.id!;
+          const go = (extra: number) => {
+            pulls.markSeen(id);
+            const failedJobs = news.failed.filter((c) => c.job !== null);
+            Promise.all(
+              failedJobs.map((c) =>
+                bridge.checkFailure(thread.repo, c.job!).then(
+                  (log) => [c.name, log] as const,
+                  () => [c.name, ""] as const,
+                ),
+              ),
+            ).then((logs) => fixPull(fixAsk(news), fixNotes(news, Object.fromEntries(logs)), extra));
+          };
+          onward("Fixing what the pull request found", go);
+        }}
+        onMerge={() => pulls.merge(thread.id!)}
+        onOpenPull={() => {
+          const url = thread.id !== undefined && pulls.pulls[thread.id]?.url;
+          if (url) bridge.openPullRequest(url).catch(() => {});
+        }}
+        onAnswer={(command, allow, always) => {
+          if (always) {
+            const now = prefs.allowedCommands[thread.repo] ?? [];
+            setPrefs({ allowedCommands: { ...prefs.allowedCommands, [thread.repo]: [...now, command] } });
+            setNote({
+              text: `${command.split("\n")[0]} won't ask again in ${folderName(thread.repo)}`,
+              action: {
+                label: "Settings",
+                run: () => {
+                  setNote(null);
+                  openSettings("tools");
+                },
+              },
+            });
+          }
+          return answer(allow, prefs.permission);
+        }}
+        onStopAsking={async (command) => {
+          setPrefs({ permission: "auto" });
+          setNote({
+            text: "Commands run on their own now, except risky ones",
+            action: {
+              label: "Settings",
+              run: () => {
+                setNote(null);
+                openSettings("tools");
+              },
+            },
+          });
+          // A risky one still waits for its own answer.
+          if (!riskOf(command)) await answer(true, "auto");
+        }}
+        showCosts={prefs.showCosts}
+        {...(prefs.showCosts && {
+          priceOf: (route: Route) => routePrice(ledger, stackFor(route, thread.stack), route.kind),
+        })}
+        permission={prefs.permission}
+        previewUrl={prefs.previewUrls[thread.repo] ?? DEFAULT_PREVIEW}
+        onPreviewUrl={(url) => setPrefs({ previewUrls: { ...prefs.previewUrls, [thread.repo]: url } })}
+        server={servers.servers[thread.committed || !thread.workdir ? thread.repo : thread.workdir]}
+        devCommand={devCommandIn(thread.repo)}
+        onStartServer={(dir, command) => {
+          setPrefs({ devCommands: { ...prefs.devCommands, [thread.repo]: command } });
+          servers.start(dir, command);
+        }}
+        onStopServer={servers.stop}
+        terminals={terminals}
+        still={motion !== "full"}
+        autoPanel={prefs.autoPanel}
+        wrapCode={prefs.wrapCode}
+        bar={slot}
+        {...(record && {
+          menu: menuFor(record),
+          renaming: prefs.listHidden && renaming === record.id,
+          onRenamed: (title: string | null) => renamed(record, title),
+        })}
+      />
+    );
   };
 
   const view = (
@@ -1451,6 +1731,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             <Tabs
               open={tabThreads}
               current={section === "threads" ? (opening?.id ?? thread?.id ?? null) : null}
+              beside={section === "threads" ? (sides?.find((h) => h.key !== shownKey)?.thread.id ?? null) : null}
               home={section === "home"}
               onHome={() => {
                 setSection("home");
@@ -1459,6 +1740,14 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               onOpen={openTab}
               onClose={closeTab}
               onNew={openNew}
+              {...(roomy && {
+                onDrag: (now, drop) => {
+                  setDrag(now);
+                  const landing = drop && landingOf(drop);
+                  if (landing === "all") openTab(drop!.id);
+                  else if (landing) openThreadBeside(drop!.id, landing);
+                },
+              })}
             />
           </>
         )}
@@ -1677,210 +1966,32 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
               />
             ) : section === "threads" ? (
               <div className="threads">
-                {opening ? (
-                  <section className="thread" aria-busy="true">
-                    <div className="convo">
-                      <div className="tbar solid">
-                        <h1>{threadTitle(opening)}</h1>
-                      </div>
-                      <div className="skel" aria-label="Reading the thread back">
-                        <i />
-                        <i />
-                        <i />
-                      </div>
-                    </div>
-                  </section>
-                ) : thread ? (
-                  <ThreadView
-                    key={shownKey ?? "new"}
-                    swap={swapNext}
-                    kept={threadsKept.current}
-                    show={thread.id !== undefined && showing?.id === thread.id ? showing.pane : undefined}
-                    onShown={shown}
-                    handEdited={!!shownRecord?.handEdited}
-                    onHandEdit={() => {
-                      const run = shownRecord && workRun(shownRecord)?.id;
-                      if (run !== undefined) setPrefs((now) => ({ handEdited: { ...now.handEdited, [shownRecord!.id]: run } }));
-                    }}
-                    bridge={bridge}
-                    thread={thread}
-                    {...(raceHere && {
-                      race: { entrants: standings(raceHere, ledger, spent), result: raceHere.result },
-                      onOpenThread: (id: number) => {
-                        const record = pastThreads.find((t) => t.id === id);
-                        if (record) openRecord(record).catch(() => {});
-                      },
-                    })}
-                    {...(raceHere?.result?.winner &&
-                      raceHere.entrants.find((e) => e.tier === raceHere.result!.winner)?.thread === thread.id &&
-                      raceLosers.length > 0 && {
-                        onDiscardOthers: () => raceLosers.forEach((t) => actions.discard(t)),
-                      })}
-                    onReport={reportProblem}
-                    onStop={stop}
-                    onRequestChanges={sending(requestChanges)}
-                    onReviewAgain={sending(reviewAgain)}
-                    onRunChecks={runChecks}
-                    onSteer={steer}
-                    onQueue={queue}
-                    onUnqueue={(at) => {
-                      const text = at === undefined ? undefined : thread.queued?.[at];
-                      unqueue(at);
-                      // The words are the person's own, so one press doesn't lose them.
-                      if (text !== undefined) setNote({ text: "Took your message out of line", undo: () => queue(text, at) });
-                    }}
-                    queueFirst={prefs.queueFirst}
-                    routeForMe={prefs.routeForMe}
-                    onKeepGoing={() => withinDay("Keeping this thread going", prefs.cap, () => keepGoing(prefs.cap))}
-                    onFix={() => onward("Fixing what the review found", fix)}
-                    more={prefs.cap}
-                    onRetry={() =>
-                      withinDay("This thread", thread.cap, () => {
-                        const first = thread.id;
-                        start(thread.task, thread.repo, thread.stack, thread.cap, prefs.planFirst, thread.attachments);
-                        // The first try ended before it had a plan, so it holds no work: its copy goes, and the
-                        // thread is put away, its costs kept for Receipts.
-                        if (first !== undefined) bridge.discardThread(first).then(reread, () => {});
-                      })
-                    }
-                    onEditTask={() =>
-                      bringHome(thread.repo, { task: thread.task, attachments: thread.attachments ?? [] })
-                    }
-                    onResume={() => onward("Keeping this thread going", resume)}
-                    routesFor={routesFor(thread.stack)}
-                    onCarryOnWith={(route, fresh) =>
-                      fresh
-                        ? withinDay("This thread", thread.cap, () => {
-                            const first = thread.id;
-                            start(thread.task, thread.repo, route.stack, thread.cap, prefs.planFirst, thread.attachments);
-                            if (first !== undefined) bridge.discardThread(first).then(reread, () => {});
-                          })
-                        : spentOut
-                          ? withinDay("Carrying this thread on", prefs.cap, () => carryOnWith(route.stack, route.name, prefs.cap))
-                          : carryOnWith(route.stack, route.name)
-                    }
-                    onContinue={() =>
-                      bringHome(thread.repo, {
-                        task: "",
-                        attachments: [],
-                        ...(thread.branch && { from: { branch: thread.branch, title: liveTitle(thread) } }),
-                      })
-                    }
-                    onBuild={() => onward("Building this plan", () => build())}
-                    tier={tierOf(thread.stack, stack.stack)}
-                    base={stack.stack}
-                    {...(shownRecord && {
-                      routing: {
-                        line: routingLine(shownRecord),
-                        spent: threadSpend(shownRecord),
-                        oneModel: oneModelCost(shownRecord),
-                        baseline: baselineName(shownRecord).split(" ")[0],
-                      },
-                      onViewReceipt: () => viewReceipt(shownRecord.id),
-                    })}
-                    onTier={(t) => keepStack(thread.id, tierStack(stack.stack, t))}
-                    handOffs={handOffsFor(thread.stack)}
-                    runsOn={whoRuns(thread.stack, nameOf)}
-                    onHandOff={(to) => keepStack(thread.id, to.stack)}
-                    onReplan={sending(replan)}
-                    onRedo={(role, model) => onward("Doing this step again", (extra) => redo(role, model, extra))}
-                    onQuestion={sending(question)}
-                    onAside={askAside}
-                    asideMost={asideMost}
-                    onCommit={() => commit(prefs.costInGit)}
-                    {...(thread.committed && { onUncommit: () => uncommit().then(reread) })}
-                    onRewind={rewind}
-                    onPush={async () => {
-                      const pushed = await bridge.pushThread(
-                        thread.repo,
-                        thread.branch!,
-                        prBody(thread, shownRecord ?? null, prefs.costInGit),
-                        threadTitle(thread),
-                      );
-                      if (thread.id !== undefined && pushed.pull)
-                        pulls.watch(thread.id, thread.repo, thread.branch!, pushed.pull);
-                      return pushed;
-                    }}
-                    pull={thread.id !== undefined ? pulls.pulls[thread.id] : undefined}
-                    pullSeen={thread.id !== undefined ? pulls.seenOf(thread.id) : undefined}
-                    onFixPull={(news: PullNews) => {
-                      const id = thread.id!;
-                      const go = (extra: number) => {
-                        pulls.markSeen(id);
-                        const failedJobs = news.failed.filter((c) => c.job !== null);
-                        Promise.all(
-                          failedJobs.map((c) =>
-                            bridge.checkFailure(thread.repo, c.job!).then(
-                              (log) => [c.name, log] as const,
-                              () => [c.name, ""] as const,
-                            ),
-                          ),
-                        ).then((logs) => fixPull(fixAsk(news), fixNotes(news, Object.fromEntries(logs)), extra));
-                      };
-                      onward("Fixing what the pull request found", go);
-                    }}
-                    onMerge={() => pulls.merge(thread.id!)}
-                    onOpenPull={() => {
-                      const url = thread.id !== undefined && pulls.pulls[thread.id]?.url;
-                      if (url) bridge.openPullRequest(url).catch(() => {});
-                    }}
-                    onAnswer={(command, allow, always) => {
-                      if (always) {
-                        const now = prefs.allowedCommands[thread.repo] ?? [];
-                        setPrefs({ allowedCommands: { ...prefs.allowedCommands, [thread.repo]: [...now, command] } });
-                        setNote({
-                          text: `${command.split("\n")[0]} won't ask again in ${folderName(thread.repo)}`,
-                          action: {
-                            label: "Settings",
-                            run: () => {
-                              setNote(null);
-                              openSettings("tools");
-                            },
-                          },
-                        });
-                      }
-                      return answer(allow, prefs.permission);
-                    }}
-                    onStopAsking={async (command) => {
-                      setPrefs({ permission: "auto" });
-                      setNote({
-                        text: "Commands run on their own now, except risky ones",
-                        action: {
-                          label: "Settings",
-                          run: () => {
-                            setNote(null);
-                            openSettings("tools");
-                          },
-                        },
-                      });
-                      // A risky one still waits for its own answer.
-                      if (!riskOf(command)) await answer(true, "auto");
-                    }}
-                    showCosts={prefs.showCosts}
-                    {...(prefs.showCosts && {
-                      priceOf: (route: Route) => routePrice(ledger, stackFor(route, thread.stack), route.kind),
-                    })}
-                    permission={prefs.permission}
-                    previewUrl={prefs.previewUrls[thread.repo] ?? DEFAULT_PREVIEW}
-                    onPreviewUrl={(url) => setPrefs({ previewUrls: { ...prefs.previewUrls, [thread.repo]: url } })}
-                    server={servers.servers[thread.committed || !thread.workdir ? thread.repo : thread.workdir]}
-                    devCommand={devCommandIn(thread.repo)}
-                    onStartServer={(dir, command) => {
-                      setPrefs({ devCommands: { ...prefs.devCommands, [thread.repo]: command } });
-                      servers.start(dir, command);
-                    }}
-                    onStopServer={servers.stop}
-                    terminals={terminals}
-                    still={motion !== "full"}
-                    autoPanel={prefs.autoPanel}
-                    wrapCode={prefs.wrapCode}
-                    bar={bar}
-                    {...(shownRecord && {
-                      menu: menuFor(shownRecord),
-                      renaming: prefs.listHidden && renaming === shownRecord.id,
-                      onRenamed: (title: string | null) => renamed(shownRecord, title),
-                    })}
-                  />
+                {opening && !sides ? (
+                  <Reading title={threadTitle(opening)} />
+                ) : shown ? (
+                  (sides ?? [shown]).map((held, i) => {
+                    const active = held.key === shownKey;
+                    const tab = tabThreads.find((t) => t.id === held.thread.id);
+                    return (
+                      <Side
+                        key={held.key}
+                        at={sides && (i ? "right" : "left")}
+                        on={active}
+                        title={liveTitle(held.thread)}
+                        status={tab?.status ?? "Running"}
+                        waiting={!!tab?.waiting}
+                        bar={bar}
+                        fresh={active && !!sides && !wereTwo.current}
+                        leaving={() => leavingSide.current === held.key}
+                        onHere={() => goTo(held.key)}
+                        onClose={() => putSideAway(held.key)}
+                      >
+                        {(slot) =>
+                          opening && active ? <Reading title={threadTitle(opening)} /> : threadPane(held, active, slot)
+                        }
+                      </Side>
+                    );
+                  })
                 ) : (
                   <HomeView
                     {...taskProps}
@@ -1948,6 +2059,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 </div>
               </>
             )}
+            {drag && <Drops landing={landingOf(drag)} title={drag.title} x={drag.x} y={drag.y} />}
             </Crash>
           </main>
         </div>
@@ -1967,6 +2079,24 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 }
 
 export default App;
+
+/** A past thread's place while its runs are read back. */
+function Reading({ title }: { title: string }) {
+  return (
+    <section className="thread" aria-busy="true">
+      <div className="convo">
+        <div className="tbar solid">
+          <h1>{title}</h1>
+        </div>
+        <div className="skel" aria-label="Reading the thread back">
+          <i />
+          <i />
+          <i />
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /** Money in the status bar, which counts to its new amount when it changes while the person watches. A live
  *  run's spend holds one precision the whole way; a settled figure keeps the usual one. */

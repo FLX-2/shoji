@@ -193,13 +193,29 @@ export interface Held {
   thread: Thread;
 }
 
+/** What's on show, by key: the thread the person is at, and when two stand side by side, both, left first. */
+interface Shown {
+  on: number | null;
+  pair: [number, number] | null;
+}
+
+export type SideAt = "left" | "right";
+
 /**
  * Runs threads through the runtime: each task, then any changes the person asks for. Every thread works in its
- * own copy of the project, so several run at once. One of them is on show, and the actions act on that one.
+ * own copy of the project, so several run at once. One of them is on show, or two side by side, and the actions
+ * act on the one the person is at unless `actionsOn` names another.
  */
 export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[] = () => []) {
   const [held, setHeld] = useState<Held[]>([]);
-  const [shownKey, setShownKey] = useState<number | null>(null);
+  const [view, setView] = useState<Shown>({ on: null, pair: null });
+  // The same, read by what changes it, so two changes in one go both count.
+  const viewNow = useRef(view);
+  const look = useCallback((next: Shown) => {
+    viewNow.current = next;
+    setView(next);
+  }, []);
+  const shownKey = view.on;
   const keys = useRef(0);
   // Which thread each live run belongs to, by run number.
   const runs = useRef(new Map<number, number>());
@@ -308,20 +324,63 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     [bridge, update, updateLast, allowedIn],
   );
 
-  /** Shows one thread, letting go of others that have finished: the ledger can read those back. */
-  const show = useCallback((key: number, adding?: Thread) => {
+  /** Puts threads on show, letting go of others that have finished: the ledger can read those back. */
+  const place = useCallback((next: Shown, adding?: Held) => {
+    look(next);
     setHeld((all) => [
       ...all.filter(
         (h) =>
-          h.key === key ||
+          h.key === next.on ||
+          next.pair?.includes(h.key) ||
           isRunning(h.thread.turns.at(-1)) ||
           isRunning(h.thread.asides?.at(-1)) ||
           h.thread.id === undefined,
       ),
-      ...(adding ? [{ key, thread: adding }] : []),
+      ...(adding ? [adding] : []),
     ]);
-    setShownKey(key);
-  }, []);
+  }, [look]);
+
+  /** Shows one thread. With two side by side it takes the place of the one the person is at, or is gone to when
+   *  it's on show already. */
+  const show = useCallback(
+    (key: number, adding?: Thread) => {
+      const { on, pair } = viewNow.current;
+      const next = pair && !pair.includes(key) ? (pair.map((k) => (k === on ? key : k)) as [number, number]) : pair;
+      place({ on: key, pair: next }, adding && { key, thread: adding });
+    },
+    [place],
+  );
+
+  /** Shows a thread beside the one on show, on the side named. With two there already it takes that side's place,
+   *  and one that's on show changes sides. */
+  const showBeside = useCallback(
+    (key: number, at: SideAt, adding?: Thread) => {
+      const { on, pair } = viewNow.current;
+      const held = adding && { key, thread: adding };
+      if (on === null || (!pair && on === key)) return place({ on: key, pair: null }, held);
+      const other = !pair ? on : pair.find((k, i) => (pair.includes(key) ? k !== key : i !== (at === "left" ? 0 : 1)))!;
+      place({ on: key, pair: at === "left" ? [key, other] : [other, key] }, held);
+    },
+    [place],
+  );
+
+  /** Goes to one of the two on show. */
+  const goTo = useCallback(
+    (key: number) => {
+      const { on, pair } = viewNow.current;
+      if (on !== key && pair?.includes(key)) look({ on: key, pair });
+    },
+    [look],
+  );
+
+  /** Takes one of the two off the page, and the other has all of it. */
+  const closeSide = useCallback(
+    (key: number) => {
+      const other = viewNow.current.pair?.find((k) => k !== key);
+      if (other !== undefined) place({ on: other, pair: null });
+    },
+    [place],
+  );
 
   /** Starts a thread and shows it. With `planFirst`, it pauses once the plan is written. In the `background`, as a
    *  scheduled task starts, it's shown only when no other thread is. */
@@ -351,7 +410,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
       };
       if (background) {
         setHeld((all) => [...all, { key, thread }]);
-        setShownKey((shown) => shown ?? key);
+        if (viewNow.current.on === null) look({ on: key, pair: null });
       } else show(key, thread);
       return run(
         key,
@@ -378,9 +437,6 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     for (const [run, k] of runs.current) if (k === key) return run;
     return undefined;
   }, []);
-  /** The live run of the thread on show, if it has one. */
-  const liveRun = useCallback(() => liveRunOf(shownKey), [liveRunOf, shownKey]);
-
   /** Carries a held thread on from its latest plan: changes to the work, building the plan, or a new plan. */
   const carryOnHeld = useCallback(
     (held: Held | undefined, ask: string, notes: string, kind: CarryOn, extra = 0, once?: Stack) => {
@@ -426,75 +482,79 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     },
     [run],
   );
-  /** Carries the thread on show on. */
-  const carryOn = useCallback(
-    (ask: string, notes: string, kind: CarryOn, extra = 0, once?: Stack) =>
-      carryOnHeld(shown, ask, notes, kind, extra, once),
-    [shown, carryOnHeld],
+  /** The same moves for any thread the app holds, by ledger id, from outside it, as Agents does. */
+  const byId = useCallback((id: number) => held.find((h) => h.thread.id === id), [held]);
+  const elsewhere = useMemo(
+    () => ({
+      holds: (id: number) => !!byId(id),
+      stop: async (id: number, why?: string) => {
+        const h = byId(id);
+        const live = h && liveRunOf(h.key);
+        if (!h || live === undefined) return;
+        updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true, ...(why && { stoppedWhy: why }) }));
+        await bridge.stopRun(live);
+      },
+      answer: async (id: number, allow: boolean, permission?: Permission) => {
+        const live = liveRunOf(byId(id)?.key ?? null);
+        if (live !== undefined) await bridge.answerAsk(live, allow, permission);
+      },
+      build: (id: number) => carryOnHeld(byId(id), "Build it", "", "build"),
+      keepGoing: (id: number, extra: number) => carryOnHeld(byId(id), GO_ON, KEEP_GOING, "changes", extra),
+    }),
+    [bridge, byId, liveRunOf, updateLast, carryOnHeld],
   );
 
-  /** Asks for changes to the work. `extra` raises the thread's limit first, for a thread that has spent it. `once`
-   *  is a stack for this run alone. */
-  const requestChanges = useCallback(
-    (notes: string, extra = 0, once?: Stack) => carryOn(notes, notes, "changes", extra, once),
-    [carryOn],
-  );
+  /** What the person can do with one held thread. Two can be on show side by side, and each side acts on its own. */
+  const actionsOn = (shown: Held | undefined) => {
+    const thread = shown?.thread ?? null;
+    const shownKey = shown?.key ?? null;
+    /** This thread's live run, if it has one. */
+    const liveRun = () => liveRunOf(shownKey);
 
-  /** Runs the checks and Review on the work again, as the person asked in `ask`. */
-  const reviewAgain = useCallback(
-    (ask: string, extra = 0, once?: Stack) => carryOn(ask, ask, "review", extra, once),
-    [carryOn],
-  );
+    /** Carries this thread on. */
+    const carryOn = (ask: string, notes: string, kind: CarryOn, extra = 0, once?: Stack) =>
+      carryOnHeld(shown, ask, notes, kind, extra, once);
 
-  /** Runs the checks on the work as it is, calling no model. */
-  const runChecks = useCallback((ask: string) => carryOn(ask, "", "checks"), [carryOn]);
+    /** Asks for changes to the work. `extra` raises the thread's limit first, for a thread that has spent it. `once`
+     *  is a stack for this run alone. */
+    const requestChanges = (notes: string, extra = 0, once?: Stack) => carryOn(notes, notes, "changes", extra, once);
 
-  /** Makes the changes a pull request came back with: `ask` is what the thread shows, `notes` what Build reads. */
-  const fixPull = useCallback(
-    (ask: string, notes: string, extra = 0) => carryOn(ask, notes, "changes", extra),
-    [carryOn],
-  );
+    /** Runs the checks and Review on the work again, as the person asked in `ask`. */
+    const reviewAgain = (ask: string, extra = 0, once?: Stack) => carryOn(ask, ask, "review", extra, once);
 
-  /** Raises the thread's limit by `extra` dollars and picks the work up where it stopped. */
-  const keepGoing = useCallback((extra: number) => carryOn(GO_ON, KEEP_GOING, "changes", extra), [carryOn]);
+    /** Runs the checks on the work as it is, calling no model. */
+    const runChecks = (ask: string) => carryOn(ask, "", "checks");
 
-  /** Works through what the last review asked for, within what's left of the thread's limit, or with `extra` more
-   *  when none is left. */
-  const fix = useCallback(
-    (extra = 0) => carryOn(FIX_FOUND, fixNotes(thread?.turns ?? []), "changes", extra),
-    [thread, carryOn],
-  );
+    /** Makes the changes a pull request came back with: `ask` is what the thread shows, `notes` what Build reads. */
+    const fixPull = (ask: string, notes: string, extra = 0) => carryOn(ask, notes, "changes", extra);
 
-  /** Picks the work up where a run stopped or broke off, within what's left of the thread's limit, or with
-   *  `extra` more when none is left. */
-  const resume = useCallback(
-    (extra = 0) => carryOn(GO_ON, RESUME, "changes", extra),
-    [carryOn],
-  );
+    /** Raises the thread's limit by `extra` dollars and picks the work up where it stopped. */
+    const keepGoing = (extra: number) => carryOn(GO_ON, KEEP_GOING, "changes", extra);
 
-  /** Picks the work up where it stopped on another stack, as when a free tier or plan ran out and the person moved
-   *  its seats to another provider. The thread keeps the new stack. */
-  const carryOnWith = useCallback(
-    (stack: Stack, name: string, extra = 0) => {
+    /** Works through what the last review asked for, within what's left of the thread's limit, or with `extra` more
+     *  when none is left. */
+    const fix = (extra = 0) => carryOn(FIX_FOUND, fixNotes(thread?.turns ?? []), "changes", extra);
+
+    /** Picks the work up where a run stopped or broke off, within what's left of the thread's limit, or with
+     *  `extra` more when none is left. */
+    const resume = (extra = 0) => carryOn(GO_ON, RESUME, "changes", extra);
+
+    /** Picks the work up where it stopped on another stack, as when a free tier or plan ran out and the person moved
+     *  its seats to another provider. The thread keeps the new stack. */
+    const carryOnWith = (stack: Stack, name: string, extra = 0) => {
       if (!shown) return;
       carryOnHeld({ ...shown, thread: { ...shown.thread, stack } }, `${CARRY_ON_WITH}${name}`, RESUME, "changes", extra);
-    },
-    [shown, carryOnHeld],
-  );
+    };
 
     /** Builds the plan the person read and approved. */
-  const build = useCallback(() => carryOn("Build it", "", "build"), [carryOn]);
+    const build = () => carryOn("Build it", "", "build");
 
-  /** Plans again from the person's notes on the plan, and pauses again. */
-  const replan = useCallback(
-    (notes: string, extra = 0, once?: Stack) => carryOn(notes, notes, "replan", extra, once),
-    [carryOn],
-  );
+    /** Plans again from the person's notes on the plan, and pauses again. */
+    const replan = (notes: string, extra = 0, once?: Stack) => carryOn(notes, notes, "replan", extra, once);
 
-  /** Does one step again on another model: plans again, builds the plan again from the start, or reviews the
-   *  work again, with `extra` more to spend. The thread's stack keeps the new model for that role. */
-  const redo = useCallback(
-    (role: Redo, model: ModelId, extra = 0) => {
+    /** Does one step again on another model: plans again, builds the plan again from the start, or reviews the
+     *  work again, with `extra` more to spend. The thread's stack keeps the new model for that role. */
+    const redo = (role: Redo, model: ModelId, extra = 0) => {
       if (!shown) return;
       const stack = { ...shown.thread.stack, [role]: { ...shown.thread.stack[role], model } };
       const again = { ...shown, thread: { ...shown.thread, stack } };
@@ -502,21 +562,15 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
       if (role === "plan") carryOnHeld(again, `Plan it again with ${label}`, PLAN_AGAIN, "replan", extra);
       else if (role === "build") carryOnHeld(again, `Build it again with ${label}`, "", "rebuild", extra);
       else carryOnHeld(again, `Review it again with ${label}`, "", "review", extra);
-    },
-    [shown, carryOnHeld],
-  );
+    };
 
-  /** Asks about the work. The answer changes nothing, so the thread stays where it was. */
-  const question = useCallback(
-    (text: string, extra = 0, once?: Stack) => carryOn(text, text, "question", extra, once),
-    [carryOn],
-  );
+    /** Asks about the work. The answer changes nothing, so the thread stays where it was. */
+    const question = (text: string, extra = 0, once?: Stack) => carryOn(text, text, "question", extra, once);
 
-  /** Asks about the shown thread's work on the side. Scout reads the work and answers, changing nothing, even while
-   *  a run works; the answer stays out of the conversation and the run never sees it. `extra` raises the thread's
-   *  limit first, for a thread that has spent it. */
-  const aside = useCallback(
-    async (text: string, extra = 0) => {
+    /** Asks about the shown thread's work on the side. Scout reads the work and answers, changing nothing, even while
+     *  a run works; the answer stays out of the conversation and the run never sees it. `extra` raises the thread's
+     *  limit first, for a thread that has spent it. */
+    const aside = async (text: string, extra = 0) => {
       if (!shown || shown.thread.id === undefined) return;
       const { key, thread } = shown;
       if (isRunning(thread.asides?.at(-1))) return;
@@ -558,114 +612,80 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
       } finally {
         if (--starting.current === 0) early.current.clear();
       }
-    },
-    [bridge, shown, update, updateAside],
-  );
+    };
 
-  /** Hands what the person wrote to the step that's working in the shown thread's run. */
-  const steer = useCallback(
-    async (text: string) => {
+    /** Hands what the person wrote to the step that's working in the shown thread's run. */
+    const steer = async (text: string) => {
       const live = liveRun();
       if (shownKey === null || live === undefined) return;
       updateLast(shownKey, (turn) => ({ ...turn, steers: [...(turn.steers ?? []), text] }));
       await bridge.steerRun(live, text);
-    },
-    [bridge, liveRun, shownKey, updateLast],
-  );
+    };
 
-  /** Keeps a message for the shown thread to send once its run ends: last in line, or back at its place. */
-  const queue = useCallback(
-    (text: string, at?: number) => {
+    /** Keeps a message for the shown thread to send once its run ends: last in line, or back at its place. */
+    const queue = (text: string, at?: number) => {
       if (shownKey === null) return;
       update(shownKey, ({ queued = [], ...t }) => {
         const place = at ?? queued.length;
         return { ...t, queued: [...queued.slice(0, place), text, ...queued.slice(place)] };
       });
-    },
-    [shownKey, update],
-  );
+    };
 
-  /** Takes the shown thread's queued messages out of line: one by its place, or all of them. */
-  const unqueue = useCallback(
-    (index?: number) => {
+    /** Takes the shown thread's queued messages out of line: one by its place, or all of them. */
+    const unqueue = (index?: number) => {
       if (shownKey === null) return;
       update(shownKey, (t) => ({
         ...t,
         queued: index === undefined ? [] : (t.queued ?? []).filter((_, i) => i !== index),
       }));
-    },
-    [shownKey, update],
-  );
+    };
 
-  const stop = useCallback(async () => {
-    const live = liveRun();
-    if (shownKey === null || live === undefined) return;
-    updateLast(shownKey, (turn) => ({ ...turn, stoppedByYou: true }));
-    await bridge.stopRun(live);
-  }, [bridge, updateLast, liveRun, shownKey]);
+    const stop = async () => {
+      const live = liveRun();
+      if (shownKey === null || live === undefined) return;
+      updateLast(shownKey, (turn) => ({ ...turn, stoppedByYou: true }));
+      await bridge.stopRun(live);
+    };
 
-  /** The person's answer to the shown thread's question about a command, with how much the rest of the run may do
-   *  without asking. */
-  const answer = useCallback(
-    async (allow: boolean, permission?: Permission) => {
+    /** The person's answer to the shown thread's question about a command, with how much the rest of the run may do
+     *  without asking. */
+    const answer = async (allow: boolean, permission?: Permission) => {
       const live = liveRun();
       if (live !== undefined) await bridge.answerAsk(live, allow, permission);
-    },
-    [bridge, liveRun],
-  );
+    };
 
-  /** The same moves for any thread the app holds, by ledger id, from outside it, as Agents does. */
-  const byId = useCallback((id: number) => held.find((h) => h.thread.id === id), [held]);
-  const elsewhere = useMemo(
-    () => ({
-      holds: (id: number) => !!byId(id),
-      stop: async (id: number, why?: string) => {
-        const h = byId(id);
-        const live = h && liveRunOf(h.key);
-        if (!h || live === undefined) return;
-        updateLast(h.key, (turn) => ({ ...turn, stoppedByYou: true, ...(why && { stoppedWhy: why }) }));
-        await bridge.stopRun(live);
-      },
-      answer: async (id: number, allow: boolean, permission?: Permission) => {
-        const live = liveRunOf(byId(id)?.key ?? null);
-        if (live !== undefined) await bridge.answerAsk(live, allow, permission);
-      },
-      build: (id: number) => carryOnHeld(byId(id), "Build it", "", "build"),
-      keepGoing: (id: number, extra: number) => carryOnHeld(byId(id), GO_ON, KEEP_GOING, "changes", extra),
-    }),
-    [bridge, byId, liveRunOf, updateLast, carryOnHeld],
-  );
+    /** Rewinds the thread to the start of its turn `index`: the copy's files go back to then, and that turn
+     *  and the later ones leave the conversation, their cost kept against the limit. */
+    const rewind = async (index: number) => {
+      if (!shown || shown.thread.id === undefined) return;
+      const { key, thread } = shown;
+      const entry = thread.turns[index]?.entry;
+      if (entry === undefined) throw new Error("That turn can't be rewound to.");
+      await bridge.rewindThread(thread.id!, entry);
+      update(key, (t) => ({
+        ...t,
+        turns: t.turns.slice(0, index),
+        rewoundSpent: t.turns.slice(index).reduce((sum, turn) => sum + foldRun(turn.events).cost, t.rewoundSpent ?? 0),
+      }));
+    };
 
-  /** Rewinds the thread on show to the start of its turn `index`: the copy's files go back to then, and that turn
-   *  and the later ones leave the conversation, their cost kept against the limit. */
-  const rewind = useCallback(async (index: number) => {
-    if (!shown || shown.thread.id === undefined) return;
-    const { key, thread } = shown;
-    const entry = thread.turns[index]?.entry;
-    if (entry === undefined) throw new Error("That turn can't be rewound to.");
-    await bridge.rewindThread(thread.id!, entry);
-    update(key, (t) => ({
-      ...t,
-      turns: t.turns.slice(0, index),
-      rewoundSpent: t.turns.slice(index).reduce((sum, turn) => sum + foldRun(turn.events).cost, t.rewoundSpent ?? 0),
-    }));
-  }, [bridge, shown, update]);
+    /** Accepts all of the thread's work as one commit on its branch. */
+    const commit = async (withCost = false) => {
+      if (!shown?.thread.branch || shown.thread.id === undefined) return;
+      const { key, thread } = shown;
+      const sha = await bridge.commitThread(thread.repo, thread.branch!, commitMessage(thread, withCost), thread.id!);
+      update(key, (t) => ({ ...t, committed: sha }));
+    };
 
-  /** Accepts all of the thread's work as one commit on its branch. */
-  const commit = useCallback(async (withCost = false) => {
-    if (!shown?.thread.branch || shown.thread.id === undefined) return;
-    const { key, thread } = shown;
-    const sha = await bridge.commitThread(thread.repo, thread.branch!, commitMessage(thread, withCost), thread.id!);
-    update(key, (t) => ({ ...t, committed: sha }));
-  }, [bridge, shown, update]);
-
-  /** Takes the thread's last commit back, with its work waiting to be accepted again. */
-  const uncommit = useCallback(async () => {
-    if (shown?.thread.id === undefined) return;
-    const { key, thread } = shown;
-    await bridge.uncommitThread(thread.id!);
-    update(key, ({ committed: _, ...t }) => t);
-  }, [bridge, shown, update]);
+    /** Takes the thread's last commit back, with its work waiting to be accepted again. */
+    const uncommit = async () => {
+      if (shown?.thread.id === undefined) return;
+      const { key, thread } = shown;
+      await bridge.uncommitThread(thread.id!);
+      update(key, ({ committed: _, ...t }) => t);
+    };
+    return { requestChanges, reviewAgain, runChecks, fixPull, keepGoing, fix, resume, carryOnWith, build, replan, redo, question, aside, steer, queue, unqueue, stop, answer, rewind, commit, uncommit };
+  };
 
   /** Shows a thread the app still holds, by its ledger id. False when it isn't held. */
   const showId = useCallback(
@@ -686,6 +706,16 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     [show, showId],
   );
 
+  /** Shows a past thread beside the one on show. */
+  const openBeside = useCallback(
+    (past: Thread, at: SideAt) => {
+      const found = held.find((h) => h.thread.id === past.id);
+      if (found) showBeside(found.key, at);
+      else showBeside(++keys.current, at, past);
+    },
+    [held, showBeside],
+  );
+
   /** Changes a thread the app holds, by its ledger id, as when it's renamed or its work is thrown away. */
   const patch = useCallback(
     (id: number, change: Partial<Thread>) =>
@@ -694,7 +724,13 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
   );
 
   /** Shows no thread, as when the one on show is put away. */
-  const close = useCallback(() => setShownKey(null), []);
+  const close = useCallback(() => look({ on: null, pair: null }), [look]);
+
+  /** The two side by side, left first, or null when one thread has the page. */
+  const pair = useMemo(() => {
+    const both = view.pair?.flatMap((key) => held.find((h) => h.key === key) ?? []);
+    return both?.length === 2 ? both : null;
+  }, [view.pair, held]);
 
   const threads = useMemo(() => held.map((h) => h.thread), [held]);
 
@@ -702,30 +738,16 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     thread,
     /** The key the thread on show is held under, which stays the same when a new thread gets its ledger id. */
     shownKey,
+    shown,
+    pair,
     threads,
     start,
-    requestChanges,
-    reviewAgain,
-    runChecks,
-    steer,
-    queue,
-    unqueue,
-    keepGoing,
-    carryOnWith,
-    fix,
-    fixPull,
-    resume,
-    build,
-    replan,
-    redo,
-    question,
-    aside,
-    stop,
-    answer,
-    commit,
-    uncommit,
-    rewind,
+    ...actionsOn(shown),
+    actionsOn,
     open,
+    openBeside,
+    goTo,
+    closeSide,
     showId,
     patch,
     close,

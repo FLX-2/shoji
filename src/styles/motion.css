@@ -299,6 +299,23 @@
   animation: z-panel var(--d-panel) var(--e-out) backwards;
 }
 
+/* A second thread slides in from its edge beside the first, which glides over to make room. */
+.tside.slide {
+  z-index: 1;
+  animation: z-panel var(--d-panel) var(--e-out) backwards;
+}
+
+.tside.slide[data-at="left"] {
+  animation-name: z-panel-left;
+}
+
+@keyframes z-panel-left {
+  from {
+    opacity: var(--panel-from);
+    transform: translateX(calc(-1 * var(--panel-x)));
+  }
+}
+
 @keyframes z-panel {
   from {
     opacity: var(--panel-from);
