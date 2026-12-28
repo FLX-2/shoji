@@ -43,6 +43,8 @@ Lead decides is a fourth route, which Shoji never picks for you. A lead on your 
 - **Terminal:** what Shoji ran in the latest turn, live, and your own shell. Tests, checks and commands show here with what they print as they print it, and the panel opens by itself when one takes more than a moment. Your shell is your login shell on macOS and Linux and PowerShell on Windows, in the thread's copy of the project. It keeps running while you look at the other views, and ends when the thread is committed or Shoji quits.
 - **Ask:** questions on the side. The Scout model reads the thread's work and answers there, changing nothing, even while a run works. The answer stays out of the conversation and the run never sees it, so asking doesn't steer or slow the work. One question is answered at a time, each is held to a small part of what's left of the thread's limit, and what it cost counts toward the thread.
 
+**Two threads side by side.** Drag an open tab onto the left or right half of the page and its thread stands beside the one on show. Open beside, in a thread's menu, does the same, and so does Ctrl+\ (Cmd+\), which takes the next tab. Each side has its own box, panel and buttons, and the one you're at has its name lit. The × at the end of a side's name puts it away; the thread stays in its tab. In a window under about 1200 px wide there's room for one, and the other comes back when the window grows.
+
 **The message box.** A thread's box is open at every stage, and each message takes the route its words suggest, shown beside Send once you write:
 
 - **Change:** Build, the checks and Review, on top of the thread's work.
@@ -88,6 +90,8 @@ A check that already failed before the thread's work isn't the thread's to fix. 
 **Limits.** Each thread has a spending limit, and the runtime stops before any call that could take it past. A daily limit asks before a thread or trial could take the day past it.
 
 **When a free limit runs out.** If your ChatGPT plan, the plan behind Claude Code or Codex, Gemini's free tier or OpenRouter's free models run out partway through a thread, it stops, keeps its work, and says when the limit lifts if the provider says. Carry on with offers up to two other providers you've connected, ones that cost nothing first, and moves only the steps that were on the one that ran out. Keep going tries the same provider again later. Shoji never moves work to another provider by itself.
+
+**Look.** Settings opens on Look, with a piece of a thread on top that wears each choice as you make it. Dark and Light each stand on one of four shades. The accent fills the button that moves the work on, and marks your pick and where the keyboard is: Ink, six others, or any colour you mix, which Shoji moves only as far as it takes to be seen. The running light stays apart from it, so it still means one thing. Type takes Geist, your system's fonts, or any installed font by its name, and code has a size of its own. Below them are density, how wide a conversation runs, corners, contrast and motion. Put Shoji's own look back undoes all of it at once, and can itself be undone.
 
 ## Threads and git
 

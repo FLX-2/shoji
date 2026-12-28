@@ -43,7 +43,7 @@ describe("routing from Home", () => {
   it("takes the full route for a task, and checks the plan first", async () => {
     const { fake, type, send, mark, checksPlan } = await home();
     type("Add an annual toggle to the pricing cards");
-    expect(mark()).toEqual(["Full task · Standard", "Full task · Plan on Opus 5.5"]);
+    expect(mark()).toEqual(["Full task · Standard", "Full task · Plan on Opus 5.6"]);
     expect(checksPlan()).toBe(true);
     await send();
     expect(fake.calls.starts[0].planOnly).toBe(true);
@@ -53,7 +53,7 @@ describe("routing from Home", () => {
   it("skips the plan for a small edit", async () => {
     const { fake, type, send, mark, checksPlan } = await home();
     type("Rename the Save button to Keep");
-    expect(mark()).toEqual(["Quick change · Standard", "Quick change · Build on Sonnet 5.5"]);
+    expect(mark()).toEqual(["Quick change · Standard", "Quick change · Build on Sonnet 5.6"]);
     // A quick change has no plan to check.
     expect(checksPlan()).toBe(false);
     await send();
@@ -97,9 +97,9 @@ describe("routing from Home", () => {
     const { fake, type, send, mark, pick } = await home({ routeForMe: false });
     type("Rename the Save button to Keep");
     // Without guessing, every task takes the full route.
-    expect(mark()).toEqual(["Full task · Standard", "Full task · Plan on Opus 5.5"]);
+    expect(mark()).toEqual(["Full task · Standard", "Full task · Plan on Opus 5.6"]);
     pick(/^Quick change/);
-    expect(mark()).toEqual(["Quick change · Standard", "Quick change · Build on Sonnet 5.5"]);
+    expect(mark()).toEqual(["Quick change · Standard", "Quick change · Build on Sonnet 5.6"]);
     await send();
     expect(fake.calls.starts[0].quick).toBe(true);
   });

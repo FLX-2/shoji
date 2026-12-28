@@ -1,5 +1,6 @@
 import { labelOf } from "../../runtime/src/models";
 import type { LocalServer } from "../stack/local";
+import { ProviderMark } from "./ProviderMark";
 
 /** What LM Studio or llama.cpp's server has for Shoji, in a sentence. */
 export function localNote(local: LocalServer): string {
@@ -21,7 +22,8 @@ export function localNote(local: LocalServer): string {
 /** The local server's row: what it has, and a way to look again after starting it or loading a model. */
 export function LocalRow({ local, setup = false }: { local: LocalServer; setup?: boolean }) {
   return (
-    <div className="srow">
+    <div className="srow marked">
+      <ProviderMark of="lmstudio" />
       <div>
         <b>LM Studio and llama.cpp</b>
         <span className="d">{localNote(local)}</span>

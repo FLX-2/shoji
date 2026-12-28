@@ -1,5 +1,6 @@
 import { labelOf } from "../../runtime/src/models";
 import type { Ollama } from "../stack/ollama";
+import { ProviderMark } from "./ProviderMark";
 
 /** What Ollama has for Shoji, in a sentence. */
 export function ollamaNote(ollama: Ollama): string {
@@ -24,7 +25,8 @@ export function ollamaNote(ollama: Ollama): string {
 /** Ollama's row: what it has, and a way to look again after pulling a model or opening Ollama. */
 export function OllamaRow({ ollama, setup = false }: { ollama: Ollama; setup?: boolean }) {
   return (
-    <div className="srow">
+    <div className="srow marked">
+      <ProviderMark of="ollama" />
       <div>
         <b>Ollama</b>
         <span className="d">{ollamaNote(ollama)}</span>

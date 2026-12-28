@@ -91,9 +91,19 @@ function and(words: string[]): string {
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
+const before = (seat: Seat): Seat => ({ ...seat, model: seat.model.replace(/-5-6$/, "-5-5") });
+
+/** The presets as they were while the ledger kept only their names, before stack.lock: on the 5.5 models. */
+const NAMED_THEN = Object.fromEntries(
+  Object.entries(STACKS).map(([name, stack]) => [
+    name,
+    Object.fromEntries(ROLES.map((role) => [role, before(stack[role])])),
+  ]),
+) as Record<StackName, Stack>;
+
 /** A ledger thread's stack: the JSON the app has recorded since stack.lock, or an earlier preset name. */
 export function stackOf(recorded: string): Stack | null {
-  if (recorded in STACKS) return STACKS[recorded as StackName];
+  if (recorded in NAMED_THEN) return NAMED_THEN[recorded as StackName];
   try {
     return parseStack(recorded);
   } catch {
@@ -107,5 +117,7 @@ export function stackSummary(recorded: string): string {
   if (!stack) return recorded;
   const preset = presetOf(stack);
   if (preset) return PRESETS[preset];
+  const then = (Object.keys(NAMED_THEN) as StackName[]).find((name) => sameStack(NAMED_THEN[name], stack));
+  if (then) return `${PRESETS[then]}, on the 5.5 models`;
   return ROLES.map((role) => `${ROLE_NAMES[role].label} ${seatLabel(stack[role])}`).join("; ");
 }

@@ -1,4 +1,5 @@
 import type { OpenRouter } from "../stack/openrouter";
+import { ProviderMark } from "./ProviderMark";
 
 /** What OpenRouter gives Shoji, in a sentence. */
 export function openrouterNote(openrouter: OpenRouter): string {
@@ -25,7 +26,8 @@ export function openrouterNote(openrouter: OpenRouter): string {
 /** OpenRouter's row: connect once in the browser, and its models join Stack's lists. */
 export function OpenRouterRow({ openrouter }: { openrouter: OpenRouter }) {
   return (
-    <div className="srow">
+    <div className="srow marked">
+      <ProviderMark of="openrouter" />
       <div>
         <b>OpenRouter</b>
         <span className="d" role="status">

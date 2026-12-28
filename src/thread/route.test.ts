@@ -87,20 +87,20 @@ describe("routing a message", () => {
 
   it("finds the newest model the person can reach by a few words of its name", () => {
     expect(modelNamed("opus", claude)).toBe("claude-opus-5-6");
-    expect(modelNamed("Sonnet 5.5", claude)).toBe("claude-sonnet-5-5");
+    expect(modelNamed("Sonnet 5.6", claude)).toBe("claude-sonnet-5-6");
     expect(modelNamed("", claude)).toBeUndefined();
     expect(modelNamed("opus", () => false)).toBeUndefined();
   });
 
   it("marks the route with the seat it leads with, and runs that seat on the named model", () => {
     const stack = STACKS.balanced;
-    expect(routeMark({ kind: "change" }, stack)).toBe("Change · Build on Sonnet 5.5");
-    expect(routeMark({ kind: "answer", model: "claude-opus-5-5" }, stack)).toBe("Answer · Scout on Opus 5.5");
+    expect(routeMark({ kind: "change" }, stack)).toBe("Change · Build on Sonnet 5.6");
+    expect(routeMark({ kind: "answer", model: "claude-opus-5-6" }, stack)).toBe("Answer · Scout on Opus 5.6");
     // The lead runs on the Scout seat's model.
     expect(routeMark({ kind: "led" }, stack)).toBe("Lead decides · Lead on Haiku 5.5");
     expect(stackFor({ kind: "change" }, stack)).toBe(stack);
-    const once = stackFor({ kind: "review", model: "claude-opus-5-5" }, stack);
-    expect(once.review).toEqual({ ...stack.review, model: "claude-opus-5-5" });
+    const once = stackFor({ kind: "review", model: "claude-opus-5-6" }, stack);
+    expect(once.review).toEqual({ ...stack.review, model: "claude-opus-5-6" });
     expect(once.build).toBe(stack.build);
   });
 });

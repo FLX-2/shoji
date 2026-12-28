@@ -15,15 +15,16 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
-## 2026-12-28: The 5.6 models and Fable 5.2, and four faults the last audit left
+## 2026-12-28: The big release, first part: 5.6, two threads side by side, Look, marks and Run trial
 
 Repeated: nothing.
 Generic: nothing.
 Missed:
 - Opus 5.6, Sonnet 5.6 and Fable 5.2 were out and Shoji didn't list them. Nothing in the repository notices a new model: it was found by looking for something else.
 - Holding the panel's slide at its first frame showed a second fault beside the one the audit named: the conversation read through the closing panel, which is slightly clear.
-Too much: nothing.
-Asked for: nothing.
+- Three audits passed over the Look page and the Run trial button. Auditors scored tasks and screens as they stood, and nobody asked whether a page had kept up with the app around it.
+Too much: moving the default models touched 14 test files that name the default instead of reading it.
+Asked for: provider icons in Settings, a Run trial button that looks like one, and a fuller Look page with an accent.
 
 ## 2026-12-26: The 0.7 film and today's screens on the website and README
 

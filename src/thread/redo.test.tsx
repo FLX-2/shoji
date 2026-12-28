@@ -5,8 +5,8 @@ import { applyFound } from "../../runtime/src/models";
 import App from "../App";
 import { fakeBridge } from "../test/fakeBridge";
 
-const OPUS = "claude-opus-5-5";
-const SONNET = "claude-sonnet-5-5";
+const OPUS = "claude-opus-5-6";
+const SONNET = "claude-sonnet-5-6";
 const HAIKU = "claude-haiku-5-5";
 const NEW_OPUS = "claude-opus-5-6";
 const NEW_SONNET = "claude-sonnet-5-6";
@@ -95,11 +95,10 @@ describe("doing a step again on another model", () => {
     fireEvent.click(document.querySelector(".amsg .route")!);
     // Reading the code and the plan the work came from can't be done again on their own.
     expect(screen.getAllByRole("button", { name: /Do it again on another model/ })).toHaveLength(2);
-    fireEvent.click(redoButton(/^Made the change with Sonnet 5\.5/));
+    fireEvent.click(redoButton(/^Made the change with Sonnet 5\.6/));
     expect(items()).toEqual([
       "Build again with Fable 5.2",
       "Build again with Opus 5.6",
-      "Build again with Sonnet 5.6",
       "Build again with Haiku 5.5",
     ]);
     await act(async () => {
@@ -130,10 +129,9 @@ describe("doing a step again on another model", () => {
       fake.emit(...step("scout", "scout", HAIKU), ...step("plan", "plan", OPUS), result("planned"));
     });
     await act(async () => fake.exit(0));
-    fireEvent.click(redoButton(/^Planned the change with Opus 5\.5/));
+    fireEvent.click(redoButton(/^Planned the change with Opus 5\.6/));
     expect(items()).toEqual([
       "Plan again with Fable 5.2",
-      "Plan again with Opus 5.6",
       "Plan again with Sonnet 5.6",
       "Plan again with Haiku 5.5",
     ]);

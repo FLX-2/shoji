@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Confirm } from "../shell/Confirm";
 import { stop } from "../shell/focus";
 import type { Gemini, GeminiTier } from "../stack/gemini";
+import { ProviderMark } from "./ProviderMark";
 
 /** What Gemini gives Shoji on this tier, in a sentence. On the free tier it says first what Google does with it. */
 export function geminiNote(gemini: Gemini, tier: GeminiTier): string {
@@ -37,7 +38,8 @@ export function GeminiRow({
     );
 
   return (
-    <div className="srow">
+    <div className="srow marked">
+      <ProviderMark of="gemini" />
       {/* The tier sits under the words it changes, so the key field keeps the row's right side as on the others. */}
       <div>
         <label htmlFor="s-key-gemini">

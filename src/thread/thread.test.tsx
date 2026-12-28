@@ -9,8 +9,8 @@ import type { LedgerThread } from "../bridge";
 import { fakeBridge } from "../test/fakeBridge";
 import { foldRun, formatCost, stepLabel } from "./fold";
 
-const OPUS = "claude-opus-5-5";
-const SONNET = "claude-sonnet-5-5";
+const OPUS = "claude-opus-5-6";
+const SONNET = "claude-sonnet-5-6";
 const HAIKU = "claude-haiku-5-5";
 
 const ledgerCall = {
@@ -191,7 +191,7 @@ describe("a thread in the app", () => {
     // Only the step being worked on carries the working mark.
     expect(steps[1].querySelector(".c .working")).toBeTruthy();
     expect(steps[0].querySelector(".working")).toBeNull();
-    expect(document.querySelector(".stage")?.textContent).toContain("Planning the change · Opus 5.5");
+    expect(document.querySelector(".stage")?.textContent).toContain("Planning the change · Opus 5.6");
   });
 
   it("marks the step a failed run ended on with a still cross", async () => {
@@ -284,7 +284,7 @@ describe("a thread in the app", () => {
     fireEvent.change(notes, { target: { value: "Make the badge smaller" } });
     // The words read as a change, built on top of the work, and the box says so before it's sent.
     expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Change · Standard");
-    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Change · Build on Sonnet 5.5. ");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Change · Build on Sonnet 5.6. ");
     await act(async () => {
       fireEvent.keyDown(notes, { key: "Enter" });
     });
@@ -363,7 +363,7 @@ describe("a thread in the app", () => {
         branch: "shoji/thread",
         message:
           "Add an annual toggle to the pricing cards\n\n" +
-          "Shoji-Models: Opus 5.5 plan; Sonnet 5.5 build; Haiku 5.5 review",
+          "Shoji-Models: Opus 5.6 plan; Sonnet 5.6 build; Haiku 5.5 review",
         thread: 1,
       },
     ]);
@@ -465,7 +465,7 @@ describe("a thread in the app", () => {
     fireEvent.change(box, { target: { value: "The badge looks too big" } });
     const how = () => screen.getByRole("button", { name: /^How this is sent/ });
     expect(how().textContent).toBe("Change · Standard");
-    expect(how().title).toMatch(/^Change · Build on Sonnet 5\.5\. /);
+    expect(how().title).toMatch(/^Change · Build on Sonnet 5\.6\. /);
     fireEvent.click(how());
     fireEvent.click(screen.getByRole("menuitemradio", { name: /^Answer/ }));
     // An answer comes out the same on any tier, so none is named.
@@ -596,7 +596,7 @@ describe("a thread in the app", () => {
     const notes = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(notes, { target: { value: "Keep the monthly price visible" } });
     expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Rethink the plan · Standard");
-    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Rethink the plan · Plan on Opus 5.5. ");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Rethink the plan · Plan on Opus 5.6. ");
     await act(async () => {
       fireEvent.keyDown(notes, { key: "Enter" });
     });

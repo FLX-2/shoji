@@ -16,7 +16,7 @@ import { folderName, type HomeDraft, HomeView } from "./home/HomeView";
 import { startersIn } from "./home/starters";
 import { baselineName, oneModelCost, routingLine, threadSpend } from "./receipts/receipts";
 import { prBody } from "./receipts/prBody";
-import { lookStyle } from "./look/LookRows";
+import { useLook } from "./look/look";
 import { useTheme } from "./look/theme";
 import { useCount, useMotion } from "./look/motion";
 import { useTrays } from "./look/trays";
@@ -116,6 +116,7 @@ const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent
 function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   const [prefs, setPrefs] = usePrefs();
   const theme = useTheme(prefs.theme);
+  useLook(prefs, theme);
   const motion = useMotion(prefs.motion);
   useTrays();
   // Shoji opens where the person left it: the same place, and the thread that was on show.
@@ -1704,7 +1705,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       data-motion={motion}
       data-density={prefs.density}
       data-models={prefs.showModels ? undefined : "hidden"}
-      style={lookStyle(prefs, theme)}
     >
       <header className="titlebar solid" data-many={tabThreads.length > 2 || undefined} data-tauri-drag-region>
         <span className="lockup" data-tauri-drag-region>
@@ -2026,6 +2026,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 at={settingAt}
                 onClose={closeSettings}
                 prefs={prefs}
+                theme={theme}
                 onChange={setPrefs}
                 stack={stack.stack}
                 onOpenStack={() => setSection("stack")}

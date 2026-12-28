@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { markOf, ProviderMark } from "../settings/ProviderMark";
 import { seatAgentLabel } from "../../runtime/src/agents";
 import { labelOf, type ModelId, MODELS, PROVIDER_NAMES, providerOf } from "../../runtime/src/models";
 import { useReaches } from "./reach";
@@ -103,6 +104,7 @@ export function ModelPick({
 
   const all = Object.keys(MODELS).filter((m) => reaches(m) || m === value);
   const filtering = all.length >= FILTER_FROM;
+  const mark = markOf(value);
   const wanted = filter.trim().toLowerCase();
   const groups = modelGroups(all.filter((m) => !wanted || labelOf(m).toLowerCase().includes(wanted)));
   const shown = groups.flatMap((g) => g.ids);
@@ -207,6 +209,7 @@ export function ModelPick({
         }}
       >
         <span className="tile">
+          {mark && <ProviderMark of={mark} small />}
           <span>
             {MODELS[value] ? labelOf(value) : value}
             {seatAgentLabel(value) && (
@@ -252,6 +255,7 @@ export function ModelPick({
               ? groups.map((g) => (
                   <li key={g.family} role="presentation">
                     <span className="k" id={`${id}-${g.family}`}>
+                      {markOf(g.ids[0]!) && <ProviderMark of={markOf(g.ids[0]!)!} small />}
                       {g.family}
                     </span>
                     <ul role="group" aria-labelledby={`${id}-${g.family}`}>

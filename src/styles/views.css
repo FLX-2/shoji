@@ -21,7 +21,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 6px 14px;
   font-size: var(--t-sm);
   border: 1px solid var(--hair);
@@ -55,7 +55,7 @@
 .send:focus-visible,
 .sw:focus-visible,
 .seg button:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -66,7 +66,7 @@
   align-items: center;
   gap: 6px;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 3px 10px;
   font-size: var(--t-xs);
   color: var(--z8);
@@ -176,7 +176,7 @@
 .composer {
   margin: 12px 18px 16px;
   border: 1px solid rgba(var(--ink-rgb), 0.14);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: rgba(var(--z2-rgb), 0.82);
   padding: 12px 14px 10px;
   display: grid;
@@ -223,7 +223,7 @@
   align-items: baseline;
   gap: 10px;
   padding: 5px 8px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   cursor: pointer;
   font-size: var(--t-md);
   color: var(--z8);
@@ -355,8 +355,8 @@
   margin-left: auto;
   width: 30px;
   height: 30px;
-  border-radius: 6px;
-  background: var(--z9);
+  border-radius: var(--r-rail);
+  background: var(--accent);
   display: grid;
   place-items: center;
   flex: none;
@@ -371,7 +371,7 @@
   width: 14px;
   height: 14px;
   fill: none;
-  stroke: var(--z0);
+  stroke: var(--on-accent);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -398,7 +398,7 @@
 }
 
 .send:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -495,7 +495,7 @@
 }
 
 .dbar button:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
   border-radius: var(--r-tile);
 }
@@ -689,7 +689,7 @@
   gap: 14px;
   padding: 14px;
   border: 1px solid var(--hair);
-  border-radius: 6px;
+  border-radius: var(--r-rail);
   background: rgba(var(--z1-rgb), 0.74);
   transition: border-color var(--d-feedback) linear;
 }
@@ -699,7 +699,7 @@
 }
 
 .recent button:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -903,7 +903,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   color: var(--z7);
   transition:
     color var(--d-feedback) linear,
@@ -921,7 +921,7 @@
 }
 
 .ptoggle:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -984,12 +984,12 @@
 
 /* From the keyboard the edge shows the same ring as every other control, and its line lifts to full ink. */
 .presize:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
 .presize:focus-visible::after {
-  background: var(--z9);
+  background: var(--accent-line);
 }
 
 /* The panel's tabs. Nothing sits over their right end since the thread's header row went, so no room is kept there. */
@@ -1024,7 +1024,7 @@
 }
 
 .pclose:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -1138,7 +1138,7 @@
   flex: 1;
   min-width: 0;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 7px 10px;
   font-size: var(--t-md);
   line-height: 1.5;
@@ -1173,9 +1173,8 @@
 }
 
 .tcol {
-  /* The reading column widens with a big window, and keeps its 720 up to 1440. */
   /* 40 here and the 12 kept on each side for the scroll bar make the 64 the receipt and the box leave. */
-  width: min(clamp(720px, 50vw, 860px), 100% - 40px);
+  width: min(var(--read), 100% - 40px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -1262,7 +1261,7 @@
 }
 
 .amsg .route:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -1421,7 +1420,7 @@
   margin-left: auto;
   padding: 0 6px;
   margin-right: -6px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   font-size: var(--t-sm);
   color: var(--z6);
   white-space: nowrap;
@@ -1436,7 +1435,7 @@
 }
 
 .st .sl button.m:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -1557,17 +1556,17 @@
   font-family: var(--mono);
   font-size: 0.86em;
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   background: rgba(var(--ink-rgb), 0.06);
   color: var(--z9);
 }
 
 .md pre {
   font-family: var(--mono);
-  font-size: var(--t-sm);
+  font-size: var(--code);
   line-height: 1.7;
   padding: 10px 12px;
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: rgba(var(--ink-rgb), 0.04);
   color: var(--z8);
   white-space: pre;
@@ -1600,7 +1599,7 @@
   gap: var(--s-3);
   align-items: center;
   padding: 7px 10px;
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   font-size: var(--t-md);
   color: var(--z7);
   width: 100%;
@@ -1620,7 +1619,7 @@
 }
 
 .wk > summary:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 0;
 }
 
@@ -1652,7 +1651,7 @@
 .files {
   margin: 6px 0 10px 10px;
   padding: 10px 14px;
-  border-radius: 6px;
+  border-radius: var(--r-rail);
   background: rgba(var(--z1-rgb), 0.72);
   max-height: 360px;
   overflow: auto;
@@ -1715,7 +1714,7 @@
 }
 
 .files .open:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -1770,7 +1769,7 @@
 .convo > .review,
 .convo > .receipt,
 .convo > .composer {
-  width: min(clamp(720px, 50vw, 860px), 100% - 64px);
+  width: min(var(--read), 100% - 64px);
   margin-inline: auto;
 }
 
@@ -1821,14 +1820,14 @@
   font-family: var(--mono);
   font-size: var(--t-micro);
   border: 1px solid var(--hair);
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   padding: 0 4px;
   color: var(--z8);
 }
 
 /* What the person wrote to a running step that it hasn't read yet, and what waits for the run to end. */
 .convo > .tray {
-  width: min(clamp(720px, 50vw, 860px), 100% - 64px);
+  width: min(var(--read), 100% - 64px);
   margin: 10px auto -4px;
   display: flex;
   flex-wrap: wrap;
@@ -2148,7 +2147,7 @@
 }
 
 .side li button:where(:not(.sw, .x)):focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -2166,7 +2165,7 @@
 
 .card {
   border: 1px solid var(--hair);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: rgba(var(--z1-rgb), 0.74);
 }
 
@@ -2177,6 +2176,43 @@
   align-items: center;
   padding: 13px 16px;
   border-top: 1px solid var(--hair2);
+}
+
+/* A provider's own mark leads its row, so whose models these are is seen before a word is read. */
+.srow.marked {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: var(--s-4);
+}
+
+.pmark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  color: var(--z10);
+}
+
+.pmark svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+
+.pmark svg:nth-last-child(2),
+.pmark svg:nth-child(2) {
+  width: 23px;
+  height: 23px;
+}
+
+.pmark.small {
+  height: auto;
+  color: inherit;
+}
+
+.pmark.small svg {
+  width: 13px;
+  height: 13px;
 }
 
 /* With large text in a small window a row's control goes under its words, rather than squeeze them into a strip. */
@@ -2275,7 +2311,7 @@
 .seg {
   display: inline-flex;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 2px;
   background: var(--z1);
   gap: 2px;
@@ -2289,7 +2325,7 @@
   height: 24px;
   font-size: var(--t-sm);
   padding: 0 11px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   color: var(--z7);
   white-space: nowrap;
   transition:
@@ -2325,7 +2361,7 @@
   all: unset;
   box-sizing: border-box;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 4px 10px;
   font-family: var(--mono);
   font-size: var(--t-xs);
@@ -2376,7 +2412,7 @@
   box-sizing: border-box;
   width: 100%;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 8px 10px;
   font-family: var(--mono);
   font-size: var(--t-xs);
@@ -2472,7 +2508,7 @@
   width: 32px;
   height: 18px;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: var(--z1);
   position: relative;
   flex: none;
@@ -2488,7 +2524,7 @@
   top: 2px;
   width: 12px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   background: var(--z6);
   transition:
     transform var(--d-quick) var(--e-move),
@@ -2507,19 +2543,19 @@
 
 .sw[aria-checked="true"]::after {
   transform: translateX(14px);
-  background: var(--z10);
+  background: var(--accent-line);
 }
 
 .btn.solid {
-  background: var(--z9);
-  border-color: var(--z9);
-  color: var(--z0);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
   font-weight: 500;
 }
 
 .btn.solid:hover {
-  background: var(--z10);
-  border-color: var(--z10);
+  background: var(--accent-over);
+  border-color: var(--accent-over);
 }
 
 .btn.solid:disabled {
@@ -2568,7 +2604,7 @@
   flex: 1;
   min-width: 0;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 4px 10px;
   font-family: var(--mono);
   font-size: var(--t-xs);
@@ -2687,7 +2723,7 @@
   height: 28px;
   margin: -14px 0 0 -5px;
   border: 1px solid var(--z10);
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   background: var(--z3);
 }
 
@@ -2696,7 +2732,7 @@
   top: 8px;
   padding: 2px 8px;
   border: 1px solid var(--hair);
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   background: var(--z2);
   font-size: var(--t-xs);
   color: var(--z8);
@@ -2722,7 +2758,7 @@
 }
 
 .ba:has(input:focus-visible) {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -2743,7 +2779,7 @@
   gap: var(--s-3);
   align-items: center;
   padding: 7px 10px;
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   font-size: var(--t-md);
   color: var(--z7);
   transition:
@@ -2757,7 +2793,7 @@
 }
 
 .wk.wkbtn:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 0;
 }
 
@@ -2795,7 +2831,7 @@
   color: var(--z7);
   background: var(--z1);
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 8px 10px;
   user-select: text;
 }
@@ -2812,7 +2848,7 @@
   flex: 1;
   min-width: 0;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 4px 10px;
   font-family: var(--mono);
   font-size: var(--t-xs);
@@ -2872,7 +2908,7 @@
 }
 
 .runlog:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -2905,7 +2941,7 @@
 }
 
 .runlog .rh:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -3033,7 +3069,7 @@
   flex: 1;
   min-width: 0;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 4px 10px;
   font-size: var(--t-md);
   color: var(--z10);
@@ -3150,11 +3186,11 @@
 
 .fl[aria-current="true"] {
   background: var(--here);
-  box-shadow: inset 2px 0 0 var(--z9);
+  box-shadow: inset 2px 0 0 var(--accent-line);
 }
 
 .fl:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -3294,7 +3330,7 @@
   overflow: auto;
   padding: 10px 0 24px;
   font-family: var(--mono);
-  font-size: var(--t-sm);
+  font-size: var(--code);
   line-height: 1.8;
   user-select: text;
 }
@@ -3307,12 +3343,12 @@
   overflow: auto;
   padding: 10px 18px 24px;
   font-family: var(--mono);
-  font-size: var(--t-sm);
+  font-size: var(--code);
   line-height: 1.8;
   white-space: pre;
   tab-size: 2;
   color: var(--z9);
-  caret-color: var(--z10);
+  caret-color: var(--accent-line);
   user-select: text;
 }
 
@@ -3400,7 +3436,7 @@
 }
 
 .diff button.ln:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -3533,7 +3569,7 @@
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: var(--z1);
   font-size: var(--t-sm);
   color: var(--z9);
@@ -3552,7 +3588,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   font-size: var(--t-lg);
   color: var(--z7);
 }
@@ -3569,7 +3605,7 @@
 }
 
 .mh .step:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -3689,7 +3725,7 @@
 }
 
 .daily li button:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -3965,7 +4001,7 @@ button.rrow[aria-current="true"] {
 }
 
 button.rrow:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -3995,7 +4031,7 @@ button.rrow:focus-visible {
 }
 
 .rrow.head button:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -1px;
   border-radius: 2px;
 }
@@ -4321,20 +4357,28 @@ button.rrow:focus-visible {
   gap: 6px;
   padding: 2px 8px 2px 2px;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: var(--z1);
   transition: border-color var(--d-feedback) linear;
 }
 
 /* The pick, lifted like a .seg pick. */
+.mbtn .pmark svg {
+  width: 13px;
+  height: 13px;
+  fill: var(--z8);
+  stroke: none;
+}
+
 .mbtn .tile {
   display: flex;
+  gap: 8px;
   align-items: center;
   min-width: 96px;
   box-sizing: border-box;
   height: 24px;
   padding: 0 11px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   background: var(--z3);
   font-size: var(--t-sm);
   color: var(--z10);
@@ -4347,7 +4391,7 @@ button.rrow:focus-visible {
 }
 
 .mbtn:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -4370,7 +4414,7 @@ button.rrow:focus-visible {
   display: flex;
   flex-direction: column;
   border: 1px solid rgba(var(--ink-rgb), 0.14);
-  border-radius: 6px;
+  border-radius: var(--r-rail);
   background: var(--solid2);
   overflow: hidden;
 }
@@ -4409,7 +4453,9 @@ button.rrow:focus-visible {
 }
 
 .mlist .k {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   padding: 8px 8px 3px;
   font-size: var(--t-sm);
   color: var(--z6);
@@ -4425,7 +4471,7 @@ button.rrow:focus-visible {
   column-gap: 10px;
   row-gap: 1px;
   padding: 6px 30px 6px 8px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
 }
 
 .mlist [role="option"][data-active] {
@@ -4534,7 +4580,7 @@ button.rrow:focus-visible {
   align-items: center;
   padding: 10px 12px 10px 14px;
   border: 1px dashed rgba(var(--ink-rgb), 0.18);
-  border-radius: 6px;
+  border-radius: var(--r-rail);
 }
 
 .worth p {
@@ -4557,7 +4603,7 @@ button.rrow:focus-visible {
 .mlist .new {
   padding: 1px 6px;
   border: 1px dashed rgba(var(--ink-rgb), 0.18);
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   font-size: var(--t-xs);
   font-style: normal;
   font-weight: 400;
@@ -4596,7 +4642,7 @@ button.rrow:focus-visible {
   gap: var(--s-3) var(--s-5);
   padding: 12px 16px;
   border: 1px solid var(--hair);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: var(--z1);
 }
 
@@ -4614,7 +4660,7 @@ button.rrow:focus-visible {
 .ptable {
   display: grid;
   border: 1px solid var(--hair);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: rgba(var(--z1-rgb), 0.74);
 }
 
@@ -4653,7 +4699,7 @@ button.rrow:focus-visible {
   margin: 0;
   padding: 12px 14px;
   border: 1px solid var(--hair2);
-  border-radius: 6px;
+  border-radius: var(--r-rail);
   background: var(--z1);
   font-family: var(--mono);
   font-size: var(--t-xs);
@@ -4725,12 +4771,32 @@ button.rrow:focus-visible {
   gap: 14px;
 }
 
+/* The trial's one action, at the end of what it's set to, as large as the button that moves a thread on. */
+.trial .go {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 16px;
+  border-top: 1px solid var(--hair);
+}
+
+.trial .go .btn {
+  gap: 8px;
+  padding: 9px 20px;
+  font-size: var(--t-md);
+}
+
+.trial .go svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
 .briefing {
   display: grid;
   gap: 18px;
   padding: 18px 18px 8px;
   border: 1px solid var(--hair);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: var(--z1);
 }
 
@@ -4837,7 +4903,7 @@ button.rrow:focus-visible {
   display: block;
   min-width: 0;
   border: 1px solid var(--hair2);
-  border-radius: 6px;
+  border-radius: var(--r-rail);
   background: var(--z0);
 }
 
@@ -4912,7 +4978,7 @@ button.rrow:focus-visible {
   gap: 20px;
   padding: 26px 30px 22px;
   border: 1px solid rgba(var(--ink-rgb), 0.12);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: rgba(var(--z1-rgb), 0.8);
 }
 
@@ -5038,7 +5104,7 @@ button.rrow:focus-visible {
   align-items: center;
   padding: 11px 14px;
   border: 1px dashed rgba(var(--ink-rgb), 0.18);
-  border-radius: 6px;
+  border-radius: var(--r-rail);
 }
 
 .found b {
@@ -5064,7 +5130,7 @@ button.rrow:focus-visible {
   align-items: center;
   gap: 7px;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   padding: 3px 10px;
   font-family: var(--mono);
   font-size: var(--t-micro);
@@ -5109,11 +5175,11 @@ button.rrow:focus-visible {
 
 .proj[aria-pressed="true"] {
   background: rgba(var(--ink-rgb), 0.06);
-  box-shadow: inset 2px 0 0 var(--z10);
+  box-shadow: inset 2px 0 0 var(--accent-line);
 }
 
 .proj:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -5168,7 +5234,7 @@ button.rrow:focus-visible {
   display: flex;
   flex-direction: column;
   border: 1px solid rgba(var(--ink-rgb), 0.14);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: var(--solid2);
   overflow: hidden;
 }
@@ -5206,7 +5272,7 @@ button.rrow:focus-visible {
   align-items: baseline;
   gap: 10px;
   padding: 7px 10px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
 }
 
 .search [role="option"][aria-selected="true"] {
@@ -5260,7 +5326,7 @@ button.rrow:focus-visible {
   gap: var(--s-3);
   padding: 20px 22px 18px;
   border: 1px solid rgba(var(--ink-rgb), 0.14);
-  border-radius: 8px;
+  border-radius: var(--r-box);
   background: var(--solid2);
 }
 
@@ -5320,7 +5386,7 @@ button.rrow:focus-visible {
   margin-top: -6px;
   border: 0;
   border-radius: 50%;
-  background: var(--z10);
+  background: var(--accent-line);
 }
 
 .range input::-moz-range-thumb {
@@ -5328,7 +5394,7 @@ button.rrow:focus-visible {
   height: 14px;
   border: 0;
   border-radius: 50%;
-  background: var(--z10);
+  background: var(--accent-line);
 }
 
 .range input:disabled {
@@ -5336,7 +5402,7 @@ button.rrow:focus-visible {
 }
 
 .range input:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -5348,7 +5414,6 @@ button.rrow:focus-visible {
   color: var(--z7);
 }
 
-/* Accent swatches */
 /* Look's theme picker: each theme as a small drawing of the layout in its own colours. The drawing is the choice;
    the pick holds a ring around it, the label under it brightens. */
 .srow.stack {
@@ -5397,7 +5462,7 @@ button.rrow:focus-visible {
 .themes > button[aria-checked="true"] .pic {
   box-shadow:
     0 0 0 2px var(--matte),
-    0 0 0 3.5px var(--z9);
+    0 0 0 3.5px var(--accent-line);
 }
 
 .themes > button:focus-visible {
@@ -5407,7 +5472,7 @@ button.rrow:focus-visible {
 .themes > button:focus-visible .pic {
   box-shadow:
     0 0 0 2px var(--matte),
-    0 0 0 3.5px var(--z10);
+    0 0 0 3.5px var(--accent-line);
 }
 
 /* Match system draws both: the dark one, and the light one over it from the far corner. */
@@ -5541,12 +5606,265 @@ button.rrow:focus-visible {
   background: rgba(var(--z1-rgb), 0.9);
 }
 
+.mini .ms i.light {
+  top: 38px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--safe);
+}
+
+.mini .mm .go {
+  top: 41px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: 26px;
+  border-radius: 1.5px;
+  background: var(--accent);
+}
+
+/* A piece of a thread on top of Look, wearing every choice under it. */
+.sample {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-box);
+  background: var(--matte);
+  overflow: hidden;
+}
+
+.sample .talk {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 18px 20px;
+}
+
+.sample p {
+  margin: 0;
+}
+
+.sample .said {
+  justify-self: end;
+  padding: 8px 13px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-ctl);
+  background: var(--z2);
+  color: var(--z10);
+}
+
+.sample .now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sample .now b {
+  flex: 1;
+  font-weight: 600;
+  color: var(--z10);
+}
+
+.sample .now span {
+  font-size: var(--t-xs);
+  color: var(--z6);
+}
+
+.sample .reply {
+  color: var(--z8);
+}
+
+.sample .acts {
+  display: flex;
+  gap: 8px;
+}
+
+.sample .btn {
+  cursor: default;
+}
+
+.sample .lines {
+  display: grid;
+  align-content: center;
+  padding: 14px 0;
+  border-left: 1px solid var(--hair);
+  background: var(--solid);
+  font-family: var(--mono);
+  font-size: var(--code);
+  line-height: 1.8;
+  color: var(--z8);
+  white-space: pre;
+  overflow: hidden;
+}
+
+.sample .lines i {
+  display: inline-block;
+  width: 44px;
+  margin-right: 12px;
+  text-align: right;
+  font-style: normal;
+  color: var(--z6);
+}
+
+.sample .lines [data-line="add"] {
+  color: var(--z10);
+  background: rgba(var(--ink-rgb), 0.03);
+  box-shadow: inset 2px 0 0 rgba(var(--good-rgb), 0.7);
+}
+
+.sample .lines [data-line="del"] {
+  color: var(--z7);
+  box-shadow: inset 2px 0 0 rgba(var(--bad-rgb), 0.85);
+}
+
+@container (max-width: 560px) {
+  .sample {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sample .lines {
+    border-left: 0;
+    border-top: 1px solid var(--hair);
+  }
+}
+
+/* A shade is its page and the lifted surface on it. */
+.swc i.ground {
+  border: 1px solid rgba(var(--ink-rgb), 0.3);
+  background: linear-gradient(135deg, var(--matte) 50%, var(--z4) 50%);
+}
+
+/* The accents, as large as the colour needs to be judged by. */
+.accents {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.accents > * {
+  all: unset;
+  display: grid;
+  gap: var(--s-2);
+  cursor: pointer;
+  font-size: var(--t-sm);
+  color: var(--z7);
+  white-space: nowrap;
+}
+
+.accents i {
+  position: relative;
+  display: block;
+  height: 32px;
+  border-radius: var(--r-ctl);
+  transition: box-shadow var(--d-feedback) var(--e-out);
+}
+
+.accents i.none {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--z5);
+}
+
+.accents i.none svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.accents > :hover {
+  color: var(--z9);
+}
+
+.accents > [aria-checked="true"],
+.accents > [data-on] {
+  color: var(--z10);
+}
+
+.accents > [aria-checked="true"] i,
+.accents > [data-on] i {
+  box-shadow:
+    0 0 0 2px var(--z1),
+    0 0 0 3.5px var(--z10);
+}
+
+.accents > :focus-visible i,
+.accents > :focus-within i {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 5px;
+}
+
+/* The picker itself has no look of its own on any system: the chip is what's pressed. */
+.accents input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+@container (max-width: 640px) {
+  .accents {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.fontpick {
+  display: grid;
+  justify-items: end;
+  gap: var(--s-2);
+}
+
+.fontpick form {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+
+.fontpick input {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-ctl);
+  background: var(--z1);
+  color: var(--z10);
+  font: inherit;
+  font-size: var(--t-sm);
+}
+
+.fontpick input::placeholder {
+  color: var(--z6);
+}
+
+.fontpick input:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: -1px;
+}
+
+.fontpick .d:empty {
+  display: none;
+}
+
+.ownlook {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--z7);
+}
+
 .swatches {
   display: flex;
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: var(--z1);
 }
 
@@ -5557,7 +5875,7 @@ button.rrow:focus-visible {
   align-items: center;
   gap: 7px;
   height: 24px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   padding: 0 11px 0 6px;
   font-size: var(--t-sm);
   color: var(--z7);
@@ -5583,7 +5901,7 @@ button.rrow:focus-visible {
 }
 
 .swc:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -5655,7 +5973,7 @@ button.rrow:focus-visible {
   color: var(--z10);
   background: var(--z2);
   border: 1px solid var(--hair);
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   padding: 1px 5px;
 }
 
@@ -5686,7 +6004,7 @@ button.rrow:focus-visible {
   color: var(--z10);
   background: var(--z2);
   border: 1px solid var(--hair);
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -5782,7 +6100,7 @@ button.rrow:focus-visible {
 }
 
 .shead > .x:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -5902,7 +6220,7 @@ button.rrow:focus-visible {
   height: 26px;
   box-sizing: border-box;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   color: var(--z8);
   transition: border-color var(--d-feedback) linear;
 }
@@ -5913,7 +6231,7 @@ button.rrow:focus-visible {
 }
 
 .tlist .add:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -5967,7 +6285,7 @@ button.rrow:focus-visible {
   display: grid;
   gap: 3px;
   padding: 8px 10px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
 }
 
 .tlist .groups li button:hover:not(:disabled) {
@@ -5984,7 +6302,7 @@ button.rrow:focus-visible {
 }
 
 .tlist .groups li button:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -6053,7 +6371,7 @@ button.rrow:focus-visible {
 }
 
 .side .tlist .groups li > button:not(.more):focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -6171,7 +6489,7 @@ button.rrow:focus-visible {
   height: 20px;
   display: grid;
   place-items: center;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   color: var(--z6);
   font-size: var(--t-lg);
 }
@@ -6182,7 +6500,7 @@ button.rrow:focus-visible {
 }
 
 .tlist .sched .x:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -6203,7 +6521,7 @@ button.rrow:focus-visible {
   color: var(--z9);
   background: var(--z1);
   border: 1px solid var(--hair);
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   padding: 4px 6px;
 }
 
@@ -6265,7 +6583,7 @@ button.rrow:focus-visible {
 }
 
 .agents h2 button:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
   border-radius: var(--r-tile);
 }
@@ -6356,7 +6674,7 @@ button.rrow:focus-visible {
   display: grid;
   padding: 4px;
   border: 1px solid rgba(var(--ink-rgb), 0.14);
-  border-radius: 6px;
+  border-radius: var(--r-rail);
   background: var(--solid2);
   box-shadow: var(--lift);
   font-family: var(--sans);
@@ -6393,7 +6711,7 @@ button.rrow:focus-visible {
   align-items: center;
   gap: var(--s-3);
   padding: 6px 10px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   font-size: var(--t-md);
   color: var(--z9);
 }
@@ -6513,7 +6831,7 @@ button.rrow:focus-visible {
   gap: 14px;
   padding: 8px 8px 8px 14px;
   border: 1px solid rgba(var(--ink-rgb), 0.14);
-  border-radius: 6px;
+  border-radius: var(--r-rail);
   background: var(--solid2);
   box-shadow: var(--lift);
   font-size: var(--t-md);
@@ -6555,7 +6873,7 @@ button.rrow:focus-visible {
   height: 20px;
   display: grid;
   place-items: center;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   color: var(--z6);
   font-size: var(--t-lg);
 }
@@ -6579,7 +6897,7 @@ button.rrow:focus-visible {
   height: 22px;
   display: grid;
   place-items: center;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   color: var(--z7);
   background: var(--z2);
   opacity: 0;
@@ -6598,7 +6916,7 @@ button.rrow:focus-visible {
 }
 
 .tlist .groups li .more:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -6623,7 +6941,7 @@ input.rename {
   width: 100%;
   padding: 5px 8px;
   border: 1px solid var(--z5);
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   background: var(--z1);
   font-size: var(--t-md);
   font-weight: 500;
@@ -6660,7 +6978,7 @@ input.rename {
 }
 
 .tlist .archived .fold:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 
@@ -6672,7 +6990,7 @@ input.rename {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--z10);
+  background: var(--accent-line);
 }
 
 .tlist .groups li[data-unread] b {
@@ -6691,7 +7009,7 @@ input.rename {
   /* Its chevron ends where the rows' own words do. */
   margin: 0 -6px 0 auto;
   padding: 3px 6px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   font-size: var(--t-sm);
   color: var(--z7);
   white-space: nowrap;
@@ -6707,7 +7025,7 @@ input.rename {
 
 .mh .filter:focus-visible,
 .tlist .groups .k .fold:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -6727,7 +7045,7 @@ input.rename {
   cursor: pointer;
   display: flex;
   gap: var(--s-2);
-  border-radius: 3px;
+  border-radius: var(--r-tile);
 }
 
 .tlist .groups .k .fold:hover {
@@ -6761,7 +7079,7 @@ input.rename {
 
 /* A past thread loading: its title at once, and quiet bars where its steps will be. */
 .skel {
-  width: min(clamp(720px, 50vw, 860px), 100% - 64px);
+  width: min(var(--read), 100% - 64px);
   margin: var(--s-6) auto 0;
   display: grid;
   gap: var(--s-3);
@@ -6770,7 +7088,7 @@ input.rename {
 .skel i {
   display: block;
   height: 14px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   background: var(--z2);
 }
 
@@ -6795,7 +7113,7 @@ input.rename {
   margin-left: var(--s-1);
   padding: 0 3px;
   box-sizing: border-box;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   vertical-align: middle;
   font-family: var(--sans);
   font-size: var(--t-xs);
@@ -6818,7 +7136,7 @@ input.rename {
 
 .copy:focus-visible {
   opacity: 1;
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -6862,7 +7180,7 @@ input.rename {
   bottom: calc(100% + 5px);
   transform: translateX(-50%);
   padding: 2px 7px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   background: var(--lifted);
   box-shadow: var(--lifted-edge);
   font-family: var(--sans);
@@ -6892,7 +7210,7 @@ input.rename {
   gap: 6px;
   padding: 5px 10px;
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: var(--z3);
   font-size: var(--t-sm);
   color: var(--z9);
@@ -6904,7 +7222,7 @@ input.rename {
 }
 
 .latest:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -6920,7 +7238,7 @@ input.rename {
 
 /* Notes on the lines of a plan that waits: a quiet mark beside a line on hover, and the notes under it. */
 .noteable {
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   transition: background var(--d-feedback) linear;
 }
 
@@ -6938,7 +7256,7 @@ input.rename {
   height: 18px;
   margin-left: 6px;
   vertical-align: -3px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   color: var(--z6);
   opacity: 0;
   transition: opacity var(--d-feedback) linear;
@@ -6952,7 +7270,7 @@ input.rename {
 
 .note-add:focus-visible {
   color: var(--z10);
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -6997,7 +7315,7 @@ input.rename {
   flex: none;
   width: 16px;
   height: 16px;
-  border-radius: 3px;
+  border-radius: var(--r-tile);
   color: var(--z6);
   align-self: center;
 }
@@ -7009,7 +7327,7 @@ input.rename {
 
 .note-box {
   border: 1px solid var(--hair);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: rgba(var(--ink-rgb), 0.03);
   padding: 6px 8px;
 }
@@ -7153,7 +7471,7 @@ input.rename {
 }
 
 .tout .open:focus-visible {
-  outline: 2px solid var(--z10);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 

@@ -11,17 +11,17 @@ describe("a stack in words", () => {
 
   it("names the agent once for a stack wholly on the person's plan", () => {
     expect(describeStack(CLAUDE_PLAN_STACK)).toBe(
-      "In Claude Code: Opus 5.5 plans, Sonnet 5.5 builds, and Haiku 5.5 scouts and reviews.",
+      "In Claude Code: Opus 5.6 plans, Sonnet 5.6 builds, and Haiku 5.5 scouts and reviews.",
     );
     expect(describeStack(CODEX_STACK)).toMatch(/^In Codex: /);
   });
 
   it("names only the steps a route runs", () => {
-    expect(describeStack(STACKS.balanced, ["build", "review"])).toBe("Sonnet 5.5 builds and Haiku 5.5 reviews.");
+    expect(describeStack(STACKS.balanced, ["build", "review"])).toBe("Sonnet 5.6 builds and Haiku 5.5 reviews.");
     expect(describeStack(STACKS.haiku, ["build", "review"])).toBe("Haiku 5.5 builds and reviews.");
   });
 
   it("leaves a stack on keys as it was", () => {
-    expect(describeStack(STACKS.balanced)).toBe("Opus 5.5 plans, Sonnet 5.5 builds, and Haiku 5.5 scouts and reviews.");
+    expect(describeStack(STACKS.balanced)).toBe("Opus 5.6 plans, Sonnet 5.6 builds, and Haiku 5.5 scouts and reviews.");
   });
 });

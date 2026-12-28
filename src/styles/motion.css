@@ -249,13 +249,12 @@
 }
 
 .send:not(:disabled):hover {
-  background: var(--z10);
+  background: var(--accent-over);
 }
 
 .send:not(:disabled):active,
 .btn.solid:not(:disabled):active {
-  background: var(--z8);
-  border-color: var(--z8);
+  opacity: 0.8;
 }
 
 /* A tray's pick is one lifted tile that moves to the new pick (src/look/trays.ts puts it there). Only the tile
