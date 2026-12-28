@@ -3,7 +3,7 @@ import { DEFAULT_PRIVATE } from "../../runtime/src/private";
 import type { StackName } from "../../runtime/src/stack";
 import { RUNNING, type Accent, type RunningId } from "../look/accent";
 import { motionFrom, type MotionId } from "../look/motion";
-import type { DarkShade, LightShade } from "../look/shade";
+import { groundFrom, type Ground } from "../look/ground";
 import type { ThemeId } from "../look/theme";
 import type { Queued, Schedule } from "../schedule/schedule";
 import type { Permission } from "../../runtime/src/risk";
@@ -32,8 +32,7 @@ export interface Prefs {
    *  whatever the system's reduce-motion setting asks for. */
   motion: MotionId;
   /** The ground each theme stands on. */
-  shadeDark: DarkShade;
-  shadeLight: LightShade;
+  ground: Ground;
   /** The colour of the button that moves the work on, the pick and the keyboard's place. */
   accent: Accent;
   /** The colour for running and spending. */
@@ -141,8 +140,7 @@ export const DEFAULT_PREFS: Prefs = {
   routeForMe: true,
   theme: "dark",
   motion: "system",
-  shadeDark: "darkroom",
-  shadeLight: "paper",
+  ground: "shoji",
   accent: "ink",
   running: "safelight",
   contrast: "standard",
@@ -196,6 +194,10 @@ function load(): Prefs {
     delete saved.field;
     delete saved.frost;
     delete saved.opaque;
+    // Each theme had a shade of its own until one theme colour covered both.
+    saved.ground = groundFrom(stored);
+    delete saved.shadeDark;
+    delete saved.shadeLight;
     // The running light was called the accent until there was an accent of its own.
     if (stored.running === undefined && stored.accent in RUNNING) {
       saved.running = stored.accent;

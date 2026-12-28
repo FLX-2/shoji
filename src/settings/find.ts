@@ -9,9 +9,8 @@ export interface SettingEntry {
 
 /** Every setting by name, so Search can open its page on its row. A test holds each name to the row it names. */
 export const SETTINGS_ROWS: SettingEntry[] = [
-  { page: "look", label: "Theme", terms: "dark light paper darkroom colour color appearance mode" },
+  { page: "look", label: "Theme", terms: "dark light system sun moon paper darkroom colour color appearance mode shade background ground black oled white warm cool blue green purple" },
   { page: "look", label: "Interface motion", terms: "animation reduce effects" },
-  { page: "look", label: "Shade", terms: "colour color background ground black oled slate warm cool white" },
   { page: "look", label: "Accent", terms: "colour color button highlight custom hex indigo blue teal purple pink gold" },
   { page: "look", label: "Running light", terms: "colour color red running spending dot" },
   { page: "look", label: "Contrast", terms: "accessibility brighter readable" },
