@@ -128,6 +128,9 @@ async function setUp() {
 async function task() {
   await press("Make the failing tests in test/basket.test.js pass.");
   await press("Start now");
+  await until("Build it", 120);
+  await picture("plan");
+  await press("Build it");
   await until("wants to run", 120);
   await picture("asks");
   await press("Allow");
