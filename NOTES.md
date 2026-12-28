@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-28: The website says Review uses the running app
+
+Repeated: nothing.
+Generic: nothing.
+Missed: nothing. The line was held back until 0.7.2 was published, so the page never offered something the download didn't have.
+Too much: three timed checks for the release found nothing. Waiting for the owner's word would have done.
+Asked for: nothing.
+
 ## 2026-12-28: Mac builds that don't wait for each other
 
 Repeated: re-running cancelled Mac jobs by hand, all day.
