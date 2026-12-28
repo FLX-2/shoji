@@ -61,7 +61,7 @@ jobs:
           NAME: ${{ matrix.name }}
         run: |
           : "${RUN:=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=shoji-${NAME// /%20}&per_page=100" \
-            --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\" and (.expired | not))][0].workflow_run.id")}"
+            --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\" and (.expired | not))] | max_by(.created_at).workflow_run.id")}"
           echo "Checking the installers of CI run $RUN"
           gh run download "$RUN" --name "shoji-$NAME" --dir new
           gh release download "$FROM" --pattern '${{ matrix.file }}' --dir old

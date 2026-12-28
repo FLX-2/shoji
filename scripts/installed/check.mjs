@@ -192,6 +192,8 @@ const steps = {
     while (app.version() === old && Date.now() < end) await wait(2000);
     if (app.version() === old) throw new Error(`Still ${old} after "Restart to update".`);
     say(`the app updated itself to ${app.version()}`);
+    // It opens itself again now, and is left alone to draw as when it's opened above.
+    await wait(15_000);
     await until("Make the failing tests", 90);
     await picture("after-own-update");
     await task();
