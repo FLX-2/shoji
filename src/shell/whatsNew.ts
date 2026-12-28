@@ -7,12 +7,12 @@ export const WHATS_NEW: Record<string, string> = {
   "0.5": "Shoji 0.5 gives every thread one open box: write while a run works, let Shoji pick the route, call a seat by name, note the lines of a plan, or let a lead decide.",
   "0.6": "Shoji 0.6 tests your stack before you rely on it: Test the stack in Stack has each model answer once. Report a problem in Settings opens a bug report with the details filled in.",
   "0.7": "Shoji 0.7 has a new look, and runs Claude Code or Codex as steps in your stack, on the plan you already pay for. Also new: Edit from here, Race, Pick in Preview, and Ask on the side.",
-  "0.8": "Shoji 0.8 follows you to your phone, shows two threads side by side, and puts several builders on one plan. Settings, Look has accents and shades of your own.",
+  "1.0": "Shoji 1.0 follows you to your phone, shows two threads side by side, and puts several builders on one plan. Settings, Look has accents and shades of your own.",
 };
 
-/** Where a release's news is to be seen: Stack for 0.6's test, Settings' Phone for 0.8, and its Models and keys for the rest. */
+/** Where a release's news is to be seen: Stack for 0.6's test, Settings' Phone for 1.0, and its Models and keys for the rest. */
 export const newsIsIn = (version: string): "stack" | "models" | "phone" =>
-  minorOf(version) === "0.6" ? "stack" : minorOf(version) === "0.8" ? "phone" : "models";
+  minorOf(version) === "0.6" ? "stack" : minorOf(version) === "1.0" ? "phone" : "models";
 
 /** "0.2" for 0.2.3. Point releases share their minor release's news. */
 export const minorOf = (version: string) => version.split(".").slice(0, 2).join(".");

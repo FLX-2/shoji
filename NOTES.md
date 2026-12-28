@@ -23,13 +23,13 @@ Missed: nothing. The line was held back until 0.7.2 was published, so the page n
 Too much: three timed checks for the release found nothing. Waiting for the owner's word would have done.
 Asked for: nothing.
 
-## 2026-12-28: Shoji 0.8, its number and its words
+## 2026-12-28: Shoji 1.0, its number and its checks
 
 Repeated: nothing.
 Generic: nothing.
-Missed: the note an updated app shows once had no words for 0.8, and no check says so. Found by searching for the old number.
+Missed: the note an updated app shows once had no words for the new version, and no check says so. Found by searching for the old number.
 Too much: nothing.
-Asked for: the number, picked from two.
+Asked for: the number, picked from two. One tap on the card was a slip, and the owner had to say so in words, since a card can't be answered twice.
 
 ## 2026-12-28: Mac builds that don't wait for each other
 

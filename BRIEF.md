@@ -48,7 +48,7 @@ The first version was the MVP spec's v1 (accepted 2026-10-28): setup, Home, a th
 - 0.5 Say anything (2026-11-25): a message box open in every state, routed messages, seats by name, Lead decides.
 - 0.6 Works the first time (2026-12-02): test the stack before the first task, report a problem.
 - 0.7 (2026-12-25): the first wave of what rivals have, eleven items led by Claude Code and Codex as steps on the person's own plan, and the new look.
-- 0.8 (merged, not released yet): Shoji on the person's phone, two threads side by side, several builders on one plan, and a fuller Look page.
+- 1.0 (merged, not released yet): Shoji on the person's phone, two threads side by side, several builders on one plan, and a fuller Look page.
 
 ## Out
 

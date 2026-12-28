@@ -75,13 +75,13 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
-## 2026-12-28: The big release is Shoji 0.8
+## 2026-12-28: The big release is Shoji 1.0, once three checks pass
 
 Area: release
-Compared: 1.0, held until a real task had been done on a Mac and on Windows and an update from 0.7.2 had been tried; or 0.8, out as soon as it's built.
-Chosen: 0.8, the owner's pick. The number goes up by one, as it has for every release with something new in it, and nothing waits.
-Rejected: 1.0, which was recommended. It promises that the installed app has been tried on each system, and that is still to do.
-Follow-up: the three checks stay worth doing, and 1.0 stays free for when they're done.
+Compared: 1.0, held until a real task had been done in the installed app on Windows and on a Mac and an update from 0.7.2 had been tried; or 0.8, out as soon as it's built.
+Chosen: 1.0. A new look, the phone and several builders are the moment to say it, and it can be said once. If a check can't be made to pass, it goes out as 0.8. The checks are `scripts/installed/check.mjs`, run by the Installed app workflow, so every later release can have them too.
+Rejected: 0.8, which reads as one more update after 0.7. It was tapped on the card by mistake and taken back within minutes.
+Evidence: the Installed app runs on this pull request.
 
 ## 2026-12-28: The Intel Mac app is built on an Intel Mac
 

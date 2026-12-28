@@ -16,9 +16,9 @@ describe("What's new", () => {
     // 0.7's plans are connected where the other providers are.
     expect(whatsNew("0.7.0", "0.6", true)).toContain("Claude Code or Codex");
     expect(newsIsIn("0.7.0")).toBe("models");
-    // 0.8's phone has to be turned on, so its page is where to go.
-    expect(whatsNew("0.8.0", "0.7", true)).toContain("your phone");
-    expect(newsIsIn("0.8.0")).toBe("phone");
+    // 1.0's phone has to be turned on, so its page is where to go.
+    expect(whatsNew("1.0.0", "0.7", true)).toContain("your phone");
+    expect(newsIsIn("1.0.0")).toBe("phone");
   });
 
   it("says nothing at a first setup, or for a release with no news", () => {
