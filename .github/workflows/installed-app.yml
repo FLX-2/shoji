@@ -51,6 +51,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - run: npm install --no-save --no-package-lock --prefix scripts/installed playwright-core@1
         if: runner.os == 'Windows'
       - name: Download the installers
