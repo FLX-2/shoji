@@ -172,6 +172,7 @@ describe("a thread in the app", () => {
         stack: STACKS.balanced,
         cap: 0.5,
         planOnly: true,
+        parts: true,
         privateFiles: DEFAULT_PRIVATE,
         ask: "Add an annual toggle to the pricing cards",
       },

@@ -21,6 +21,7 @@ import type { Page } from "./page";
 import { desktopApp, pagesFor } from "./pages";
 import { NO_PREVIEW, OPEN_PREVIEW, type Preview } from "./preview";
 import { providerOf } from "./models";
+import { canSplit, Claims, lightSeat, needsIn, type Part, partNote, partsOf, PLAN_PARTS, shareSteering } from "./parts";
 import { RouteLimitError, type ModelProvider } from "./provider";
 import { findSkills } from "./skills";
 import { expandCommand } from "./slash";
@@ -54,6 +55,8 @@ export interface ThreadInput {
   planOnly?: boolean;
   /** A small change: skip scout and plan, and build the task as it's written, then check and review it. */
   quick?: boolean;
+  /** Let the planner split a large plan into parts that several builders make at the same time. */
+  parts?: boolean;
   /** A lead on the Scout seat's model decides which seats a new task needs and calls them. A change it builds
    *  is always checked and reviewed before the thread ends. */
   lead?: boolean;
@@ -323,6 +326,8 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     ...(input.canServe ? [OPEN_PREVIEW] : []),
     ...mcp.tools,
   ];
+  // A task goes to several builders only when its plan says it can.
+  const splits = !!input.parts && !input.quick && canSplit(stack);
   const lookingTools = [...READ_TOOLS, ...skills.tools, ...mcp.readOnly];
 
   const asked = changes
@@ -552,19 +557,23 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     if (!changes || !(input.checkedBefore || failingBefore.size)) await lookBefore(firstStep);
     const commandsNote = checksNote();
     const serverNote = input.canServe && isAgentModel(stack.build.model) ? `\n\n${prompts.NO_SERVER}` : "";
-    const buildPrompt = `Task: ${task}${guide}${skills.note}\n\nPlan:\n${state.plan}${commandsNote}${changes ? lastChecks(input.earlier) : ""}${asked}${serverNote}`;
+    const { plan, parts } = partsOf(state.plan);
+    const buildPrompt = `Task: ${task}${guide}${skills.note}\n\nPlan:\n${plan}${commandsNote}${changes ? lastChecks(input.earlier) : ""}${asked}${serverNote}`;
     const buildStep = firstStep;
     // What a message asks can turn out to be a question, which Build answers and Shoji leaves at that.
     const mayAnswer = !!changes || !!input.quick;
     const before = mayAnswer ? diffOf(workspace.root) : "";
-    state.report = await agent(
-      buildStep,
-      "build",
-      stack.build,
-      prompts.BUILD,
-      mayAnswer ? `${buildPrompt}\n\n${changes ? prompts.ONLY_ASKED_SINCE : prompts.ONLY_ASKED}` : buildPrompt,
-      builderTools,
-    );
+    state.report =
+      splits && !changes && parts.length
+        ? await buildInParts(parts, `Task: ${task}${guide}${skills.note}\n\nPlan:\n${plan}`, buildPrompt)
+        : await agent(
+            buildStep,
+            "build",
+            stack.build,
+            prompts.BUILD,
+            mayAnswer ? `${buildPrompt}\n\n${changes ? prompts.ONLY_ASKED_SINCE : prompts.ONLY_ASKED}` : buildPrompt,
+            builderTools,
+          );
     // Neither did one that only asked to see the app, which leaves nothing to check.
     if (mayAnswer && (serves || prompts.answerIn(state.report) !== undefined) && diffOf(workspace.root) === before)
       return finish("answered");
@@ -806,6 +815,76 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
     return finish(passing && approves(state.review) ? "ready" : "needs-work");
   }
 
+  /**
+   * Builds a plan's parts at the same time, each by its own builder on its own files, all in the thread's copy of the
+   * project. They run no commands: a check would judge a neighbour's half-written file. What one part still needs from
+   * another, or left unfinished, goes to one more builder that sees them all.
+   */
+  async function buildInParts(parts: Part[], prompt: string, whole: string): Promise<string> {
+    const claims = new Claims(parts);
+    const light = lightSeat(stack);
+    const crew = parts.map((part, i) => ({ part, name: `part-${i + 1}`, seat: part.light ? light : stack.build }));
+    const loose: string[] = [];
+    const report = await step("build", "build", stack.build, async () => {
+      emit({ type: "parts", step: "build", parts: crew.map(({ part, name, seat }) => ({ step: name, name: part.name, files: part.files, model: seat.model })) });
+      const heard = shareSteering(steering, crew.length, steered("build"));
+      const ended = await Promise.allSettled(
+        crew.map(async ({ part, name, seat }, i) => {
+          try {
+            const said = await runAgent({
+              meter,
+              workspace,
+              allowedCommands: [],
+              role: "build",
+              step: name,
+              seat,
+              system: prompts.BUILD,
+              prompt: withAttachments(`${prompt}\n\n${partNote(parts, i)}`, input.attachments),
+              tools: [...READ_TOOLS, ...WRITE_TOOLS, ...skills.tools, ...mcp.readOnly],
+              maxTurns: BUILD_TURNS,
+              mcp: input.mcp,
+              skills,
+              notYours: (file) => claims.other(i, file),
+              steering: heard[i],
+              onTool: (tool, given) =>
+                emit({
+                  type: "tool",
+                  step: name,
+                  at: Date.now(),
+                  tool,
+                  target: mcp.owns(tool) ? mcp.label(tool) : skills.owns(tool) ? given.name : (given.path ?? given.pattern ?? ""),
+                }),
+            });
+            const unfinished = said === OUT_OF_TURNS;
+            const needs = needsIn(said);
+            if (unfinished) loose.push(`${part.name}: its builder ran out of turns, so finish it.`);
+            if (needs) loose.push(`${part.name} needs: ${needs}`);
+            const output = said.replace(/^[ \t*]*NEEDS:[\s\S]*$/im, "").trim();
+            emit({ type: "part", step: name, status: "done", output, ...(unfinished && { broke: true as const }) });
+            return unfinished ? "" : `**${part.name}.** ${output}`;
+          } catch (error) {
+            emit({ type: "part", step: name, status: "done", output: error instanceof Error ? error.message : String(error), broke: true });
+            throw error;
+          }
+        }),
+      );
+      // The others finish what they had begun, so what was paid for is kept, and then the thread ends as it would have.
+      const failed = ended.find((e) => e.status === "rejected");
+      if (failed) throw failed.reason;
+      return ended.flatMap((e) => (e.status === "fulfilled" && e.value ? [e.value] : [])).join("\n\n");
+    });
+    if (!loose.length) return report;
+    const joined = await agent(
+      "join",
+      "build",
+      stack.build,
+      prompts.BUILD,
+      `${whole}\n\nSeveral builders made this plan's parts at the same time, and their work is in the project. These ends are still loose, so tie them up and change nothing else:\n${loose.join("\n")}`,
+      builderTools,
+    );
+    return joined === OUT_OF_TURNS ? report : `${report}\n\n${joined}`;
+  }
+
   /** The plan, or null when Scout found the message only asks something and answered it. */
   async function planFor(): Promise<string | null> {
     const asked = replan ? `\n\nThe person also asked: ${replan.notes}` : "";
@@ -823,7 +902,7 @@ export async function runThread(input: ThreadInput): Promise<ThreadResult> {
         await meter.send("plan", "plan", {
           model: stack.plan.model,
           effort: stack.plan.effort,
-          system: prompts.PLAN,
+          system: splits ? `${prompts.PLAN}\n\n${PLAN_PARTS}` : prompts.PLAN,
           messages: [
             {
               role: "user",

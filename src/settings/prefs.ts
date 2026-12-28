@@ -86,6 +86,8 @@ export interface Prefs {
   lookAtPages: boolean;
   /** Let Review see the pages Build looked at, before and after, and send a weak look back to Build. */
   lookReview: boolean;
+  /** Let a plan with separate pieces go to several builders at once. */
+  severalBuilders: boolean;
   /** Tasks Shoji starts by itself on a schedule. */
   schedules: Schedule[];
   /** How much a thread's steps do without asking: every command, safe ones, or everything. */
@@ -167,6 +169,7 @@ export const DEFAULT_PREFS: Prefs = {
   mcpServers: "",
   lookAtPages: true,
   lookReview: true,
+  severalBuilders: true,
   schedules: [],
   queue: [],
   permission: "ask",

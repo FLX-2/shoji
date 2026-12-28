@@ -119,6 +119,10 @@ Every thread has its own branch and copy, so threads never step on each other. A
 
 Before you send, the box says what a task like it has cost you and the most it can. Each thread has a spending limit, and Shoji stops before any call that could pass it. A daily limit asks before a new thread could take the day past it.
 
+## Several builders on one plan
+
+When a plan has pieces that don't touch the same files, each gets its own builder and they work at the same time, side by side in the thread. The simple pieces go to the cheaper model. Then the checks run once and Review reads the whole change. Building the same plans both ways, several builders took 23% less time and cost 17% more ([how it was measured](evidence/measurements/several-builders-2026-12-28.md)).
+
 ## From the sofa, on your phone
 
 Scan a code in Settings and your threads open in your phone's browser. Read a plan, answer when a step asks to run a command, see what changed, accept it, or start something new. Your computer serves the page itself and seals what's sent, so there's no account, no app to install and no server in between. It works on your home network, and from anywhere if you use Tailscale.

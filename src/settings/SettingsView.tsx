@@ -303,6 +303,12 @@ export function SettingsView({
                   onToggle={() => onChange({ planFirst: !prefs.planFirst })}
                 />
                 <SwitchRow
+                  label="Several builders at once"
+                  description="When a plan has two to four pieces that change different files, each gets a builder of its own and they work at the same time. The simple pieces go to Scout's model when it costs less. In Shoji's own test it took about a quarter less time and cost about a sixth more. Off, one builder makes the whole plan."
+                  on={prefs.severalBuilders}
+                  onToggle={() => onChange({ severalBuilders: !prefs.severalBuilders })}
+                />
+                <SwitchRow
                   label="Pick the route for me"
                   description="Shoji reads each message and sends it where it fits: a question to Scout, a change to Build, a new approach to Plan. The route shows in the box before you send, and you can pick another. Off, you pick it."
                   on={prefs.routeForMe}

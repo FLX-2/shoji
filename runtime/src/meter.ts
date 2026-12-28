@@ -29,6 +29,9 @@ export class Meter {
   /** How many of each step's tool results are cleared from its prompt, by the step's conversation. It only grows,
    *  so a step's cleared prompt reads the same on every later call and stays cached. */
   private through = new WeakMap<Anthropic.MessageParam[], number>();
+  /** The most each call now with a model could still cost, since several builders can be waiting on theirs at once. */
+  private held = new Map<symbol, number>();
+  private waiting: (() => void)[] = [];
 
   constructor(
     private provider: ModelProvider,
@@ -67,7 +70,13 @@ export class Meter {
     // The prompt is paid for too, so it counts before the call is made: the answer's worst case alone let one
     // call with a long prompt pass the cap by what the prompt cost.
     const input = this.likelyInput(role, step, request);
-    if (this.spent + input + worstCaseOutput(request.model, request.maxTokens) > this.cap) {
+    const most = input + worstCaseOutput(request.model, request.maxTokens);
+    // Calls other builders have out may yet cost all they could. Where that leaves no room, this one waits for one of
+    // them to come back and say what it did cost, which is nearly always far less.
+    while (this.held.size && this.spent + this.out() + most > this.cap) {
+      await new Promise<void>((resolve) => this.waiting.push(resolve));
+    }
+    if (this.spent + most > this.cap) {
       // Near the cap, a call may still answer at shorter length, as long as that leaves it room to work.
       const room = Math.floor(((this.cap - this.spent - input) / worstCaseOutput(request.model, 1e6)) * 1e6);
       if (room < LEAST_OUTPUT) {
@@ -82,10 +91,16 @@ export class Meter {
     // The step now waits on its model, which can take minutes on a computer's own models, so the thread says so.
     this.emit({ type: "doing", step, what: "thinking", at: started });
     const provider = providerOf(request.model);
-    const response: Answer = isAgentKind(provider)
-      ? await this.runAgent(provider, request)
-      : await this.provider.send(request);
-    this.record(role, step, request.model, request, response, started, response.cleared ?? fitted.cleared);
+    const call = Symbol();
+    this.held.set(call, input + worstCaseOutput(request.model, request.maxTokens));
+    let response: Answer;
+    try {
+      response = isAgentKind(provider) ? await this.runAgent(provider, request) : await this.provider.send(request);
+      this.record(role, step, request.model, request, response, started, response.cleared ?? fitted.cleared);
+    } finally {
+      this.held.delete(call);
+      for (const go of this.waiting.splice(0)) go();
+    }
     if (response.stop_reason === "refusal") {
       throw new RefusedError(`${request.model} declined the ${step} step.`);
     }
@@ -97,6 +112,11 @@ export class Meter {
       );
     }
     return response;
+  }
+
+  /** What the calls that are out now could cost between them. */
+  private out(): number {
+    return [...this.held.values()].reduce((sum, most) => sum + most, 0);
   }
 
   /**

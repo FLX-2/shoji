@@ -1602,6 +1602,142 @@
   border-radius: 2px;
 }
 
+/* Several builders at once: a pane each, meeting on hairlines, wrapping to rows where the column is narrow. */
+.parts {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-rail);
+  background: linear-gradient(var(--hair), var(--hair)), var(--matte);
+  overflow: hidden;
+}
+
+.parts > li {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  background: var(--matte);
+}
+
+/* Four go two by two, rather than three and a wide one. */
+.parts > li:first-child:nth-last-child(4),
+.parts > li:first-child:nth-last-child(4) ~ li {
+  flex-basis: max(200px, 40%);
+}
+
+.parts .ph {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  line-height: 20px;
+}
+
+.parts .ph b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-md);
+  font-weight: 500;
+  color: var(--z9);
+}
+
+.parts .ph .m {
+  margin-left: auto;
+  flex: none;
+  font-size: var(--t-sm);
+  color: var(--z6);
+}
+
+.parts .ph .c {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.parts .ph .c::before {
+  display: none;
+}
+
+/* A part cut short: a small open ring, as on a step the run ended in the middle of. */
+.parts .ph .c i {
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border: 1px solid var(--z7);
+  border-radius: 50%;
+}
+
+.parts .files {
+  margin: 6px 0 0;
+  padding: 0;
+  background: none;
+  max-height: none;
+  overflow: visible;
+}
+
+.parts .files .open {
+  display: block;
+}
+
+.pathname {
+  display: flex;
+  min-width: 0;
+}
+
+.pathname span {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pathname span:not(:last-child) {
+  flex: 0 1 auto;
+}
+
+.parts .pf {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+  margin-top: auto;
+  padding-top: 12px;
+  min-height: 18px;
+  font-size: var(--t-sm);
+  line-height: 18px;
+  color: var(--z6);
+}
+
+.parts .pf .what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parts .pf .cost {
+  margin-left: auto;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.partsay {
+  margin: 14px 0 0 10px;
+  font-size: var(--t-md);
+  font-weight: 500;
+  color: var(--z9);
+}
+
+.partsay + .parts {
+  margin: 8px 0 10px 10px;
+}
+
 .outcome {
   margin: 0;
   font-size: var(--t-lg);
@@ -5829,6 +5965,10 @@ button.rrow:focus-visible {
 }
 
 /* Model names can be hidden in Settings. */
+.app[data-costs="hidden"] .parts .cost {
+  display: none;
+}
+
 .app[data-models="hidden"] .mn {
   display: none;
 }

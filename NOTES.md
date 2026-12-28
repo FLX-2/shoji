@@ -15,6 +15,17 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-28: The big release, third part: several builders on one plan
+
+Repeated: nothing.
+Generic: nothing. The panes are the ones drawn for the options page, less a "Step 1" in each foot that told the reader nothing.
+Missed:
+- Every test passed while a builder that needed nothing wrote "NEEDS: none" and cost an extra step. Only paid runs write what a model writes.
+- A planner told when not to split explained in the plan that it hadn't. Found in the real app, on the first plan.
+- Stopping a run ends it with no last event, so three parts cut off halfway wore ticks. A picture of the stopped state showed it.
+Too much: nothing.
+Asked for: several builders, picked from four options.
+
 ## 2026-12-28: The big release, second part: Shoji on the person's phone
 
 Repeated: nothing.

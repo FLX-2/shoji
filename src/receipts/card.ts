@@ -19,6 +19,7 @@ export const STEP_NAMES: Record<string, string> = {
   scout: "Scout",
   plan: "Plan",
   build: "Build",
+  join: "Joining the parts",
   changes: "Changes",
   "fix-1": "Fix",
   "fix-2": "Second fix",

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { MODELS, PROVIDER_NAMES, pricesListed, providerOf, type ModelId, type ProviderId } from "../runtime/src/models";
+import { partsOf } from "../runtime/src/parts";
 import { ROLES, STACKS, type Stack, type StackName } from "../runtime/src/stack";
 import { PRESETS, sameStack, stackOf } from "./stack/lock";
 import { LimitAsk, type Ask } from "./budget/LimitAsk";
@@ -187,6 +188,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     ...(prefs.lookAtPages && { devCommandFor: devCommandIn, lookReview: prefs.lookReview }),
     canServe: (repo) => !!devCommandIn(repo),
     servedAt: (id) => servedAt.current(id),
+    parts: prefs.severalBuilders,
     permission: prefs.permission,
   };
   const bridge = useMemo(() => carrying(given, () => carried.current), [given]);
@@ -1023,7 +1025,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       const result = foldRun(await bridge.runEvents(run.id).catch(() => [])).result;
       if (!result) continue;
       const said = [
-        result.plan && `Its plan:\n${result.plan}`,
+        result.plan && `Its plan:\n${partsOf(result.plan).plan}`,
         reviewNotes(result.review) && `Its review said:\n${reviewNotes(result.review)}`,
       ].filter(Boolean);
       if (said.length) parts.push(`From “${threadTitle(t)}”:\n\n${said.join("\n\n")}`);
@@ -1800,6 +1802,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       data-motion={motion}
       data-density={prefs.density}
       data-models={prefs.showModels ? undefined : "hidden"}
+      data-costs={prefs.showCosts ? undefined : "hidden"}
     >
       <header className="titlebar solid" data-many={tabThreads.length > 2 || undefined} data-tauri-drag-region>
         <span className="lockup" data-tauri-drag-region>
