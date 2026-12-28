@@ -83,6 +83,19 @@ pub fn forget(keyed: &Keyed) -> Result<(), String> {
     }
 }
 
+/// The key paired phones hold (phone.rs), kept beside the providers' keys.
+fn phone_entry() -> keyring::Result<Entry> {
+    Entry::new(SERVICE, "phone")
+}
+
+pub fn phone_key() -> Option<String> {
+    phone_entry().and_then(|entry| entry.get_password()).ok()
+}
+
+pub fn keep_phone_key(key: &str) -> Result<(), String> {
+    phone_entry().and_then(|entry| entry.set_password(key)).map_err(|e| e.to_string())
+}
+
 /// The provider a model id belongs to: the name before its first slash, or Anthropic for a bare id.
 pub fn provider_of(model: &str) -> &str {
     model.split_once('/').map_or("anthropic", |(provider, _)| provider)

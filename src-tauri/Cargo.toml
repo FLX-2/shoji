@@ -38,6 +38,7 @@ getrandom = "0.3"
 url = "2"
 jsonwebtoken = "9"
 tokio = { version = "1", features = ["net", "sync", "time", "io-util", "macros"] }
+if-addrs = "0.16"
 
 [dev-dependencies]
 # A stand-in app, so a test can start a process the way a run's runtime is started.

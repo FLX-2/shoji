@@ -6,6 +6,7 @@ mod scopes;
 mod keys;
 mod ledger;
 mod old;
+mod phone;
 mod local;
 mod ollama;
 mod gemini;
@@ -1756,6 +1757,7 @@ pub fn run() {
         .manage(Servers::default())
         .manage(Terminals::default())
         .manage(proxy::Proxies::default())
+        .manage(phone::Phone::default())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             fs::create_dir_all(&data)?;
@@ -1845,6 +1847,10 @@ pub fn run() {
             write_terminal,
             resize_terminal,
             close_terminal,
+            phone::open_phone,
+            phone::close_phone,
+            phone::new_phone_key,
+            phone::answer_phone,
             updates::check_update,
             updates::install_update
         ])

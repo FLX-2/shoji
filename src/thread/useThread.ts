@@ -716,6 +716,18 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     [held, showBeside],
   );
 
+  /** Holds a past thread without showing it, for something done to it from elsewhere, as from the person's phone. */
+  const bring = useCallback(
+    (past: Thread): Held => {
+      const found = held.find((h) => h.thread.id === past.id);
+      if (found) return found;
+      const adding = { key: ++keys.current, thread: past };
+      setHeld((all) => [...all, adding]);
+      return adding;
+    },
+    [held],
+  );
+
   /** Changes a thread the app holds, by its ledger id, as when it's renamed or its work is thrown away. */
   const patch = useCallback(
     (id: number, change: Partial<Thread>) =>
@@ -746,6 +758,7 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     actionsOn,
     open,
     openBeside,
+    bring,
     goTo,
     closeSide,
     showId,

@@ -30,6 +30,8 @@ import { formatBytes } from "./size";
 
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 import type { Prefs } from "./prefs";
+import type { PhoneLink } from "../phone/usePhone";
+import { PhonePage } from "./PhonePage";
 import { ProviderMark } from "./ProviderMark";
 
 interface SettingsViewProps {
@@ -58,6 +60,9 @@ interface SettingsViewProps {
   onForgetOpenAIKey: () => Promise<void>;
   onSaveKey: (key: string) => Promise<void>;
   onForgetKey: () => Promise<void>;
+  /** The person's phone, and what to say once its link is copied. */
+  phone: PhoneLink;
+  onPhoneCopied: () => void;
   onRunSetup: () => void;
   /** Copies what a bug report needs, with no keys or code. */
   onCopyDiagnostics: () => void;
@@ -85,6 +90,12 @@ export const SETTINGS_PAGES = [
     group: "App",
     label: "Shortcuts",
     icon: "M3 7h18v10H3zM6.5 10.5h.01M10 10.5h.01M13.5 10.5h.01M17 10.5h.01M8 14h8",
+  },
+  {
+    id: "phone",
+    group: "App",
+    label: "Phone",
+    icon: "M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM10.8 17.5h2.4",
   },
   {
     id: "models",
@@ -159,6 +170,8 @@ export function SettingsView({
   onForgetOpenAIKey,
   onSaveKey,
   onForgetKey,
+  phone,
+  onPhoneCopied,
   onRunSetup,
   onCopyDiagnostics,
   onReportProblem,
@@ -244,6 +257,8 @@ export function SettingsView({
               <LookPage prefs={prefs} theme={theme} onChange={onChange} />
             ) : shown.id === "shortcuts" ? (
               <Shortcuts />
+            ) : shown.id === "phone" ? (
+              <PhonePage prefs={prefs} onChange={onChange} phone={phone} onCopied={onPhoneCopied} />
             ) : shown.id === "models" ? (
               <>
                 <Group id="s-keys" title="API keys">

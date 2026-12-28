@@ -14,6 +14,9 @@ export default defineConfig(() => ({
   plugins: [react()],
   define: { __APP_VERSION__: JSON.stringify(version) },
 
+  // The app's window, and the page it serves to the person's phone (src/phone).
+  build: { rollupOptions: { input: ["index.html", "phone.html"] } },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors

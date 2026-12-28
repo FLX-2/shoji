@@ -1352,22 +1352,6 @@
 
 /* The working mark: the Shoji mark's two panels slide shut over each other and open again, and the
    safelight shows where they overlap. With motion off it rests in the mark's own pose. */
-.working {
-  width: 16px;
-  height: 14px;
-  overflow: visible;
-}
-
-.working rect {
-  fill: var(--z5);
-}
-
-.working .po {
-  fill: var(--safe);
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
 
 .st .c .tick {
   width: 12px;
@@ -1482,107 +1466,6 @@
   line-height: 1.65;
   color: var(--z9);
   max-width: 68ch;
-}
-
-/* A model's markdown: plain type, headings by weight rather than size, and lists that hang. */
-.md > :first-child {
-  margin-top: 0;
-}
-
-.md > :last-child {
-  margin-bottom: 0;
-}
-
-.md p,
-.md ul,
-.md ol,
-.md pre,
-.md blockquote {
-  margin: 0 0 0.75em;
-}
-
-.md h3,
-.md h4 {
-  margin: 1.3em 0 0.4em;
-  font-size: inherit;
-  line-height: 1.5;
-  font-weight: 600;
-  color: var(--z10);
-}
-
-.md h4 {
-  font-weight: 500;
-  color: var(--z9);
-}
-
-.md ul,
-.md ol {
-  padding-left: 1.4em;
-}
-
-.md ul {
-  list-style-type: disc;
-}
-
-.md li ul {
-  list-style-type: circle;
-}
-
-.md li {
-  margin: 0.2em 0;
-  padding-left: 0.2em;
-}
-
-.md li > ul,
-.md li > ol {
-  margin: 0.2em 0 0;
-}
-
-.md ul > li::marker {
-  color: var(--z6);
-}
-
-.md ol > li::marker {
-  color: var(--z6);
-  font-variant-numeric: tabular-nums;
-}
-
-.md strong {
-  font-weight: 600;
-  color: var(--z10);
-}
-
-.md code {
-  font-family: var(--mono);
-  font-size: 0.86em;
-  padding: 1px 4px;
-  border-radius: var(--r-tile);
-  background: rgba(var(--ink-rgb), 0.06);
-  color: var(--z9);
-}
-
-.md pre {
-  font-family: var(--mono);
-  font-size: var(--code);
-  line-height: 1.7;
-  padding: 10px 12px;
-  border-radius: var(--r-ctl);
-  background: rgba(var(--ink-rgb), 0.04);
-  color: var(--z8);
-  white-space: pre;
-  overflow-x: auto;
-}
-
-.md blockquote {
-  padding-left: 12px;
-  border-left: 1px solid var(--z5);
-  color: var(--z7);
-}
-
-.md hr {
-  border: none;
-  border-top: 1px solid var(--hair);
-  margin: 1em 0;
 }
 
 .wk {
@@ -2228,6 +2111,46 @@
   .srow > .seg {
     max-width: 100%;
     flex-wrap: wrap;
+  }
+}
+
+/* Pairing a phone: the code on paper in either theme, and what it's for beside it. */
+.pair {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+  padding: 16px;
+}
+
+.pair .qr {
+  display: block;
+  width: 208px;
+  height: 208px;
+  border-radius: var(--r-ctl);
+  background: var(--z0);
+  fill: var(--z10);
+}
+
+.pair > div {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.pair p {
+  margin: 0;
+  max-width: 56ch;
+  color: var(--z9);
+}
+
+.pair p.d {
+  color: var(--z7);
+}
+
+@media (max-width: 1040px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

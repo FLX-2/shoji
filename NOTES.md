@@ -15,6 +15,16 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-28: The big release, second part: Shoji on the person's phone
+
+Repeated: nothing.
+Generic: nothing. The phone wears the tokens, type and marks of the app, and the look the person picked.
+Missed:
+- The page passed every check against a stand-in computer, and the real app then said "This computer isn't on a network". The address was guessed from the way out to the internet, which a VPN would have broken for many people too. Only running it for real showed it.
+- A press on a thread the app hadn't read yet was refused. A test that pressed first and looked later found it.
+Too much: the thread's own page worked out how it stood while drawing it. The phone needed the same answers, so that moved to `src/thread/standing.ts` first.
+Asked for: the phone, picked from four options.
+
 ## 2026-12-28: The big release, first part: 5.6, two threads side by side, Look, marks and Run trial
 
 Repeated: nothing.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Name, endings } from "./Name";
 import { Menu, below, type MenuAt } from "./Menu";
+import { StateMark } from "./Mark";
 import { groupOf } from "../thread/ThreadList";
 
 /** An open thread, as its tab shows it. */
@@ -52,34 +53,6 @@ const needsYou = ({ status, waiting }: TabItem) => waiting || groupOf(status) ==
  *  square when it was stopped. */
 function Mark({ tab }: { tab: TabItem }) {
   return <StateMark status={tab.status} waiting={tab.waiting} label={says(tab)} />;
-}
-
-/** The mark alone, also beside the stage in the title bar. Without a label it stands by words that say the same. */
-export function StateMark({ status, waiting, label }: { status: string; waiting?: boolean; label?: string }) {
-  const named = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
-  if (waiting) return <span className="tm full" {...named} />;
-  if (status === "Plan ready" || status === "Cut off") return <span className="tm ring" {...named} />;
-  if (status === "Needs work" || status === "Changed since review")
-    return (
-      <svg className="tm" viewBox="0 0 16 16" {...named}>
-        <path d="M8 3v6M8 12.6v.1" />
-      </svg>
-    );
-  if (status === "Running") return <span className="tm run" {...named} />;
-  if (status === "Ready to accept" || status === "Committed")
-    return (
-      <svg className={status === "Committed" ? "tm done" : "tm good"} viewBox="0 0 16 16" {...named}>
-        <path d="m3.5 8.5 3 3 6-7" />
-      </svg>
-    );
-  if (status === "Failed")
-    return (
-      <svg className="tm bad" viewBox="0 0 16 16" {...named}>
-        <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" />
-      </svg>
-    );
-  if (status === "Stopped") return <span className="tm halt" {...named} />;
-  return null;
 }
 
 /** Marks the sides of the strip that hold more tabs, where the one cut off fades out. */

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { slideAway } from "../look/motion";
 import { Name, endings } from "../shell/Name";
-import { StateMark } from "../shell/Tabs";
+import { StateMark } from "../shell/Mark";
 
 /** Below 1200 pixels the page hasn't the room for two threads side by side, each with a readable column. */
 const TIGHT = "(max-width: 1199px)";

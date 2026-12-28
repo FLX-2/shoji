@@ -75,6 +75,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-28: The phone's page is served by the computer itself, and what it says is sealed
+
+Area: architecture
+Compared: how a phone reaches the threads: a server of Shoji's in between with an account, a native phone app, or a page the desktop app serves on the home network. And how that page is kept private without HTTPS, which a computer at home can't have in a way a phone trusts: nothing, a password, or sealing every message with a key the code on screen carries.
+Chosen: the computer serves the page, and seals. There is still no account and no server of Shoji's. The key sits after the "#" in the link, which a browser never sends, and both ends seal each message with it (XChaCha20-Poly1305, from the audited `@noble/ciphers`). The Rust side only carries sealed messages; the window opens them and does what its own buttons do, so a limit, a permission or a daily limit holds the same from either place. A press names the opening of the app it was written for and is taken once, so one caught and sent again does nothing. Allow names its command, so it can't allow another that came up since. The door is shut until it's turned on, and only callers on the home network or Tailscale are let in.
+Rejected: a server in between, which would cost money to run and hold people's code. A native app, which needs two stores and two more builds. A web app manifest: its start address would drop the key, so a page kept on the home screen would forget its computer. Notifications to the phone: a page without HTTPS can't have them.
+Evidence: `evidence/proof/phone/`. In the real Linux app, a browser read the code off the screen, and a task on Haiku was planned, built, reviewed, accepted and committed from the page for $0.0019.
+Follow-up: the seal keeps out someone who listens on the network, not someone who can change the page on its way to the phone, as on a network a stranger runs. Tailscale closes that too. Not tried yet: a real iPhone or Android phone, Tailscale, the firewall's question on Windows and macOS, and a minimised window on either.
+
 ## 2026-12-28: The big release carries the phone, two threads side by side and several builders
 
 Area: scope

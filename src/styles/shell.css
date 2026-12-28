@@ -334,68 +334,6 @@ button {
   background: rgba(var(--ink-rgb), 0.05);
 }
 
-/* Where a tab's thread stands: red only while it runs. */
-.tm {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
-
-svg.tm {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tm.good {
-  color: var(--good);
-}
-
-.tm.done {
-  color: var(--z6);
-}
-
-.tm.bad {
-  color: var(--bad);
-}
-
-.tm.run {
-  width: 7px;
-  height: 7px;
-  margin: 0 2.5px;
-  border-radius: 50%;
-}
-
-.tm.full,
-.tm.ring {
-  width: 8px;
-  height: 8px;
-  margin: 0 2px;
-  border-radius: 50%;
-}
-
-.tm.full {
-  background: var(--z10);
-}
-
-.tm.run {
-  background: var(--safe);
-}
-
-.tm.ring {
-  box-shadow: inset 0 0 0 1.5px var(--z10);
-}
-
-.tm.halt {
-  width: 7px;
-  height: 7px;
-  margin: 0 2.5px;
-  border-radius: 1px;
-  background: var(--z6);
-}
-
 :is(.titlebar, .shead) .branch {
   display: inline-flex;
   align-items: center;
