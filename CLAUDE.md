@@ -18,6 +18,7 @@ Keep this file short. It holds commands and standing conventions. The reasons be
 - `pnpm runtime --repo <path> --task "…" --stack haiku --cap 0.05` runs the runtime live on a git project.
 - `pnpm review-check` asks the review seat to judge diffs with planted bugs and clean controls (`runtime/eval/`). It calls a model, so run it on Haiku with a cap and keep its results in `runtime/eval/results/`.
 - `pnpm estimate-check` compares Receipts' one-model estimate with the routing spike's real Opus runs (`src/receipts/fixtures/spike.json`). It calls no model.
+- The Installed app workflow (`scripts/installed/`) installs the built app on Windows and a Mac, does a real task in it with recorded answers, and updates an older release to it. Run it before a release. It calls no model.
 - `site/` is the launch website, a static page with no dependencies. `node site/build.mjs` builds it into `site/dist`, and Vercel deploys it from `site/` when `main` changes it (see `site/README.md`).
 - Runtime tests use `ScriptedProvider` in `runtime/test/helpers.ts` to answer as each role. They never call a model.
 - `proof/` is the Product Kit's proof script. It is not wired to Shoji yet: the app's screens only render in a page with a fake bridge, and no config or `proof` script exists. Until it is, prove a screen from screenshots of the app and say what wasn't checked.

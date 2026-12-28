@@ -1,0 +1,82 @@
+name: Installed app
+
+# Installs Shoji from the files people download, on Windows and a Mac, and does a real task in it: sets it up, runs
+# the practice project's task, answers its question, accepts, and finds the commit in git. A second pass starts on an
+# older release, lets it update itself, then puts this version over it. The model's answers are recorded, so it costs
+# nothing and needs no key. Run it by hand before a release, with the id of the CI run whose installers to check. Without
+# one it takes the newest installers CI has built for the branch.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "The CI run that built the installers, if not the branch's newest"
+      from:
+        description: "The older release to update from"
+        default: v0.7.1
+  pull_request:
+    paths:
+      - ".github/workflows/installed-app.yml"
+      - "scripts/installed/**"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUN: ${{ inputs.run }}
+  BRANCH: ${{ github.head_ref || github.ref_name }}
+  FROM: ${{ inputs.from || 'v0.7.1' }}
+
+jobs:
+  check:
+    name: ${{ matrix.kind == 'fresh' && 'First task' || 'Update' }} (${{ matrix.name }})
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [fresh, update]
+        name: [Windows, macOS Intel]
+        include:
+          - { name: Windows, os: windows-latest, file: "*x64-setup.exe" }
+          - { name: macOS Intel, os: macos-26-intel, file: "*x64.dmg" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm install --no-save --no-package-lock --prefix scripts/installed playwright-core@1
+        if: runner.os == 'Windows'
+      - name: Download the installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ matrix.name }}
+        run: |
+          : "${RUN:=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=shoji-${NAME// /%20}&per_page=100" \
+            --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$BRANCH\" and (.expired | not))] | max_by(.created_at).workflow_run.id")}"
+          echo "Checking the installers of CI run $RUN"
+          gh run download "$RUN" --name "shoji-$NAME" --dir new
+          gh release download "$FROM" --pattern '${{ matrix.file }}' --dir old
+          find new old -type f
+      - name: Walk through it
+        run: |
+          git config --global user.name "Shoji check"
+          git config --global user.email "check@shoji.invalid"
+          new=$(find new -name '${{ matrix.file }}' | head -1)
+          old=$(find old -name '${{ matrix.file }}' | head -1)
+          node scripts/installed/check.mjs ${{ matrix.kind }} --new "$new" --old "$old"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-${{ matrix.kind }}-${{ matrix.name }}
+          path: installed-check/*.png
+          if-no-files-found: ignore
+          retention-days: 14

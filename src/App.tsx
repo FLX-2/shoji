@@ -853,15 +853,16 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   // What's new, once, on the first open after an update. A new install starts from this release.
   useEffect(() => {
     const news = whatsNew(__APP_VERSION__, prefs.seenVersion, prefs.setupDone);
+    const at = newsIsIn(__APP_VERSION__);
     if (news)
       setNote({
         text: news,
         stays: true,
         action: {
-          label: newsIsIn(__APP_VERSION__) === "stack" ? "Open Stack" : "See them",
+          label: at === "stack" ? "Open Stack" : at === "phone" ? "Set up your phone" : "See them",
           run: () => {
-            if (newsIsIn(__APP_VERSION__) === "stack") setSection("stack");
-            else openSettings("models");
+            if (at === "stack") setSection("stack");
+            else openSettings(at);
             setNote(null);
           },
         },

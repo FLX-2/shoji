@@ -1059,6 +1059,8 @@ export function ThreadView({
   const stale = changedSince && fileCount > 0;
   // What the next run may take: the rest of the thread's limit, or as much again once that's spent.
   const allows = spentOut ? more : Math.max(0, thread.cap - spent);
+  // Said on the button only where something is charged: a model on this computer or a plan spends nothing.
+  const upTo = (amount: number, after = " more") => (noCharge(thread.stack) ? "" : `, up to ${formatCost(amount)}${after}`);
   const nextSteps: ReactNode[] =
     running || thread.discarded
       ? []
@@ -1104,15 +1106,15 @@ export function ThreadView({
           ? notes.length
             ? [
                 nextStep(
-                  `Plan again with ${notes.length === 1 ? "1 note" : `${notes.length} notes`}, up to ${formatCost(allows)} more`,
+                  `Plan again with ${notes.length === 1 ? "1 note" : `${notes.length} notes`}${upTo(allows)}`,
                   () => replanWithNotes(),
                   {
                     lead: true,
                   },
                 ),
-                nextStep(`Build it as it is, up to ${formatCost(allows)} more`, onBuild),
+                nextStep(`Build it as it is${upTo(allows)}`, onBuild),
               ]
-            : [nextStep(`Build it, up to ${formatCost(allows)} more`, onBuild, { lead: true })]
+            : [nextStep(`Build it${upTo(allows)}`, onBuild, { lead: true })]
           : [
               ...(limited && onCarryOnWith
                 ? routes.map((route, i) =>
@@ -1128,7 +1130,7 @@ export function ThreadView({
                 : []),
               ...(retryable
                 ? [
-                    nextStep(limited ? "Try again" : `Try again, up to ${formatCost(thread.cap)}`, onRetry, {
+                    nextStep(limited ? "Try again" : `Try again${upTo(thread.cap, "")}`, onRetry, {
                       lead: !(limited && routes.length),
                     }),
                     nextStep("Edit the task", onEditTask),
@@ -1138,7 +1140,7 @@ export function ThreadView({
                 ? [
                     nextStep(
                       // After a plan's own limit, dollars aren't what holds it back.
-                      `Keep going${limited && !spentOut ? "" : `, up to ${formatCost(allows)} more`}`,
+                      `Keep going${limited && !spentOut ? "" : upTo(allows)}`,
                       onResume,
                       {
                         lead: !(limited && routes.length),
@@ -1149,7 +1151,7 @@ export function ThreadView({
               ...(stopped
                 ? [
                     nextStep(
-                      `Keep going, up to ${formatCost(more)} more`,
+                      `Keep going${upTo(more)}`,
                       onKeepGoing,
                       { lead: true },
                     ),
@@ -1157,7 +1159,7 @@ export function ThreadView({
                 : []),
               ...(fixable
                 ? [
-                    nextStep(`Fix it, up to ${formatCost(allows)} more`, onFix, {
+                    nextStep(`Fix it${upTo(allows)}`, onFix, {
                       lead: true,
                     }),
                   ]
@@ -1165,7 +1167,7 @@ export function ThreadView({
               // The review and the checks were about the work before the person changed it.
               ...(stale
                 ? [
-                    nextStep(`Review again, up to ${formatCost(allows)} more`, () => onReviewAgain(CHANGED_SINCE), {
+                    nextStep(`Review again${upTo(allows)}`, () => onReviewAgain(CHANGED_SINCE), {
                       lead: true,
                     }),
                   ]
@@ -1184,7 +1186,7 @@ export function ThreadView({
                 : []),
               // It was answered, though it reads like something to do.
               ...(canChange && last.kind === "question" && ASKED_FOR.test(last.ask)
-                ? [nextStep(`Do it as a change, up to ${formatCost(allows)} more`, () => onRequestChanges(last.ask))]
+                ? [nextStep(`Do it as a change${upTo(allows)}`, () => onRequestChanges(last.ask))]
                 : []),
             ];
 
@@ -1655,7 +1657,7 @@ export function ThreadView({
             {...(spentOut &&
               !running &&
               !("move" in reading ? !SPENDS.has(reading.move) : reading.route.kind === "checks") && {
-                sendLabel: `Send, up to ${formatCost(more)} more`,
+                sendLabel: `Send${upTo(more)}`,
               })}
             {...(wordless && { wordless })}
             {...(editing && { onCancel: () => setEditing(null) })}
@@ -1794,7 +1796,11 @@ export function ThreadView({
                 ) : "move" in reading && SPENDS.has(reading.move) ? (
                   // A second try is a thread of its own, with a limit of its own.
                   <span className="est">
-                    {reading.move === "retry" ? `Up to ${formatCost(thread.cap)}` : `Up to ${formatCost(allows)} more`}
+                    {noCharge(thread.stack)
+                      ? "No API charge"
+                      : reading.move === "retry"
+                        ? `Up to ${formatCost(thread.cap)}`
+                        : `Up to ${formatCost(allows)} more`}
                   </span>
                 ) : spentOut && !("move" in reading) && reading.route.kind !== "checks" ? (
                   <span className="est">Up to {formatCost(more)} more</span>

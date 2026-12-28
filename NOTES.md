@@ -23,6 +23,14 @@ Missed: nothing. The line was held back until 0.7.2 was published, so the page n
 Too much: three timed checks for the release found nothing. Waiting for the owner's word would have done.
 Asked for: nothing.
 
+## 2026-12-28: Shoji 1.0, its number and its checks
+
+Repeated: nothing.
+Generic: nothing.
+Missed: the note an updated app shows once had no words for the new version, and no check says so. Found by searching for the old number. The first Mac walk passed on a window that showed nothing, because its words could still be read. The walk had read the window while it opened, which left it blank, in 0.7.2 as well, so it now waits and looks at each picture. It also read the menus, and that alone could keep a just-updated app from answering for minutes: a sample of the app showed macOS looking up what can share, and Shoji itself idle. Not known: whether VoiceOver, on from the start, does the same. The walk also showed buttons naming a price on models that charge nothing, which the price tests had only covered beside Send.
+Too much: nothing.
+Asked for: the number, picked from two. One tap on the card was a slip, and the owner had to say so in words, since a card can't be answered twice.
+
 ## 2026-12-28: Mac builds that don't wait for each other
 
 Repeated: re-running cancelled Mac jobs by hand, all day.
