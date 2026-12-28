@@ -216,8 +216,19 @@ const steps = {
     app.install(option("new"), true);
     say(`installed ${app.version()} over it`);
     await app.open();
-    await until("follows you to your phone", 60);
+    // On a Mac whose app was just replaced, the words can stay out of reach of anything that reads the window while
+    // it shows them all. The picture has the note then, and opening the app once more lets the walk go on.
+    if (windows) await until("follows you to your phone", 60);
     await picture("whats-new");
+    const read = await until("follows you to your phone", 20).catch((e) => {
+      if (windows) throw e;
+    });
+    for (let tries = 0; !read && tries < 3 && !(await app.text().catch(() => "")).includes("Ready to accept"); tries++) {
+      say("the window can't be read, so it's opened again; see the picture for the note");
+      await app.close();
+      await wait(3000);
+      await app.open();
+    }
     // It opens on the thread that was left waiting, so there's nothing to look for.
     await until("Accept and commit");
     await accept();
