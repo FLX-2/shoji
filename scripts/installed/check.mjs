@@ -135,6 +135,7 @@ async function task() {
   await picture("asks");
   await press("Allow");
   await until("Accept and commit", 180);
+  await wait(1000);
   await picture("ready");
 }
 
@@ -187,7 +188,7 @@ const steps = {
     app.open();
     await until("follows you to your phone", 60);
     await picture("whats-new");
-    await press("Make the failing tests");
+    // It opens on the thread that was left waiting, so there's nothing to look for.
     await until("Accept and commit");
     await accept();
   },

@@ -170,6 +170,29 @@ describe("the price of steps on a plan", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Task" }), { target: { value: "Add an annual toggle" } });
     expect(document.querySelector(".composer .est")?.textContent).toBe("No API charge");
   });
+
+  it("names no amount on the plan's own button either", async () => {
+    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page" }));
+    const fake = fakeBridge();
+    fake.agents.found = ["claude-code"];
+    render(<App bridge={fake.bridge} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Stack: Balanced" }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: /On my Claude plan/ }));
+    });
+    const task = screen.getByRole("textbox", { name: "Task" });
+    fireEvent.change(task, { target: { value: "Add an annual toggle" } });
+    await act(async () => {
+      fireEvent.keyDown(task, { key: "Enter" });
+    });
+    const costByRole = { scout: 0, plan: 0, build: 0, review: 0 };
+    fake.emit({
+      type: "result",
+      result: { status: "planned", plan: "1. Add it.", diff: "", review: "", checks: [], escalated: false, cost: 0, costByRole },
+    });
+    await act(async () => fake.exit(0));
+    expect(screen.getByRole("button", { name: "Build it" })).toBeTruthy();
+  });
 });
 
 describe("the price in a thread's box", () => {

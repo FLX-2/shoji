@@ -1,0 +1,48 @@
+name: Blank window
+on:
+  pull_request:
+    paths: [".github/workflows/blank.yml", "scripts/blank/**"]
+permissions: { contents: read, actions: read }
+concurrency: { group: blank, cancel-in-progress: true }
+jobs:
+  web:
+    runs-on: macos-26-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0, ref: "${{ github.head_ref }}" }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: swiftc -O scripts/blank/web.swift -o web
+      - run: |
+          mkdir pics
+          for at in v0.7.2 $(git log --first-parent --reverse --format=%h v0.7.2..origin/main -- src vite.config.ts) HEAD; do
+            git worktree add -q "../$at" "$at"
+            (cd "../$at" && pnpm install --frozen-lockfile --prefer-offline >/dev/null 2>&1 && npx vite build --outDir "$GITHUB_WORKSPACE/dists/$at" 2>&1 | tail -1)
+            echo "== $at $(git log -1 --format=%s "$at")"; ./web "dists/$at" "pics/$at.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: web, path: pics }
+  app:
+    runs-on: macos-26-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir pics
+          gh run download 52370640781 --name "shoji-macOS Intel" --dir new
+          v=$(hdiutil attach -nobrowse -readonly "$(find new -name '*.dmg')" | tail -1 | cut -f3)
+          ditto "$v/Shoji.app" /Applications/Shoji.app
+          log stream --level debug --predicate 'process == "Shoji" OR process CONTAINS "WebKit" OR process CONTAINS "WebContent"' > pics/log.txt &
+          sleep 2; open /Applications/Shoji.app; sleep 8; screencapture -x pics/1-open.png
+          osascript -e 'tell application "System Events" to tell process "Shoji" to set size of window 1 to {1100, 700}' || true
+          sleep 3; screencapture -x pics/2-resized.png
+          osascript -e 'tell application "Finder" to activate'; sleep 2; open /Applications/Shoji.app; sleep 3; screencapture -x pics/3-back.png
+          ps aux | grep -i webkit | head
+          kill %1; ls -la pics
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: app, path: pics }
