@@ -1,7 +1,17 @@
 import { spawnSync } from "node:child_process";
 
+/** How long a git command waits for another one to finish with the project. */
+const GIT_WAIT = 5000;
+
+/** Runs git, and again while another git command holds the project's index: the app reads the same copy for its views,
+ *  and a diff that couldn't mark new files would leave them out without a word. */
 function git(root: string, args: string[]) {
-  return spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 50_000_000, windowsHide: true });
+  const giveUp = Date.now() + GIT_WAIT;
+  for (;;) {
+    const out = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 50_000_000, windowsHide: true });
+    if (out.status === 0 || !out.stderr?.includes("index.lock") || Date.now() >= giveUp) return out;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  }
 }
 
 export function isGitRepo(root: string): boolean {

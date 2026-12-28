@@ -76,6 +76,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-28: A git command waits for another one, up to five seconds
+
+Area: runtime
+Compared: running a git command again while another holds the project's index; or one queue in the app for every git command; or views that read changes without touching the index.
+Chosen: running it again, every 50 ms for up to five seconds, in the app and in the runtime. A git that can't take the lock has changed nothing, so a second try is safe. It also covers what a queue in the app can't see: the runtime, the person's terminal and their editor. After five seconds the person still gets the same answer, with what to do about a lock left behind.
+Rejected: the queue, for that reason. Views that leave the index alone, which would need another way to show new files and to hold what Keep accepted.
+Evidence: tests in `src-tauri/src/lib.rs` and `runtime/test/git.test.ts` that fail without it; the Installed app check's failed Windows update on 4f43525.
+
 ## 2026-12-28: Look's themes are colours, under a sun and moon switch, and its sample goes
 
 Area: look

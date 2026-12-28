@@ -35,7 +35,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::Receiver;
@@ -998,11 +998,29 @@ fn git(repo: &str, args: &[&str]) -> Result<String, String> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    let out = command.output().map_err(no_git)?;
+    let out = in_turn(&mut command, GIT_WAIT).map_err(no_git)?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
         Err(plain_git(&String::from_utf8_lossy(&out.stderr)))
+    }
+}
+
+/// How long a git command waits for another one to finish with the project.
+const GIT_WAIT: Duration = Duration::from_secs(5);
+
+/// Runs a git command, and again while another one holds the project's index. Shoji's own views read changes with
+/// git, so an Accept pressed as a thread opens would otherwise meet them and fail. A git that can't take the lock
+/// has changed nothing, so trying again is safe.
+fn in_turn(command: &mut Command, wait: Duration) -> std::io::Result<std::process::Output> {
+    let give_up = Instant::now() + wait;
+    loop {
+        let out = command.output()?;
+        let busy = !out.status.success() && String::from_utf8_lossy(&out.stderr).contains("index.lock");
+        if !busy || Instant::now() >= give_up {
+            return Ok(out);
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
 }
 
@@ -1977,6 +1995,32 @@ mod tests {
         git(&root, &["add", "."]).unwrap();
         git(&root, &["-c", "user.name=t", "-c", "user.email=t@e", "commit", "-qm", "start"]).unwrap();
         root
+    }
+
+    #[test]
+    fn git_waits_for_another_git_command_to_finish() {
+        let root = repo("git-busy");
+        let lock = std::path::Path::new(&root).join(".git/index.lock");
+        fs::write(std::path::Path::new(&root).join("a.txt"), "changed\n").unwrap();
+        fs::write(&lock, "").unwrap();
+        let held = lock.clone();
+        let other = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            fs::remove_file(held).unwrap();
+        });
+        let branch = current_branch(&root).unwrap();
+        git(&root, &["config", "user.name", "t"]).unwrap();
+        git(&root, &["config", "user.email", "t@e"]).unwrap();
+        commit(&root, &branch, "Change a").unwrap();
+        other.join().unwrap();
+
+        // A lock nobody lets go of still ends in git's own answer.
+        fs::write(&lock, "").unwrap();
+        let mut add = Command::new("git");
+        add.args(["add", "."]).current_dir(&root);
+        let out = in_turn(&mut add, Duration::from_millis(120)).unwrap();
+        assert!(plain_git(&String::from_utf8_lossy(&out.stderr)).starts_with("Another git command is busy"));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
