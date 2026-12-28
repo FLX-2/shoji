@@ -77,17 +77,32 @@ function onMac() {
       run("hdiutil", ["detach", volume]);
     },
     version: () => run("defaults", ["read", `${app}/Contents/Info.plist`, "CFBundleShortVersionString"]),
-    open: () => run("open", [app]),
+    // Read while it opens, a WebKit window can stay blank, in 0.7.2 as much as now, so it's left alone to draw.
+    open: async () => {
+      run("open", [app]);
+      await wait(9000);
+    },
     close: async () => void run("osascript", ["-e", 'tell application "Shoji" to quit']),
     text: async () => run(ax, ["Shoji", "text"]),
     press: async (name) => run(ax, ["Shoji", "press", name]),
     shot: async (file) => run("screencapture", ["-x", file]),
+    /** The words can be read from a window that shows nothing, so the picture is looked at too. */
+    drawn: (file) => run(ax, ["Shoji", "drawn", file]),
   };
 }
 
 const app = windows ? onWindows() : onMac();
 let pictures = 0;
-const picture = async (name) => app.shot(join(out, `${String(++pictures).padStart(2, "0")}-${name}.png`)).catch((e) => say(`no picture: ${e.message.split("\n")[0]}`));
+async function picture(name) {
+  const file = join(out, `${String(++pictures).padStart(2, "0")}-${name}.png`);
+  const taken = await app.shot(file).then(() => true, (e) => say(`no picture: ${e.message.split("\n")[0]}`));
+  if (!taken || name === "failed" || !app.drawn) return;
+  try {
+    app.drawn(file);
+  } catch (e) {
+    throw new Error(`The window shows nothing at "${name}": ${e.stdout ?? e.message}`);
+  }
+}
 
 /** Waits until something is on the screen, and says what was there instead if it never comes. */
 async function until(wanted, seconds = 60) {
@@ -158,7 +173,7 @@ const steps = {
   async fresh() {
     app.install(option("new"));
     say(`installed ${app.version()}`);
-    app.open();
+    await app.open();
     await setUp();
     await task();
     await accept();
@@ -167,7 +182,7 @@ const steps = {
     app.install(option("old"));
     const old = app.version();
     say(`installed ${old}`);
-    app.open();
+    await app.open();
     await setUp();
     // The app's own update, from the published release, with its real signature.
     await until("is ready.", 60);
@@ -185,7 +200,7 @@ const steps = {
     await wait(3000);
     app.install(option("new"), true);
     say(`installed ${app.version()} over it`);
-    app.open();
+    await app.open();
     await until("follows you to your phone", 60);
     await picture("whats-new");
     // It opens on the thread that was left waiting, so there's nothing to look for.

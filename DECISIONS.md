@@ -79,7 +79,7 @@ Entries dated before 2026-12-15 were written on 2026-12-15 from the project's hi
 
 Area: release
 Compared: 1.0, held until a real task had been done in the installed app on Windows and on a Mac and an update from 0.7.2 had been tried; or 0.8, out as soon as it's built.
-Chosen: 1.0. A new look, the phone and several builders are the moment to say it, and it can be said once. If a check can't be made to pass, it goes out as 0.8. The checks are `scripts/installed/check.mjs`, run by the Installed app workflow, so every later release can have them too.
+Chosen: 1.0. A new look, the phone and several builders are the moment to say it, and it can be said once. A check that fails means a fault to fix, not another number. The checks are `scripts/installed/check.mjs`, run by the Installed app workflow, so every later release can have them too.
 Rejected: 0.8, which reads as one more update after 0.7. It was tapped on the card by mistake and taken back within minutes.
 Evidence: the Installed app runs on this pull request.
 

@@ -1,6 +1,7 @@
 // Reads and presses a Mac app's window the way VoiceOver does, since a WebKit window has no port to drive it by.
 //   ax <app name> text            every word in the window, a line each
 //   ax <app name> press <name>    presses the first enabled button whose name is, or starts with, <name>
+//   ax <app name> drawn <picture> whether a picture of the screen has more in its middle than a bare window
 import AppKit
 import ApplicationServices
 
@@ -35,7 +36,16 @@ func name(_ element: AXUIElement) -> [String] {
 }
 
 let root = AXUIElementCreateApplication(app.processIdentifier)
-if args[2] == "text" {
+if args[2] == "drawn" {
+  guard let picture = NSBitmapImageRep(data: try Data(contentsOf: URL(fileURLWithPath: args[3]))) else { print("no picture"); exit(6) }
+  var colours = Set<String>()
+  for x in stride(from: picture.pixelsWide / 4, to: picture.pixelsWide * 3 / 4, by: 3) {
+    for y in stride(from: picture.pixelsHigh / 6, to: picture.pixelsHigh * 3 / 4, by: 3) {
+      if let c = picture.colorAt(x: x, y: y) { colours.insert("\(Int(c.redComponent * 255)) \(Int(c.greenComponent * 255)) \(Int(c.blueComponent * 255))") }
+    }
+  }
+  print("\(colours.count) colours"); exit(colours.count > 40 ? 0 : 7)
+} else if args[2] == "text" {
   _ = walk(root, 0) { e, role in
     if role == "AXMenuBar" { return false }
     if role == "AXStaticText" { words(e, ["AXValue"]).forEach { print($0) } }
