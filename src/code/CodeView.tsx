@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { commentOn, isOn, type LineComment } from "./comments";
 import type { DiffLine, FileDiff, Hunk } from "./diff";
 import { highlight, languageOf } from "./syntax";
@@ -16,6 +16,9 @@ export interface CodeDrafts {
 }
 
 export const noDrafts = (): CodeDrafts => ({ edits: new Map(), comment: null });
+
+/** How far in a line's own code starts, in characters, a tab being two. Past 16 a narrow panel has no room to keep it. */
+const indentOf = (text: string) => Math.min(16, (/^[ \t]*/.exec(text)?.[0] ?? "").replaceAll("\t", "  ").length);
 
 /** A line of a diff by name, since the diff is read afresh each time. */
 const lineKey = (line: DiffLine) => `${line.kind}:${line.old ?? ""}:${line.new ?? ""}:${line.text}`;
@@ -462,7 +465,7 @@ export function HunkView({
               ) : (
                 <span className="ln">{line.new ?? ""}</span>
               )}
-              <span className="tx">
+              <span className="tx" style={{ "--in": indentOf(line.text) } as CSSProperties}>
                 {line.text
                   ? highlight(line.text, language).map((piece, n) =>
                       piece.kind === "plain" ? (

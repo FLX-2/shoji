@@ -3339,7 +3339,8 @@
   }
 }
 
-/* A line wider than the panel goes on under itself, two characters in, so nothing is read sideways. */
+/* A line wider than the panel goes on under itself, two characters in from where its own code starts (--in), so
+   nothing is read sideways and nesting still reads. */
 .codeview[data-wrap] .diff .l {
   min-width: 0;
 }
@@ -3347,8 +3348,8 @@
 .codeview[data-wrap] .diff .tx {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  padding-left: calc(12px + 2ch);
-  text-indent: -2ch;
+  padding-left: calc(12px + (var(--in, 0) + 2) * 1ch);
+  text-indent: calc((var(--in, 0) + 2) * -1ch);
 }
 
 .codeview[data-wrap] .editor {

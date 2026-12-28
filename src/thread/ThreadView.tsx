@@ -552,7 +552,7 @@ export function ThreadView({
   usePanelKeys(changePanel, panes, panel);
   const convo = useRef<HTMLDivElement>(null);
   const pane = useRef<HTMLElement>(null);
-  useGlide(convo, panel.open && !narrow);
+  useGlide(convo, panel.open && !narrow, ".tcol");
   useSlideOut(pane, panel.open, thread.id);
   useEffect(() => {
     if (panel.open) {
@@ -2277,6 +2277,7 @@ function TurnView({
                   index={i}
                   live={live}
                   asking={live && run.asking !== undefined}
+                  stopping={turn.stoppedByYou}
                   asksOnly={turn.kind === "question"}
                   stopsAtPlan={turn.stopsAtPlan}
                   failed={run.result?.status === "failed"}
@@ -2476,6 +2477,7 @@ function StepRow({
   index,
   live,
   asking,
+  stopping = false,
   asksOnly,
   stopsAtPlan,
   upTo,
@@ -2490,6 +2492,8 @@ function StepRow({
   live: boolean;
   /** The run is waiting for the person to answer, so its step rests rather than works. */
   asking: boolean;
+  /** The person pressed Stop, and the step is letting go. */
+  stopping?: boolean;
   /** It's a question's run, which ends at the answer. */
   asksOnly: boolean;
   /** The run ends once the plan is written, for the person to read. */
@@ -2589,7 +2593,7 @@ function StepRow({
           )}
         </div>
         {/* While the run waits on the person, the ask under the steps says so; the step only rests its mark. */}
-        {now && !asking && step.doing && <DoingLine doing={step.doing} context={step.context} />}
+        {now && !asking && step.doing && <DoingLine doing={step.doing} context={step.context} stopping={stopping} />}
         {step.escalation && (
           <p className="esc">
             Moved up to {labelOf(step.escalation.to)}. {step.escalation.reason}
@@ -2604,7 +2608,7 @@ function StepRow({
         ))}
         <Work step={step} showPlan={showPlan} onOpenFile={onOpenFile} />
         {/* How much is left: these always come next, whatever the step finds. */}
-        {now && next && <p className="then">{next}</p>}
+        {now && next && !stopping && <p className="then">{next}</p>}
       </div>
     </li>
   );
@@ -2622,7 +2626,7 @@ function Tick() {
 
 /** Under the working step: what it's doing this moment, such as reading a file or waiting on its model, and
  *  for how long once that passes a few seconds, so a slow step reads as working rather than stuck. */
-function DoingLine({ doing, context }: { doing: Doing; context?: StepView["context"] }) {
+function DoingLine({ doing, context, stopping = false }: { doing: Doing; context?: StepView["context"]; stopping?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!doing.at) return;
@@ -2631,13 +2635,13 @@ function DoingLine({ doing, context }: { doing: Doing; context?: StepView["conte
     return () => clearInterval(tick);
   }, [doing.at]);
   const seconds = doing.at ? Math.max(0, Math.floor((now - doing.at) / 1000)) : 0;
-  const label = doingLabel(doing);
+  const label = stopping ? "Stopping" : doingLabel(doing);
   return (
     <p className="doing">
       <span className="what" title={label}>
         {label}
       </span>
-      {seconds >= SHOW_AFTER && <span className="for">{clock(seconds)}</span>}
+      {!stopping && seconds >= SHOW_AFTER && <span className="for">{clock(seconds)}</span>}
       {context && <ContextMeter {...context} />}
     </p>
   );

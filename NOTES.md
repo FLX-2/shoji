@@ -15,6 +15,16 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-28: The 5.6 models and Fable 5.2, and four faults the last audit left
+
+Repeated: nothing.
+Generic: nothing.
+Missed:
+- Opus 5.6, Sonnet 5.6 and Fable 5.2 were out and Shoji didn't list them. Nothing in the repository notices a new model: it was found by looking for something else.
+- Holding the panel's slide at its first frame showed a second fault beside the one the audit named: the conversation read through the closing panel, which is slightly clear.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-26: The 0.7 film and today's screens on the website and README
 
 Repeated: nothing.

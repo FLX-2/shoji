@@ -573,10 +573,14 @@ export function useThreads(bridge: Bridge, allowedIn: (repo: string) => string[]
     [bridge, liveRun, shownKey, updateLast],
   );
 
-  /** Keeps a message for the shown thread to send once its run ends. */
+  /** Keeps a message for the shown thread to send once its run ends: last in line, or back at its place. */
   const queue = useCallback(
-    (text: string) => {
-      if (shownKey !== null) update(shownKey, (t) => ({ ...t, queued: [...(t.queued ?? []), text] }));
+    (text: string, at?: number) => {
+      if (shownKey === null) return;
+      update(shownKey, ({ queued = [], ...t }) => {
+        const place = at ?? queued.length;
+        return { ...t, queued: [...queued.slice(0, place), text, ...queued.slice(place)] };
+      });
     },
     [shownKey, update],
   );

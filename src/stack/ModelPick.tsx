@@ -8,7 +8,7 @@ const FILTER_FROM = 9;
 
 /** The list's own height at its tallest, the box and note around the models, and the least it keeps clear of the
  *  window's edge. */
-const LIST = 300;
+const LIST = 330;
 const AROUND = 76;
 const EDGE = 12;
 

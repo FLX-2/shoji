@@ -1723,7 +1723,12 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                     onRunChecks={runChecks}
                     onSteer={steer}
                     onQueue={queue}
-                    onUnqueue={unqueue}
+                    onUnqueue={(at) => {
+                      const text = at === undefined ? undefined : thread.queued?.[at];
+                      unqueue(at);
+                      // The words are the person's own, so one press doesn't lose them.
+                      if (text !== undefined) setNote({ text: "Took your message out of line", undo: () => queue(text, at) });
+                    }}
                     queueFirst={prefs.queueFirst}
                     routeForMe={prefs.routeForMe}
                     onKeepGoing={() => withinDay("Keeping this thread going", prefs.cap, () => keepGoing(prefs.cap))}

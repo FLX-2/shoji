@@ -33,7 +33,7 @@ describe("the model list", () => {
 
     applyCatalog(null);
     expect(MODELS).toEqual(BUILT_IN);
-    expect(pricesListed()).toBe("2026-11-12");
+    expect(pricesListed()).toBe("2026-12-28");
   });
 
   it("prices each call on Haiku by its own prompt's length, with cache reads and writes counted in it", () => {
@@ -100,7 +100,7 @@ describe("the model list", () => {
     const file = path.join(__dirname, "../../catalog/v2/models.json");
     const published = parseCatalog(JSON.parse(fs.readFileSync(file, "utf8")));
     expect(published.models).toEqual(BUILT_IN);
-    expect(published.updated).toBe("2026-11-12");
+    expect(published.updated).toBe("2026-12-28");
   });
 
   it("keeps v0.1's list to Anthropic's models, which is all v0.1 reads", () => {

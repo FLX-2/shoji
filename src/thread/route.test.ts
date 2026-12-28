@@ -64,7 +64,7 @@ describe("routing a message", () => {
 
   it("hands a message to a seat named first, on a model named with it", () => {
     expect(readMessage("@review on opus: is the toggle right?", reading("work"))).toEqual({
-      route: { kind: "review", model: "claude-opus-5-5" },
+      route: { kind: "review", model: "claude-opus-5-6" },
       text: "is the toggle right?",
     });
     expect(readMessage("@plan add a yearly price", reading("home"))).toEqual({
@@ -86,7 +86,7 @@ describe("routing a message", () => {
   });
 
   it("finds the newest model the person can reach by a few words of its name", () => {
-    expect(modelNamed("opus", claude)).toBe("claude-opus-5-5");
+    expect(modelNamed("opus", claude)).toBe("claude-opus-5-6");
     expect(modelNamed("Sonnet 5.5", claude)).toBe("claude-sonnet-5-5");
     expect(modelNamed("", claude)).toBeUndefined();
     expect(modelNamed("opus", () => false)).toBeUndefined();

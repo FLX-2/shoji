@@ -146,12 +146,12 @@ describe("routing from Home", () => {
   it("starts with a named seat on a named model, for that run only", async () => {
     const { fake, type, send, mark } = await home({ planFirst: false });
     type("@plan on sonnet: add a FAQ page");
-    expect(mark()).toEqual(["Full task on Sonnet 5.5 · Standard", "Full task · Plan on Sonnet 5.5"]);
+    expect(mark()).toEqual(["Full task on Sonnet 5.6 · Standard", "Full task · Plan on Sonnet 5.6"]);
     await send();
     expect(fake.calls.starts[0]).toMatchObject({ task: "add a FAQ page", ask: "add a FAQ page" });
     expect(fake.calls.starts[0].stack).toEqual({
       ...STACKS.balanced,
-      plan: { ...STACKS.balanced.plan, model: "claude-sonnet-5-5" },
+      plan: { ...STACKS.balanced.plan, model: "claude-sonnet-5-6" },
     });
   });
 });

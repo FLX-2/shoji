@@ -74,10 +74,13 @@ export interface LongPrompt {
 
 /** Listed prices on the day below. Cache writes cost 1.25x input. A downloaded catalog can add to these
  *  and change their prices, but never take one away. */
-const BUILT_IN_LISTED = "2026-11-12";
+const BUILT_IN_LISTED = "2026-12-28";
 
 export const BUILT_IN: Readonly<Record<string, ModelInfo>> = {
+  "claude-fable-5-2": { label: "Fable 5.2", input: 8, output: 40, cacheRead: 0.2 },
+  "claude-opus-5-6": { label: "Opus 5.6", input: 4, output: 20, cacheRead: 0.2 },
   "claude-opus-5-5": { label: "Opus 5.5", input: 4, output: 20, cacheRead: 0.2 },
+  "claude-sonnet-5-6": { label: "Sonnet 5.6", input: 2, output: 10, cacheRead: 0.1 },
   "claude-sonnet-5-5": { label: "Sonnet 5.5", input: 2, output: 10, cacheRead: 0.1 },
   "claude-haiku-5-5": {
     label: "Haiku 5.5",

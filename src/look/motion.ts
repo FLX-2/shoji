@@ -144,8 +144,9 @@ const tokenText = (name: string, fallback: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
 /** Eases a column to its new middle when `key` changes, as the conversation does when the side panel takes room
- *  beside it. A change of the window's size moves it at once. */
-export function useGlide(ref: RefObject<HTMLElement | null>, key: unknown) {
+ *  beside it. A change of the window's size moves it at once. `within` names the part of it that shows, which never
+ *  starts further left than the column does: the sidebar is there. */
+export function useGlide(ref: RefObject<HTMLElement | null>, key: unknown, within?: string) {
   const middle = useRef<number | null>(null);
   const was = useRef(key);
   // Where the page puts it, whatever slide it's in the middle of.
@@ -169,8 +170,11 @@ export function useGlide(ref: RefObject<HTMLElement | null>, key: unknown) {
     if (!el || from === null) return;
     const now = at(el);
     middle.current = now;
-    if (travels()) slideFrom(el, from - now, 0, "--d-panel", "--e-out");
-  }, [ref, key]);
+    if (!travels()) return;
+    const part = within ? el.querySelector(within) : null;
+    const room = part ? Math.max(0, part.getBoundingClientRect().left - el.getBoundingClientRect().left) : Infinity;
+    slideFrom(el, Math.max(from - now, -room), 0, "--d-panel", "--e-out");
+  }, [ref, key, within]);
 }
 
 /** Slides a part out over the edge it came in from, as a picture of itself: the part is gone from the page at once, so
@@ -199,6 +203,8 @@ export function useSlideOut(ref: RefObject<HTMLElement | null>, open: boolean, s
     copy.setAttribute("aria-hidden", "true");
     const { top, width, height } = gone.box;
     Object.assign(copy.style, { position: "fixed", top: `${top}px`, right: "0", width: `${width}px`, height: `${height}px`, zIndex: "5" });
+    // The conversation widens under it, and shouldn't read through.
+    copy.style.background = "var(--solid)";
     document.querySelector(".app")?.append(copy);
     const leave = copy.animate?.([{ transform: "none" }, { transform: "translateX(100%)" }], {
       duration: tokenMs("--d-panel", 360),

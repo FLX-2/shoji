@@ -73,6 +73,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-28: Opus 5.6, Sonnet 5.6 and Fable 5.2 join the list, and the default stack stays on 5.5 for now
+
+Area: scope
+Compared: adding the three to the list of models only, against also moving the default stack (Opus 5.5 plans, Sonnet 5.5 builds) to 5.6 at once. The 5.6 models cost the same as 5.5. All three ids are listed by Anthropic's API for the maintainer's key; no model was called.
+Chosen: the list only. The default is what the routing spike measured, and no run of Shoji on 5.6 has been seen yet. A draft that moves down to Sonnet, and doing a step again on another model, take the newest of a family.
+Rejected: moving the default without a run to show for it. Dropping 5.5, which saved stacks and old receipts name.
+Evidence: `evidence/proof/models-5-6/`; prices from platform.claude.com, read 2026-12-28.
+Follow-up: a small capped live check on 5.6 on the owner's word, which this waits for before it reaches people, since every installed copy reads `catalog/v2/models.json` from main.
+
 ## 2026-12-26: A sidebar row is two lines, and what didn't finish waits under Needs you
 
 Area: layout
