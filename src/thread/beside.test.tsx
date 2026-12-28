@@ -57,6 +57,8 @@ describe("two threads side by side", () => {
     await split();
     expect(names()).toEqual(["Fix the footer", "Add a FAQ"]);
     expect(here()).toBe("Add a FAQ");
+    // What's typed next goes to the thread whose name is lit.
+    expect(sides()[1]!.contains(document.activeElement)).toBe(true);
 
     // The other side goes, and the one the person is at has the page.
     await split();

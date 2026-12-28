@@ -645,8 +645,13 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     const held = threads.find((t) => t.id === id);
     const record = pastThreads.find((t) => t.id === id);
     setSection("threads");
-    if (held) openBeside(held, at);
-    else if (record) reopen(bridge, record, prefs.cap).then((past) => openBeside(past, at), failed);
+    // It's the one the person is at now, so the cursor goes to its box, as it does in a thread opened alone.
+    const put = (thread: Parameters<typeof openBeside>[0]) => {
+      openBeside(thread, at);
+      arrive();
+    };
+    if (held) put(held);
+    else if (record) reopen(bridge, record, prefs.cap).then(put, failed);
   };
   const [drag, setDrag] = useState<TabDrag | null>(null);
   /** Where a tab let go here would land: the half of the page it's over, or all of it when no thread is there. */

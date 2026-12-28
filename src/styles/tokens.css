@@ -308,26 +308,26 @@
 }
 
 [data-theme="light"][data-shade="straw"] {
-  --z0: #fffbec;
-  --z1: #fcf5e5;
-  --z2: #f6efdf;
-  --z3: #f5eede;
-  --z4: #dbd4c5;
-  --z5: #bab3a5;
-  --z6: #6c675e;
-  --z7: #5b564d;
-  --z8: #3e3a32;
-  --z9: #23211e;
-  --z10: #12110e;
-  --matte: #f3ecdc;
-  --solid: #fdf6e6;
-  --solid2: #f8f0e1;
-  --pane: rgba(253, 246, 230, 0.8);
-  --z0-rgb: 255, 251, 236;
-  --z1-rgb: 252, 245, 229;
-  --z2-rgb: 246, 239, 223;
-  --z3-rgb: 245, 238, 222;
-  --matte-rgb: 243, 236, 220;
+  --z0: #fffcf3;
+  --z1: #f9f5ec;
+  --z2: #f3efe6;
+  --z3: #f2eee5;
+  --z4: #d9d4cb;
+  --z5: #b8b3ab;
+  --z6: #6a6762;
+  --z7: #595651;
+  --z8: #3d3a35;
+  --z9: #22211f;
+  --z10: #12110f;
+  --matte: #f0ece3;
+  --solid: #faf6ed;
+  --solid2: #f5f1e8;
+  --pane: rgba(250, 246, 237, 0.8);
+  --z0-rgb: 255, 252, 243;
+  --z1-rgb: 249, 245, 236;
+  --z2-rgb: 243, 239, 230;
+  --z3-rgb: 242, 238, 229;
+  --matte-rgb: 240, 236, 227;
 }
 
 /* High contrast: the quiet words and the lines step towards the ink. */
