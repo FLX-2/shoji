@@ -23,6 +23,14 @@ Missed: nothing. The line was held back until 0.7.2 was published, so the page n
 Too much: three timed checks for the release found nothing. Waiting for the owner's word would have done.
 Asked for: nothing.
 
+## 2026-12-28: Shoji 0.8, its number and its words
+
+Repeated: nothing.
+Generic: nothing.
+Missed: the note an updated app shows once had no words for 0.8, and no check says so. Found by searching for the old number.
+Too much: nothing.
+Asked for: the number, picked from two.
+
 ## 2026-12-28: Mac builds that don't wait for each other
 
 Repeated: re-running cancelled Mac jobs by hand, all day.

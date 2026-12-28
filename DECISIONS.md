@@ -75,6 +75,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-28: The big release is Shoji 0.8
+
+Area: release
+Compared: 1.0, held until a real task had been done on a Mac and on Windows and an update from 0.7.2 had been tried; or 0.8, out as soon as it's built.
+Chosen: 0.8, the owner's pick. The number goes up by one, as it has for every release with something new in it, and nothing waits.
+Rejected: 1.0, which was recommended. It promises that the installed app has been tried on each system, and that is still to do.
+Follow-up: the three checks stay worth doing, and 1.0 stays free for when they're done.
+
 ## 2026-12-28: The Intel Mac app is built on an Intel Mac
 
 Area: release
