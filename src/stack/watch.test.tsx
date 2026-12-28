@@ -34,8 +34,8 @@ function task(
   const at = now - daysAgo * DAY;
   const id = ++ids;
   const calls = [
-    call("plan", "claude-opus-5-5", planSeconds, 0.05, at),
-    call("build", "claude-sonnet-5-5", 30, buildCost, at + 1000),
+    call("plan", "claude-opus-5-6", planSeconds, 0.05, at),
+    call("build", "claude-sonnet-5-6", 30, buildCost, at + 1000),
   ];
   return {
     id,
@@ -75,8 +75,8 @@ describe("watching the stack for regressions", () => {
     expect(regressions).toEqual([
       {
         role: "plan",
-        model: "claude-opus-5-5",
-        headline: "Opus 5.5 got slower at planning",
+        model: "claude-opus-5-6",
+        headline: "Opus 5.6 got slower at planning",
         detail: "Plan steps take about 40% longer since 24 Oct. Cost is unchanged.",
       },
     ]);
@@ -86,7 +86,7 @@ describe("watching the stack for regressions", () => {
     const recent = RECENT_DAYS.map((d, i) => task(d, { changes: i < 3 }));
     const { regressions } = watch([...weeks(6, BEFORE_DAYS), ...recent], STACKS.balanced, NOW);
     // Acceptance belongs to the whole thread, and is put down to the model that built it.
-    expect(regressions.map((r) => r.headline)).toEqual(["Sonnet 5.5 got worse at building"]);
+    expect(regressions.map((r) => r.headline)).toEqual(["Sonnet 5.6 got worse at building"]);
     expect(regressions[0].detail).toBe(
       "3 of 6 threads it built were accepted first try since 24 Oct, against 6 of 6 before. Time and cost are unchanged.",
     );
@@ -124,7 +124,7 @@ describe("the Watching row", () => {
     const before = BEFORE_DAYS.map((d) => task(d, { now }));
     await openStack([...before, ...RECENT_DAYS.map((d) => task(d, { now, buildCost: 0.2 }))]);
     expect(screen.getByRole("heading", { name: "Watching" })).toBeTruthy();
-    expect(screen.getByText("Sonnet 5.5 costs more for building")).toBeTruthy();
+    expect(screen.getByText("Sonnet 5.6 costs more for building")).toBeTruthy();
     expect(screen.getByText(/^Build steps cost about 100% more since/)).toBeTruthy();
     cleanup();
 

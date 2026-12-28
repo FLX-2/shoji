@@ -18,14 +18,8 @@ import { type McpServer, parseMcpServers } from "../../runtime/src/mcpConfig";
 import { DEFAULT_PRIVATE } from "../../runtime/src/private";
 import type { Stack } from "../../runtime/src/stack";
 import type { KeyedProvider, KeyStatus } from "../bridge";
-import {
-  AccentRow,
-  DensityRow,
-  MotionRow,
-  SwitchRow,
-  TextSizeRow,
-  ThemeRow,
-} from "../look/LookRows";
+import { LookPage } from "../look/LookPage";
+import { SwitchRow } from "./SwitchRow";
 import { listedDay } from "../stack/catalog";
 import { describeStack } from "../stack/lock";
 import { fileName } from "../thread/useThread";
@@ -36,6 +30,7 @@ import { formatBytes } from "./size";
 
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 import type { Prefs } from "./prefs";
+import { ProviderMark } from "./ProviderMark";
 
 interface SettingsViewProps {
   page: SettingsPage;
@@ -45,6 +40,8 @@ interface SettingsViewProps {
   /** Closes Settings, back to what was on show before it opened. */
   onClose: () => void;
   prefs: Prefs;
+  /** The theme Shoji draws in now, which Match system leaves to the system. */
+  theme: "dark" | "light";
   onChange: (change: Partial<Prefs>) => void;
   stack: Stack;
   onOpenStack: () => void;
@@ -145,6 +142,7 @@ export function SettingsView({
   at,
   onClose,
   prefs,
+  theme,
   onChange,
   stack,
   onOpenStack,
@@ -242,7 +240,9 @@ export function SettingsView({
         </div>
         <div className="settings" ref={pane}>
           <div className="swrap">
-            {shown.id === "shortcuts" ? (
+            {shown.id === "look" ? (
+              <LookPage prefs={prefs} theme={theme} onChange={onChange} />
+            ) : shown.id === "shortcuts" ? (
               <Shortcuts />
             ) : shown.id === "models" ? (
               <>
@@ -373,15 +373,6 @@ export function SettingsView({
               </>
             ) : (
               <div className="card">
-                {shown.id === "look" && (
-                  <>
-                    <ThemeRow prefs={prefs} onChange={onChange} />
-                    <MotionRow prefs={prefs} onChange={onChange} />
-                    <AccentRow prefs={prefs} onChange={onChange} />
-                    <DensityRow prefs={prefs} onChange={onChange} />
-                    <TextSizeRow prefs={prefs} onChange={onChange} />
-                  </>
-                )}
                 {shown.id === "interface" && (
                   <>
                     <SwitchRow
@@ -560,7 +551,8 @@ export function KeyRow({
     );
 
   return (
-    <div className="srow">
+    <div className="srow marked">
+      <ProviderMark of={provider === "anthropic" ? "claude" : provider} />
       <label htmlFor={field}>
         <b>{name} API key</b>
         <span className="d">

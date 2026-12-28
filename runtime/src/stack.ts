@@ -12,19 +12,19 @@ export interface Seat {
 export type Stack = Record<Role, Seat>;
 
 export const STACKS = {
-  /** The routing spike's winner: 55% cheaper per accepted task than Opus alone. */
+  /** The routing spike's winner, 55% cheaper per accepted task than Opus alone, on the models that came after. */
   balanced: {
     scout: { model: "claude-haiku-5-5", effort: "low" },
-    plan: { model: "claude-opus-5-5", effort: "medium" },
-    build: { model: "claude-sonnet-5-5", effort: "medium" },
+    plan: { model: "claude-opus-5-6", effort: "medium" },
+    build: { model: "claude-sonnet-5-6", effort: "medium" },
     review: { model: "claude-haiku-5-5", effort: "low" },
   },
   /** One strong model everywhere, the baseline that receipts compare against. */
   opus: {
-    scout: { model: "claude-opus-5-5", effort: "medium" },
-    plan: { model: "claude-opus-5-5", effort: "medium" },
-    build: { model: "claude-opus-5-5", effort: "medium" },
-    review: { model: "claude-opus-5-5", effort: "medium" },
+    scout: { model: "claude-opus-5-6", effort: "medium" },
+    plan: { model: "claude-opus-5-6", effort: "medium" },
+    build: { model: "claude-opus-5-6", effort: "medium" },
+    review: { model: "claude-opus-5-6", effort: "medium" },
   },
   /** For development: every role on Haiku, at fractions of a cent per task. */
   haiku: {

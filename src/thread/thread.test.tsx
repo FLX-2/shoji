@@ -9,8 +9,8 @@ import type { LedgerThread } from "../bridge";
 import { fakeBridge } from "../test/fakeBridge";
 import { foldRun, formatCost, stepLabel } from "./fold";
 
-const OPUS = "claude-opus-5-5";
-const SONNET = "claude-sonnet-5-5";
+const OPUS = "claude-opus-5-6";
+const SONNET = "claude-sonnet-5-6";
 const HAIKU = "claude-haiku-5-5";
 
 const ledgerCall = {
@@ -191,7 +191,7 @@ describe("a thread in the app", () => {
     // Only the step being worked on carries the working mark.
     expect(steps[1].querySelector(".c .working")).toBeTruthy();
     expect(steps[0].querySelector(".working")).toBeNull();
-    expect(document.querySelector(".stage")?.textContent).toContain("Planning the change · Opus 5.5");
+    expect(document.querySelector(".stage")?.textContent).toContain("Planning the change · Opus 5.6");
   });
 
   it("marks the step a failed run ended on with a still cross", async () => {
@@ -243,11 +243,16 @@ describe("a thread in the app", () => {
 
   it("stops the run when asked", async () => {
     const fake = await startThread();
-    fake.emit(running("scout", "scout", HAIKU));
+    fake.emit(running("scout", "scout", HAIKU), { type: "doing", step: "scout", what: "thinking", at: Date.now() - 42_000 });
+    expect(document.querySelector(".doing")?.textContent).toContain("Thinking");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     });
     expect(fake.calls.stops).toBe(1);
+    // Until it has let go, the step says so, and nothing says what would have come next.
+    expect(document.querySelector(".doing .what")?.textContent).toBe("Stopping");
+    expect(document.querySelector(".doing .for")).toBeNull();
+    expect(document.querySelector(".then")).toBeNull();
 
     fake.exit(null);
     expect(document.querySelector(".app")?.getAttribute("data-state")).toBe("idle");
@@ -279,7 +284,7 @@ describe("a thread in the app", () => {
     fireEvent.change(notes, { target: { value: "Make the badge smaller" } });
     // The words read as a change, built on top of the work, and the box says so before it's sent.
     expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Change · Standard");
-    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Change · Build on Sonnet 5.5. ");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Change · Build on Sonnet 5.6. ");
     await act(async () => {
       fireEvent.keyDown(notes, { key: "Enter" });
     });
@@ -320,6 +325,12 @@ describe("a thread in the app", () => {
     expect(fake.calls.steers.length).toBe(1);
     expect(document.querySelector(".tray .msg:not(.on)")?.textContent).toBe("Next: “Make the badge smaller”×");
 
+    // Taken out of line by a press, its words come back with Undo.
+    fireEvent.click(screen.getByRole("button", { name: "Take “Make the badge smaller” out of line" }));
+    expect(document.querySelector(".tray")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(document.querySelector(".tray .msg:not(.on)")?.textContent).toBe("Next: “Make the badge smaller”×");
+
     // When the run ends by itself, what waited goes on as the next message, by the route its words take.
     fake.emit(result("ready", 0.12));
     await act(async () => fake.exit(0));
@@ -352,7 +363,7 @@ describe("a thread in the app", () => {
         branch: "shoji/thread",
         message:
           "Add an annual toggle to the pricing cards\n\n" +
-          "Shoji-Models: Opus 5.5 plan; Sonnet 5.5 build; Haiku 5.5 review",
+          "Shoji-Models: Opus 5.6 plan; Sonnet 5.6 build; Haiku 5.5 review",
         thread: 1,
       },
     ]);
@@ -429,13 +440,13 @@ describe("a thread in the app", () => {
     await act(async () => fake.exit(0));
     const box = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "@review on opus: is the toggle keyboard friendly?" } });
-    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Review again on Opus 5.5 · Standard");
-    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Review again · Review on Opus 5.5. ");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Review again on Opus 5.6 · Standard");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Review again · Review on Opus 5.6. ");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });
     expect(fake.calls.starts[1].changes).toMatchObject({ kind: "review", notes: "is the toggle keyboard friendly?" });
-    expect(fake.calls.starts[1].stack).toEqual({ ...STACKS.balanced, review: { ...STACKS.balanced.review, model: OPUS } });
+    expect(fake.calls.starts[1].stack).toEqual({ ...STACKS.balanced, review: { ...STACKS.balanced.review, model: "claude-opus-5-6" } });
     fake.emit(result("ready", 0.01));
     await act(async () => fake.exit(0));
     // The next message runs on the thread's own stack again.
@@ -454,7 +465,7 @@ describe("a thread in the app", () => {
     fireEvent.change(box, { target: { value: "The badge looks too big" } });
     const how = () => screen.getByRole("button", { name: /^How this is sent/ });
     expect(how().textContent).toBe("Change · Standard");
-    expect(how().title).toMatch(/^Change · Build on Sonnet 5\.5\. /);
+    expect(how().title).toMatch(/^Change · Build on Sonnet 5\.6\. /);
     fireEvent.click(how());
     fireEvent.click(screen.getByRole("menuitemradio", { name: /^Answer/ }));
     // An answer comes out the same on any tier, so none is named.
@@ -585,7 +596,7 @@ describe("a thread in the app", () => {
     const notes = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(notes, { target: { value: "Keep the monthly price visible" } });
     expect(document.querySelector<HTMLElement>(".ctl.how")!.textContent).toBe("Rethink the plan · Standard");
-    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Rethink the plan · Plan on Opus 5.5. ");
+    expect(document.querySelector<HTMLElement>(".ctl.how")!.title).toContain("Rethink the plan · Plan on Opus 5.6. ");
     await act(async () => {
       fireEvent.keyDown(notes, { key: "Enter" });
     });

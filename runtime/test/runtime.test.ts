@@ -25,7 +25,7 @@ describe("cost", () => {
   it("prices input, output and cache at the listed rates", () => {
     // Opus: 1M in at $4, 100k out at $20/M, 1M cache reads at $0.20, 100k cache writes at 1.25 x $4.
     const cost = costOf(
-      "claude-opus-5-5",
+      "claude-opus-5-6",
       usage({ input_tokens: 1e6, output_tokens: 1e5, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e5 }),
     );
     expect(cost).toBeCloseTo(4 + 2 + 0.2 + 0.5);
@@ -143,8 +143,8 @@ describe("thread pipeline", () => {
     const models = Object.fromEntries(provider.requests.map((r) => [roleOf(r), r.model]));
     expect(models).toEqual({
       scout: "claude-haiku-5-5",
-      planner: "claude-opus-5-5",
-      builder: "claude-sonnet-5-5",
+      planner: "claude-opus-5-6",
+      builder: "claude-sonnet-5-6",
       reviewer: "claude-haiku-5-5",
     });
     const steps = events.flatMap((e) => (e.type === "step" && e.status === "running" ? [e.step] : []));
@@ -206,16 +206,16 @@ describe("thread pipeline", () => {
 
   it("moves the build up to the plan model after checks fail twice", async () => {
     // Only the plan model writes a passing build.
-    const provider = team((request) => request.model === "claude-opus-5-5");
+    const provider = team((request) => request.model === "claude-opus-5-6");
     const { result, events } = await run(provider, 1, undefined, [UNBROKEN]);
 
     expect(result.status).toBe("ready");
     expect(result.escalated).toBe(true);
     const escalation = events.find((e) => e.type === "escalate");
-    expect(escalation).toMatchObject({ from: "claude-sonnet-5-5", to: "claude-opus-5-5" });
+    expect(escalation).toMatchObject({ from: "claude-sonnet-5-6", to: "claude-opus-5-6" });
     const builders = provider.requests.filter((r) => roleOf(r) === "builder").map((r) => r.model);
-    expect(builders).toContain("claude-opus-5-5");
-    expect(builders.filter((m) => m === "claude-sonnet-5-5").length).toBeGreaterThan(0);
+    expect(builders).toContain("claude-opus-5-6");
+    expect(builders.filter((m) => m === "claude-sonnet-5-6").length).toBeGreaterThan(0);
   });
 
   it("reports needs-work when the reviewer keeps asking for fixes", async () => {

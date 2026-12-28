@@ -19,8 +19,8 @@ describe("testing a stack", () => {
     // Scout and Review share Haiku at low effort, so three calls cover four roles.
     expect(provider.requests.map((r) => `${r.model} ${r.effort}`).sort()).toEqual([
       "claude-haiku-5-5 low",
-      "claude-opus-5-5 medium",
-      "claude-sonnet-5-5 medium",
+      "claude-opus-5-6 medium",
+      "claude-sonnet-5-6 medium",
     ]);
     expect(provider.requests.every((r) => r.tools?.length === 1 && r.maxTokens <= 256)).toBe(true);
     expect(seats(events).sort()).toEqual(["build answered", "plan answered", "review answered", "scout answered"]);

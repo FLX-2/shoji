@@ -112,6 +112,10 @@ interface ThreadViewProps {
   onOpenThread?: (thread: number) => void;
   /** Set on a race's winner: throws away the other entrants' work. */
   onDiscardOthers?: () => void;
+  /** The person is at this thread, so the keys are its. False for the other of two side by side. */
+  active?: boolean;
+  /** It shares the page with another thread, so its side panel lies over it. */
+  tight?: boolean;
   /** The person opened this thread in place of another, so it swaps in with a short fade. */
   swap?: boolean;
   thread: Thread;
@@ -433,6 +437,8 @@ export function ThreadView({
   onHandEdit,
   show,
   onShown,
+  active = true,
+  tight = false,
 }: ThreadViewProps) {
   // How it was left, read once: from here on this view is what keeps it.
   const [left] = useState(() => (thread.id === undefined ? undefined : kept?.get(thread.id)));
@@ -525,7 +531,7 @@ export function ThreadView({
   // The side panel with Code, Preview and Terminal. It opens on Code until another tab is picked.
   const [panel, setPanel] = useState<Panel>(left?.panel ?? { open: false, tab: "code" });
   // In a narrow window it lies over the conversation: one thing at a time, and Esc puts it away.
-  const narrow = useNarrow();
+  const narrow = useNarrow() || tight;
   const over = narrow && panel.open;
   // The turn in which the person last closed the panel: until the next turn, it doesn't open by itself.
   const closedIn = useRef(left?.closedIn ?? -1);
@@ -549,11 +555,21 @@ export function ThreadView({
   // Ask goes to the ledger with the thread, so it's there once the thread has started, until its work is thrown away.
   const panes = onAside && thread.id !== undefined && !thread.discarded ? PANES : PANES_WITHOUT_ASK;
   const tab = panes.some((p) => p.id === panel.tab) ? panel.tab : "code";
-  usePanelKeys(changePanel, panes, panel);
+  usePanelKeys(changePanel, panes, panel, active);
   const convo = useRef<HTMLDivElement>(null);
   const pane = useRef<HTMLElement>(null);
-  useGlide(convo, panel.open && !narrow);
-  useSlideOut(pane, panel.open, thread.id);
+  // What finds the panel by name means the thread the person is at.
+  const panelId = active ? "side-panel" : "side-panel-beside";
+  useGlide(convo, `${panel.open && !narrow}:${tight}`, ".tcol");
+  useSlideOut(pane, panel.open, `${thread.id}:${tight}`);
+  // Beside another thread an open panel would cover this one, so it's put by, and comes back with the room.
+  const putBy = useRef(false);
+  useLayoutEffect(() => {
+    if (!tight && !putBy.current) return;
+    if (tight) putBy.current = panel.open;
+    setPanel((now) => ({ ...now, open: !tight }));
+    if (!tight) putBy.current = false;
+  }, [tight]);
   useEffect(() => {
     if (panel.open) {
       if (!goIn.current) return;
@@ -573,7 +589,7 @@ export function ThreadView({
   const walking = useRef(false);
   const closePanel = useCallback(() => changePanel((now) => ({ ...now, open: false })), [changePanel]);
   useEffect(() => {
-    if (!over) return;
+    if (!over || !active) return;
     const onKey = (e: KeyboardEvent) => {
       // What's half written in the panel is kept, so Esc closes it from there too. A comment on a line closes first.
       const at = e.target as HTMLElement;
@@ -585,7 +601,7 @@ export function ThreadView({
     // Before the app's own Esc, which would stop the run.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [over, closePanel]);
+  }, [over, active, closePanel]);
   useEffect(() => {
     if (!show) return;
     changePanel({ open: true, tab: show });
@@ -598,10 +614,11 @@ export function ThreadView({
   // Ctrl+Enter (⌘Enter) presses the filled button, whatever it is just then. While something is written none is
   // filled, and the keys belong to the box.
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || !(MAC ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey || e.repeat || e.isComposing) return;
       if (document.querySelector('[role="dialog"], [role="menu"]')) return;
-      const lead = document.querySelector<HTMLButtonElement>(".convo > .review .btn.solid:not(:disabled)");
+      const lead = convo.current?.querySelector<HTMLButtonElement>(":scope > .review .btn.solid:not(:disabled)");
       if (!lead) return;
       e.preventDefault();
       e.stopPropagation();
@@ -610,7 +627,7 @@ export function ThreadView({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  }, [active]);
   const [panelWidth, setPanelWidth] = usePanelWidth();
   // Held here so the chosen file outlives closing Code.
   const [chosenFile, setChosenFile] = useState<string | null>(left?.file ?? null);
@@ -1435,7 +1452,7 @@ export function ThreadView({
                 className="ptoggle"
                 aria-label="Side panel"
                 aria-pressed={panel.open}
-                aria-controls="side-panel"
+                aria-controls={panelId}
                 title={
                   panel.open
                     ? `Close the side panel (${SHORTCUT}1)`
@@ -1861,7 +1878,7 @@ export function ThreadView({
       {panel.open && (
         <Arriving>
           {(arrived) => (
-            <aside ref={pane} className={arrived ? "tpane slide" : "tpane"} id="side-panel" aria-label="Side panel">
+            <aside ref={pane} className={arrived ? "tpane slide" : "tpane"} id={panelId} aria-label="Side panel">
               <PanelResizer width={panelWidth} onWidth={setPanelWidth} />
               <div className="tph solid">
                 <div
@@ -1917,7 +1934,7 @@ export function ThreadView({
               <div
                 className="tpv"
                 role="tabpanel"
-                id="side-panel-view"
+                id={`${panelId}-view`}
                 aria-label={panes.find((p) => p.id === tab)!.label}
               >
                 {tab === "code" && (
@@ -2277,6 +2294,7 @@ function TurnView({
                   index={i}
                   live={live}
                   asking={live && run.asking !== undefined}
+                  stopping={turn.stoppedByYou}
                   asksOnly={turn.kind === "question"}
                   stopsAtPlan={turn.stopsAtPlan}
                   failed={run.result?.status === "failed"}
@@ -2476,6 +2494,7 @@ function StepRow({
   index,
   live,
   asking,
+  stopping = false,
   asksOnly,
   stopsAtPlan,
   upTo,
@@ -2490,6 +2509,8 @@ function StepRow({
   live: boolean;
   /** The run is waiting for the person to answer, so its step rests rather than works. */
   asking: boolean;
+  /** The person pressed Stop, and the step is letting go. */
+  stopping?: boolean;
   /** It's a question's run, which ends at the answer. */
   asksOnly: boolean;
   /** The run ends once the plan is written, for the person to read. */
@@ -2589,7 +2610,7 @@ function StepRow({
           )}
         </div>
         {/* While the run waits on the person, the ask under the steps says so; the step only rests its mark. */}
-        {now && !asking && step.doing && <DoingLine doing={step.doing} context={step.context} />}
+        {now && !asking && step.doing && <DoingLine doing={step.doing} context={step.context} stopping={stopping} />}
         {step.escalation && (
           <p className="esc">
             Moved up to {labelOf(step.escalation.to)}. {step.escalation.reason}
@@ -2604,7 +2625,7 @@ function StepRow({
         ))}
         <Work step={step} showPlan={showPlan} onOpenFile={onOpenFile} />
         {/* How much is left: these always come next, whatever the step finds. */}
-        {now && next && <p className="then">{next}</p>}
+        {now && next && !stopping && <p className="then">{next}</p>}
       </div>
     </li>
   );
@@ -2622,7 +2643,7 @@ function Tick() {
 
 /** Under the working step: what it's doing this moment, such as reading a file or waiting on its model, and
  *  for how long once that passes a few seconds, so a slow step reads as working rather than stuck. */
-function DoingLine({ doing, context }: { doing: Doing; context?: StepView["context"] }) {
+function DoingLine({ doing, context, stopping = false }: { doing: Doing; context?: StepView["context"]; stopping?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!doing.at) return;
@@ -2631,13 +2652,13 @@ function DoingLine({ doing, context }: { doing: Doing; context?: StepView["conte
     return () => clearInterval(tick);
   }, [doing.at]);
   const seconds = doing.at ? Math.max(0, Math.floor((now - doing.at) / 1000)) : 0;
-  const label = doingLabel(doing);
+  const label = stopping ? "Stopping" : doingLabel(doing);
   return (
     <p className="doing">
       <span className="what" title={label}>
         {label}
       </span>
-      {seconds >= SHOW_AFTER && <span className="for">{clock(seconds)}</span>}
+      {!stopping && seconds >= SHOW_AFTER && <span className="for">{clock(seconds)}</span>}
       {context && <ContextMeter {...context} />}
     </p>
   );
@@ -3260,8 +3281,14 @@ function intoPanel(tab: Pane) {
 
 /** Ctrl+2 to Ctrl+5 (⌘ on a Mac) open the side panel on Code, Preview, Terminal or Ask, or go into it when it's
  *  already there. From inside it they close it, and so does Ctrl+1 from anywhere. */
-function usePanelKeys(setPanel: (change: SetStateAction<Panel>) => void, panes: typeof PANES, panel: Panel) {
+function usePanelKeys(
+  setPanel: (change: SetStateAction<Panel>) => void,
+  panes: typeof PANES,
+  panel: Panel,
+  active: boolean,
+) {
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(MAC ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;
       const tab = panes.find((p) => p.key === e.key)?.id;
@@ -3275,7 +3302,7 @@ function usePanelKeys(setPanel: (change: SetStateAction<Panel>) => void, panes: 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setPanel, panes, panel]);
+  }, [setPanel, panes, panel, active]);
 }
 
 /** Calls `onRise` after a draw in which `value` went up. */

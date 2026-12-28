@@ -121,7 +121,14 @@ export function localModel(name: string): [ModelId, ModelInfo] {
 /** The models each of the person's agents can run, by the id its maker's API knows them by. Codex offers what the
  *  person's ChatGPT plan does; one the plan lacks says so when its step starts. */
 export const AGENT_MODELS: Readonly<Record<"claude-code" | "codex", readonly string[]>> = {
-  "claude-code": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+  "claude-code": [
+    "claude-fable-5-2",
+    "claude-opus-5-6",
+    "claude-opus-5-5",
+    "claude-sonnet-5-6",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+  ],
   codex: ["gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
 };
 

@@ -40,6 +40,8 @@ Likes:
 - Everything intentional and equally intuitive: feature-rich, but the user always knows where to look.
 - Customization: every effect, motion and accent can be turned off.
 - The workspace window on the identity page: solid title bar, small centred lockup, a running dot on the right.
+- An action looks like one: "not noticeable" and "kind of tucked right under" was the owner's word on a small outlined Run trial (2026-12-28).
+- Settings pages that keep pace with the app: Look "stayed the same" while everything around it grew, and wanted "some love" and "customizability" (2026-12-28).
 - Motion that is slow and smooth. The owner liked the motion after the 2026-12-10 council on the Mac build.
 - For the 2026-12 revamp, T3 Code's UI is the owner's favourite reference.
 - Revamp round 1 (2026-12-16), direction A "Quiet control" (one sidebar grouped by what needs the person, no rail, roomy composer, diff in a side pane): "A's base is solid." The way forward is "A's base, some inspirations from C, and an integration of D's tab feature somehow. But everything should remain pretty close to A." C is "Route and receipt" (the route as a line of steps with their models, a receipt beside the work); D's tab feature is open threads as tabs.
@@ -72,6 +74,60 @@ Dislikes:
 ---
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
+
+## 2026-12-28: The big release carries the phone, two threads side by side and several builders
+
+Area: scope
+Compared: four additions drawn at real size on one page: Shoji on the person's phone, two threads side by side, one plan built by several builders at once, and a stack that suggests cheaper models from the person's own receipts.
+Chosen: the first three, by the owner: "love all these. lets do every. single. one. except the 'thriftiest'". With them, "updating it accordingly to have the latest models".
+Rejected: the stack that learns from receipts.
+Evidence: `evidence/options/big-release-2026-12/`.
+Follow-up: several builders needs a paid test before it ships. The owner's pick covers up to $3 of tests in all.
+
+## 2026-12-28: The default stack moves to Opus 5.6 and Sonnet 5.6
+
+Area: scope
+Compared: adding Opus 5.6, Sonnet 5.6 and Fable 5.2 to the list only, against also moving the default to 5.6. The 5.6 models cost the same per token as 5.5. One small task, a discount function with tests, ran live three times: on 5.5 it cost $0.0568, on 5.6 $0.0444, and with Fable 5.2 planning and Opus 5.6 building $0.1073. Every run passed its checks and was approved by the review.
+Chosen: the list and the default, on the owner's word. A stack someone saved stays as they saved it. Threads from before stack.lock are still compared against the 5.5 models they ran on, and receipts call that stack "Balanced, on the 5.5 models".
+Rejected: dropping 5.5, which saved stacks and old receipts name.
+Evidence: `evidence/proof/models-5-6/`; prices from platform.claude.com, read 2026-12-28.
+Follow-up: three runs of one task show that it works, not that it is better. The routing spike hasn't been repeated on 5.6, so its 55% stays a figure about 5.5. Opus 5.6 and Fable 5.2 need an organization that keeps data for 30 days (`docs/guide.md`).
+
+## 2026-12-28: Two threads stand on one shared edge
+
+Area: layout
+Compared: how to put a second thread on the page (drag its tab, a menu item, a key), and where its controls go: the title bar for the side the person is at, or a head on each side.
+Chosen: all three ways in, since a drag alone can't be done from the keyboard. A head on each side, so nothing in the title bar changes meaning as the focus moves. The side panel lies over its own side's conversation. Two is the most, and below 1200 px one has the page.
+Rejected: a split of three or more, which leaves columns too narrow to read. Dragging the shared edge, until someone asks: the halves match the mark's two panels.
+Evidence: `evidence/proof/side-by-side/`.
+Follow-up: none.
+
+## 2026-12-28: Look gets an accent, shades, type, width, corners and contrast
+
+Area: brand
+Compared: what an accent may colour. Only the button that moves the work on; that and the marks of a pick and of the keyboard's place; or surfaces as well.
+Chosen: the second, asked for by the owner: "Let's give the accent color too... Let's add some customizability into Shoji." Six pigments beside Ink, each mixed for the dark and for paper at one lightness, and any colour of the person's own, moved only as far as its words and lines need to reach 4.5:1. What was called Accent is now Running light, and keeps its one meaning. Each theme has four shades, held to the same contrast. A sample of a thread stands on top, since Settings shows no running step or code of its own.
+Rejected: tinted surfaces, which fight the running light and the outcome colours. A red or a green accent among those offered. Ready-made themes that set everything at once: the parts are few enough to pick.
+Evidence: `evidence/proof/look/`.
+Follow-up: the owner hasn't seen the set of accents and shades yet.
+
+## 2026-12-28: Providers show their own marks, in ink
+
+Area: brand
+Compared: each provider's mark in its brand's colours, against one ink.
+Chosen: one ink, in Settings beside each connection and in Stack beside each model. The owner asked for the icons "so immediately what jumps to you is these other AI providers' icons". Claude's orange beside the running light would read as something running.
+Rejected: brand colours. The marks on every step of a thread, which already names its model.
+Evidence: `evidence/proof/provider-marks/`.
+Follow-up: Anthropic's and OpenAI's brand pages ask for permission to use their logos. They are used here only to name whose models are connected, the way other coding apps do. If either objects, the marks go.
+
+## 2026-12-28: Run trial is the trial's filled button, with no price on it
+
+Area: interaction
+Compared: a small outlined button in the section's corner that said "Run trial, up to $0.50", against a filled one at the end of what the trial is set to.
+Chosen: the filled one, labelled Run trial. The owner: "I wouldn't include the up to 50 cents... it should be more of an actionable button". The limit is the field right above it.
+Rejected: the price on the button. This departs from "a button that spends says how much there too" for this button only.
+Evidence: `evidence/proof/run-trial/`.
+Follow-up: none.
 
 ## 2026-12-26: A sidebar row is two lines, and what didn't finish waits under Needs you
 

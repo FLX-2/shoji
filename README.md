@@ -36,7 +36,7 @@ A change is a series of steps. Shoji gives each step the model that suits it. Th
 | **Review** | Reads the diff and says if it's ready. | Haiku 5.5 | $0.001 |
 | **You** | Accept it. Nothing is committed until you do. | | **$0.098** |
 
-<sub>One sample task: an annual billing toggle on a pricing page. Change any role's model in Stack.</sub>
+<sub>One sample task: an annual billing toggle on a pricing page, on the models of October 2026. Shoji now starts with Opus 5.6 and Sonnet 5.6, at the same prices per token. Change any role's model in Stack.</sub>
 
 In a test on six real tasks in October 2026, routing each step this way cost 55% less per accepted change than running every step on Opus 5.5, and all six were accepted, the same as Opus alone.
 
@@ -135,7 +135,7 @@ The [guide](docs/guide.md) covers each of these in detail.
 
 ## Dark, or light like paper
 
-The light theme takes after the paper screens the app is named for. Every effect, motion and accent can be turned off in Settings.
+The light theme takes after the paper screens the app is named for. Look, in Settings, gives each theme four shades, an accent of your own, your own fonts, and a choice of width, corners and contrast. Every effect, motion and accent can be turned off there.
 
 <table>
   <tr>

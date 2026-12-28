@@ -46,7 +46,7 @@ export function Toast({ note, onClose }: { note: Note; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const place = () => {
-      const column = [".main .convo", ".main .hwrap", ".main"].map((q) => document.querySelector(q)).find(Boolean);
+      const column = [".tside:only-child .convo", ".main .hwrap", ".main"].map((q) => document.querySelector(q)).find(Boolean);
       const rect = column?.getBoundingClientRect();
       if (box.current && rect && rect.width > 0) box.current.style.left = `${rect.left + rect.width / 2}px`;
     };

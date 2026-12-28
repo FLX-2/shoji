@@ -5,9 +5,11 @@ import { applyFound } from "../../runtime/src/models";
 import App from "../App";
 import { fakeBridge } from "../test/fakeBridge";
 
-const OPUS = "claude-opus-5-5";
-const SONNET = "claude-sonnet-5-5";
+const OPUS = "claude-opus-5-6";
+const SONNET = "claude-sonnet-5-6";
 const HAIKU = "claude-haiku-5-5";
+const NEW_OPUS = "claude-opus-5-6";
+const NEW_SONNET = "claude-sonnet-5-6";
 
 const step = (name: string, role: string, model: string): RuntimeEvent[] => [
   { type: "step", step: name, role: role as never, model, status: "running" },
@@ -93,28 +95,32 @@ describe("doing a step again on another model", () => {
     fireEvent.click(document.querySelector(".amsg .route")!);
     // Reading the code and the plan the work came from can't be done again on their own.
     expect(screen.getAllByRole("button", { name: /Do it again on another model/ })).toHaveLength(2);
-    fireEvent.click(redoButton(/^Made the change with Sonnet 5\.5/));
-    expect(items()).toEqual(["Build again with Opus 5.5", "Build again with Haiku 5.5"]);
+    fireEvent.click(redoButton(/^Made the change with Sonnet 5\.6/));
+    expect(items()).toEqual([
+      "Build again with Fable 5.2",
+      "Build again with Opus 5.6",
+      "Build again with Haiku 5.5",
+    ]);
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Build again with Opus 5.5" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Build again with Opus 5.6" }));
     });
     expect(fake.calls.starts[1].changes).toMatchObject({ kind: "rebuild", plan: "1. Add faq.html." });
-    expect(fake.calls.starts[1].stack.build.model).toBe(OPUS);
+    expect(fake.calls.starts[1].stack.build.model).toBe(NEW_OPUS);
     expect(fake.calls.starts[1].stack.plan.model).toBe(OPUS);
-    expect(screen.getByText("Build it again with Opus 5.5")).toBeTruthy();
+    expect(screen.getByText("Build it again with Opus 5.6")).toBeTruthy();
 
     await act(async () => {
-      fake.emit(...step("build", "build", OPUS), ...step("review", "review", HAIKU), result("needs-work"));
+      fake.emit(...step("build", "build", NEW_OPUS), ...step("review", "review", HAIKU), result("needs-work"));
     });
     await act(async () => fake.exit(1));
     fireEvent.click(redoButton(/^Reviewed the change with Haiku 5\.5/));
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Review again with Sonnet 5.5" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Review again with Sonnet 5.6" }));
     });
     expect(fake.calls.starts[2].changes).toMatchObject({ kind: "review" });
-    expect(fake.calls.starts[2].stack.review.model).toBe(SONNET);
+    expect(fake.calls.starts[2].stack.review.model).toBe(NEW_SONNET);
     // The build keeps the model it was last done again on.
-    expect(fake.calls.starts[2].stack.build.model).toBe(OPUS);
+    expect(fake.calls.starts[2].stack.build.model).toBe(NEW_OPUS);
   });
 
   it("plans again on another model while the plan waits, and pauses again", async () => {
@@ -123,13 +129,17 @@ describe("doing a step again on another model", () => {
       fake.emit(...step("scout", "scout", HAIKU), ...step("plan", "plan", OPUS), result("planned"));
     });
     await act(async () => fake.exit(0));
-    fireEvent.click(redoButton(/^Planned the change with Opus 5\.5/));
-    expect(items()).toEqual(["Plan again with Sonnet 5.5", "Plan again with Haiku 5.5"]);
+    fireEvent.click(redoButton(/^Planned the change with Opus 5\.6/));
+    expect(items()).toEqual([
+      "Plan again with Fable 5.2",
+      "Plan again with Sonnet 5.6",
+      "Plan again with Haiku 5.5",
+    ]);
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Plan again with Sonnet 5.5" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Plan again with Sonnet 5.6" }));
     });
     expect(fake.calls.starts[1].changes).toMatchObject({ kind: "replan" });
     expect(fake.calls.starts[1].planOnly).toBe(true);
-    expect(fake.calls.starts[1].stack.plan.model).toBe(SONNET);
+    expect(fake.calls.starts[1].stack.plan.model).toBe(NEW_SONNET);
   });
 });

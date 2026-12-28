@@ -20,6 +20,15 @@ interface TerminalViewProps {
   passing?: { current: boolean };
 }
 
+/** The code typeface and size Look sets. A terminal's cells read a little large, so it's half a pixel under Code. */
+function type() {
+  const css = getComputedStyle(document.documentElement);
+  return {
+    fontFamily: css.getPropertyValue("--mono").trim() || "monospace",
+    fontSize: (parseFloat(css.getPropertyValue("--code")) || 12.5) - 0.5,
+  };
+}
+
 /** The colours of the Zone tokens, which the terminal can't read as CSS variables. */
 function theme() {
   const css = getComputedStyle(document.documentElement);
@@ -47,8 +56,7 @@ export function TerminalView({ session, history, follow, onOpen, onInput, onResi
     const el = host.current;
     if (!el) return;
     const terminal = new Terminal({
-      fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--mono").trim() || "monospace",
-      fontSize: 12,
+      ...type(),
       lineHeight: 1.25,
       cursorBlink: !still,
       scrollback: 5000,
@@ -69,14 +77,15 @@ export function TerminalView({ session, history, follow, onOpen, onInput, onResi
         !(e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")),
     );
     const typed = terminal.onData((data) => handlers.current.onInput(data));
-    // The theme can turn over while the terminal is open.
+    // The theme can turn over while the terminal is open, and Look can set another typeface or size.
     const turned =
       typeof MutationObserver === "undefined"
         ? null
         : new MutationObserver(() => {
-            terminal.options.theme = theme();
+            Object.assign(terminal.options, { theme: theme(), ...type() });
+            fitter.fit();
           });
-    turned?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    turned?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-shade", "style"] });
     const stop = follow((data) => terminal.write(data));
     let size = `${terminal.cols}x${terminal.rows}`;
     const observer =

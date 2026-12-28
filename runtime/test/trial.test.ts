@@ -51,7 +51,7 @@ describe("trials", () => {
     expect(briefing.cost).toBeCloseTo(briefing.outcomes[0].cost + briefing.outcomes[1].cost);
     // The review ran on the candidate's model.
     const reviews = provider.requests.filter((r) => roleOf(r) === "reviewer");
-    expect(new Set(reviews.map((r) => r.model))).toEqual(new Set(["claude-opus-5-5"]));
+    expect(new Set(reviews.map((r) => r.model))).toEqual(new Set(["claude-opus-5-6"]));
     // The scout saw the file as it was when the task started.
     const read = events.find((e) => e.type === "runtime" && e.event.type === "tool");
     expect(read).toBeTruthy();

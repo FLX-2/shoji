@@ -26,6 +26,12 @@
   --good-rgb: 95, 191, 138;
   --bad: #ec6b6f;
   --bad-rgb: 236, 107, 111;
+  /* The accent: the button that moves the work on, the pick and the keyboard's place. Zone's own is its ink; Look
+     can set another (src/look/accent.ts). */
+  --accent: var(--z9);
+  --accent-over: var(--z10);
+  --on-accent: var(--z0);
+  --accent-line: var(--z10);
   --hair: rgba(255, 255, 255, 0.1);
   --hair2: rgba(255, 255, 255, 0.06);
 
@@ -59,6 +65,11 @@
   --t-2xl: 21px;
   --t-3xl: 28px;
   --t-hero: 30px;
+
+  /* Code and the terminal, which Look sizes on their own. */
+  --code: var(--t-sm);
+  /* A conversation's column. It widens with a big window, and keeps its 720 up to 1440. */
+  --read: clamp(720px, 50vw, 860px);
 
   /* Space: gaps and padding step on a 4px grid. */
   --s-1: 4px;
@@ -153,6 +164,10 @@
   /* The safelight darkened for paper: 4:1 or more on every Light surface, so the running mark reads. */
   --safe: #d23f1f;
   --safe-rgb: 210, 63, 31;
+  --accent: var(--z9);
+  --accent-over: var(--z10);
+  --on-accent: var(--z0);
+  --accent-line: var(--z10);
   --hair: rgba(20, 18, 16, 0.12);
   --hair2: rgba(20, 18, 16, 0.07);
 
@@ -173,4 +188,187 @@
   --lifted-edge: 0 1px 2px rgba(40, 32, 24, 0.12), 0 0 0 1px rgba(20, 18, 16, 0.07);
 
   color-scheme: light;
+}
+
+/* Shades: other grounds a theme can stand on, picked in Look. Each keeps the theme's lightness steps, and its faint
+   words and outcome words at 4.5:1 on the lifted surface. */
+[data-theme="dark"][data-shade="ink"] {
+  --z0: #000000;
+  --z1: #070707;
+  --z2: #101010;
+  --z3: #191919;
+  --z4: #282828;
+  --z5: #494949;
+  --z6: #888888;
+  --z7: #a1a1a1;
+  --z8: #c2c2c2;
+  --z9: #ededed;
+  --z10: #f1f1f1;
+  --matte: #000000;
+  --solid: #070707;
+  --solid2: #0a0a0a;
+  --pane: rgba(7, 7, 7, 0.78);
+  --z0-rgb: 0, 0, 0;
+  --z1-rgb: 7, 7, 7;
+  --z2-rgb: 16, 16, 16;
+  --z3-rgb: 25, 25, 25;
+  --matte-rgb: 0, 0, 0;
+}
+
+[data-theme="dark"][data-shade="slate"] {
+  --z0: #090e15;
+  --z1: #0e131a;
+  --z2: #151b22;
+  --z3: #1c2229;
+  --z4: #2a3038;
+  --z5: #444a52;
+  --z6: #84898f;
+  --z7: #9da2a8;
+  --z8: #bdc3ca;
+  --z9: #ebedf0;
+  --z10: #eff1f4;
+  --matte: #090e15;
+  --solid: #0e131a;
+  --solid2: #11161d;
+  --pane: rgba(14, 19, 26, 0.78);
+  --z0-rgb: 9, 14, 21;
+  --z1-rgb: 14, 19, 26;
+  --z2-rgb: 21, 27, 34;
+  --z3-rgb: 28, 34, 41;
+  --matte-rgb: 9, 14, 21;
+}
+
+[data-theme="dark"][data-shade="umber"] {
+  --z0: #120d09;
+  --z1: #17120e;
+  --z2: #1f1915;
+  --z3: #26201c;
+  --z4: #342e2a;
+  --z5: #4f4843;
+  --z6: #8d8784;
+  --z7: #a6a09c;
+  --z8: #c7c1bd;
+  --z9: #efeceb;
+  --z10: #f3f0ef;
+  --matte: #120d09;
+  --solid: #17120e;
+  --solid2: #1b1511;
+  --pane: rgba(23, 18, 14, 0.78);
+  --z0-rgb: 18, 13, 9;
+  --z1-rgb: 23, 18, 14;
+  --z2-rgb: 31, 25, 21;
+  --z3-rgb: 38, 32, 28;
+  --matte-rgb: 18, 13, 9;
+}
+
+[data-theme="light"][data-shade="white"] {
+  --z0: #ffffff;
+  --z1: #fafafa;
+  --z2: #f4f4f4;
+  --z3: #efefef;
+  --z4: #dcdcdc;
+  --z5: #b4b4b4;
+  --z6: #676767;
+  --z7: #575757;
+  --z8: #3a3a3a;
+  --z9: #212121;
+  --z10: #111111;
+  --matte: #ffffff;
+  --solid: #f7f7f7;
+  --solid2: #f4f4f4;
+  --pane: rgba(247, 247, 247, 0.8);
+  --z0-rgb: 255, 255, 255;
+  --z1-rgb: 250, 250, 250;
+  --z2-rgb: 244, 244, 244;
+  --z3-rgb: 239, 239, 239;
+  --matte-rgb: 255, 255, 255;
+}
+
+[data-theme="light"][data-shade="mist"] {
+  --z0: #f8fdff;
+  --z1: #f1f6fb;
+  --z2: #ecf0f5;
+  --z3: #ebeff4;
+  --z4: #d1d5da;
+  --z5: #b0b4b9;
+  --z6: #65686b;
+  --z7: #54575a;
+  --z8: #383b3d;
+  --z9: #202122;
+  --z10: #101112;
+  --matte: #e8edf2;
+  --solid: #f2f7fc;
+  --solid2: #edf2f7;
+  --pane: rgba(242, 247, 252, 0.8);
+  --z0-rgb: 248, 253, 255;
+  --z1-rgb: 241, 246, 251;
+  --z2-rgb: 236, 240, 245;
+  --z3-rgb: 235, 239, 244;
+  --matte-rgb: 232, 237, 242;
+}
+
+[data-theme="light"][data-shade="straw"] {
+  --z0: #fffcf3;
+  --z1: #f9f5ec;
+  --z2: #f3efe6;
+  --z3: #f2eee5;
+  --z4: #d9d4cb;
+  --z5: #b8b3ab;
+  --z6: #6a6762;
+  --z7: #595651;
+  --z8: #3d3a35;
+  --z9: #22211f;
+  --z10: #12110f;
+  --matte: #f0ece3;
+  --solid: #faf6ed;
+  --solid2: #f5f1e8;
+  --pane: rgba(250, 246, 237, 0.8);
+  --z0-rgb: 255, 252, 243;
+  --z1-rgb: 249, 245, 236;
+  --z2-rgb: 243, 239, 230;
+  --z3-rgb: 242, 238, 229;
+  --matte-rgb: 240, 236, 227;
+}
+
+/* High contrast: the quiet words and the lines step towards the ink. */
+[data-contrast="high"][data-theme="dark"] {
+  --z6: #b4b2ae;
+  --z7: #cbc9c5;
+  --z8: #dfddd9;
+  --z9: #ffffff;
+  --z10: #ffffff;
+  --hair: rgba(255, 255, 255, 0.24);
+  --hair2: rgba(255, 255, 255, 0.16);
+}
+
+[data-contrast="high"][data-theme="light"] {
+  --z6: #46433f;
+  --z7: #35322f;
+  --z8: #24221f;
+  --z9: #0a0a09;
+  --z10: #000000;
+  --hair: rgba(20, 18, 16, 0.34);
+  --hair2: rgba(20, 18, 16, 0.22);
+}
+
+[data-column="narrow"] {
+  --read: clamp(600px, 40vw, 680px);
+}
+
+[data-column="wide"] {
+  --read: clamp(860px, 66vw, 1240px);
+}
+
+[data-corners="square"] {
+  --r-tile: 0px;
+  --r-ctl: 0px;
+  --r-rail: 0px;
+  --r-box: 0px;
+}
+
+[data-corners="round"] {
+  --r-tile: 6px;
+  --r-ctl: 8px;
+  --r-rail: 9px;
+  --r-box: 14px;
 }

@@ -26,7 +26,12 @@ function cheaper(model: ModelId): ModelId {
   const below = Object.keys(MODELS)
     .filter((m) => makerOf(m) === makerOf(model) && !MODELS[m].billing === !at.billing)
     .filter((m) => MODELS[m].output > 0 && MODELS[m].output < at.output)
-    .sort((a, b) => MODELS[b].output - MODELS[a].output);
+    // Two versions of one model cost the same, and a draft wants the newer.
+    .sort(
+      (a, b) =>
+        MODELS[b].output - MODELS[a].output ||
+        MODELS[b].label.localeCompare(MODELS[a].label, "en", { numeric: true }),
+    );
   return below[0] ?? model;
 }
 

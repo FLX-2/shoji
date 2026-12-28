@@ -29,8 +29,13 @@ describe("choosing a role's model", () => {
     applyCatalog(null);
   });
 
-  it("lists the built-in models flat, dearest first, with their prices", () => {
-    expect(anthropicGroups().map((g) => g.ids)).toEqual([["claude-opus-5-5"], ["claude-sonnet-5-5"], ["claude-haiku-5-5"]]);
+  it("lists the built-in models by family, dearest first, with their prices", () => {
+    expect(anthropicGroups().map((g) => g.ids)).toEqual([
+      ["claude-fable-5-2"],
+      ["claude-opus-5-6", "claude-opus-5-5"],
+      ["claude-sonnet-5-6", "claude-sonnet-5-5"],
+      ["claude-haiku-5-5"],
+    ]);
     expect(priceLine("claude-opus-5-5")).toBe("$4 in, $20 out");
     expect(priceLine("claude-haiku-5-5")).toBe("$0.10 in, $0.50 out");
 
@@ -40,17 +45,24 @@ describe("choosing a role's model", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(button);
     const list = screen.getByRole("listbox", { name: "Build model" });
-    // Three models, each its own family, so no family names and no box to find one.
-    expect(within(list).queryAllByRole("group")).toEqual([]);
+    // Two versions of a model, so the families are named; too few models for a box to find one.
+    expect(within(list).getAllByRole("group")).toHaveLength(4);
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(
       within(list)
         .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toEqual(["Opus 5.5$4 in, $20 out", "Sonnet 5.5$2 in, $10 out", "Haiku 5.5$0.10 in, $0.50 out"]);
+    ).toEqual([
+      "Fable 5.2$8 in, $40 out",
+      "Opus 5.6$4 in, $20 out",
+      "Opus 5.5$4 in, $20 out",
+      "Sonnet 5.6$2 in, $10 out",
+      "Sonnet 5.5$2 in, $10 out",
+      "Haiku 5.5$0.10 in, $0.50 out",
+    ]);
     expect(
       within(list)
-        .getByRole("option", { name: /Sonnet/ })
+        .getByRole("option", { name: /Sonnet 5\.5/ })
         .getAttribute("aria-selected"),
     ).toBe("true");
   });
@@ -61,8 +73,7 @@ describe("choosing a role's model", () => {
     fireEvent.click(screen.getByRole("button", { name: "Plan model" }));
     const list = screen.getByRole("listbox", { name: "Plan model" });
     expect(document.activeElement).toBe(list);
-    fireEvent.keyDown(list, { key: "ArrowDown" });
-    fireEvent.keyDown(list, { key: "ArrowDown" });
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(list, { key: "ArrowDown" });
     expect(list.getAttribute("aria-activedescendant")).toContain("claude-haiku-5-5");
     fireEvent.keyDown(list, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
@@ -70,7 +81,8 @@ describe("choosing a role's model", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Plan model" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Plan model" }));
-    fireEvent.keyDown(screen.getByRole("listbox"), { key: "ArrowUp" });
+    // From one end to the other: up from the first model is the last.
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(screen.getByRole("listbox"), { key: "ArrowUp" });
     fireEvent.keyDown(screen.getByRole("listbox"), { key: "Enter" });
     expect(pick).toHaveBeenCalledWith("claude-haiku-5-5");
   });
@@ -78,9 +90,9 @@ describe("choosing a role's model", () => {
   it("groups a longer list by family, newest first in each, and finds a model by name", () => {
     applyCatalog(GROWN);
     expect(anthropicGroups().map((g) => [g.family, g.ids])).toEqual([
-      ["Fable", ["claude-fable-5-1"]],
-      ["Opus", ["claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"]],
-      ["Sonnet", ["claude-sonnet-6", "claude-sonnet-5-5", "claude-sonnet-5"]],
+      ["Fable", ["claude-fable-5-2", "claude-fable-5-1"]],
+      ["Opus", ["claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"]],
+      ["Sonnet", ["claude-sonnet-6", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-sonnet-5"]],
       ["Haiku", ["claude-haiku-5-5", "claude-haiku-5"]],
     ]);
 
@@ -101,7 +113,7 @@ describe("choosing a role's model", () => {
       within(list)
         .getAllByRole("option")
         .map((o) => o.querySelector("b")?.textContent),
-    ).toEqual(["Sonnet 6", "Sonnet 5.5", "Sonnet 5"]);
+    ).toEqual(["Sonnet 6", "Sonnet 5.6", "Sonnet 5.5", "Sonnet 5"]);
     fireEvent.keyDown(find, { key: "Enter" });
     expect(pick).toHaveBeenCalledWith("claude-sonnet-6");
   });
@@ -132,8 +144,8 @@ describe("choosing a role's model", () => {
       return placed;
     };
     // jsdom's window is 768 tall.
-    expect(at(100)).toEqual({ up: undefined, tall: "300px" });
-    expect(at(700)).toEqual({ up: "true", tall: "300px" });
+    expect(at(100)).toEqual({ up: undefined, tall: "330px" });
+    expect(at(700)).toEqual({ up: "true", tall: "330px" });
     // Halfway in a short window, neither side has room for all of it.
     vi.stubGlobal("innerHeight", 480);
     expect(at(200)).toEqual({ up: undefined, tall: "168px" });

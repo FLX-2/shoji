@@ -37,7 +37,7 @@ export const SECTIONS: Record<SectionId, Section> = {
     label: "Stack",
     icon: "M12 4l8 4-8 4-8-4 8-4zM4 12l8 4 8-4M4 16l8 4 8-4",
     title: "Which model takes each step",
-    body: "By default Opus 5.5 plans, Sonnet 5.5 builds, and Haiku 5.5 scouts and reviews.",
+    body: "By default Opus 5.6 plans, Sonnet 5.6 builds, and Haiku 5.5 scouts and reviews.",
   },
   settings: {
     label: "Settings",
