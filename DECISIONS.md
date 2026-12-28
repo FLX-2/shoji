@@ -75,6 +75,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-28: The Intel Mac app is built on an Intel Mac
+
+Area: release
+Compared: building it on the same Apple silicon runners as the other Mac app, as before; or on GitHub's `macos-26-intel` runners. Both use macOS 26, so the app is built against the same system.
+Chosen: `macos-26-intel`, in CI and in a release. The two Mac builds no longer queue for the same machines. On 2026-12-28 GitHub cancelled job after job for want of an Apple silicon runner, and 0.7.2's Intel installer took seven tries.
+Rejected: dropping a Mac build from pull requests, since a Mac fault would then show only at release time.
+Evidence: CI on this pull request.
+
 ## 2026-12-28: Small words and edges: a merged thread says Merged, and the box's menu says Route
 
 Area: content, interaction

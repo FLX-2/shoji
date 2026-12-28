@@ -1684,6 +1684,8 @@
 
 .parts .files .open {
   display: block;
+  /* A button is as wide as its words, so a long path would run under the pane's edge. */
+  max-width: 100%;
 }
 
 .pathname {
