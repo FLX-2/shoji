@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-28: Mac builds that don't wait for each other
+
+Repeated: re-running cancelled Mac jobs by hand, all day.
+Generic: nothing.
+Missed: none of the big release's three pull requests was built on an Apple silicon Mac before it merged, and each said so.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-28: The big release, third part: several builders on one plan
 
 Repeated: nothing.

@@ -23,9 +23,9 @@ jobs:
         include:
           - name: macOS
             os: macos-latest
-          # Built on the same Apple silicon runner, for Macs with Intel processors.
+          # Built on an Intel Mac, so it doesn't wait for the same scarce runners as Apple silicon.
           - name: macOS Intel
-            os: macos-latest
+            os: macos-26-intel
             target: x86_64-apple-darwin
           - name: Windows
             os: windows-latest
@@ -65,7 +65,7 @@ jobs:
         with:
           workspaces: src-tauri
       - run: pnpm install --frozen-lockfile
-      # The tests already ran on this runner for Apple silicon.
+      # The macOS job runs the same tests.
       - run: pnpm test
         if: ${{ !matrix.target }}
       - name: Sign for the updater

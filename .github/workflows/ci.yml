@@ -37,9 +37,9 @@ jobs:
         include:
           - name: macOS
             os: macos-latest
-          # Macs with Intel processors, built on the same Apple silicon runner.
+          # Built on an Intel Mac, so it doesn't wait for the same scarce runners as Apple silicon.
           - name: macOS Intel
-            os: macos-latest
+            os: macos-26-intel
             target: x86_64-apple-darwin
           - name: Windows
             os: windows-latest
