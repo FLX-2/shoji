@@ -80,7 +80,7 @@ import { Markdown, type Noting } from "./Markdown";
 import { withNotes, type PlanNote } from "./planNotes";
 import { PreviewView } from "./PreviewView";
 import { clock, RunLog } from "./RunLog";
-import { pickNote, type Picked } from "./pick";
+import { pickedIn, pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { focusLost, land, stop } from "../shell/focus";
@@ -1031,7 +1031,7 @@ export function ThreadView({
   const nextStep = (
     label: string,
     run: () => void,
-    also: { key?: string; disabled?: boolean; lead?: boolean } = {},
+    also: { key?: string; disabled?: boolean; lead?: boolean; title?: string } = {},
   ) => (
       <button
         key={also.key ?? label}
@@ -1043,6 +1043,7 @@ export function ThreadView({
           run();
         }}
         disabled={also.disabled}
+        title={also.title}
         {...(also.lead && !quiet && LEAD_KEYS)}
       >
         {label}
@@ -1092,6 +1093,7 @@ export function ThreadView({
                     {
                       disabled: !!push && "pushing" in push,
                       lead: !(push && "done" in push),
+                      title: `Pushes ${thread.branch} to the project's remote and opens a pull request for it`,
                     },
                   ),
                 ]
@@ -1273,7 +1275,7 @@ export function ThreadView({
       "Starting"
     )
   ) : thread.committed ? (
-    "Committed"
+    pull?.state === "merged" ? "Merged" : "Committed"
   ) : changedSince ? (
     "Changed since review"
   ) : lastWork.result ? (
@@ -2189,7 +2191,7 @@ function TurnView({
   return (
     <OpenRuns.Provider value={onOpenRuns}>
       <div className="umsg">
-        {turn.ask}
+        <AskText ask={turn.ask} />
         {turn.attached && (
           <div className="attached">
             {turn.attached.map((name, i) => (
@@ -2305,6 +2307,23 @@ function TurnView({
         </div>
       </div>
     </OpenRuns.Provider>
+  );
+}
+
+/** What the person asked. A change to an element they picked in Preview shows their words and which element: what
+ *  Build needs to find it stays out of their message. */
+function AskText({ ask }: { ask: string }) {
+  const picked = pickedIn(ask);
+  if (!picked) return <>{ask}</>;
+  return (
+    <>
+      {picked.note}
+      <div className="attached">
+        <span className="chip" title={`Picked on ${picked.page}`}>
+          {picked.element}
+        </span>
+      </div>
+    </>
   );
 }
 

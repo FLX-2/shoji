@@ -329,6 +329,8 @@ export interface LedgerThread {
   discardedAt?: number | null;
   /** The person put back or edited its files after its last review. The app's own note; the ledger doesn't hold it. */
   handEdited?: boolean;
+  /** Its pull request was merged. The app's own note, too. */
+  merged?: boolean;
   runs: LedgerRun[];
 }
 

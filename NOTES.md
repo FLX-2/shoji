@@ -22,6 +22,7 @@ Generic: nothing. The panes are the ones drawn for the options page, less a "Ste
 Missed:
 - Every test passed while a builder that needed nothing wrote "NEEDS: none" and cost an extra step. Only paid runs write what a model writes.
 - A planner told when not to split explained in the plan that it hadn't. Found in the real app, on the first plan.
+- The last audit left eight small faults and nobody owned them. Seven are fixed here: a merged thread says Merged, Push names the branch it pushes, a change picked in Preview shows your words without the markup, a race leaves out a quality that would run the same models, the box's menu says Route as Settings does, two tabs keep their names, and the conversation fades where it meets the receipt.
 - Stopping a run ends it with no last event, so three parts cut off halfway wore ticks. A picture of the stopped state showed it.
 Too much: nothing.
 Asked for: several builders, picked from four options.

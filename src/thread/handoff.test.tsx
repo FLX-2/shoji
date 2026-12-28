@@ -133,7 +133,7 @@ describe("handing a thread to another stack", () => {
     await open();
     expect(screen.queryByRole("group", { name: "Quality" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Runs on" })).toBeNull();
-    expect(screen.getByRole("group", { name: "Send as" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Route" })).toBeTruthy();
   });
 
   it("isn't offered with nothing else connected", async () => {

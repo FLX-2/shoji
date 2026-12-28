@@ -75,6 +75,15 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-28: Small words and edges: a merged thread says Merged, and the box's menu says Route
+
+Area: content, interaction
+Compared: each fault as it stood in 0.7.2 and after, in the running front end over a recorded back end. No options were drawn: each had one plain answer.
+Chosen: a thread whose pull request merged says Merged, in the list and the title bar. The box's menu heads its routes "Route", the word Settings already uses. A change picked in Preview shows the person's words and the element as a chip, while Build still gets the markup. A race leaves out a quality that would run the same models as a higher one. Push and open PR names its branch and remote on hover. With two tabs in a window under 1360px, the branch keeps its mark and gives its name's room to the tabs. The conversation fades at its foot as it does at its top.
+Rejected: "Send as", which named the same choice a second way. Keeping "Committed" after a merge, which was true and no longer the news.
+Evidence: tests in `src/thread/pull.test.tsx`, `design.test.tsx`, `race.test.tsx` and `handoff.test.tsx`.
+Follow-up: pressing the daily limit still opens Receipts, where it can't be changed. Its tooltip says where it can.
+
 ## 2026-12-28: A plan can go to several builders, in one copy of the project
 
 Area: architecture

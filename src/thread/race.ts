@@ -1,5 +1,7 @@
+import type { Stack } from "../../runtime/src/stack";
 import type { LedgerThread } from "../bridge";
-import { TIERS, type Tier } from "../stack/tier";
+import { sameStack } from "../stack/lock";
+import { TIERS, type Tier, tierStack } from "../stack/tier";
 import { formatCost } from "./fold";
 
 /** One task run on two or three tiers at once, each in a thread of its own. The cheapest that passes wins. */
@@ -35,11 +37,13 @@ export interface Standing {
   cost: number;
 }
 
-/** The tiers a race runs: every tier from Draft up to the one chosen. Draft alone has nothing to race. */
-export function raceTiers(tier: Tier): Tier[] {
-  if (tier === "max") return ["draft", "balanced", "max"];
-  if (tier === "balanced") return ["draft", "balanced"];
-  return [];
+/** The tiers a race runs: every tier from Draft up to the one chosen, less any that would run the same models as a
+ *  higher one, as on a plan with one model. Fewer than two leave nothing to race. */
+export function raceTiers(tier: Tier, base: Stack): Tier[] {
+  const all: Tier[] = ["draft", "balanced", "max"];
+  const upTo = all.slice(0, all.indexOf(tier) + 1);
+  const racing = upTo.filter((t, i) => !upTo.slice(i + 1).some((above) => sameStack(tierStack(base, t), tierStack(base, above))));
+  return racing.length > 1 ? racing : [];
 }
 
 /** The tiers a race runs, in words, for the menu that turns it on and the chip that says so. */

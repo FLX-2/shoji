@@ -213,10 +213,10 @@
 }
 
 
-/* The conversation's top edge fades out over a few pixels, so text scrolled under the thread bar dissolves
-   rather than being sliced. */
+/* The conversation fades out over a few pixels at both edges, so text scrolled under the title bar or behind the
+   receipt dissolves rather than being sliced. At its end the fade falls on the room kept under the last line. */
 .thread .scroll {
-  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--s-5));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
 }
 
 /* A theme change turns the whole window over in one frame. */

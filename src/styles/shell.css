@@ -566,6 +566,13 @@ button {
   }
 }
 
+/* Two tabs need less, so the branch gives way a little later. */
+@media (max-width: 1360px) {
+  .titlebar[data-two] .bname {
+    display: none;
+  }
+}
+
 @media (max-width: 1120px) {
   .titlebar .bname,
   .titlebar .find > :is(.fw, kbd) {
