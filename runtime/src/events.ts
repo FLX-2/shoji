@@ -45,6 +45,10 @@ export type RuntimeEvent =
   | { type: "step"; step: string; role: Role; model: ModelId; status: "running"; at?: number }
   /** `output` is what the step wrote: the scout's brief, the plan, the builder's summary or the review. */
   | { type: "step"; step: string; role: Role; model: ModelId; status: "done"; output: string }
+  /** The step's work is shared among several builders, all starting now. Each one's tools and calls name its own
+   *  `step`, and it's done when a "part" says so: `output` is what it wrote, or `broke` when it couldn't finish. */
+  | { type: "parts"; step: string; parts: { step: string; name: string; files: string[]; model: ModelId }[] }
+  | { type: "part"; step: string; status: "done"; output: string; broke?: true }
   /** A tool call. `target` is the file, folder, pattern or command it was used on, and `at` when it started. */
   | { type: "tool"; step: string; tool: string; target: string; at?: number }
   /** What the step is doing from `at` until its next event: waiting on its model's answer, running the checks,

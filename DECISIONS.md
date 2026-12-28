@@ -75,6 +75,24 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-28: Small words and edges: a merged thread says Merged, and the box's menu says Route
+
+Area: content, interaction
+Compared: each fault as it stood in 0.7.2 and after, in the running front end over a recorded back end. No options were drawn: each had one plain answer.
+Chosen: a thread whose pull request merged says Merged, in the list and the title bar. The box's menu heads its routes "Route", the word Settings already uses. A change picked in Preview shows the person's words and the element as a chip, while Build still gets the markup. A race leaves out a quality that would run the same models as a higher one. Push and open PR names its branch and remote on hover. With two tabs in a window under 1360px, the branch keeps its mark and gives its name's room to the tabs. The conversation fades at its foot as it does at its top.
+Rejected: "Send as", which named the same choice a second way. Keeping "Committed" after a merge, which was true and no longer the news.
+Evidence: tests in `src/thread/pull.test.tsx`, `design.test.tsx`, `race.test.tsx` and `handoff.test.tsx`.
+Follow-up: pressing the daily limit still opens Receipts, where it can't be changed. Its tooltip says where it can.
+
+## 2026-12-28: A plan can go to several builders, in one copy of the project
+
+Area: architecture
+Compared: how several builders share the work. A copy of the project and a branch for each, merged at the end; or one copy where each has its own files. Who splits it: the person, a lead model, or the planner. And whether it's on from the start, by building the same three plans both ways.
+Chosen: the planner ends a large plan with its parts, two to four, each with files of its own, and they're built at once in the thread's one copy. Shoji refuses a write to another builder's file, whatever the model tries. Builders run no commands, since a check would judge a neighbour's half-written file: the checks run once, after the last part, and Review reads the whole change. What one part still needs in another's file goes to one more builder at the end. A part the planner calls light goes to Scout's model when that costs less. The thread's limit holds across all of them: a call that wouldn't fit beside the calls already out waits for one to come back. The person sees the parts under the plan before building, and can ask for a split or against one in the box. On by default, with a switch in Settings.
+Rejected: a copy each, since merging needs either no overlap, which own files already give, or a model to settle conflicts, which costs more. A lead that hands out work as it goes, since each turn of it is another call and the plan already knows the pieces. Splitting for Claude Code and Codex: they use their own tools, so Shoji couldn't keep one off another's files. For a model on this computer or a free tier: both are shared, so more builders wouldn't be faster.
+Evidence: `evidence/measurements/several-builders-2026-12-28.md`: 23% less time and 17% more cost over five pairs of builds, all passing. `evidence/proof/several-builders/`.
+Follow-up: on by default is the owner's to confirm, since it trades a little money for time. Not tried: a large project, and a plan whose shared names turn out wrong.
+
 ## 2026-12-28: The phone's page is served by the computer itself, and what it says is sealed
 
 Area: architecture

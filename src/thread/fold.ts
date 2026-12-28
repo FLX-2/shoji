@@ -38,6 +38,22 @@ export interface TriedView {
   shot?: string;
 }
 
+/** One of several builders making a plan's parts at the same time. */
+export interface PartView {
+  /** The step its events carry, such as "part-1". */
+  step: string;
+  name: string;
+  /** The files the plan gave it. */
+  files: string[];
+  model: ModelId;
+  running: boolean;
+  /** It ended without finishing its part, or the run ended first. */
+  unfinished?: boolean;
+  doing?: Doing;
+  tools: ToolUse[];
+  cost: number;
+}
+
 /** One pipeline step as the conversation shows it. */
 export interface StepView {
   name: string;
@@ -60,6 +76,8 @@ export interface StepView {
   steers?: string[];
   /** While it runs: what it's doing now. */
   doing?: Doing;
+  /** The builders at work inside it, when the plan was split between several. */
+  parts?: PartView[];
   /** How many tokens its last call's prompt came to, and on which model. */
   context?: { used: number; model: ModelId };
   /** Old tool results its last call had cleared from the prompt. */
@@ -124,7 +142,9 @@ const withoutTitle = (brief: string) =>
 export function foldRun(events: RuntimeEvent[]): RunView {
   const steps: StepView[] = [];
   const escalations = new Map<string, StepView["escalation"]>();
-  const last = (name: string) => steps.findLast((s) => s.name === name);
+  // What a builder of one part does shows in its own pane, inside the step they all share.
+  const last = (name: string) => steps.findLast((s) => s.name === name || s.parts?.some((p) => p.step === name));
+  const partIn = (step: StepView | undefined, name: string) => step?.parts?.find((p) => p.step === name);
   let result: ThreadResult | undefined;
   let cost = 0;
   let asking: string | undefined;
@@ -170,8 +190,11 @@ export function foldRun(events: RuntimeEvent[]): RunView {
       case "tool": {
         const step = last(event.step);
         if (!step) break;
+        const part = partIn(step, event.step);
         step.tools.push({ tool: event.tool, target: event.target });
-        if (step.running) step.doing = { what: "tool", tool: event.tool, target: event.target, ...(event.at && { at: event.at }) };
+        part?.tools.push({ tool: event.tool, target: event.target });
+        const at = part ?? step;
+        if (at.running) at.doing = { what: "tool", tool: event.tool, target: event.target, ...(event.at && { at: event.at }) };
         break;
       }
       case "used": {
@@ -182,7 +205,8 @@ export function foldRun(events: RuntimeEvent[]): RunView {
       }
       case "doing": {
         const step = last(event.step);
-        if (step?.running) step.doing = { what: event.what, at: event.at };
+        const at = partIn(step, event.step) ?? step;
+        if (at?.running) at.doing = { what: event.what, at: event.at };
         else if (event.what === "checks") checking = { at: event.at };
         break;
       }
@@ -212,6 +236,16 @@ export function foldRun(events: RuntimeEvent[]): RunView {
         if (step) step.checks = event.results;
         else checked = event.results;
         checking = undefined;
+        break;
+      }
+      case "parts": {
+        const step = last(event.step);
+        if (step) step.parts = event.parts.map((p) => ({ ...p, running: true, tools: [], doing: { what: "thinking" }, cost: 0 }));
+        break;
+      }
+      case "part": {
+        const part = partIn(last(event.step), event.step);
+        if (part) Object.assign(part, { running: false, doing: undefined, ...(event.broke && { unfinished: true }) });
         break;
       }
       case "steered": {
@@ -253,7 +287,9 @@ export function foldRun(events: RuntimeEvent[]): RunView {
         const step = last(event.call.step);
         if (step) {
           step.cost += event.call.cost;
-          step.context = { used: promptTokens(event.call), model: event.call.model };
+          const part = partIn(step, event.call.step);
+          if (part) part.cost += event.call.cost;
+          else step.context = { used: promptTokens(event.call), model: event.call.model };
           if (event.call.cleared) step.cleared = event.call.cleared;
         }
         break;
@@ -271,6 +307,7 @@ export function foldRun(events: RuntimeEvent[]): RunView {
           step.running = false;
           step.unfinished = true;
           step.doing = undefined;
+          for (const part of step.parts ?? []) if (part.running) Object.assign(part, { running: false, unfinished: true, doing: undefined });
         }
         break;
     }
@@ -302,7 +339,11 @@ export function stepLabel(steps: StepView[], index: number): string {
     case "plan":
       return tense("Planning the change", "Planned the change");
     case "build":
-      return tense("Making the change", "Made the change");
+      return step.parts
+        ? tense(`Building in ${step.parts.length} parts at once`, `Built in ${step.parts.length} parts at once`)
+        : tense("Making the change", "Made the change");
+    case "join":
+      return tense("Joining the parts", "Joined the parts");
     case "changes":
       return tense("Making your changes", "Made your changes");
     case "answer":
@@ -349,6 +390,12 @@ export function doingLabel(doing: Doing): string {
   }
 }
 
+/** What a running step is doing, for a row with room for one line: with several builders, how many are done. */
+export function stepDoing(step: StepView): string | undefined {
+  if (!step.parts) return step.doing && doingLabel(step.doing);
+  return `${step.parts.filter((p) => !p.running).length} of ${step.parts.length} parts done`;
+}
+
 /** What the checks between two steps are doing, in a few words. */
 export function checkingLabel({ before }: NonNullable<RunView["checking"]>): string {
   return before ? "Checking the project before the change" : "Running the checks";
@@ -362,6 +409,10 @@ export function modelName(model: ModelId): string {
     ? `${shortName(labelOf(model))} in ${PROVIDER_NAMES[provider]}`
     : shortName(labelOf(model));
 }
+
+/** The models a step ran on, by name: several when its parts went to more than one. */
+export const stepModels = (step: StepView): string =>
+  step.parts ? [...new Set(step.parts.map((p) => modelName(p.model)))].join(", ") : modelName(step.model);
 
 export function approves(review: string | undefined): boolean {
   return /^\s*VERDICT:\s*APPROVE/i.test(review ?? "");

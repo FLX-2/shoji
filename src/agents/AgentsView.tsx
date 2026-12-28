@@ -2,7 +2,7 @@ import type { LedgerThread } from "../bridge";
 import { folderName } from "../home/HomeView";
 import { labelOf } from "../../runtime/src/models";
 import { SECTIONS } from "../shell/sections";
-import { doingLabel, foldRun, formatCost, stepLabel } from "../thread/fold";
+import { foldRun, formatCost, stepDoing, stepLabel, stepModels } from "../thread/fold";
 import { savedCap } from "../thread/reopen";
 import { threadCost, type Thread } from "../thread/useThread";
 import { StateMark } from "../shell/Mark";
@@ -41,8 +41,8 @@ function doing(thread: Thread): { stage: string; target?: string } {
   const now = run.steps.findLast((s) => s.running);
   if (!now) return { stage: "Starting" };
   return {
-    stage: `${stepLabel(run.steps, run.steps.indexOf(now))} · ${labelOf(now.model)}`,
-    target: now.doing ? doingLabel(now.doing) : now.tools.at(-1)?.target,
+    stage: `${stepLabel(run.steps, run.steps.indexOf(now))} · ${now.parts ? stepModels(now) : labelOf(now.model)}`,
+    target: stepDoing(now) ?? now.tools.at(-1)?.target,
   };
 }
 

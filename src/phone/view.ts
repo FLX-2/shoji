@@ -1,7 +1,8 @@
+import { partsOf } from "../../runtime/src/parts";
 import { riskOf } from "../../runtime/src/risk";
 import type { LedgerThread } from "../bridge";
 import type { FileDiff } from "../code/diff";
-import { checkingLabel, doingLabel, formatCost, foldRun, modelName, reviewNotes, stepLabel, type RunView } from "../thread/fold";
+import { checkingLabel, formatCost, foldRun, reviewNotes, stepDoing, stepLabel, stepModels, type RunView } from "../thread/fold";
 import { outcomeOf } from "../thread/outcome";
 import { standing } from "../thread/standing";
 import { threadState } from "../thread/ThreadList";
@@ -18,7 +19,7 @@ const SETTLED = 20;
 function working(run: RunView): string {
   if (run.asking) return run.askingTool ? "Asks to use a tool" : "Asks to run a command";
   const at = run.steps.findLastIndex((s) => s.running);
-  if (at >= 0) return `${stepLabel(run.steps, at)} · ${modelName(run.steps[at].model)}`;
+  if (at >= 0) return `${stepLabel(run.steps, at)} · ${stepModels(run.steps[at])}`;
   if (run.checking) return checkingLabel(run.checking);
   return run.steps.length ? "Working" : "Starting";
 }
@@ -77,14 +78,20 @@ interface Beside {
   handEdited: boolean;
 }
 
+/** A plan as the phone reads it: its parts as a line, where the computer draws them side by side. */
+function planWithParts(written: string): string {
+  const { plan, parts } = partsOf(written);
+  return parts.length ? `${plan}\n\n**Builds in ${parts.length} parts at once:** ${parts.map((p) => p.name).join(", ")}.` : plan;
+}
+
 function turnView(run: RunView, live: boolean, { asks, waits }: { asks: boolean; waits: boolean }): Pick<PhoneTurn, "steps" | "plan" | "said" | "review" | "checks"> {
   const steps = run.steps.map((step, i): PhoneStep => {
     const now = live && step.running;
     return {
       says: stepLabel(run.steps, i),
-      on: modelName(step.model),
+      on: stepModels(step),
       state: now ? "now" : step.unfinished || step.running ? "broke" : "done",
-      ...(now && !asks && step.doing && { doing: doingLabel(step.doing) }),
+      ...(now && !asks && stepDoing(step) && { doing: stepDoing(step) }),
     };
   });
   if (live && run.checking) steps.push({ says: checkingLabel(run.checking), on: "", state: "now" });
@@ -94,7 +101,7 @@ function turnView(run: RunView, live: boolean, { asks, waits }: { asks: boolean;
   const checks = run.checked ?? result?.checks;
   return {
     steps,
-    ...(waits && result?.plan && { plan: result.plan }),
+    ...(waits && result?.plan && { plan: planWithParts(result.plan) }),
     ...(said && !live && { said }),
     ...(result?.status === "needs-work" && result.review && { review: reviewNotes(result.review) }),
     ...(checks?.length && { checks: checks.map((c) => ({ name: c.command, passed: c.ok })) }),

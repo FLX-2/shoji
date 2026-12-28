@@ -73,6 +73,8 @@ export interface RunRequest {
   planOnly?: boolean;
   /** A small change in a new thread: Build, checks and Review, skipping Scout and Plan. */
   quick?: boolean;
+  /** A plan with separate pieces can go to several builders at once. */
+  parts?: boolean;
   /** A new thread a lead runs, calling the seats it needs. Check and Review still run on what it changes. */
   lead?: boolean;
   /** A new thread that starts with a question, which Scout answers without changing anything. */
@@ -178,6 +180,8 @@ export interface Carried {
   servedAt?: (thread: number) => string | undefined;
   /** Review sees the pages Build looked at and scores the look. */
   lookReview?: boolean;
+  /** A plan with separate pieces can go to several builders at once. */
+  parts?: boolean;
   /** How much a thread's runs do without asking. */
   permission?: Permission;
 }
@@ -213,11 +217,12 @@ export function carrying(bridge: Bridge, carried: () => Carried): Bridge {
   return {
     ...bridge,
     startRun: (request) => {
-      const { mcpServers, devCommandFor, lookReview, permission, canServe, servedAt } = carried();
+      const { mcpServers, devCommandFor, lookReview, parts, permission, canServe, servedAt } = carried();
       const devCommand = devCommandFor?.(request.repo);
       const devUrl = request.changes && servedAt?.(request.changes.thread);
       return bridge.startRun({
         ...add(request),
+        ...(parts && { parts }),
         ...(permission && permission !== "ask" && { permission }),
         ...(mcpServers?.length && { mcpServers: serversJson(mcpServers) }),
         ...(devCommand && { devCommand, ...(lookReview && { lookReview }), ...(devUrl && { devUrl }) }),
@@ -324,6 +329,8 @@ export interface LedgerThread {
   discardedAt?: number | null;
   /** The person put back or edited its files after its last review. The app's own note; the ledger doesn't hold it. */
   handEdited?: boolean;
+  /** Its pull request was merged. The app's own note, too. */
+  merged?: boolean;
   runs: LedgerRun[];
 }
 

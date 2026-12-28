@@ -362,6 +362,9 @@ struct RunRequest {
     /// A small change: skip Scout and Plan, build the task as written, then check and review it.
     #[serde(default)]
     quick: bool,
+    /// A plan with separate pieces can go to several builders at once.
+    #[serde(default)]
+    parts: bool,
     /// A lead on the Scout seat's model runs the task, calling the seats it needs. Check and Review still run.
     #[serde(default)]
     lead: bool,
@@ -558,6 +561,9 @@ fn start_run(
     ];
     if request.plan_only {
         args.push("--plan-only".into());
+    }
+    if request.parts {
+        args.push("--parts".into());
     }
     if request.quick && request.changes.is_none() {
         args.push("--quick".into());

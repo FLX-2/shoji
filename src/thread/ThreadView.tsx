@@ -21,6 +21,7 @@ import {
   MODELS,
   type ProviderId,
 } from "../../runtime/src/models";
+import { type Part, partsOf } from "../../runtime/src/parts";
 import { seatAgentLabel } from "../../runtime/src/agents";
 import type { Stack } from "../../runtime/src/stack";
 import type { Bridge, Pull, Pushed } from "../bridge";
@@ -51,8 +52,10 @@ import {
   formatCost,
   modelName,
   lookScore,
+  type PartView,
   reviewNotes,
   stepLabel,
+  stepModels,
   type TriedView,
   unseen,
   type Doing,
@@ -77,7 +80,7 @@ import { Markdown, type Noting } from "./Markdown";
 import { withNotes, type PlanNote } from "./planNotes";
 import { PreviewView } from "./PreviewView";
 import { clock, RunLog } from "./RunLog";
-import { pickNote, type Picked } from "./pick";
+import { pickedIn, pickNote, type Picked } from "./pick";
 import type { useTerminals } from "./useTerminals";
 import { serverRunning, type Server } from "./useServers";
 import { focusLost, land, stop } from "../shell/focus";
@@ -1028,7 +1031,7 @@ export function ThreadView({
   const nextStep = (
     label: string,
     run: () => void,
-    also: { key?: string; disabled?: boolean; lead?: boolean } = {},
+    also: { key?: string; disabled?: boolean; lead?: boolean; title?: string } = {},
   ) => (
       <button
         key={also.key ?? label}
@@ -1040,6 +1043,7 @@ export function ThreadView({
           run();
         }}
         disabled={also.disabled}
+        title={also.title}
         {...(also.lead && !quiet && LEAD_KEYS)}
       >
         {label}
@@ -1089,6 +1093,7 @@ export function ThreadView({
                     {
                       disabled: !!push && "pushing" in push,
                       lead: !(push && "done" in push),
+                      title: `Pushes ${thread.branch} to the project's remote and opens a pull request for it`,
                     },
                   ),
                 ]
@@ -1255,7 +1260,7 @@ export function ThreadView({
     ) : now ? (
       <>
         {stepLabel(lastRun.steps, lastRun.steps.indexOf(now))}
-        <span className="mn"> · {labelOf(now.model)}</span>
+        {!now.parts && <span className="mn"> · {labelOf(now.model)}</span>}
       </>
     ) : lastRun.checking ? (
       checkingLabel(lastRun.checking)
@@ -1264,13 +1269,13 @@ export function ThreadView({
     ) : lately ? (
       <>
         {stepLabel(lastRun.steps, lastRun.steps.indexOf(lately))}
-        <span className="mn"> · {labelOf(lately.model)}</span>
+        {!lately.parts && <span className="mn"> · {labelOf(lately.model)}</span>}
       </>
     ) : (
       "Starting"
     )
   ) : thread.committed ? (
-    "Committed"
+    pull?.state === "merged" ? "Merged" : "Committed"
   ) : changedSince ? (
     "Changed since review"
   ) : lastWork.result ? (
@@ -2186,7 +2191,7 @@ function TurnView({
   return (
     <OpenRuns.Provider value={onOpenRuns}>
       <div className="umsg">
-        {turn.ask}
+        <AskText ask={turn.ask} />
         {turn.attached && (
           <div className="attached">
             {turn.attached.map((name, i) => (
@@ -2305,6 +2310,23 @@ function TurnView({
   );
 }
 
+/** What the person asked. A change to an element they picked in Preview shows their words and which element: what
+ *  Build needs to find it stays out of their message. */
+function AskText({ ask }: { ask: string }) {
+  const picked = pickedIn(ask);
+  if (!picked) return <>{ask}</>;
+  return (
+    <>
+      {picked.note}
+      <div className="attached">
+        <span className="chip" title={`Picked on ${picked.page}`}>
+          {picked.element}
+        </span>
+      </div>
+    </>
+  );
+}
+
 /** Opens Terminal on what Shoji ran, for a check's name to lead to what it printed. */
 const OpenRuns = createContext<(() => void) | undefined>(undefined);
 
@@ -2314,6 +2336,7 @@ const SHORT: Record<string, string> = {
   plan: "Plan",
   build: "Build",
   changes: "Build",
+  join: "Join",
   answer: "Answer",
   lead: "Lead",
   review: "Review",
@@ -2328,7 +2351,7 @@ function routeOf(steps: StepView[]): ReactNode[] {
   steps.forEach((step, i) => {
     parts.push(
       <span key={`s${i}`}>
-        {SHORT[step.name] ?? "Fix"} <b>{agent ? shortName(labelOf(step.model)) : modelName(step.model)}</b>
+        {SHORT[step.name] ?? "Fix"} <b>{agent ? shortName(labelOf(step.model)) : stepModels(step)}</b>
       </span>,
     );
     if (step.checks?.length)
@@ -2454,8 +2477,8 @@ function StepRow({
   const label = stepLabel(steps, index);
   const about =
     step.cost > 0
-      ? `${labelOf(step.model)} · ${formatCost(step.cost)}`
-      : labelOf(step.model);
+      ? `${step.parts ? stepModels(step) : labelOf(step.model)} · ${formatCost(step.cost)}`
+      : step.parts ? stepModels(step) : labelOf(step.model);
   const now = live && step.running;
   const finished = !step.running && !step.unfinished;
   const failedHere = failed && !!step.unfinished;
@@ -2464,6 +2487,8 @@ function StepRow({
     ? undefined
     : step.name === "scout"
       ? "Then Plan writes the plan."
+      : step.parts
+        ? "Then the checks run once, and Review looks at the whole change."
       : step.role === "build"
         ? step.checks?.length || step.doing?.what === "checks" || (step.doing?.tool === "run_command" && !step.allowed?.includes(step.doing.target ?? ""))
           ? "Then Review looks at it."
@@ -2508,7 +2533,7 @@ function StepRow({
                   setMenuAt(menuAt ? null : under(e.currentTarget))
                 }
               >
-                {modelName(step.model)}
+                {stepModels(step)}
               </button>
               {menuAt && (
                 <Menu
@@ -2529,12 +2554,12 @@ function StepRow({
             </>
           ) : (
             <span className="m mn" title={about}>
-              {modelName(step.model)}
+              {stepModels(step)}
             </span>
           )}
         </div>
         {/* While the run waits on the person, the ask under the steps says so; the step only rests its mark. */}
-        {now && !asking && step.doing && <DoingLine doing={step.doing} context={step.context} stopping={stopping} />}
+        {now && !asking && !step.parts && step.doing && <DoingLine doing={step.doing} context={step.context} stopping={stopping} />}
         {step.escalation && (
           <p className="esc">
             Moved up to {labelOf(step.escalation.to)}. {step.escalation.reason}
@@ -2547,11 +2572,106 @@ function StepRow({
             {said}
           </p>
         ))}
+        {step.parts && <Parts parts={step.parts} live={now} resting={asking} stopping={stopping} onOpenFile={onOpenFile} />}
         <Work step={step} showPlan={showPlan} onOpenFile={onOpenFile} />
         {/* How much is left: these always come next, whatever the step finds. */}
         {now && next && !stopping && <p className="then">{next}</p>}
       </div>
     </li>
+  );
+}
+
+/** Files a part's pane names before the rest are counted. */
+const PART_FILES = 3;
+
+/** The builders of a plan's parts, side by side: each one's files, what it's doing and what it has cost. */
+function Parts({ parts, live, resting, stopping, onOpenFile }: {
+  parts: PartView[];
+  live: boolean;
+  resting: boolean;
+  stopping: boolean;
+  onOpenFile: (path: string) => void;
+}) {
+  const dearest = Math.max(...parts.map((p) => p.cost));
+  // A pane is narrow, and its files are named above with their folders, so the line says the name alone.
+  const doing = ({ target, ...rest }: Doing) => doingLabel({ ...rest, target: EDITS.has(rest.tool ?? "") || rest.tool === "read_file" ? target?.split("/").pop() : target });
+  return (
+    <ul className="parts">
+      {parts.map((part) => {
+        const now = live && part.running;
+        // A run that was stopped left this part where it was.
+        const cut = !now && (part.running || !!part.unfinished);
+        const edits = unique(part.tools.filter((t) => EDITS.has(t.tool)).map((t) => t.target));
+        const files = unique([...part.files, ...edits]);
+        return (
+          <li key={part.step} data-state={now ? "now" : cut ? "broke" : "done"}>
+            <div className="ph">
+              <span className="c" aria-hidden="true">
+                {now ? <Working rest={resting} /> : cut ? <i /> : <Tick />}
+              </span>
+              <b title={part.name}>{part.name}</b>
+              <span className="m mn">{modelName(part.model)}</span>
+            </div>
+            <ul className="files">
+              {files.slice(0, files.length > PART_FILES + 1 ? PART_FILES : files.length).map((path) => (
+                <li key={path} title={path}>
+                  {edits.includes(path) ? (
+                    <button type="button" className="open" onClick={() => onOpenFile(path)}>
+                      <PathName path={path} />
+                    </button>
+                  ) : (
+                    <PathName path={path} />
+                  )}
+                </li>
+              ))}
+              {files.length > PART_FILES + 1 && <li title={files.slice(PART_FILES).join("\n")}>and {files.length - PART_FILES} more</li>}
+            </ul>
+            <div className="pf">
+              <span className="what">
+                {now ? (part.doing && !resting ? (stopping ? "Stopping" : doing(part.doing)) : "") : cut ? "Didn't finish" : edits.length ? "" : "Changed nothing"}
+              </span>
+              {part.cost > 0 && <span className="cost">{formatCost(part.cost, dearest)}</span>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** A path in a narrow pane: the folder gives way first, so the file's own name stays readable. */
+function PathName({ path }: { path: string }) {
+  const cut = path.lastIndexOf("/") + 1;
+  return (
+    <span className="pathname">
+      {cut > 0 && <span>{path.slice(0, cut)}</span>}
+      <span>{path.slice(cut)}</span>
+    </span>
+  );
+}
+
+/** Under a plan: the parts it splits into, each with the files it has to itself. */
+function PlanParts({ parts }: { parts: Part[] }) {
+  return (
+    <>
+      <p className="partsay">Builds in {parts.length} parts at once</p>
+      <ul className="parts">
+        {parts.map((part) => (
+          <li key={part.name}>
+            <div className="ph">
+              <b title={part.name}>{part.name}</b>
+            </div>
+            <ul className="files">
+              {part.files.map((path) => (
+                <li key={path} title={path}>
+                  <PathName path={path} />
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -2826,13 +2946,15 @@ function Work({
   const looks = step.tools
     .filter((t) => t.tool === "look_at_page")
     .map((t) => t.target);
-  const output = step.output?.trim();
+  const { plan, parts } = partsOf(step.role === "plan" ? (step.output ?? "") : "");
+  const output = (step.role === "plan" ? plan : step.output)?.trim();
   const noting = useContext(PlanNoting);
 
   const items = [
     // What it was allowed to run is among what it ran, below.
     ...answered({ ...step, allowed: [] }),
-    reads.length > 0 && (
+    // Several builders' files are on their own panes, above.
+    !step.parts && reads.length > 0 && (
       <Item key="reads" icon={ICONS.file} summary={readSummary(reads)}>
         <ul className="files">
           {reads.map((t, i) => (
@@ -2841,7 +2963,7 @@ function Work({
         </ul>
       </Item>
     ),
-    edits.length > 0 && (
+    !step.parts && edits.length > 0 && (
       <Item
         key="edits"
         icon={ICONS.edit}
@@ -2931,6 +3053,7 @@ function Work({
           text={output}
           noting={(showPlan && noting) || undefined}
         />
+        {parts.length > 0 && <PlanParts parts={parts} />}
       </Item>
     ),
     output &&

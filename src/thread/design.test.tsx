@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { RuntimeEvent } from "../../runtime/src/events";
 import App from "../App";
 import { fakeBridge } from "../test/fakeBridge";
-import { isPicked, pickedName, pickNote, type Picked } from "./pick";
+import { isPicked, pickedIn, pickedName, pickNote, type Picked } from "./pick";
 
 const BUTTON: Picked = {
   page: "/pricing",
@@ -29,6 +29,12 @@ describe("a picked element", () => {
       "- Styles now: font-size: 14px; color: rgb(20, 20, 20)",
     ]);
     expect(note).toContain('```html\n<button class="toggle">Yearly</button>\n```');
+  });
+
+  it("reads back as the person's words and the element, for the conversation", () => {
+    expect(pickedIn(pickNote(BUTTON, "Make it taller\nand bolder"))).toEqual({ note: "Make it taller\nand bolder", page: "/pricing", element: "button in BillingToggle" });
+    expect(pickedIn(pickNote({ ...BUTTON, component: null }, "Make it taller"))?.element).toBe("button");
+    expect(pickedIn("On the page /pricing, change this element: the button")).toBeUndefined();
   });
 
   it("is named by its component, or else by its words", () => {
@@ -140,6 +146,7 @@ describe("Pick in Preview", () => {
     expect(fake.calls.starts[1].changes?.notes).toBe(
       pickNote(BUTTON, "Make it the same height as the cards' buttons"),
     );
+    expect([...document.querySelectorAll(".umsg")].at(-1)!.textContent).toBe("Make it the same height as the cards' buttonsbutton in BillingToggle");
     expect(document.querySelector(".pkbar")).toBeNull();
     // The page stops outlining it once it's sent.
     expect(told).toHaveBeenLastCalledWith({ shoji: "pick", on: false }, "*");

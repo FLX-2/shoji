@@ -39,6 +39,7 @@ export const SETTINGS_ROWS: SettingEntry[] = [
   { page: "spending", label: "Limit per thread", terms: "cap budget money cost price most at most max maximum spend spending" },
   { page: "spending", label: "Daily limit", terms: "cap budget money cost price day today per max maximum spend spending" },
   { page: "threads", label: "Check the plan first", terms: "pause approve approval before building" },
+  { page: "threads", label: "Several builders at once", terms: "parallel parts split plan faster agents subagents" },
   { page: "threads", label: "Pick the route for me", terms: "send as answer quick task" },
   { page: "threads", label: "Enter steers a running step", terms: "queue message while running" },
   { page: "tools", label: "MCP servers", terms: "tools integrations connect" },

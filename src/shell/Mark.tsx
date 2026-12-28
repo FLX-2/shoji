@@ -40,9 +40,10 @@ export function StateMark({ status, waiting, label }: { status: string; waiting?
       </svg>
     );
   if (status === "Running") return <span className="tm run" {...named} />;
-  if (status === "Ready to accept" || status === "Committed")
+  const settled = status === "Committed" || status === "Merged";
+  if (status === "Ready to accept" || settled)
     return (
-      <svg className={status === "Committed" ? "tm done" : "tm good"} viewBox="0 0 16 16" {...named}>
+      <svg className={settled ? "tm done" : "tm good"} viewBox="0 0 16 16" {...named}>
         <path d="m3.5 8.5 3 3 6-7" />
       </svg>
     );

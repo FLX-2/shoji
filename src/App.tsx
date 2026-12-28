@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { MODELS, PROVIDER_NAMES, pricesListed, providerOf, type ModelId, type ProviderId } from "../runtime/src/models";
+import { partsOf } from "../runtime/src/parts";
 import { ROLES, STACKS, type Stack, type StackName } from "../runtime/src/stack";
 import { PRESETS, sameStack, stackOf } from "./stack/lock";
 import { LimitAsk, type Ask } from "./budget/LimitAsk";
@@ -187,6 +188,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     ...(prefs.lookAtPages && { devCommandFor: devCommandIn, lookReview: prefs.lookReview }),
     canServe: (repo) => !!devCommandIn(repo),
     servedAt: (id) => servedAt.current(id),
+    parts: prefs.severalBuilders,
     permission: prefs.permission,
   };
   const bridge = useMemo(() => carrying(given, () => carried.current), [given]);
@@ -307,13 +309,17 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       .catch(() => setLedger([]));
     // Read again on a commit or on opening Threads too, so each thread shows where it got to.
   }, [bridge, activity, trialRunning, notesRunning, testRunning, section, ledgerTick]);
+  const pulls = usePullRequests(bridge, prefs.notify);
+  const mergedThreads = pulls.merged;
   const pastThreads = useMemo(
     () =>
       workThreads(ledger).map((t) => {
         const run = prefs.handEdited?.[t.id];
-        return run !== undefined && workRun(t)?.id === run ? { ...t, handEdited: true } : t;
+        const handEdited = run !== undefined && workRun(t)?.id === run;
+        const merged = mergedThreads.includes(t.id);
+        return handEdited || merged ? { ...t, ...(handEdited && { handEdited }), ...(merged && { merged }) } : t;
       }),
-    [ledger, prefs.handEdited],
+    [ledger, prefs.handEdited, mergedThreads],
   );
   // Threads the person hasn't put away: what Home, Agents and the projects count.
   const keptThreads = useMemo(() => pastThreads.filter((t) => !t.archivedAt), [pastThreads]);
@@ -336,7 +342,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   useNotify(bridge, threads, inView, prefs.notify, (id, says) => {
     if (onPhone.current.id !== id || Date.now() - onPhone.current.at > 30_000) setCalled({ id, says });
   });
-  const pulls = usePullRequests(bridge, prefs.notify);
   // A committed thread may have a pull request opened outside Shoji: it's looked for once when the thread shows.
   const lookForPull = pulls.lookFor;
   useEffect(() => {
@@ -1023,7 +1028,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       const result = foldRun(await bridge.runEvents(run.id).catch(() => [])).result;
       if (!result) continue;
       const said = [
-        result.plan && `Its plan:\n${result.plan}`,
+        result.plan && `Its plan:\n${partsOf(result.plan).plan}`,
         reviewNotes(result.review) && `Its review said:\n${reviewNotes(result.review)}`,
       ].filter(Boolean);
       if (said.length) parts.push(`From “${threadTitle(t)}”:\n\n${said.join("\n\n")}`);
@@ -1125,7 +1130,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       setStartProblem(problem);
       if (problem) return false;
       const context = await mentionedContext(task);
-      const tiers = raceTiers(tier);
+      const tiers = raceTiers(tier, stack.stack);
       // Each entrant may spend up to the per-thread limit, so the day is asked about for all of them at once.
       return withinDay("This race", prefs.cap * tiers.length, () => {
         taskKept.current = null;
@@ -1153,6 +1158,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         );
       });
     },
+    racers: raceTiers(tier, stack.stack),
     raceHint: raceHint(prefs.races, prefs.repo),
     routeForMe: prefs.routeForMe,
     stack: tierStack(stack.stack, tier),
@@ -1800,8 +1806,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       data-motion={motion}
       data-density={prefs.density}
       data-models={prefs.showModels ? undefined : "hidden"}
+      data-costs={prefs.showCosts ? undefined : "hidden"}
     >
-      <header className="titlebar solid" data-many={tabThreads.length > 2 || undefined} data-tauri-drag-region>
+      <header className="titlebar solid" data-many={tabThreads.length > 2 || undefined} data-two={tabThreads.length === 2 || undefined} data-tauri-drag-region>
         <span className="lockup" data-tauri-drag-region>
           <Mark />
           <span className="word">shoji</span>

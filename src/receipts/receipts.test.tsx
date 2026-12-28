@@ -197,6 +197,25 @@ describe("receipts", () => {
     expect(cardOf(t).lines[0][0]).toBe("Lead · Haiku 5.5");
   });
 
+  it("gathers several builders' calls on a line for each model, under Build", () => {
+    const t = thread(1, "Cache the rates", [
+      run("task", "ready", [
+        call("part-1", "build", "claude-sonnet-5-6"),
+        call("part-2", "build", "claude-haiku-5-5"),
+        call("part-1", "build", "claude-sonnet-5-6"),
+        call("part-3", "build", "claude-sonnet-5-6"),
+        call("join", "build", "claude-sonnet-5-6"),
+        call("review", "review", "claude-haiku-5-5"),
+      ]),
+    ]);
+    expect(receipt(t).lines.map((l) => [l.step, l.model])).toEqual([
+      ["build", "claude-sonnet-5-6"],
+      ["build", "claude-haiku-5-5"],
+      ["join", "claude-sonnet-5-6"],
+      ["review", "claude-haiku-5-5"],
+    ]);
+  });
+
   it("sums each day of the month by when its calls were made, and each project", () => {
     const early = new Date(2026, 9, 3, 23, 50).getTime();
     const threads = [
