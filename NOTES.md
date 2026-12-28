@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-28: Mac builds that don't wait for each other
+
+Repeated: re-running cancelled Mac jobs by hand, all day.
+Generic: nothing.
+Missed: none of the big release's three pull requests was built on an Apple silicon Mac before it merged, and each said so.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-28: The big release, third part: several builders on one plan
 
 Repeated: nothing.
@@ -24,6 +32,7 @@ Missed:
 - A planner told when not to split explained in the plan that it hadn't. Found in the real app, on the first plan.
 - The last audit left eight small faults and nobody owned them. Seven are fixed here: a merged thread says Merged, Push names the branch it pushes, a change picked in Preview shows your words without the markup, a race leaves out a quality that would run the same models, the box's menu says Route as Settings does, two tabs keep their names, and the conversation fades where it meets the receipt.
 - Stopping a run ends it with no last event, so three parts cut off halfway wore ticks. A picture of the stopped state showed it.
+- A long file path ran out under the edge of its pane. Every picture had used short names; the film's session found it with a real one.
 Too much: nothing.
 Asked for: several builders, picked from four options.
 
