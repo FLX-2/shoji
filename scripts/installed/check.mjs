@@ -7,8 +7,8 @@
 // `update` starts on a published version, lets the app update itself to the latest one, does the task there, then
 // installs --new over it as the updater does, and checks that the thread and the setup are still there.
 // The model is scripts/installed/model.mjs. It's meant for a machine that is thrown away afterwards.
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -68,6 +68,18 @@ function onWindows() {
 function onMac() {
   const app = "/Applications/Shoji.app";
   const ax = join(process.cwd(), out, "ax");
+  // Read while it opens, a WebKit window can stay blank, in 0.7.2 as much as now, so until it has drawn it's only
+  // looked at.
+  const settled = async () => {
+    const [file, end] = [join(out, "opening.png"), Date.now() + 60_000];
+    for (let drawn = false; !drawn && Date.now() < end; ) {
+      await wait(1500);
+      run("screencapture", ["-x", file]);
+      drawn = spawnSync(ax, ["Shoji", "drawn", file]).status === 0;
+    }
+    rmSync(file, { force: true });
+    await wait(1500);
+  };
   return {
     data: join(homedir(), "Library/Application Support/app.shoji.desktop"),
     prepare: () => run("swiftc", ["-O", join(here, "ax.swift"), "-o", ax]),
@@ -77,11 +89,11 @@ function onMac() {
       run("hdiutil", ["detach", volume]);
     },
     version: () => run("defaults", ["read", `${app}/Contents/Info.plist`, "CFBundleShortVersionString"]),
-    // Read while it opens, a WebKit window can stay blank, in 0.7.2 as much as now, so it's left alone to draw.
     open: async () => {
       run("open", [app]);
-      await wait(9000);
+      await settled();
     },
+    settled,
     close: async () => void run("osascript", ["-e", 'tell application "Shoji" to quit']),
     text: async () => run(ax, ["Shoji", "text"]),
     press: async (name) => run(ax, ["Shoji", "press", name]),
@@ -192,8 +204,9 @@ const steps = {
     while (app.version() === old && Date.now() < end) await wait(2000);
     if (app.version() === old) throw new Error(`Still ${old} after "Restart to update".`);
     say(`the app updated itself to ${app.version()}`);
-    // It opens itself again now, and is left alone to draw as when it's opened above.
-    await wait(15_000);
+    // It closes and opens itself again now.
+    await wait(6000);
+    await app.settled?.();
     await until("Make the failing tests", 90);
     await picture("after-own-update");
     await task();
