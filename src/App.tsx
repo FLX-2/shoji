@@ -34,6 +34,7 @@ import { useModelCatalog } from "./stack/catalog";
 import { useChatGPT } from "./stack/chatgpt";
 import { runnable, useOpenRouter } from "./stack/openrouter";
 import { useGemini } from "./stack/gemini";
+import { pickName, presetSays, usePick } from "./stack/pick";
 import { providerPresets } from "./stack/presets";
 import { carryOnRoutes, handOffs, whoRuns } from "./stack/routes";
 import { ReachContext } from "./stack/reach";
@@ -406,20 +407,6 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
 
   const spentToday = useMemo(() => spentOn(ledger, new Date()), [ledger]);
   const [tier, setTier] = useState<Tier>("balanced");
-  // What a task in Home's box is likely to cost at the picked tier, and the most a thread may spend.
-  const price = useMemo(() => {
-    if (!prefs.showCosts) return undefined;
-    const on = tierStack(stack.stack, tier);
-    return {
-      of: (task: string, route: Route) =>
-        route.kind === "answer"
-          ? routePrice(ledger, stackFor(route, on), "answer")
-          : taskPrice(ledger, stackFor(route, on), task, route.kind === "quick"),
-      free: (route: Route) => noCharge(stackFor(route, on)),
-      most: prefs.cap,
-    };
-  }, [ledger, stack.stack, tier, prefs.showCosts, prefs.cap]);
-
   // Whatever starts counts with the most it may spend: a new thread with its whole limit, and one carried on with
   // what's left of it. Past the daily limit, Shoji asks first.
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -458,24 +445,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     return false;
   };
   const anthropicKey = !!keyStatus && (keyStatus.saved || keyStatus.fromEnv);
-  // Each step's provider must be connected: Anthropic by its key, ChatGPT by a sign-in. Ollama not running is said
-  // when the thread starts.
   const openaiConnected = !!openaiKey && (openaiKey.saved || openaiKey.fromEnv);
-  const unconnected = ROLES.map((role) => providerOf(stack.stack[role].model)).find((provider) =>
-    provider === "anthropic"
-      ? !anthropicKey
-      : provider === "chatgpt"
-        ? chatgpt.status === "signed-out"
-        : provider === "openai"
-          ? !openaiConnected
-          : provider === "openrouter"
-            ? openrouter.status === "disconnected"
-            : provider === "gemini"
-              ? gemini.status === "disconnected"
-              : provider === "claude-code" || provider === "codex"
-                ? codingAgents.status !== "looking" && !codingAgents.kinds.includes(provider)
-                : false,
-  );
   // Lists offer Anthropic's models always, as Setup asks for its key, and others once their provider is connected.
   const reaches = useCallback(
     (model: ModelId) => {
@@ -501,6 +471,46 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     openrouterFree: openrouter.free,
     gemini: prefs.geminiTier === "free" ? { free: gemini.models } : { paid: gemini.models },
   });
+  // What new threads run on: the person's own stack, or what they picked in its place in Home's drawer. A pick never
+  // changes their own, which only Stack and Setup save.
+  const pick = usePick(prefs.pick === undefined ? stack.left : prefs.pick, [
+    ...(Object.keys(STACKS) as StackName[]).map((name) => ({ name: PRESETS[name], stack: STACKS[name] })),
+    ...presets,
+  ]);
+  const inUse = pick?.stack ?? stack.stack;
+  /** Saves the person's own stack. What they save is what they mean to run, so it takes a pick's place. */
+  const saveOwn = (next: Stack) => stack.save(next).then(() => setPrefs({ pick: null }));
+  // What a task in Home's box is likely to cost at the picked tier, and the most a thread may spend.
+  const price = useMemo(() => {
+    if (!prefs.showCosts) return undefined;
+    const on = tierStack(inUse, tier);
+    return {
+      of: (task: string, route: Route) =>
+        route.kind === "answer"
+          ? routePrice(ledger, stackFor(route, on), "answer")
+          : taskPrice(ledger, stackFor(route, on), task, route.kind === "quick"),
+      free: (route: Route) => noCharge(stackFor(route, on)),
+      most: prefs.cap,
+    };
+  }, [ledger, inUse, tier, prefs.showCosts, prefs.cap]);
+
+  // Each step's provider must be connected: Anthropic by its key, ChatGPT by a sign-in. Ollama not running is said
+  // when the thread starts.
+  const unconnected = ROLES.map((role) => providerOf(inUse[role].model)).find((provider) =>
+    provider === "anthropic"
+      ? !anthropicKey
+      : provider === "chatgpt"
+        ? chatgpt.status === "signed-out"
+        : provider === "openai"
+          ? !openaiConnected
+          : provider === "openrouter"
+            ? openrouter.status === "disconnected"
+            : provider === "gemini"
+              ? gemini.status === "disconnected"
+              : provider === "claude-code" || provider === "codex"
+                ? codingAgents.status !== "looking" && !codingAgents.kinds.includes(provider)
+                : false,
+  );
   /** Where a thread can carry on when a provider's free tier or plan ran out: each preset, then the person's own
    *  stack, with Anthropic's models only when its key is saved. */
   const routesFor = (stackNow: Stack) => (limited: ProviderId) =>
@@ -530,7 +540,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       if (!hasKey) return "there was no API key";
       if (spentToday + reserved + prefs.cap > prefs.dailyLimit)
         return `it could have taken the day past your ${formatCost(prefs.dailyLimit)} limit`;
-      start(schedule.task, schedule.repo, tierStack(stack.stack, schedule.tier), prefs.cap, false, [], true);
+      start(schedule.task, schedule.repo, tierStack(inUse, schedule.tier), prefs.cap, false, [], true);
       return null;
     },
   );
@@ -547,7 +557,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       return;
     }
     setPrefs((now) => ({ queue: now.queue.filter((q) => q.id !== next.id) }));
-    start(next.task, next.repo, tierStack(stack.stack, next.tier), prefs.cap, false, [], true);
+    start(next.task, next.repo, tierStack(inUse, next.tier), prefs.cap, false, [], true);
   }, [idle, prefs.queue, hasKey, ledgerRead, spentToday]);
 
   const [startProblem, setStartProblem] = useState<string | null>(null);
@@ -821,7 +831,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     if (!last || testProgress(last).running) return null;
     return testProgress(last).stopped ?? testLines(last, last.stack).map((line) => line.text).join(" ");
   };
-  const diagnosticsNow = (using: Stack = stack.stack) =>
+  const diagnosticsNow = (using: Stack = inUse) =>
     diagnostics({
       version: __APP_VERSION__,
       userAgent: navigator.userAgent,
@@ -1038,31 +1048,29 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
   };
 
   // The box a new task is written in, on Home and in Threads when no thread is on show.
-  // The person's own stack as it last was before a preset took its place, for the drawer's "Your stack".
-  // Claude's presets are there with an Anthropic key, and the one in use always, under the names Stack gives them.
-  const homePresets = [
-    ...(Object.keys(STACKS) as StackName[])
-      .filter((name) => anthropicKey || sameStack(STACKS[name], stack.stack))
-      .map((name) => ({ name: PRESETS[name], stack: STACKS[name] })),
-    ...presets,
-  ];
-  const ownStack =
-    [...stack.lock.versions].reverse().find((v) => !homePresets.some((p) => sameStack(p.stack, v.stack)))?.stack ?? null;
   const taskProps: ComponentProps<typeof HomeView> = {
     drawer: (route: Route, racers?: Tier[]) => (
       <StackDrawer
-        {...(racers && { racing: racers.map((t) => ({ name: TIERS[t].label, stack: tierStack(stack.stack, t) })) })}
-        stack={stackFor(route, tierStack(stack.stack, tier))}
+        {...(racers && { racing: racers.map((t) => ({ name: TIERS[t].label, stack: tierStack(inUse, t) })) })}
+        stack={stackFor(route, tierStack(inUse, tier))}
         route={route.kind}
-        base={stack.stack}
-        own={ownStack}
-        presets={homePresets}
+        own={stack.stack}
+        pick={pick}
+        // Claude's presets are there with an Anthropic key, and the one in use always, under the names Stack gives them.
+        presets={[
+          ...(Object.keys(STACKS) as StackName[])
+            .filter((name) => anthropicKey || sameStack(STACKS[name], inUse))
+            .map((name) => ({ name: PRESETS[name], stack: STACKS[name] })),
+          ...presets,
+        ]}
         open={prefs.stepsOpen}
         onToggle={() => setPrefs((now) => ({ stepsOpen: !now.stepsOpen }))}
-        onSave={(next) => {
-          if (!sameStack(next, stack.stack)) stack.save(next).catch(() => {});
+        onPick={(next) => setPrefs({ pick: next })}
+        onOpenStack={() => {
+          // A step changed here goes along, so it can be saved there.
+          if (pick?.edited && !stackDraft) setStackDraft(pick.stack);
+          setSection("stack");
         }}
-        onOpenStack={() => setSection("stack")}
         {...(tier !== "balanced" && !racers && { quality: { name: TIERS[tier].label, drop: () => setTier("balanced") } })}
       />
     ),
@@ -1115,7 +1123,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         taskKept.current = null;
         setSection("threads");
         setHomeDraft(null);
-        const tiered = tierStack(stack.stack, tier);
+        const tiered = tierStack(inUse, tier);
         start(task, repo, tiered, prefs.cap, prefs.planFirst, attachments, false, from, context, {
           ...(route?.kind === "quick" && { quick: true }),
           ...(route?.kind === "led" && { lead: true }),
@@ -1131,7 +1139,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
       setStartProblem(problem);
       if (problem) return false;
       const context = await mentionedContext(task);
-      const tiers = raceTiers(tier, stack.stack);
+      const tiers = raceTiers(tier, inUse);
       // Each entrant may spend up to the per-thread limit, so the day is asked about for all of them at once.
       return withinDay("This race", prefs.cap * tiers.length, () => {
         taskKept.current = null;
@@ -1152,18 +1160,19 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         tiers.forEach((t, i) =>
           // The tier the person chose is on show; the cheaper ones run beside it. Every entrant takes the full
           // route without pausing after the plan, so they finish on equal terms.
-          start(task, repo, tierStack(stack.stack, t), prefs.cap, false, attachments, t !== tier, from, context).then(
+          start(task, repo, tierStack(inUse, t), prefs.cap, false, attachments, t !== tier, from, context).then(
             // One that couldn't start leaves the race, and is said in its own thread.
             (thread) => entrant(i, (e) => (thread === undefined ? null : { ...e, thread })),
           ),
         );
       });
     },
-    racers: raceTiers(tier, stack.stack),
+    racers: raceTiers(tier, inUse),
     raceHint: raceHint(prefs.races, prefs.repo),
     routeForMe: prefs.routeForMe,
-    stack: tierStack(stack.stack, tier),
-    base: stack.stack,
+    stack: tierStack(inUse, tier),
+    base: inUse,
+    baseName: pickName(pick),
   };
 
   const raced = useMemo(
@@ -1257,7 +1266,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
     start: async ({ repo, task, over }) => {
       const problem = await folderProblem(bridge, repo);
       if (problem) return { problem };
-      const tiered = tierStack(stack.stack, tier);
+      const tiered = tierStack(inUse, tier);
       const said = readMessage(task, { place: "home", can: () => false, reaches, noGuess: !prefs.routeForMe });
       const route: Route = "route" in said ? said.route : { kind: "task" };
       const refused = phoneLimit("This task", prefs.cap, tiered, over);
@@ -1695,7 +1704,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
         })}
         onTier={(t) => keepStack(thread.id, tierStack(stack.stack, t))}
         handOffs={handOffsFor(thread.stack)}
-        runsOn={whoRuns(thread.stack, nameOf)}
+        runsOn={presetSays(thread.stack) ?? whoRuns(thread.stack, nameOf)}
         onHandOff={(to) => keepStack(thread.id, to.stack)}
         onReplan={sending(replan)}
         onRedo={(role, model) => onward("Doing this step again", (extra) => redo(role, model, extra))}
@@ -1898,7 +1907,7 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             openrouter={openrouter}
             gemini={gemini}
             stack={stack.stack}
-            onSaveStack={stack.save}
+            onSaveStack={saveOwn}
             prefs={prefs}
             onChange={setPrefs}
             notes={notes.notes}
@@ -1906,7 +1915,8 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
             testing={testing}
             onReportProblem={(chosen) => reportProblem(null, diagnosticsNow(chosen))}
             onDone={() => {
-              setPrefs({ setupDone: true });
+              // The stack chosen there is the one that runs, saved just now or not.
+              setPrefs({ setupDone: true, pick: null });
               setInSetup(false);
               setSection("home");
             }}
@@ -2055,8 +2065,9 @@ function App({ bridge: given = tauriBridge }: { bridge?: Bridge }) {
                 onStopTrial={trials.stop}
                 stack={stack.stack}
                 lock={stack.lock}
+                pick={pick}
                 error={stack.error}
-                onSave={stack.save}
+                onSave={saveOwn}
                 ledger={ledger}
                 presets={presets}
                 testing={testing}

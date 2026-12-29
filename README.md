@@ -90,7 +90,7 @@ The model behind each step and what it cost, set against running every step on o
 
 ## Your stack, your call
 
-Home says your route in a sentence, and opens onto the five steps, each with its model to change. The choice is saved to `stack.lock` with its history, so you can see what changed and when.
+Home says your route in a sentence, and opens onto the five steps, each with its model to change. Pick a preset there and new threads run on it, while your own stack stays as you saved it. Stack is where you change your own: each save is a version in `stack.lock`, so you can see what changed and when.
 
 <img src="site/src/img/home.webp" alt="Home with the stack open under the message box: Scout on Haiku, Plan on Opus, Build on Sonnet, Check with your tests, Review on Haiku." width="100%">
 

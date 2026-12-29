@@ -7,6 +7,7 @@ import { groundFrom, type Ground } from "../look/ground";
 import type { ThemeId } from "../look/theme";
 import type { Queued, Schedule } from "../schedule/schedule";
 import type { Permission } from "../../runtime/src/risk";
+import type { StackPick } from "../stack/pick";
 import type { Race } from "../thread/race";
 import type { SectionId } from "../shell/sections";
 
@@ -15,6 +16,9 @@ export interface Prefs {
   repo: string | null;
   /** The preset chosen here before stack.lock held the stack; used until a stack is saved there. */
   stack: StackName;
+  /** What new threads run on in place of the person's own stack, picked on Home. Null is their own; unset, they never
+   *  picked, and a preset an earlier Shoji saved as the stack counts as the pick. */
+  pick?: StackPick | null;
   /** Most a thread may spend, in dollars, across its runs. */
   cap: number;
   /** Shoji asks before a thread or trial could take a day's spend past this, in dollars. */

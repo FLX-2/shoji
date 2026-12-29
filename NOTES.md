@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-29: Presets stop changing the person's stack
+
+Repeated: nothing.
+Generic: nothing.
+Missed: a pick on Home wrote a version of the person's own stack. It was chosen on purpose, with the reason that History could undo it, and a test held it in place. No audit asked what History looks like after a week of switching, and every walk started from an empty stack.lock. The owner found 26 versions after saving a couple. A history needs checking with a week of use in it.
+Too much: nothing.
+Asked for: that only Stack changes the stack.
+
 ## 2026-12-29: Claude Code builds on Windows when npm installed it
 
 Repeated: nothing.

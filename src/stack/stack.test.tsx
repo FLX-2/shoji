@@ -121,7 +121,7 @@ describe("the Stack view", () => {
     const fake = fakeBridge();
     fake.files.stackLock = serializeLock({
       versions: [
-        { at: new Date(2026, 9, 28, 9).getTime(), stack: STACKS.balanced },
+        { at: new Date(2026, 9, 28, 9).getTime(), stack: STACKS.balanced, saved: true },
         { at: new Date(2026, 9, 29, 9).getTime(), stack: REVIEW_ON_SONNET },
       ],
     });
