@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-28: Accept waits its turn
+
+Repeated: nothing.
+Generic: nothing.
+Missed: Accept, pressed about a second after the app opened, met Shoji's own reading of the changes and failed with "Another git command is busy in this project." The same walk had passed on the last installers, so it was luck both ways. The Installed app check found it on Windows, on its last run before the release. The runtime had the quieter half: a diff that met the lock left new files out of what Review reads, and nothing said so. No test had two git commands at once.
+Too much: nothing.
+Asked for: nothing.
+
 ## 2026-12-28: Settings, Look picks a theme colour
 
 Repeated: nothing.

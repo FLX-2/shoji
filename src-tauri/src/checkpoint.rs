@@ -20,7 +20,7 @@ fn git(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String>
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    let out = command.output().map_err(|e| format!("Couldn't run git: {e}"))?;
+    let out = super::in_turn(&mut command, super::GIT_WAIT).map_err(|e| format!("Couldn't run git: {e}"))?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).trim_end().to_string())
     } else {
