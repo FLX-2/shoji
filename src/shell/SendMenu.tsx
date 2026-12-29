@@ -7,16 +7,16 @@ import { modelName } from "../thread/fold";
 import { ROUTE_NAMES, ROUTES, type Place, type Route, type RouteKind } from "../thread/route";
 import { Menu, SEPARATOR, under, type MenuAt, type MenuEntry, type MenuGroup } from "./Menu";
 
-/** The tiers, each with what it stands for and the model that would build on it from the person's own stack. One that
+/** The tiers, each with what it stands for and the model that would build on it from the stack picked for it, `name`. One that
  *  would run the task just as the stack does is left out, as Max is on a stack that already builds on its Plan model. */
-export function qualityGroup(base: Stack | undefined, tier: Tier | null, onTier: (tier: Tier) => void): MenuGroup {
+export function qualityGroup(base: Stack | undefined, tier: Tier | null, onTier: (tier: Tier) => void, name: string = TIERS.balanced.is): MenuGroup {
   return {
     group: "Quality",
     items: (Object.keys(TIERS) as Tier[])
       .filter((id) => id === "balanced" || id === tier || !base || !sameStack(tierStack(base, id), base))
       .map((id) => ({
         label: TIERS[id].label,
-        ...(base && { note: `${TIERS[id].is}, ${modelName(tierStack(base, id).build.model)} builds` }),
+        ...(base && { note: `${id === "balanced" ? name : TIERS[id].is}, ${modelName(tierStack(base, id).build.model)} builds` }),
         checked: tier === id,
         run: () => onTier(id),
       })),

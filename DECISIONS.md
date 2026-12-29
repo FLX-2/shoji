@@ -76,6 +76,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-29: Picking a preset never changes the person's own stack
+
+Area: interaction
+Compared: a pick on Home saving a new stack.lock version, as it did, against a pick kept apart from the stack, which only a save on Stack changes.
+Chosen: kept apart. The owner found version 26 on Stack after saving "a couple versions": "Nothing should change your stack other than you manually going to stack and then hitting, save." This replaces the entry of 2026-12-16, "Home's drawer changes the stack at once". New threads run on the pick until another is made, also after a restart, so someone on their Claude plan is never moved back to a paid key unasked. "Your stack" is always the menu's first item. A step's model changed in the drawer is a pick too, called "Your stack, edited", and Edit in Stack brings it along to be saved. Saving on Stack ends the pick, since what was just saved is what the person means to run. Stack says what threads start on while a pick is on. Setup still saves the stack chosen there.
+Rejected: a pick that lasts for one thread, which would undo itself without a word. Clearing the old versions out of stack.lock: the file is the person's history. Versions from before this that are only a preset, or only a return to the same stack, are left out of the list instead, and the file keeps them. A step changed on Home before this can't be told from a save on Stack, so those stay, and so do presets built from what a provider lists, such as On this computer.
+Evidence: `evidence/proof/preset-picks/`, `src/home/drawer.test.tsx`, `src/stack/pick.test.ts`.
+
 ## 2026-12-29: Claude Code gets its rules in a file, not as arguments
 
 Area: runtime

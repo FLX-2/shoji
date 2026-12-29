@@ -20,6 +20,7 @@ import { below, Menu, SEPARATOR, type MenuAt } from "../shell/Menu";
 import { qualityGroup, routeGroup, routeSays, SendMenu } from "../shell/SendMenu";
 import type { SlashCommand } from "../shell/mention";
 import { costSoFar, fileName } from "../thread/useThread";
+import { OWN_STACK } from "../stack/pick";
 import { TIERS, type Tier } from "../stack/tier";
 import { priceLine, priceSays, type PriceGuess } from "../stack/price";
 import { raceLabel, raceSays } from "../thread/race";
@@ -90,8 +91,10 @@ interface HomeViewProps {
   routeForMe?: boolean;
   /** The stack a new thread runs on at this tier, which the route names its lead seat's model from. */
   stack?: Stack;
-  /** The person's own stack before the tier moves it, which the menu names each tier's builder from. */
+  /** The stack picked for new threads before the tier moves it, which the menu names each tier's builder from. */
   base?: Stack;
+  /** What that stack is called: "Your stack", or what was picked in its place. */
+  baseName?: string;
   /** What the box starts with, when a task was brought back to it. */
   draft?: HomeDraft | null;
   /** Saves the task to run by itself on a schedule. */
@@ -160,6 +163,7 @@ export function HomeView({
   routeForMe = true,
   stack,
   base,
+  baseName = OWN_STACK,
   onSchedule,
   onQueue,
   files,
@@ -223,6 +227,7 @@ export function HomeView({
   const [repeat, setRepeat] = useState<Repeat | "next" | null>(null);
   const [time, setTime] = useState("09:00");
   const [day, setDay] = useState(() => new Date().getDay());
+  const whose = baseName === OWN_STACK ? OWN_STACK : "The stack you picked";
   // What the task in the box is likely to cost; undefined when there's nothing to price.
   const priced = !!price && !repeat && typed.trim() !== "" && ["task", "quick", "led", "answer"].includes(route.kind);
   const guessed = priced ? price.of(typed, route) : undefined;
@@ -454,7 +459,7 @@ export function HomeView({
             title={!repeat && stack ? `${routeMark(route, stack)}. ${ROUTE_NAMES[route.kind].does}` : TIERS[tier].does}
             picked={picked !== null}
             groups={[
-              ...(race || (!repeat && route.kind === "answer") ? [] : [qualityGroup(base, tier, onTier)]),
+              ...(race || (!repeat && route.kind === "answer") ? [] : [qualityGroup(base, tier, onTier, baseName)]),
               ...(!repeat && stack ? [routeGroup("home", race ? "task" : route.kind, setPicked)] : []),
             ]}
           />
@@ -517,9 +522,9 @@ export function HomeView({
         ) : !hasKey ? (
           <p className="hint">
             {unconnected === "claude-code" || unconnected === "codex"
-              ? `Your stack runs steps in ${PROVIDER_NAMES[unconnected]}, which Shoji can't find on this computer.`
+              ? `${whose} runs steps in ${PROVIDER_NAMES[unconnected]}, which Shoji can't find on this computer.`
               : unconnected === "chatgpt" || unconnected === "openrouter" || unconnected === "gemini"
-                ? `Your stack uses ${PROVIDER_NAMES[unconnected]}'s models.`
+                ? `${whose} uses ${PROVIDER_NAMES[unconnected]}'s models.`
                 : `Shoji needs your ${PROVIDER_NAMES[unconnected ?? "anthropic"]} API key to run.`}{" "}
             <button type="button" className="link" onClick={onOpenSettings}>
               {unconnected === "claude-code" || unconnected === "codex"

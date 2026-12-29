@@ -16,6 +16,7 @@ import {
 } from "./lock";
 import { listedDay } from "./catalog";
 import { familyOf, ModelPick, modelGroups, priceLine } from "./ModelPick";
+import type { StackPick } from "./pick";
 import type { ProviderPreset } from "./presets";
 import { useReaches } from "./reach";
 import { SeatMark } from "./SeatMark";
@@ -33,8 +34,12 @@ interface StackViewProps {
   trial: Trial | null;
   onStartTrial: (request: TrialRequest) => void;
   onStopTrial: () => void;
+  /** The person's own stack, the last they saved. */
   stack: Stack;
+  /** The versions they saved, oldest first. */
   lock: StackLock;
+  /** What new threads run on instead, when something else is picked on Home. */
+  pick?: StackPick | null;
   /** Why stack.lock couldn't be read, if it couldn't. */
   error: string | null;
   onSave: (stack: Stack) => Promise<void>;
@@ -57,6 +62,13 @@ function when(at: number): string {
   return new Date(at).toLocaleString(locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
+/** What the next thread runs on, beside the stack being looked at. */
+function startsOn(draft: boolean, pick: StackPick | null): string {
+  const now = pick && (pick.edited ? "Threads start on the stack you changed on Home" : `Threads start on ${pick.name}, picked on Home`);
+  if (draft) return `Not saved yet. ${now ?? "Threads still start on the saved stack"}`;
+  return now ?? "Applies from the next thread on";
+}
+
 /** Which model and effort takes each step, saved to stack.lock with its history. */
 export function StackView({
   bridge,
@@ -66,6 +78,7 @@ export function StackView({
   onStopTrial,
   stack,
   lock,
+  pick = null,
   error,
   onSave,
   ledger,
@@ -133,7 +146,7 @@ export function StackView({
       <div className={lock.versions.length ? "mh page capped beside" : "mh page capped"}>
         <h1>Stack</h1>
         <span className="r">
-          <span className="note">{draft ? "Not saved yet. Threads still start on the saved stack" : "Applies from the next thread on"}</span>
+          <span className="note">{startsOn(!!draft, pick)}</span>
           <button
             type="button"
             className="btn sm"
@@ -394,7 +407,7 @@ function History({ lock, current, onUse }: { lock: StackLock; current: Stack; on
   return (
     <aside className="rpane spane" aria-label="History">
       <h2>Saved versions</h2>
-      <p className="meta">The one in use, as stack.lock keeps it, and every one before it.</p>
+      <p className="meta">Your stack, as stack.lock keeps it, and every one before it.</p>
       <pre className="lockfile">
         {ROLES.map((role) => `${role.padEnd(8)}${current[role].model.padEnd(idWidth)}${current[role].effort}`).join(
           "\n",

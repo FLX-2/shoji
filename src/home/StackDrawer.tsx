@@ -4,7 +4,8 @@ import type { Role, Stack } from "../../runtime/src/stack";
 import { below, Menu, SEPARATOR } from "../shell/Menu";
 import { ModelPick } from "../stack/ModelPick";
 import type { ProviderPreset } from "../stack/presets";
-import { describeStack, sameStack } from "../stack/lock";
+import { describeStack } from "../stack/lock";
+import { editPick, OWN_STACK, pickName, type StackPick } from "../stack/pick";
 import type { RouteKind } from "../thread/route";
 
 interface StackDrawerProps {
@@ -14,17 +15,16 @@ interface StackDrawerProps {
   route?: RouteKind;
   /** The stacks a race runs the task on, by the quality each stands for. Set while one is on. */
   racing?: { name: string; stack: Stack }[];
-  /** The person's own stack, the one Stack edits and the drawer's picks change. */
-  base: Stack;
-  /** The person's own stack as it last was before a preset took its place, which "Your stack" goes back to. Null when it was
-   *  never anything but a preset. */
-  own: Stack | null;
+  /** The person's own stack, which only Stack and Setup save. The drawer never changes it. */
+  own: Stack;
+  /** What new threads run on in its place: a preset, or a stack with a step changed here. Null is their own. */
+  pick: StackPick | null;
   /** One-tap stacks: Claude's, and those on the providers the person has connected. */
   presets: ProviderPreset[];
   open: boolean;
   onToggle: () => void;
-  /** Saves a new stack: a preset, the person's own again, or one step's model changed. */
-  onSave: (stack: Stack) => void;
+  /** Moves new threads to a preset, a stack with one step's model changed, or, with null, the person's own again. */
+  onPick: (pick: StackPick | null) => void;
   onOpenStack: () => void;
   /** The quality picked beside Send, when it moves steps off the person's own stack, and how to go back to that. */
   quality?: { name: string; drop: () => void };
@@ -69,17 +69,17 @@ function runsOn(stack: Stack): string {
  * The stack under Home's box, joined to its lower edge: a bar that names the stack and says its route in a
  * sentence, and opens like a drawer onto the five steps, each with its model to change.
  */
-export function StackDrawer({ stack, route = "task", racing, base, own, presets, open, onToggle, onSave, onOpenStack, quality }: StackDrawerProps) {
+export function StackDrawer({ stack, route = "task", racing, own, pick, presets, open, onToggle, onPick, onOpenStack, quality }: StackDrawerProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
-  const preset = presets.find((p) => sameStack(p.stack, base));
-  const name = preset?.name ?? "Your stack";
+  const base = pick?.stack ?? own;
+  const name = pickName(pick);
   const runs = RUNS[route];
   // The step the quality moved, which its pane says, so the model there isn't taken for the stack's own.
   const moved = (role: Role | null) => !!role && !!quality && stack[role].model !== base[role].model;
-  const pick = (role: Role, model: ModelId) => {
+  const change = (role: Role, model: ModelId) => {
     // A pick there is the person's own, so the quality no longer decides that step.
     if (moved(role)) quality!.drop();
-    onSave({ ...base, [role]: { ...base[role], model } });
+    onPick(editPick(pick, { ...base, [role]: { ...base[role], model } }, own, presets));
   };
   return (
     <div className="drawer" data-open={open || undefined}>
@@ -89,6 +89,7 @@ export function StackDrawer({ stack, route = "task", racing, base, own, presets,
           type="button"
           className="which"
           aria-label={`Stack: ${name}`}
+          title={pick ? "New threads run on this until you pick another. Your own stack stays as you saved it" : undefined}
           aria-haspopup="menu"
           aria-expanded={!!menuAt}
           onClick={(e) => setMenuAt(menuAt ? null : below(e.currentTarget))}
@@ -113,10 +114,10 @@ export function StackDrawer({ stack, route = "task", racing, base, own, presets,
               <Icon d={icon} />
               <span className="step">
                 {label}
-                {moved(role) && <span title={`${quality!.name} puts this step on another model than your stack's ${labelOf(base[role!].model)}.`}> for {quality!.name}</span>}
+                {moved(role) && <span title={`${quality!.name} puts this step on another model than the stack's ${labelOf(base[role!].model)}.`}> for {quality!.name}</span>}
               </span>
               {role ? (
-                <ModelPick label={`${label} model`} value={stack[role].model} onPick={(model) => pick(role, model)} />
+                <ModelPick label={`${label} model`} value={stack[role].model} onPick={(model) => change(role, model)} />
               ) : (
                 <span className="fixed">Your tests</span>
               )}
@@ -129,13 +130,13 @@ export function StackDrawer({ stack, route = "task", racing, base, own, presets,
           at={menuAt}
           label="Stack"
           items={[
-            ...(own ? [{ label: "Your stack", checked: !preset, oneOf: true, run: () => onSave(own) }] : []),
+            { label: OWN_STACK, note: `${labelOf(own.build.model)} builds`, checked: !pick, oneOf: true, run: () => onPick(null) },
             ...presets.map((p) => ({
               label: p.name,
               note: `${labelOf(p.stack.build.model)} builds`,
-              checked: p === preset,
+              checked: !!pick && !pick.edited && p.name === pick.name,
               oneOf: true,
-              run: () => onSave(p.stack),
+              run: () => onPick({ name: p.name, stack: p.stack }),
             })),
             SEPARATOR,
             { label: "Edit in Stack", run: onOpenStack },

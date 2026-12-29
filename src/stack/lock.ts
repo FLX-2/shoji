@@ -8,6 +8,8 @@ export interface LockVersion {
   /** When it was saved, in milliseconds since 1970. */
   at: number;
   stack: Stack;
+  /** Saved by the person, on Stack or in Setup. Up to Shoji 1.0.1 versions don't say, and picking a preset wrote one. */
+  saved?: true;
 }
 
 /** stack.lock: every stack the person has saved, oldest first. The last one is in use. */
@@ -37,9 +39,9 @@ export function parseLock(text: string): StackLock {
   // here before Ollama answers or the plan lists them.
   applyFound(NAMED, Object.assign({}, ...versions.map((v: { stack?: unknown } | null) => foundModelsIn(v?.stack))));
   return {
-    versions: versions.map((v: { at?: unknown; stack?: unknown }) => {
+    versions: versions.map((v: { at?: unknown; stack?: unknown; saved?: unknown }) => {
       if (typeof v?.at !== "number") throw new Error("A version in stack.lock has no time.");
-      return { at: v.at, stack: parseStack(JSON.stringify(v.stack)) };
+      return { at: v.at, stack: parseStack(JSON.stringify(v.stack)), ...(v.saved === true && { saved: true as const }) };
     }),
   };
 }

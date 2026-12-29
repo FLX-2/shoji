@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import App from "../App";
 import { fakeBridge } from "../test/fakeBridge";
-import { STACKS } from "../../runtime/src/stack";
-import { describeStack, parseLock } from "../stack/lock";
+import { STACKS, type Stack } from "../../runtime/src/stack";
+import { CLAUDE_PLAN_STACK } from "../stack/agents";
+import { describeStack, parseLock, serializeLock } from "../stack/lock";
 
 describe("Home's stack drawer", () => {
   afterEach(() => {
@@ -11,9 +12,10 @@ describe("Home's stack drawer", () => {
     localStorage.clear();
   });
 
-  async function home() {
-    localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", setupDone: true }));
-    const fake = fakeBridge();
+  const MINE: Stack = { ...STACKS.balanced, review: { model: "claude-sonnet-5-6", effort: "low" } };
+
+  async function home(fake = fakeBridge(), fresh = true) {
+    if (fresh) localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", setupDone: true }));
     await act(async () => {
       render(<App bridge={fake.bridge} />);
     });
@@ -23,7 +25,7 @@ describe("Home's stack drawer", () => {
 
   it("rests as a bar that names the stack and says its route in a sentence", async () => {
     await home();
-    expect(screen.getByRole("button", { name: "Stack: Balanced" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stack: Your stack" })).toBeTruthy();
     expect(screen.getByText(describeStack(STACKS.balanced))).toBeTruthy();
     const toggle = screen.getByRole("button", { name: "Show steps" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -48,19 +50,120 @@ describe("Home's stack drawer", () => {
     expect(screen.queryByRole("list", { name: "Steps" })).toBeNull();
   });
 
-  it("saves a step's new model to stack.lock, and the bar says the new route", async () => {
-    const fake = await home();
-    fireEvent.click(screen.getByRole("button", { name: "Show steps" }));
-    fireEvent.click(screen.getByRole("button", { name: "Review model" }));
-    const models = screen.getByRole("listbox", { name: "Review model" });
+  const pickStack = async (name: RegExp) => {
+    fireEvent.click(screen.getByRole("button", { name: /^Stack: / }));
     await act(async () => {
-      fireEvent.click(within(models).getByRole("option", { name: /Sonnet 5\.6/ }));
+      fireEvent.click(await screen.findByRole("menuitemradio", { name }));
     });
-    const saved = parseLock(fake.files.stackLock!).versions.at(-1)!.stack;
-    expect(saved.review.model).toBe("claude-sonnet-5-6");
+  };
+  const pickReview = async (name: RegExp) => {
+    if (screen.queryByRole("button", { name: "Show steps" })) fireEvent.click(screen.getByRole("button", { name: "Show steps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review model" }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("listbox", { name: "Review model" })).getByRole("option", { name }));
+    });
+  };
+  const send = async (text: string) => {
+    const box = screen.getByRole("textbox", { name: "Task" });
+    fireEvent.change(box, { target: { value: text } });
+    await act(async () => {
+      fireEvent.keyDown(box, { key: "Enter" });
+    });
+  };
+  const bar = () => screen.getByRole("button", { name: /^Stack: / }).textContent;
+
+  it("runs the next thread on a picked preset and never saves it as the person's stack", async () => {
+    const fake = await home();
+    await pickStack(/^Haiku/);
+    expect(bar()).toBe("Haiku");
+    expect(screen.getByText(describeStack(STACKS.haiku))).toBeTruthy();
+    expect(fake.calls.lockWrites).toEqual([]);
+    await send("Add a toggle");
+    expect(fake.calls.starts[0].stack).toEqual(STACKS.haiku);
+    expect(fake.calls.lockWrites).toEqual([]);
+  });
+
+  it("keeps the pick for the next launch, and goes back to the person's own stack", async () => {
+    const fake = fakeBridge();
+    fake.files.stackLock = serializeLock({ versions: [{ at: 1, stack: MINE, saved: true }] });
+    await home(fake);
+    expect(bar()).toBe("Your stack");
+    await pickStack(/^Opus/);
+    cleanup();
+    await home(fake, false);
+    expect(bar()).toBe("Opus");
+    await pickStack(/^Your stack/);
+    expect(bar()).toBe("Your stack");
+    await send("Add a toggle");
+    expect(fake.calls.starts[0].stack).toEqual(MINE);
+    expect(fake.calls.lockWrites).toEqual([]);
+  });
+
+  it("holds a step's new model for the threads to come, and takes it to Stack to be saved", async () => {
+    const fake = await home();
+    await pickReview(/Sonnet 5\.6/);
     expect(screen.getByRole("button", { name: "Review model" }).textContent).toBe("Sonnet 5.6");
-    fireEvent.click(screen.getByRole("button", { name: "Hide steps" }));
-    expect(screen.getByText(describeStack(saved))).toBeTruthy();
+    expect(bar()).toBe("Your stack, edited");
+    expect(fake.calls.lockWrites).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Stack: / }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
+    expect(await screen.findByText("Review becomes Sonnet 5.6, low.")).toBeTruthy();
+    expect(screen.getByText("Not saved yet. Threads start on the stack you changed on Home")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    });
+    expect(parseLock(fake.files.stackLock!).versions.map((v) => v.stack.review.model)).toEqual(["claude-sonnet-5-6"]);
+    expect(screen.getByText("Applies from the next thread on")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Home" }));
+    await screen.findByRole("textbox", { name: "Task" });
+    expect(bar()).toBe("Your stack");
+  });
+
+  it("is the person's own stack again once a changed step is changed back", async () => {
+    await home();
+    await pickReview(/Sonnet 5\.6/);
+    await pickReview(/Haiku 5\.5/);
+    expect(bar()).toBe("Your stack");
+    await pickStack(/^Haiku/);
+    await pickReview(/Sonnet 5\.6/);
+    expect(bar()).toBe("Haiku, edited");
+  });
+
+  it("says on Stack what threads start on while a preset is picked, and shows the person's own", async () => {
+    const fake = fakeBridge();
+    fake.files.stackLock = serializeLock({ versions: [{ at: 1, stack: MINE, saved: true }] });
+    await home(fake);
+    await pickStack(/^Haiku/);
+    fireEvent.click(screen.getByRole("button", { name: /^Stack: / }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
+    expect(await screen.findByText("Threads start on Haiku, picked on Home")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Review model" }).textContent).toBe("Sonnet 5.6");
+    expect(within(screen.getByRole("complementary", { name: "History" })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("tells the versions the person made from the presets an earlier Shoji saved, and keeps running the last pick", async () => {
+    const before56 = (s: Stack) => JSON.parse(JSON.stringify(s).replaceAll("-5-6", "-5-5")) as Stack;
+    const fake = fakeBridge();
+    const old = serializeLock({
+      versions: [before56(STACKS.balanced), MINE, STACKS.opus, MINE, CLAUDE_PLAN_STACK, STACKS.haiku].map((stack, at) => ({ at, stack })),
+    });
+    fake.files.stackLock = old;
+    await home(fake);
+    expect(bar()).toBe("Haiku");
+    fireEvent.click(screen.getByRole("button", { name: /^Stack: / }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
+    const history = await screen.findByRole("complementary", { name: "History" });
+    expect(within(history).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(history).getByText("Version 1").closest("li")!.getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("button", { name: "Review model" }).textContent).toBe("Sonnet 5.6");
+    // Nothing is taken out of the file.
+    expect(fake.files.stackLock).toBe(old);
+    fireEvent.click(screen.getByRole("tab", { name: "Home" }));
+    await screen.findByRole("textbox", { name: "Task" });
+    await pickStack(/^Your stack/);
+    await send("Add a toggle");
+    expect(fake.calls.starts[0].stack).toEqual(MINE);
   });
 
   it("names the agent beside a plan's model as its own piece, so a narrow pane can put it on the next line", async () => {
@@ -71,7 +174,7 @@ describe("Home's stack drawer", () => {
       render(<App bridge={fake.bridge} />);
     });
     fireEvent.click(await screen.findByRole("button", { name: "Show steps" }));
-    fireEvent.click(screen.getByRole("button", { name: "Stack: Balanced" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));
     await act(async () => {
       fireEvent.click(await screen.findByRole("menuitemradio", { name: /On my Claude plan/ }));
     });
@@ -80,34 +183,22 @@ describe("Home's stack drawer", () => {
     expect(plan.querySelector(".agent")!.textContent).toBe("in Claude Code");
   });
 
-  it("calls a stack by one name, Stack's own, and offers the person's own once there is one", async () => {
-    const fake = await home();
-    const bar = () => screen.getByRole("button", { name: /^Stack: / });
-    const offered = () =>
-      [...screen.getByRole("menu").querySelectorAll("button")].map((i) => i.textContent!.replace("✓", "").replace(/[A-Z][a-z]+ [\d.]+ builds$/, ""));
-    fireEvent.click(bar());
-    expect(offered()).toEqual(["Balanced", "Opus", "Haiku", "Edit in Stack"]);
-    // Each says the one model that tells it apart.
-    expect(screen.getByRole("menuitemradio", { name: /^Haiku/ }).textContent).toMatch(/^HaikuHaiku [\d.]+ builds$/);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitemradio", { name: /^Opus/ }));
-    });
-    expect(bar().textContent).toBe("Opus");
-    expect(parseLock(fake.files.stackLock!).versions.at(-1)!.stack).toEqual(STACKS.opus);
-
-    fireEvent.click(screen.getByRole("button", { name: "Show steps" }));
-    fireEvent.click(screen.getByRole("button", { name: "Review model" }));
-    await act(async () => {
-      fireEvent.click(within(screen.getByRole("listbox", { name: "Review model" })).getByRole("option", { name: /Sonnet 5\.6/ }));
-    });
-    expect(bar().textContent).toBe("Your stack");
-    fireEvent.click(bar());
-    expect(offered()).toEqual(["Your stack", "Balanced", "Opus", "Haiku", "Edit in Stack"]);
+  it("offers the person's own stack first, then the presets, each with who builds", async () => {
+    await home();
+    fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));
+    const offered = [...screen.getByRole("menu").querySelectorAll("button")].map((i) => i.textContent);
+    expect(offered).toEqual([
+      "Your stackSonnet 5.6 builds✓",
+      "BalancedSonnet 5.6 builds",
+      "OpusOpus 5.6 builds",
+      "HaikuHaiku 5.5 builds",
+      "Edit in Stack",
+    ]);
   });
 
   it("opens Stack from the stack's menu", async () => {
     await home();
-    fireEvent.click(screen.getByRole("button", { name: "Stack: Balanced" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
     expect(await screen.findByRole("radio", { name: "Balanced" })).toBeTruthy();
   });
