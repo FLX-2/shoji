@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { AGENTS, type AgentKind } from "./agents";
@@ -44,18 +45,25 @@ export interface AgentTool {
 const codexEffort = (effort: Effort) => (effort === "xhigh" || effort === "max" ? "high" : effort);
 
 /** Claude Code's permission rule for a command and anything after it, as `Bash(npm test:*)`. */
-const bashRule = (command: string) => `Bash(${command.replace(/[()]/g, "")}:*)`;
+const bashRule = (command: string) => `Bash(${command}:*)`;
 
 /** Claude Code's rule to keep a private pattern from its Read, Edit and Write tools. */
 const keepOut = (pattern: string) => (pattern.startsWith("!") ? [] : ["Read", "Edit", "Write"].map((t) => `${t}(**/${pattern})`));
 
-/** The program's arguments. Every one is a fixed word or a model id Shoji checked, so none needs quoting. */
-export function argsFor(kind: AgentKind, job: AgentJob): string[] {
+/** What Claude Code may run and may not read, as one of its settings files, or nothing when there are no rules. They
+ *  hold the person's own commands, quotes and all, which a Windows .cmd shim would take apart as arguments. */
+export function rulesFor(kind: AgentKind, job: AgentJob): string | undefined {
+  if (kind !== "claude-code") return undefined;
+  const allow = job.write ? job.allowedCommands.map(bashRule) : [];
+  const deny = job.privateFiles.flatMap(keepOut);
+  return allow.length || deny.length ? JSON.stringify({ permissions: { allow, deny } }) : undefined;
+}
+
+/** The program's arguments. Every one is a fixed word, a model id Shoji checked, or the path of the rules' file. */
+export function argsFor(kind: AgentKind, job: AgentJob, rules?: string): string[] {
   const model = apiName(job.model);
   switch (kind) {
-    case "claude-code": {
-      const allowed = job.write ? job.allowedCommands.map(bashRule) : [];
-      const denied = job.privateFiles.flatMap(keepOut);
+    case "claude-code":
       return [
         "-p",
         "--output-format",
@@ -70,10 +78,8 @@ export function argsFor(kind: AgentKind, job: AgentJob): string[] {
         // nobody can answer a prompt here; Scout, Plan and Review only read.
         "--permission-mode",
         job.write ? "acceptEdits" : "plan",
-        ...(allowed.length ? ["--allowedTools", ...allowed] : []),
-        ...(denied.length ? ["--disallowedTools", ...denied] : []),
+        ...(rules ? ["--settings", rules] : []),
       ];
-    }
     case "codex":
       return [
         "exec",
@@ -227,13 +233,15 @@ const SIGN_IN = /log ?in|sign(ed)? ?in|not authenticated|unauthori[sz]ed|\b401\b
 
 /** What went wrong in an agent's run, in words the person can act on: a plan's limit carries on elsewhere as any
  *  other limit does, and a missing sign-in says how to sign in. */
-export function agentError(kind: AgentKind, said: string): Error {
+export function agentError(kind: AgentKind, error: string, stderr = ""): Error {
   const { name, signIn } = AGENTS[kind];
+  const flat = (words: string) => words.replace(/\s+/g, " ").trim();
+  // With nothing else to go by, the error is the end of stderr already, so it isn't said twice.
+  const said = flat(stderr).endsWith(flat(error)) ? stderr : `${error}\n${stderr}`;
   if (LIMIT.test(said))
     return new RouteLimitError(`${name} has reached your plan's limit for now.`, kind as ProviderId, resetsAt(said));
   if (SIGN_IN.test(said)) return new Error(`${name} isn't signed in. ${signIn}, then try again.`);
-  const short = said.replace(/\s+/g, " ").trim().slice(0, 300);
-  return new Error(`${name} stopped: ${short}`);
+  return new Error(`${name} stopped: ${flat(said).slice(0, 300)}`);
 }
 
 /** Where a program is on PATH, or in the folders Claude Code's installers use when PATH lacks them, or null. On
@@ -264,13 +272,18 @@ export type Launch = (
   options: { cwd: string; input: string; onLine: (line: string) => void; signal?: AbortSignal },
 ) => Promise<{ code: number | null; stderr: string }>;
 
+/** A word of a line for Windows' shell: in quotes when it has anything but plain characters, such as the space in a
+ *  person's name in their folder's path. */
+const quoted = (word: string) => (/^[\w.:=\\/-]+$/.test(word) ? word : `"${word}"`);
+
 export const launch: Launch = (program, args, { cwd, input, onLine, signal }) =>
   new Promise((resolve, reject) => {
-    // A .cmd shim on Windows only starts through the shell. Every argument is a fixed word or a checked model id.
-    const child = spawn(program, args, {
+    // A .cmd shim on Windows only starts through the shell, which takes one line and splits it at spaces.
+    const shim = /\.cmd$/i.test(program);
+    const child = spawn(shim ? [program, ...args].map(quoted).join(" ") : program, shim ? [] : args, {
       cwd,
       signal,
-      shell: /\.cmd$/i.test(program),
+      shell: shim,
       windowsHide: true,
       // No colours or prompts: nobody is at this terminal.
       env: { ...process.env, NO_COLOR: "1", CI: "1" },
@@ -312,9 +325,13 @@ export class AgentCli {
 
   async run(job: AgentJob, onTool?: (tool: AgentTool) => void, signal?: AbortSignal): Promise<AgentOutcome> {
     const stream = new AgentStream(this.kind);
+    const rules = rulesFor(this.kind, job);
+    const kept = rules ? fs.mkdtempSync(path.join(os.tmpdir(), "shoji-rules-")) : undefined;
+    const file = kept && path.join(kept, "settings.json");
     let ran: { code: number | null; stderr: string };
     try {
-      ran = await this.start(this.program, argsFor(this.kind, job), {
+      if (rules && file) fs.writeFileSync(file, rules, { mode: 0o600 });
+      ran = await this.start(this.program, argsFor(this.kind, job, file), {
         cwd: job.cwd,
         input: inputFor(this.kind, job),
         signal,
@@ -325,9 +342,11 @@ export class AgentCli {
       if ((error as NodeJS.ErrnoException).code === "ENOENT")
         throw new Error(`${name} isn't installed on this computer any more. Install it, or pick another model in Stack.`);
       throw error;
+    } finally {
+      if (kept) fs.rmSync(kept, { recursive: true, force: true });
     }
     const outcome = stream.outcome(ran.stderr);
-    if (outcome.error) throw agentError(this.kind, `${outcome.error}\n${ran.stderr}`);
+    if (outcome.error) throw agentError(this.kind, outcome.error, ran.stderr);
     return outcome;
   }
 }

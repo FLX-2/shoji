@@ -1,0 +1,23 @@
+name: Shim walk
+on: { pull_request: { paths: [".github/workflows/shim.yml", "scripts/tmp/**"] } }
+jobs:
+  walk:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:8123", ANTHROPIC_API_KEY: fake }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - uses: oven-sh/setup-bun@v2
+      - run: pnpm install --frozen-lockfile
+      - run: npm install -g --prefix "C:\Users\Public\John Smith\npm" @anthropic-ai/claude-code
+      - run: npm install -g --prefix "C:\npm" @anthropic-ai/claude-code
+      - run: cat /c/npm/claude.cmd; ls /c/npm
+      - run: bun build --compile scripts/tmp/walk.ts --outfile walk.exe
+      - run: ./walk.exe old "C:\npm\claude.cmd"
+      - run: ./walk.exe new "C:\npm\claude.cmd"
+      - run: ./walk.exe new "C:\Users\Public\John Smith\npm\claude.cmd"
+      - run: npx vitest run runtime/test/agentCli.test.ts

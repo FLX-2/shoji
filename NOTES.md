@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-29: Claude Code builds on Windows when npm installed it
+
+Repeated: nothing.
+Generic: nothing.
+Missed: Build on Claude Code stopped with "unknown option '-e'". The owner met it hours after 1.0 went out, on the one path the release notes said nobody had tried: a real task on a Claude plan in the installed app. A comment in the code said every argument was a fixed word that needed no quoting, and it stopped being true the day the person's own commands went in as arguments. An allowed command with brackets in it was refused on every system too, without a word.
+Too much: nothing.
+Asked for: nothing. The error was the owner's own find.
+
 ## 2026-12-28: Accept waits its turn
 
 Repeated: nothing.
