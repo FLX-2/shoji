@@ -8,7 +8,7 @@
 // installs --new over it as the updater does, and checks that the thread and the setup are still there.
 // The model is scripts/installed/model.mjs. It's meant for a machine that is thrown away afterwards.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,6 +61,13 @@ function onWindows() {
       await ((await exact.count()) ? exact : view.getByRole("button", { name })).first().click({ timeout: 5000 });
     },
     shot: async (file) => (await page()).screenshot({ path: file }),
+    /** Picks the nth choice in the menu that's open, and says its name. */
+    pick: async (n) => {
+      const choice = (await page()).getByRole("menuitemradio").nth(n);
+      const name = await choice.innerText({ timeout: 5000 });
+      await choice.click({ timeout: 5000 });
+      return name.split("\n")[0];
+    },
   };
 }
 
@@ -151,6 +158,26 @@ async function setUp() {
   await picture("home");
 }
 
+/** A preset is picked and put back, and stack.lock stays as it was. On Windows only: a Mac's menus aren't read here. */
+async function stackMenu() {
+  if (!app.pick) return;
+  const saved = () => readFileSync(join(app.data, "stack.lock"), "utf8");
+  const before = saved();
+  await press("Stack: Your stack");
+  await until("Presets");
+  await picture("stack-menu");
+  const preset = await app.pick(1);
+  await press(`Stack: ${preset}`);
+  await until("Presets");
+  await picture("preset-picked");
+  await app.pick(0);
+  await press("Stack: Your stack");
+  await app.pick(0);
+  await wait(1000);
+  if (saved() !== before) throw new Error(`Picking ${preset} changed stack.lock.`);
+  say(`picked ${preset} and went back, and stack.lock is unchanged`);
+}
+
 async function task() {
   await press("Make the failing tests in test/basket.test.js pass.");
   await press("Start now");
@@ -194,6 +221,7 @@ const steps = {
     say(`installed ${app.version()}`);
     await app.open();
     await setUp();
+    await stackMenu();
     await task();
     await accept();
   },
