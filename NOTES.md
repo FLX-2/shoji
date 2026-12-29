@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-29: The stack menu, Run trial, and two labels less
+
+Repeated: Run trial's place. It was made a filled button the day before and left at the end of a card that was mostly empty.
+Generic: nothing.
+Missed: the owner found all four by using the app. "in Claude Code" was given a line of its own on 2026-12-25, and three days later each model got its provider's mark. Nobody asked then whether the words were still needed. A row in a menu with a second button pushed the menu past its widest and gave it a scroll bar, seen only in a picture.
+Too much: nothing.
+Asked for: a pencil by your stack, a better place for Run trial, and less said twice.
+
 ## 2026-12-29: Presets stop changing the person's stack
 
 Repeated: nothing.

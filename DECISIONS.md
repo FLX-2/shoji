@@ -55,6 +55,7 @@ Likes:
 
 Dislikes:
 
+- A label that looks like a button: "The label shouldn't look just like the button" (2026-12-29).
 - "Everything gets lost": flat hierarchy.
 - Anything "very AI": glows, spectral gradients, glass everywhere, flashy text.
 - A "muddy" middle between two directions.
@@ -75,6 +76,15 @@ Dislikes:
 ---
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
+
+## 2026-12-29: Your stack stands apart in the menu, and Run trial sits under the stack it tries
+
+Area: layout
+Compared: for the stack menu, (1) your stack on top with a pencil and the presets under their own name, (2) the same with every step of your stack said in its row and a labelled Edit, (3) your stack and the presets as two switches on the bar. For Run trial, (1) one row under the four steps, (2) one strip with the two settings and the button, (3) the old card with its button on the left. All six built in the app and drawn side by side, in `evidence/options/stack-menu-2026-12-29/`.
+Chosen: (1) and (1), the owner's picks and the recommendations. The menu is the owner's own idea: Edit in Stack was a row of its own under the presets, "a little extraneous". A trial tests the stack right above it, so its settings are now one sentence there, and the Trial heading and its card are gone. This replaces where the button sat in the entry of 2026-12-28, "Run trial is the trial's filled button"; it is still filled, named Run trial, and has no price on it.
+Also: the "Worth a trial" label is off the new model's notice, because it looked like the button at the other end and "is explaining too much". In Home's steps, "in Claude Code" is off each model: the mark says it, the bar says "Runs on Claude Code", and hovering names it in full. The owner left that one open. It replaces the second line of 2026-12-25, "A model's name takes another line", for Home only. Stack still says it in words, where there's room.
+Rejected: the menu's (2), which says again what the bar says right over it. Its (3), which cuts the bar's sentence at 1280 px. Run trial's (2) and (3), which keep a section of their own and most of its empty space: "so much blank empty space".
+Evidence: `evidence/proof/stack-cleanup/`, `src/home/drawer.test.tsx`, `src/stack/trial.test.tsx`, `src/stack/worth.test.tsx`.
 
 ## 2026-12-29: Picking a preset never changes the person's own stack
 
