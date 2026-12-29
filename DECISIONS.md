@@ -76,6 +76,14 @@ Dislikes:
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
 
+## 2026-12-29: Claude Code gets its rules in a file, not as arguments
+
+Area: runtime
+Compared: quoting each rule for Windows' shell; starting the program behind npm's `claude.cmd` directly; or handing Claude Code its rules in a settings file (`--settings`).
+Chosen: the settings file. The rules hold the person's own commands, with quotes, brackets, line breaks and `&`, and npm's shim reads its line twice, so no command text goes on it any more. The file is the person's alone, in the system's temporary folder, and goes when the step ends. The rules themselves are the same.
+Rejected: quoting, which must survive two readings by the shell and can't carry a line break. Going round the shim, whose contents npm may change.
+Evidence: a Windows test in `runtime/test/agentCli.test.ts` with a shim in a folder whose name has a space; `evidence/measurements/claude-code-rules-2026-12-29.md`, the real Claude Code on Windows before and after.
+
 ## 2026-12-28: A git command waits for another one, up to five seconds
 
 Area: runtime

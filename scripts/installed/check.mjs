@@ -180,6 +180,14 @@ async function accept() {
   say(`git has ${subject}, changing ${files}`);
 }
 
+/** What's new shows on the first open of a new minor release, and never for a point release. */
+async function news(from, to) {
+  const minor = (version) => version.split(".").slice(0, 2).join(".");
+  if (minor(from) === minor(to)) return;
+  await until(`Shoji ${minor(to)} `);
+  await picture("whats-new");
+}
+
 const steps = {
   async fresh() {
     app.install(option("new"));
@@ -207,16 +215,17 @@ const steps = {
     await wait(6000);
     await app.settled?.();
     await until("Make the failing tests", 90);
+    await news(old, app.version());
     await picture("after-own-update");
     await task();
     // The next version, put in place as the updater puts it.
     await app.close();
     await wait(3000);
+    const own = app.version();
     app.install(option("new"), true);
     say(`installed ${app.version()} over it`);
     await app.open();
-    await until("follows you to your phone");
-    await picture("whats-new");
+    await news(own, app.version());
     // It opens on the thread that was left waiting, so there's nothing to look for.
     await until("Accept and commit");
     await accept();

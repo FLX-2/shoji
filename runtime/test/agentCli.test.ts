@@ -12,6 +12,7 @@ import {
   argsFor,
   inputFor,
   findOnPath,
+  rulesFor,
   type AgentJob,
   type AgentTool,
   launch,
@@ -59,10 +60,10 @@ describe("the person's agents as seats", () => {
     const args = argsFor("claude-code", job());
     expect(args).toEqual(expect.arrayContaining(["-p", "--output-format", "stream-json", "--model", "claude-sonnet-5-5"]));
     expect(args.join(" ")).toContain("--permission-mode acceptEdits");
-    expect(args.join(" ")).toContain("--allowedTools Bash(npm test:*)");
-    expect(args).toEqual(expect.arrayContaining(["Read(**/.env)", "Edit(**/.env)", "Write(**/.env)"]));
-    // A kept pattern isn't a private one.
-    expect(args.join(" ")).not.toContain(".env.example");
+    // A kept pattern isn't a private one, so .env.example has no rule.
+    expect(JSON.parse(rulesFor("claude-code", job())!)).toEqual({
+      permissions: { allow: ["Bash(npm test:*)"], deny: ["Read(**/.env)", "Edit(**/.env)", "Write(**/.env)"] },
+    });
     // The step goes on its input, never in a flag where other programs could read it.
     expect(args.join(" ")).not.toContain("greeting");
   });
@@ -70,7 +71,9 @@ describe("the person's agents as seats", () => {
   it("lets a step that only reads plan, never edit or run anything", () => {
     const claude = argsFor("claude-code", job({ write: false }));
     expect(claude.join(" ")).toContain("--permission-mode plan");
-    expect(claude).not.toContain("--allowedTools");
+    expect(JSON.parse(rulesFor("claude-code", job({ write: false }))!).permissions.allow).toEqual([]);
+    expect(rulesFor("codex", job())).toBeUndefined();
+    expect(rulesFor("claude-code", job({ allowedCommands: [" "], privateFiles: [] }))).toBeUndefined();
     const codex = argsFor("codex", job({ model: "codex/gpt-6.1-sol", write: false, effort: "max" }));
     expect(codex.join(" ")).toContain("--sandbox read-only");
     expect(codex).toEqual(expect.arrayContaining(["exec", "--json", "--model", "gpt-6.1-sol", "model_reasoning_effort=high"]));
@@ -164,6 +167,40 @@ describe("the person's agents as seats", () => {
     const ran = await launch(process.execPath, ["-e", script], { cwd: os.tmpdir(), input: "the step", onLine: (l) => lines.push(l) });
     expect(lines).toEqual(['{"got":"the step"}', '{"part":2}']);
     expect(ran).toEqual({ code: 0, stderr: "note" });
+  });
+
+  it("gives Claude Code its rules in a file it can read while it runs, never as arguments", async () => {
+    const command = `node -e "console.log(\n  'a b' & 1)"`;
+    let read = "", file = "", line: string[] = [];
+    const start: Launch = async (_, args, { onLine }) => {
+      line = args;
+      file = args[args.indexOf("--settings") + 1]!;
+      read = fs.readFileSync(file, "utf8");
+      fixture("claude-build.jsonl").forEach(onLine);
+      return { code: 0, stderr: "" };
+    };
+    await new AgentCli("claude-code", "/bin/claude", start).run(job({ allowedCommands: [command] }));
+    expect(JSON.parse(read).permissions.allow).toEqual([`Bash(${command}:*)`]);
+    expect(line.join(" ")).not.toContain("node -e");
+    expect(fs.existsSync(path.dirname(file))).toBe(false);
+  });
+
+  it.runIf(process.platform === "win32")("starts an npm shim on Windows with every argument whole, from a folder with a space", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shoji shim "));
+    fs.writeFileSync(path.join(dir, "say.js"), "console.log(JSON.stringify(process.argv.slice(2)))");
+    fs.writeFileSync(path.join(dir, "claude.cmd"), `@echo off\r\n"${process.execPath}" "%~dp0say.js" %*\r\n`);
+    const lines: string[] = [];
+    const args = argsFor("claude-code", job(), path.join(dir, "settings.json"));
+    await launch(path.join(dir, "claude.cmd"), args, { cwd: dir, input: "", onLine: (l) => lines.push(l) });
+    expect(JSON.parse(lines[0]!)).toEqual(args);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("says what went wrong once", async () => {
+    const start: Launch = async () => ({ code: 1, stderr: "error: unknown option '-e'\n" });
+    await expect(new AgentCli("claude-code", "/bin/claude", start).run(job())).rejects.toThrow(
+      /^Claude Code stopped: error: unknown option '-e'$/,
+    );
   });
 
   it("reads a real signed-out Codex (0.178.0), which says so only on stderr", async () => {
