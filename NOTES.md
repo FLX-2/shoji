@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-29: Shoji 1.0.2
+
+Repeated: raising the version in four files by hand, as for every release.
+Generic: nothing.
+Missed: the website said a pick is saved to `stack.lock`, which stopped being true with the last two changes. It now says so of your own stack only.
+Too much: nothing.
+Asked for: a build to try before the release.
+
 ## 2026-12-29: The stack menu, Run trial, and two labels less
 
 Repeated: Run trial's place. It was made a filled button the day before and left at the end of a card that was mostly empty.
