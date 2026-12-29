@@ -39,16 +39,20 @@ button {
   isolation: isolate;
 }
 
-/* Where the person is, in the sidebar and the tabs: far enough from the fill under the pointer to tell the two
-   apart. On paper it's the lifted tile. */
-.app {
+/* Where the person is, in the sidebar and the tabs, and the pick in a menu: far enough from the fill under the
+   pointer to tell the two apart. On paper it's the lifted tile. A menu is outside the app's own box. */
+.app,
+.menu {
   --here: rgba(var(--ink-rgb), 0.1);
-  /* How far a page's words stand from its edges. */
-  --page: 32px;
 }
 
-[data-theme="light"] .app {
+[data-theme="light"] :is(.app, .menu) {
   --here: var(--lifted);
+}
+
+.app {
+  /* How far a page's words stand from its edges. */
+  --page: 32px;
 }
 
 .app > * {
