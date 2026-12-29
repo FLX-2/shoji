@@ -31,6 +31,14 @@ Missed: Accept, pressed about a second after the app opened, met Shoji's own rea
 Too much: nothing.
 Asked for: nothing.
 
+## 2026-12-28: The website shows Shoji 1.0
+
+Repeated: nothing.
+Generic: nothing.
+Missed: the first draft of the page had the new sections, while its older screens and its sample task still named the 5.5 models. Found by looking at the whole page with the new film in it. The capture rig drew broken icons at first, because the app had gained a stylesheet that the rig didn't load; only the pictures showed it.
+Too much: Look was photographed twice, since its page was redrawn on the day of the release.
+Asked for: nothing.
+
 ## 2026-12-28: Settings, Look picks a theme colour
 
 Repeated: nothing.

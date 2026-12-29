@@ -226,6 +226,9 @@ html[data-motion="on"] .tilt { animation: rise 1.8s var(--e-lift) both; }
 .wrap > .split:first-child { margin-top: 0; }
 .split.flip > .words { order: 2; }
 .split.rc { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: end; }
+.phones { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 24px; justify-content: center; }
+.phones .shot { margin: 0; }
+.words .figs + .note { margin-top: 16px; }
 .split.rc .figs { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
 .split.rc .figs > div + div { border-left: 0; border-top: 1px solid var(--hair); }
 .split.rc .note { margin-top: 0; }
@@ -443,10 +446,10 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <h1 id="hero-h"><span class="sr">{{name}}. </span>{{tagline}}</h1>
       <div class="side">
         <p>A desktop app for building software with AI. You describe a change, and a small team of models plans it, builds it and checks it, each one chosen for its step.</p>
-        <a class="new" href="#plans"><b>New in 0.7</b><span>Run it on the Claude or ChatGPT plan you have</span></a>
+        <a class="new" href="#phone"><b>New</b><span>Follow your threads from your phone</span></a>
         <div class="ctas">
           <a class="btn go" href="#get">Download</a>
-          <a class="btn ghost" href="#film" data-play><svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg>Watch the film <span class="meta">1:46</span></a>
+          <a class="btn ghost" href="#film" data-play><svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg>Watch the film <span class="meta">2:19</span></a>
         </div>
       </div>
     </div>
@@ -461,14 +464,14 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   <div class="wrap">
     <div class="head">
       <p class="eyebrow">The film</p>
-      <h2 id="film-h">See what's new in 0.7.</h2>
-      <p class="lede">Your own plans as steps, a new look, and the price before you send, in under two minutes. It's the real app, filmed on a sample project.</p>
+      <h2 id="film-h">See what's new in 1.0.</h2>
+      <p class="lede">Two threads side by side, one plan with several builders, theme colours to pick from and Shoji on your phone. It's the real app, filmed on a sample project.</p>
     </div>
     <div class="film">
-      <video preload="none" playsinline poster="film/poster.jpg" aria-label="{{name}} 0.7 film">
+      <video preload="none" playsinline poster="film/poster.jpg" aria-label="{{name}} 1.0 film">
         <source src="film/shoji-film.mp4" type="video/mp4">
       </video>
-      <button class="play" type="button" aria-label="Play the film, 1 minute 46"><span><svg viewBox="0 0 16 16"><path fill="currentColor" d="M3.5 2v12l10-6z"/></svg>Play the film <em>1:46</em></span></button>
+      <button class="play" type="button" aria-label="Play the film, 2 minutes 19"><span><svg viewBox="0 0 16 16"><path fill="currentColor" d="M3.5 2v12l10-6z"/></svg>Play the film <em>2:19</em></span></button>
     </div>
   </div>
 </section>
@@ -491,13 +494,13 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
         <div class="top"><span>02 · Plan</span><span class="state"><svg class="tick-svg" viewBox="0 0 16 14"><path class="tick" d="M3 7.5l3.2 3L13 3.5"/></svg><svg class="working" viewBox="0 0 16 14"><rect class="pa" width="10" height="14" rx="1"/><rect class="pb" x="6" width="10" height="14" rx="1"/><rect class="po" x="6" width="4" height="14"/></svg><svg class="wait-svg" viewBox="0 0 16 14"><rect class="wait" x="5" y="4" width="6" height="6" rx="1"/></svg></span></div>
         <h3>Plan the change</h3>
         <p>Writes the steps the build follows.</p>
-        <div class="cost"><span class="who">Opus 5.5</span><b class="num">$0.071</b></div>
+        <div class="cost"><span class="who">Opus 5.6</span><b class="num">$0.071</b></div>
       </li>
       <li class="step" data-s="done">
         <div class="top"><span>03 · Build</span><span class="state"><svg class="tick-svg" viewBox="0 0 16 14"><path class="tick" d="M3 7.5l3.2 3L13 3.5"/></svg><svg class="working" viewBox="0 0 16 14"><rect class="pa" width="10" height="14" rx="1"/><rect class="pb" x="6" width="10" height="14" rx="1"/><rect class="po" x="6" width="4" height="14"/></svg><svg class="wait-svg" viewBox="0 0 16 14"><rect class="wait" x="5" y="4" width="6" height="6" rx="1"/></svg></span></div>
         <h3>Make the change</h3>
         <p>Edits the code, runs your tests and fixes what they catch.</p>
-        <div class="cost"><span class="who">Sonnet 5.5</span><b class="num">$0.025</b></div>
+        <div class="cost"><span class="who">Sonnet 5.6</span><b class="num">$0.025</b></div>
       </li>
       <li class="step" data-s="done">
         <div class="top"><span>04 · Review</span><span class="state"><svg class="tick-svg" viewBox="0 0 16 14"><path class="tick" d="M3 7.5l3.2 3L13 3.5"/></svg><svg class="working" viewBox="0 0 16 14"><rect class="pa" width="10" height="14" rx="1"/><rect class="pb" x="6" width="10" height="14" rx="1"/><rect class="po" x="6" width="4" height="14"/></svg><svg class="wait-svg" viewBox="0 0 16 14"><rect class="wait" x="5" y="4" width="6" height="6" rx="1"/></svg></span></div>
@@ -512,7 +515,66 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
         <div class="cost"><span class="who">In all</span><b class="num">$0.098</b></div>
       </li>
     </ol>
-    <p class="note">One sample task: an annual billing toggle on a pricing page, run on an Anthropic key.</p>
+    <p class="note">One sample task: an annual billing toggle on a pricing page, run on an Anthropic key. Its costs come from October 2026's Opus and Sonnet, which cost the same per token.</p>
+  </div>
+</section>
+
+<section class="sec" id="parts" aria-labelledby="parts-h">
+  <div class="wrap">
+    <div class="split">
+      <div class="words">
+        <p class="eyebrow">New</p>
+        <h2 id="parts-h">One plan, several builders.</h2>
+        <p class="body">When a plan holds work that doesn't depend on itself, {{name}} splits it and builds the parts at the same time, each on the model that suits it.</p>
+        <ul class="points">
+          <li><b>Out of each other's way</b><span>Each builder has its own files, and can't edit another's.</span></li>
+          <li><b>One set of checks</b><span>Your tests run once, on the whole change, and one review reads all of it.</span></li>
+          <li><b>One receipt</b><span>The same spending limit holds for all of them together.</span></li>
+        </ul>
+        <div class="figs">
+          <div><span class="big">23% less</span><p>time from an approved plan to a reviewed change.</p></div>
+          <div><span class="big">17% more</span><p>spent on the same work.</p></div>
+        </div>
+        <p class="note">From five builds each way in December 2026, on three small tasks. All ten passed their checks and review. You can turn it off in Settings.</p>
+      </div>
+      <figure class="fig">
+        <div class="shot"><img src="img/parts.webp" width="1134" height="716" loading="lazy" alt="A build in three parts at once: Keep the rates and Price the order on Sonnet, and Say they're old on Haiku, each with its files, what it is doing and what it has cost."></div>
+        <figcaption class="cap"><span>Building in 3 parts at once</span><span>Sonnet, Haiku</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="beside" aria-labelledby="beside-h">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">New</p>
+      <h2 id="beside-h">Two threads, side by side.</h2>
+      <p class="lede">Drag a tab onto half of the window. Each side has its own box, code and next step, so you can accept one while the other builds.</p>
+    </div>
+    <div class="win" style="margin-top:56px"><img src="img/beside.webp" width="2880" height="1800" loading="lazy" alt="Two threads on one shared edge: on the left, a finished FAQ ready to accept, with its receipt. On the right, a build running in three parts."></div>
+  </div>
+</section>
+
+<section class="sec" id="phone" aria-labelledby="phone-h">
+  <div class="wrap">
+    <div class="split flip">
+      <div class="words">
+        <p class="eyebrow">New</p>
+        <h2 id="phone-h">Leave your desk. Keep your say.</h2>
+        <p class="body">Point your phone at the code in Settings, and your threads open in its browser. Read a plan, answer when a step asks, see what changed and accept it, or start something new.</p>
+        <ul class="points">
+          <li><b>From your own computer</b><span>It serves the page itself. There is no account, no app to install and no {{name}} server.</span></li>
+          <li><b>Sealed</b><span>Every message is locked with a key that only the code on your screen holds.</span></li>
+          <li><b>At home or away</b><span>On your home network, or from anywhere with Tailscale on both. Your computer stays on, with {{name}} open.</span></li>
+          <li><b>The same limits</b><span>Spending limits and permissions hold the same from both places.</span></li>
+        </ul>
+      </div>
+      <figure class="fig phones">
+        <div class="shot"><img src="img/phone-list.webp" width="780" height="1520" loading="lazy" alt="{{name}} on a phone: threads that need you, each with its state, over a box to start something new."></div>
+        <div class="shot"><img src="img/phone-ready.webp" width="780" height="1520" loading="lazy" alt="One thread on a phone: what was done, the three files it changed, and Accept and commit."></div>
+      </figure>
+    </div>
   </div>
 </section>
 
@@ -520,7 +582,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   <div class="wrap">
     <div class="split">
       <div class="words">
-        <p class="eyebrow">New in 0.7</p>
+        <p class="eyebrow">Your plans</p>
         <h2 id="plans-h">Use the plan you already pay for.</h2>
         <p class="body">If you use Claude Code on a Claude plan, or Codex on a ChatGPT plan, {{name}} finds it on your computer and lists its models in Stack. A step you give it counts against your plan, not an API key.</p>
         <ul class="points">
@@ -531,7 +593,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
         </ul>
       </div>
       <figure class="fig">
-        <div class="shot crop" style="--k:1.54"><img src="img/stack.webp" width="1968" height="780" loading="lazy" alt="Stack with On my Claude plan picked: Scout on Haiku 5.5 in Claude Code, Plan on Opus 5.5 in Claude Code, Build on Sonnet 5.5 in Claude Code and Review on Haiku 5.5 in Claude Code, each with its effort."></div>
+        <div class="shot crop" style="--k:1.54"><img src="img/stack.webp" width="1968" height="780" loading="lazy" alt="Stack with On my Claude plan picked: Scout on Haiku 5.5 in Claude Code, Plan on Opus 5.6 in Claude Code, Build on Sonnet 5.6 in Claude Code and Review on Haiku 5.5 in Claude Code, each with its effort."></div>
         <figcaption class="cap"><span>Every step in Claude Code</span><span>Stack</span></figcaption>
       </figure>
     </div>
@@ -554,7 +616,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       </div>
       <figure class="fig">
         <div class="win crop" style="--k:2.218;--x:0.437;--ar:577/800"><img src="img/running.webp" width="2560" height="1600" loading="lazy" alt="A thread mid-run: Read the code and Planned the change are done, Making the change with Sonnet is running, running npm test, and the side panel shows the diff so far."></div>
-        <figcaption class="cap"><span>Making the change on Sonnet 5.5</span><span>Running npm test</span></figcaption>
+        <figcaption class="cap"><span>Making the change on Sonnet 5.6</span><span>Running npm test</span></figcaption>
       </figure>
     </div>
   </div>
@@ -609,7 +671,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <figure class="fig">
         <div class="lift">
           <div class="win base"><img src="img/receipts.webp" width="2560" height="1600" loading="lazy" alt="Receipts for December: $1.65 spent on 16 threads, $1.79 saved against one model, and a chart of each day's spend."></div>
-          <div class="tile"><img src="img/receipt.webp" width="612" height="972" loading="lazy" alt="The receipt for one task: Scout on Haiku $0.001, Plan on Opus $0.071, Build on Sonnet $0.025, Review on Haiku $0.001. On Opus 5.5 alone, an estimated $0.20. Total $0.098."></div>
+          <div class="tile"><img src="img/receipt.webp" width="612" height="972" loading="lazy" alt="The receipt for one task: Scout on Haiku $0.001, Plan on Opus $0.071, Build on Sonnet $0.025, Review on Haiku $0.001. On Opus 5.6 alone, an estimated $0.20. Total $0.098."></div>
         </div>
       </figure>
       <div class="words">
@@ -634,7 +696,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <div class="cell c6">
         <h3>Five steps, one press away</h3>
         <p>Pick a stack by name, or change one step. It's saved to <code>stack.lock</code> with its history, so you can see what changed and when.</p>
-        <div class="shot"><img src="img/home.webp" width="1600" height="824" loading="lazy" alt="Home: the box to describe a change, and under it the open stack drawer. Scout on Haiku 5.5, Plan on Opus 5.5, Build on Sonnet 5.5, Check with your tests, Review on Haiku 5.5."></div>
+        <div class="shot"><img src="img/home.webp" width="1600" height="824" loading="lazy" alt="Home: the box to describe a change, and under it the open stack drawer. Scout on Haiku 5.5, Plan on Opus 5.6, Build on Sonnet 5.6, Check with your tests, Review on Haiku 5.5."></div>
       </div>
       <div class="cell c6">
         <h3>The price before you send</h3>
@@ -672,7 +734,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     </div>
     <div class="bento">
       <div class="cell c12">
-        <div class="shot crop" style="margin-top:0;--k:2.91"><img src="img/agents.webp" width="2144" height="450" loading="lazy" alt="Agents: three threads running side by side. One waits for you to allow npm install rate-limiter-flexible; the other two are making their changes with Sonnet 5.5."></div>
+        <div class="shot crop" style="margin-top:0;--k:2.91"><img src="img/agents.webp" width="2144" height="450" loading="lazy" alt="Agents: three threads running side by side. One waits for you to allow npm install rate-limiter-flexible; the other two are making their changes with Sonnet 5.6."></div>
       </div>
       <div class="cell c6">
         <h3>Your checks run. You decide on the rest.</h3>
@@ -717,7 +779,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     <div class="head">
       <p class="eyebrow">Make it yours</p>
       <h2 id="look-h">Dark, or light like paper.</h2>
-      <p class="lede">The light theme takes after the paper screens the app is named for. Every effect, motion and accent can be turned off in Settings.</p>
+      <p class="lede">The light theme takes after the paper screens the app is named for. Pick from 14 theme colours, each with a dark and a light version, then an accent, your fonts, how wide a thread runs and how square its corners are. Every effect and motion can be turned off.</p>
     </div>
     <div class="screen" style="--at:52%">
       <img src="img/ready.webp" width="2560" height="1600" loading="lazy" alt="{{name}} in the dark theme.">
@@ -726,6 +788,10 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       <div class="edge"><div class="grip"><i></i><i></i></div></div>
       <span class="lbl d">Dark</span><span class="lbl l">Light</span>
     </div>
+    <figure class="fig" style="margin-top:56px">
+      <div class="shot"><img src="img/look.webp" width="1830" height="1262" loading="lazy" alt="Settings, Look: a light, dark and system switch over pictures of the 14 theme colours, and the accents under them, with Pine and Gold leaf picked."></div>
+      <figcaption class="cap"><span>Pine, with Gold leaf</span><span>Settings, Look</span></figcaption>
+    </figure>
   </div>
 </section>
 
@@ -777,7 +843,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     </div>
     <dl>
       <details><summary>What does it cost to run?</summary><p>{{name}} is free. You pay for the models your tasks use, with your own API key. Or run them on a plan you already have, through Claude Code, Codex or a ChatGPT sign-in, or free on your computer with Ollama, LM Studio or llama.cpp. Gemini's free tier and OpenRouter's free models cost nothing too, within their daily limits. The sample task on this page came to $0.098, and the box shows what a task like yours has cost before you send it, once you've finished a few.</p></details>
-      <details><summary>Which models does it use?</summary><p>Anthropic's, OpenAI's, Google's Gemini, hundreds more through OpenRouter, and local models with Ollama, LM Studio or llama.cpp. By default Opus 5.5 plans, Sonnet 5.5 builds, and Haiku 5.5 reads the code and reviews the work. You can put any model on any role in Stack.</p></details>
+      <details><summary>Which models does it use?</summary><p>Anthropic's, OpenAI's, Google's Gemini, hundreds more through OpenRouter, and local models with Ollama, LM Studio or llama.cpp. By default Opus 5.6 plans, Sonnet 5.6 builds, and Haiku 5.5 reads the code and reviews the work. You can put any model on any role in Stack.</p></details>
       <details><summary>Can I use my Claude or ChatGPT plan?</summary><p>Yes. If Claude Code or Codex is installed and you're signed in to it, {{name}} lists its models in Stack and runs the steps you give it in that program, unmodified, so the work counts against your plan. {{name}} never sees the sign-in. You can also sign in with ChatGPT Plus or Pro and run OpenAI's models directly. A Claude plan works only through Claude Code, and Gemini only with a key.</p></details>
       <details><summary>Does my code leave my computer?</summary><p>Only the parts a role reads or you attach, and only to the model provider. Private files like <code>.env</code> and keys are off limits, except that Codex has no setting for that, so keep secrets out of a project you use it on. There is no {{name}} server.</p></details>
       <details><summary>Do I need an account?</summary><p>No {{name}} account. You need one way to reach models (Claude Code or Codex on your plan, an API key, which stays in your system keychain, a ChatGPT Plus or Pro sign-in, or a model on your computer) and a project in git with at least one commit.</p></details>
