@@ -107,7 +107,7 @@ describe("Home's stack drawer", () => {
     expect(fake.calls.lockWrites).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: /^Stack: / }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit your stack" }));
     expect(await screen.findByText("Review becomes Sonnet 5.6, low.")).toBeTruthy();
     expect(screen.getByText("Not saved yet. Threads start on the stack you changed on Home")).toBeTruthy();
     await act(async () => {
@@ -136,7 +136,7 @@ describe("Home's stack drawer", () => {
     await home(fake);
     await pickStack(/^Haiku/);
     fireEvent.click(screen.getByRole("button", { name: /^Stack: / }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit your stack" }));
     expect(await screen.findByText("Threads start on Haiku, picked on Home")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Review model" }).textContent).toBe("Sonnet 5.6");
     expect(within(screen.getByRole("complementary", { name: "History" })).getAllByRole("listitem")).toHaveLength(1);
@@ -152,7 +152,7 @@ describe("Home's stack drawer", () => {
     await home(fake);
     expect(bar()).toBe("Haiku");
     fireEvent.click(screen.getByRole("button", { name: /^Stack: / }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit your stack" }));
     const history = await screen.findByRole("complementary", { name: "History" });
     expect(within(history).getAllByRole("listitem")).toHaveLength(1);
     expect(within(history).getByText("Version 1").closest("li")!.getAttribute("aria-current")).toBe("true");
@@ -166,7 +166,7 @@ describe("Home's stack drawer", () => {
     expect(fake.calls.starts[0].stack).toEqual(MINE);
   });
 
-  it("names the agent beside a plan's model as its own piece, so a narrow pane can put it on the next line", async () => {
+  it("says once that the steps run in Claude Code, and names it on each only on hover", async () => {
     localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", setupDone: true }));
     const fake = fakeBridge();
     fake.agents.found = ["claude-code"];
@@ -179,8 +179,9 @@ describe("Home's stack drawer", () => {
       fireEvent.click(await screen.findByRole("menuitemradio", { name: /On my Claude plan/ }));
     });
     const plan = screen.getByRole("button", { name: "Plan model" });
-    expect(plan.textContent).toBe("Opus 5.6 in Claude Code");
-    expect(plan.querySelector(".agent")!.textContent).toBe("in Claude Code");
+    expect(plan.textContent).toBe("Opus 5.6");
+    expect(plan.title).toBe("Opus 5.6 in Claude Code");
+    expect(screen.getByText("Runs on Claude Code")).toBeTruthy();
   });
 
   it("offers the person's own stack first, then the presets, each with who builds", async () => {
@@ -189,17 +190,19 @@ describe("Home's stack drawer", () => {
     const offered = [...screen.getByRole("menu").querySelectorAll("button")].map((i) => i.textContent);
     expect(offered).toEqual([
       "Your stackSonnet 5.6 builds✓",
+      // The pencil that edits it.
+      "",
       "BalancedSonnet 5.6 builds",
       "OpusOpus 5.6 builds",
       "HaikuHaiku 5.5 builds",
-      "Edit in Stack",
     ]);
+    expect(within(screen.getByRole("group", { name: "Presets" })).getAllByRole("menuitemradio")).toHaveLength(3);
   });
 
-  it("opens Stack from the stack's menu", async () => {
+  it("opens Stack from the pencil beside your stack", async () => {
     await home();
     fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit your stack" }));
     expect(await screen.findByRole("radio", { name: "Balanced" })).toBeTruthy();
   });
 });

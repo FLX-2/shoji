@@ -81,13 +81,9 @@ describe("trials in Stack", () => {
     const fake = await openStack();
     fireEvent.click(screen.getByRole("button", { name: "Review model" }));
     fireEvent.click(screen.getByRole("option", { name: /Sonnet 5\.5/ }));
-    // Two accepted tasks in this project, so two is the most a trial can replay.
-    const counts = screen.getByRole("radiogroup", { name: "Tasks to replay" });
-    expect(
-      within(counts)
-        .getAllByRole("radio")
-        .map((r) => r.textContent),
-    ).toEqual(["2"]);
+    // Two accepted tasks in this project, so two is all a trial can replay and there's no number to pick.
+    expect(screen.getByRole("region", { name: "Trial" }).textContent).toContain("Try it on your last 2 accepted tasks");
+    expect(screen.queryByRole("radiogroup", { name: "Tasks to replay" })).toBeNull();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /^Run trial/ }));
@@ -199,7 +195,7 @@ describe("trials in Stack", () => {
 
   it("says what a trial needs before it can run", async () => {
     await openStack([thread(3, "Not accepted", { committed: null })]);
-    expect(screen.getByText("A trial replays accepted work. Accept a thread in pricing-page first.")).toBeTruthy();
+    expect(screen.getByText("Accept a thread in pricing-page, and you can try this stack on it here.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Run trial/ })).toBeNull();
   });
 });
