@@ -73,6 +73,7 @@ describe("the person's agents as seats", () => {
     expect(claude.join(" ")).toContain("--permission-mode plan");
     expect(JSON.parse(rulesFor("claude-code", job({ write: false }))!).permissions.allow).toEqual([]);
     expect(rulesFor("codex", job())).toBeUndefined();
+    expect(rulesFor("claude-code", job({ allowedCommands: [" "], privateFiles: [] }))).toBeUndefined();
     const codex = argsFor("codex", job({ model: "codex/gpt-6.1-sol", write: false, effort: "max" }));
     expect(codex.join(" ")).toContain("--sandbox read-only");
     expect(codex).toEqual(expect.arrayContaining(["exec", "--json", "--model", "gpt-6.1-sol", "model_reasoning_effort=high"]));

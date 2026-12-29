@@ -51,10 +51,11 @@ const bashRule = (command: string) => `Bash(${command}:*)`;
 const keepOut = (pattern: string) => (pattern.startsWith("!") ? [] : ["Read", "Edit", "Write"].map((t) => `${t}(**/${pattern})`));
 
 /** What Claude Code may run and may not read, as one of its settings files, or nothing when there are no rules. They
- *  hold the person's own commands, quotes and all, which a Windows .cmd shim would take apart as arguments. */
+ *  hold the person's own commands, quotes and all, which a Windows .cmd shim would take apart as arguments. A blank
+ *  command has no rule, as one would allow everything. */
 export function rulesFor(kind: AgentKind, job: AgentJob): string | undefined {
   if (kind !== "claude-code") return undefined;
-  const allow = job.write ? job.allowedCommands.map(bashRule) : [];
+  const allow = job.write ? job.allowedCommands.filter((command) => command.trim()).map(bashRule) : [];
   const deny = job.privateFiles.flatMap(keepOut);
   return allow.length || deny.length ? JSON.stringify({ permissions: { allow, deny } }) : undefined;
 }
