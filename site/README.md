@@ -18,7 +18,7 @@ The site is live at https://shoji-app.vercel.app/ (the Vercel project `shoji-app
 - `skip-build.sh` is the Ignored Build Step. A push that changes nothing in `site/` doesn't redeploy it.
 - Images and the film are cached for a day.
 
-The film is about 14 MB and only loads when someone presses play. Vercel's free plan includes 100 GB of transfer a month, which is several thousand plays. If the launch goes past that, link the film from YouTube.
+The film is about 26 MB and only loads when someone presses play. Vercel's free plan includes 100 GB of transfer a month, which is about 3,800 plays. If the launch goes past that, link the film from YouTube.
 
 ## The name and links
 
@@ -47,6 +47,10 @@ The screens are the real app, captured at 1280 × 800 and 2× (Trial at 960 × 8
 | `home.webp`, `price.webp` (crops) | Home with its steps open, and with a task typed and priced |
 | `stack.webp` (crop) | Stack with On my Claude plan picked |
 | `race.webp`, `trial.webp` (crops) | A race that Draft won, and a trial's briefing |
+| `beside.webp` | Two threads side by side, one building in three parts |
+| `parts.webp` (crop) | The same build, a pane for each part |
+| `phone-list.webp`, `phone-ready.webp` | The page on a phone, at 390 × 760 |
+| `look.webp` (crop) | Settings, Look, with every theme colour open, Pine and Gold leaf picked |
 | `agents.webp` (crop) | Three threads at once, one asking for a command |
 | `limit.webp` (crop) | The daily limit's question |
 
@@ -54,4 +58,4 @@ On a phone, a wide screen with the class `crop` shows only the part its section 
 
 The page uses the app's Dark tokens, Geist and Geist Mono. Hanken Grotesk is only for the lockup and the hero's wordmark, as in the app. When `src/styles/tokens.css` changes, change the page's `:root` too.
 
-The film is the web copy of the 0.7 release film, 1:46 at 1920 × 1080. The poster is its frame at 3.5 s, before the lower tiles come in, so the Play button covers nothing. When you swap it, change its length and the words above it on the page.
+The film is the web copy of the 1.0 release film, 2:19 at 1920 × 1080. The poster is its title alone, so the Play button covers nothing. When you swap it, change its length and the words above it on the page.
