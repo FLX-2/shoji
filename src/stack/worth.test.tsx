@@ -50,13 +50,12 @@ describe("a model worth a trial", () => {
 
   it("marks a model the list brings, and puts it on trial for the roles it suits without running anything", async () => {
     const fake = await openStack();
-    expect(screen.getByText("Worth a trial")).toBeTruthy();
     expect(screen.getByText(/is new in the model list, at \$3 in, \$15 out per million tokens\./)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Try it on Build" }));
     expect(screen.getByText("Build becomes Sonnet 6, medium.")).toBeTruthy();
     // On screen in the stack, it needs no mark.
-    expect(screen.queryByText("Worth a trial")).toBeNull();
+    expect(screen.queryByText(/is new in the model list/)).toBeNull();
     expect(fake.calls.trials).toEqual([]);
     expect(savedPrefs().seenModels).not.toContain(SONNET_6);
 
@@ -68,7 +67,7 @@ describe("a model worth a trial", () => {
     // Once it has been on trial, it isn't new.
     expect(savedPrefs().seenModels).toContain(SONNET_6);
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
-    expect(screen.queryByText("Worth a trial")).toBeNull();
+    expect(screen.queryByText(/is new in the model list/)).toBeNull();
   });
 
   it("is marked New in each role's list until it's set aside", async () => {
@@ -79,7 +78,7 @@ describe("a model worth a trial", () => {
     fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
 
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
-    expect(screen.queryByText("Worth a trial")).toBeNull();
+    expect(screen.queryByText(/is new in the model list/)).toBeNull();
     expect(savedPrefs().seenModels).toContain(SONNET_6);
     fireEvent.click(screen.getByRole("button", { name: "Plan model" }));
     expect(within(screen.getByRole("listbox")).queryByText("New")).toBeNull();
@@ -97,7 +96,7 @@ describe("a model worth a trial", () => {
 
   it("marks nothing the first time Shoji opens, whatever the list holds", async () => {
     await openStack({});
-    expect(screen.queryByText("Worth a trial")).toBeNull();
+    expect(screen.queryByText(/is new in the model list/)).toBeNull();
     expect(savedPrefs().seenModels).toContain(SONNET_6);
   });
 

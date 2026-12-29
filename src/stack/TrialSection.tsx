@@ -60,7 +60,8 @@ export function replayable(threads: LedgerThread[], repo: string) {
   );
 }
 
-/** Replays recent accepted tasks on the stack above, and briefs on how it went. */
+/** Replays recent accepted tasks on the stack above, and briefs on how it went. It sits right under the steps it
+ *  tries, as one sentence with its two settings in it. */
 export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, onStop }: TrialSectionProps) {
   const [threads, setThreads] = useState<LedgerThread[] | null>(null);
   const [count, setCount] = useState(5);
@@ -80,72 +81,69 @@ export function TrialSection({ bridge, repo, saved, candidate, trial, onStart, o
   const limit = Number(cap);
   const progress = trial && trialProgress(trial);
 
-  const intro = !repo
-    ? "Open a project on Home to run a trial on its work."
+  const needs = !repo
+    ? "Open a project on Home to try this stack on its work."
     : threads && !tasks.length
-      ? `A trial replays accepted work. Accept a thread in ${folderName(repo)} first.`
-      : `Runs your latest accepted tasks in ${repo ? folderName(repo) : "the project"} again on the stack above, to show what they'd cost and whether they still pass. Your project isn't touched.`;
+      ? `Accept a thread in ${folderName(repo)}, and you can try this stack on it here.`
+      : null;
 
   return (
-    <section className="trial" aria-labelledby="trial-h">
-      <div className="crewh">
-        <div>
-          <h2 id="trial-h">Trial</h2>
-          <p className="d">{intro}</p>
-        </div>
-      </div>
+    <section className="trial" id="trial" aria-label="Trial">
+      {needs && <p className="d">{needs}</p>}
 
       {repo && tasks.length > 0 && !progress?.running && (
-        <div className="card">
-          <div className="srow">
-            <b>Tasks to replay</b>
-            <div className="seg" role="radiogroup" aria-label="Tasks to replay">
-              {options.map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={chosen === n} tabIndex={stop(chosen === n)} onClick={() => setCount(n)}>
-                  {n}
-                </button>
-              ))}
+        <div className="card tryit">
+          <div>
+            {/* A sentence to read, so each setting still has a name of its own. */}
+            <div className="line">
+              {options.length > 1 ? "Try it on your last" : tasks.length > 1 ? `Try it on your last ${chosen} accepted tasks` : "Try it on your last accepted task"}
+              {options.length > 1 && (
+                <>
+                  <span className="seg" role="radiogroup" aria-label="Tasks to replay">
+                    {options.map((n) => (
+                      <button key={n} type="button" role="radio" aria-checked={chosen === n} tabIndex={stop(chosen === n)} onClick={() => setCount(n)}>
+                        {n}
+                      </button>
+                    ))}
+                  </span>
+                  accepted tasks
+                </>
+              )}
+              <span className="money">
+                up to $
+                <input
+                  type="number"
+                  aria-label="Limit for the trial, in dollars"
+                  title="The trial stops before any call that could take it past this."
+                  min={0.01}
+                  step={0.05}
+                  value={cap}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setCap(e.target.value)}
+                />
+              </span>
             </div>
+            <p className="d">Runs {tasks.length > 1 ? "them" : "it"} again in a copy of {folderName(repo)}, {tasks.length > 1 ? "to show what they'd cost and whether they still pass." : "to show what it'd cost and whether it still passes."}</p>
           </div>
-          <div className="srow">
-            <label htmlFor="trial-cap">
-              <b>Limit for the trial</b>
-              <span className="d">The trial stops before any call that could take it past this.</span>
-            </label>
-            <div className="money">
-              <span aria-hidden="true">$</span>
-              <input
-                id="trial-cap"
-                type="number"
-                min={0.01}
-                step={0.05}
-                value={cap}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => setCap(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="go">
-            <button
-              type="button"
-              className="btn solid"
-              disabled={!(limit > 0)}
-              onClick={() =>
-                onStart({
-                  repo,
-                  label: trialLabel(saved, candidate),
-                  stack: candidate,
-                  cap: limit,
-                  tasks: tasks.slice(0, chosen),
-                })
-              }
-            >
-              <svg viewBox="0 0 12 12" aria-hidden="true">
-                <path d="M3 1.8v8.4L10 6z" />
-              </svg>
-              Run trial
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn solid"
+            disabled={!(limit > 0)}
+            onClick={() =>
+              onStart({
+                repo,
+                label: trialLabel(saved, candidate),
+                stack: candidate,
+                cap: limit,
+                tasks: tasks.slice(0, chosen),
+              })
+            }
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1.8v8.4L10 6z" />
+            </svg>
+            Run trial
+          </button>
         </div>
       )}
 

@@ -11,6 +11,8 @@ export interface MenuItem {
   hint?: string;
   /** Shown dimmer on the right in words, such as how a project stands. */
   note?: string;
+  /** Something else to do with it than pick it, on a small button of its own at the row's end. */
+  also?: { label: string; mark: ReactNode; run: () => void };
   /** Its note matters more than the others': the place it leads to waits for the person. */
   needs?: boolean;
   /** A small mark before its name. */
@@ -129,7 +131,20 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
     e.stopPropagation();
   };
 
-  const row = (item: MenuItem, oneOf = false, at?: number) => (
+  const row = (item: MenuItem, oneOf = false, at?: number) => {
+    if (!item.also) return choice(item, oneOf, at);
+    const { label, mark, run } = item.also;
+    return (
+      <div key={item.label} className="mrow" role="none">
+        {choice(item, oneOf, at)}
+        <button type="button" role="menuitem" className="also" aria-label={label} title={label} onClick={() => pick({ label, run })}>
+          {mark}
+        </button>
+      </div>
+    );
+  };
+
+  const choice = (item: MenuItem, oneOf = false, at?: number) => (
     <button
       key={at === undefined ? item.label : `${at}-${item.label}`}
       type="button"

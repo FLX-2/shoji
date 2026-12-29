@@ -46,7 +46,7 @@ interface StackViewProps {
   /** The person's past threads, for the Watching row. */
   ledger: LedgerThread[];
   /** Every model the person has had the chance to try: the ones there at first, and new ones once tried or set
-   *  aside. Any other model the list brings is Worth a trial. */
+   *  aside. Any other model the list brings is offered for a trial. */
   seenModels: ModelId[];
   onSeeModels: (models: ModelId[]) => void;
   /** One-tap stacks on the other providers the person has connected. */
@@ -114,7 +114,7 @@ export function StackView({
   const tryModel = (model: ModelId) => {
     const roles = rolesFor(model, shown);
     edit({ ...shown, ...Object.fromEntries(roles.map((role) => [role, { ...shown[role], model }])) });
-    document.getElementById("trial-h")?.scrollIntoView?.({ block: "start" });
+    document.getElementById("trial")?.scrollIntoView?.({ block: "center" });
   };
   const test = testing.test;
   const progress = test && testProgress(test);
@@ -200,7 +200,6 @@ export function StackView({
               .filter((model) => !usedIn(shown).includes(model))
               .map((model) => (
                 <div key={model} className="worth">
-                  <span className="tag">Worth a trial</span>
                   <p>
                     <b>{labelOf(model)}</b> is new in the model list, at {priceLine(model)} per million tokens.
                   </p>
@@ -259,6 +258,20 @@ export function StackView({
               </p>
             )}
 
+            <TrialSection
+              bridge={bridge}
+              repo={repo}
+              saved={stack}
+              candidate={shown}
+              trial={trial}
+              onStart={(request) => {
+                // A model that has been on trial isn't new any more.
+                onSeeModels(usedIn(request.stack));
+                onStartTrial(request);
+              }}
+              onStop={onStopTrial}
+            />
+
             {(draft || saveError || error) && (
               <div className="savebar" role="status">
                 <p>
@@ -283,20 +296,6 @@ export function StackView({
               </div>
             )}
           </section>
-
-          <TrialSection
-            bridge={bridge}
-            repo={repo}
-            saved={stack}
-            candidate={shown}
-            trial={trial}
-            onStart={(request) => {
-              // A model that has been on trial isn't new any more.
-              onSeeModels(usedIn(request.stack));
-              onStartTrial(request);
-            }}
-            onStop={onStopTrial}
-          />
 
           <Watching ledger={ledger} stack={stack} onTryAnother={(role) => setOpenPick({ role, at: Date.now() })} />
 
