@@ -601,6 +601,8 @@
   height: auto;
   min-height: 24px;
   padding: 2px 0;
+  align-items: flex-start;
+  gap: 6px;
   background: none;
   font-size: var(--t-md);
   line-height: 20px;
@@ -609,10 +611,14 @@
   overflow-wrap: anywhere;
 }
 
-/* The agent a model runs in moves to the next line whole, so "in" never ends a line. */
-.drawer .mbtn .agent {
-  display: inline-block;
-  color: var(--z7);
+/* Whose model it is stays beside the name's first line when the name takes two. */
+.drawer .mbtn .pmark {
+  flex: none;
+  height: 20px;
+}
+
+.drawer .mbtn .pmark svg {
+  margin-top: 0;
 }
 
 .drawer .mbtn:hover .tile {
@@ -4636,10 +4642,10 @@ button.rrow:focus-visible {
 /* A model the list brought that nobody has tried: dashed, like anything Shoji found but hasn't been taken up. */
 .worth {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px 14px;
   align-items: center;
-  padding: 10px 12px 10px 14px;
+  padding: 10px 12px 10px 16px;
   border: 1px dashed rgba(var(--ink-rgb), 0.18);
   border-radius: var(--r-rail);
 }
@@ -4660,7 +4666,6 @@ button.rrow:focus-visible {
   gap: var(--s-2);
 }
 
-.worth .tag,
 .mlist .new {
   padding: 1px 6px;
   border: 1px dashed rgba(var(--ink-rgb), 0.18);
@@ -4832,24 +4837,55 @@ button.rrow:focus-visible {
   gap: 14px;
 }
 
-/* The trial's one action, at the end of what it's set to, as large as the button that moves a thread on. */
-.trial .go {
+/* The trial is one row under the steps it tries: a sentence with its settings in it, and its one action, as large
+   as the button that moves a thread on. */
+.tryit {
   display: flex;
-  justify-content: flex-end;
-  padding: 14px 16px;
-  border-top: 1px solid var(--hair);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  padding: 13px 16px;
 }
 
-.trial .go .btn {
+.tryit .line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-md);
+  color: var(--z9);
+}
+
+.trial .tryit .d {
+  margin: 7px 0 0;
+  max-width: none;
+  font-size: var(--t-xs);
+  color: var(--z6);
+}
+
+.tryit > .btn {
+  flex: none;
   gap: 8px;
   padding: 9px 20px;
   font-size: var(--t-md);
 }
 
-.trial .go svg {
+.tryit > .btn svg {
   width: 11px;
   height: 11px;
   fill: currentColor;
+}
+
+.tryit .money {
+  white-space: nowrap;
+}
+
+/* With little room, its button goes under the sentence. */
+@container (max-width: 560px) {
+  .tryit {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .briefing {
@@ -6684,7 +6720,7 @@ button.rrow:focus-visible {
 
 /* A choice's name keeps to one line, with its note beside it. */
 .menu:not(.places) > button,
-.menu:not(.places) .grp > button {
+.menu:not(.places) :is(.grp, .mrow) > button {
   white-space: nowrap;
 }
 
@@ -6706,7 +6742,7 @@ button.rrow:focus-visible {
 }
 
 .menu > button,
-.menu .grp > button {
+.menu :is(.grp, .mrow) > button {
   all: unset;
   cursor: pointer;
   display: flex;
@@ -6718,17 +6754,55 @@ button.rrow:focus-visible {
   color: var(--z9);
 }
 
+/* A row with something else to do at its end, as the pencil by your stack. The rows under it leave the same room,
+   so notes and ticks keep one column. */
+.menu:has(.mrow) {
+  --also: 32px;
+  max-width: min(480px, 100vw - 16px);
+}
+
+.menu .mrow {
+  display: flex;
+  gap: 2px;
+}
+
+.menu .mrow > button:first-child {
+  flex: 1;
+}
+
+.menu .mrow > .also {
+  box-sizing: border-box;
+  justify-content: center;
+  width: calc(var(--also) - 2px);
+  padding: 0;
+  color: var(--z7);
+}
+
+.menu .also svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.menu:has(.mrow) .grp > button {
+  padding-right: calc(10px + var(--also));
+}
+
 .menu > button:hover:not(:disabled),
 .menu > button:focus-visible,
-.menu .grp > button:hover:not(:disabled),
-.menu .grp > button:focus-visible {
+.menu :is(.grp, .mrow) > button:hover:not(:disabled),
+.menu :is(.grp, .mrow) > button:focus-visible {
   background: var(--z3);
   color: var(--z10);
 }
 
 /* Going through a menu by key, the row Enter will pick has to be plain, in both themes. */
 .menu > button:focus-visible,
-.menu .grp > button:focus-visible {
+.menu :is(.grp, .mrow) > button:focus-visible {
   box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), 0.3);
 }
 

@@ -30,11 +30,13 @@ interface StackDrawerProps {
   quality?: { name: string; drop: () => void };
 }
 
+const PENCIL = "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4";
+
 /** The five steps, as the drawer shows them: Check is the project's own tests, which no model runs. */
 const STEPS: { label: string; role: Role | null; icon: string }[] = [
   { label: "Scout", role: "scout", icon: "M4 5.5c2.5-1 5-1 8 1 3-2 5.5-2 8-1V19c-2.5-1-5-1-8 1-3-2-5.5-2-8-1zM12 6.5V20" },
   { label: "Plan", role: "plan", icon: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" },
-  { label: "Build", role: "build", icon: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" },
+  { label: "Build", role: "build", icon: PENCIL },
   { label: "Check", role: null, icon: "M4 7l5 5-5 5M12 18h8" },
   { label: "Review", role: "review", icon: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" },
 ];
@@ -116,7 +118,7 @@ export function StackDrawer({ stack, route = "task", racing, base, own, presets,
                 {moved(role) && <span title={`${quality!.name} puts this step on another model than your stack's ${labelOf(base[role!].model)}.`}> for {quality!.name}</span>}
               </span>
               {role ? (
-                <ModelPick label={`${label} model`} value={stack[role].model} onPick={(model) => pick(role, model)} />
+                <ModelPick label={`${label} model`} value={stack[role].model} onPick={(model) => pick(role, model)} brief />
               ) : (
                 <span className="fixed">Your tests</span>
               )}
@@ -129,16 +131,24 @@ export function StackDrawer({ stack, route = "task", racing, base, own, presets,
           at={menuAt}
           label="Stack"
           items={[
-            ...(own ? [{ label: "Your stack", checked: !preset, oneOf: true, run: () => onSave(own) }] : []),
-            ...presets.map((p) => ({
-              label: p.name,
-              note: `${labelOf(p.stack.build.model)} builds`,
-              checked: p === preset,
+            {
+              label: "Your stack",
+              note: `${labelOf((own ?? base).build.model)} builds`,
+              checked: !preset,
               oneOf: true,
-              run: () => onSave(p.stack),
-            })),
+              run: () => own && onSave(own),
+              also: { label: "Edit your stack", mark: <Icon d={PENCIL} />, run: onOpenStack },
+            },
             SEPARATOR,
-            { label: "Edit in Stack", run: onOpenStack },
+            {
+              group: "Presets",
+              items: presets.map((p) => ({
+                label: p.name,
+                note: `${labelOf(p.stack.build.model)} builds`,
+                checked: p === preset,
+                run: () => onSave(p.stack),
+              })),
+            },
           ]}
           onClose={() => setMenuAt(null)}
         />

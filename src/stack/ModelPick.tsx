@@ -81,6 +81,7 @@ export function ModelPick({
   onPick,
   fresh = [],
   openAt = 0,
+  brief = false,
 }: {
   /** What the choice is, such as "Plan model". */
   label: string;
@@ -90,6 +91,8 @@ export function ModelPick({
   fresh?: ModelId[];
   /** Opens the list when it changes to a new time, as when Watching suggests another model for this role. */
   openAt?: number;
+  /** Where room is short, the agent a model runs in is said by its mark, and in words on hover. */
+  brief?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
@@ -200,6 +203,7 @@ export function ModelPick({
         type="button"
         className="mbtn"
         aria-label={label}
+        title={brief && seatAgentLabel(value) ? `${labelOf(value)} ${seatAgentLabel(value)}` : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? `${id}-list` : undefined}
@@ -212,7 +216,7 @@ export function ModelPick({
           {mark && <ProviderMark of={mark} small />}
           <span>
             {MODELS[value] ? labelOf(value) : value}
-            {seatAgentLabel(value) && (
+            {!brief && seatAgentLabel(value) && (
               <>
                 {" "}
                 <span className="agent">{seatAgentLabel(value)}</span>

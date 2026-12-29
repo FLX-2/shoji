@@ -77,7 +77,7 @@ export interface Prefs {
   /** Ask GitHub, when Shoji opens, whether a newer Shoji has been released. */
   checkUpdates: boolean;
   /** Models the person has had the chance to try: those Shoji knew when this was first set, and each new one
-   *  once it's tried or set aside. Stack marks any other model the list brings Worth a trial. Null until then. */
+   *  once it's tried or set aside. Stack offers any other model the list brings for a trial. Null until then. */
   seenModels: string[] | null;
   /** The MCP servers the person added, as the JSON they pasted, so it reads back as they wrote it. */
   mcpServers: string;

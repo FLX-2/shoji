@@ -63,7 +63,7 @@ describe("Home's stack drawer", () => {
     expect(screen.getByText(describeStack(saved))).toBeTruthy();
   });
 
-  it("names the agent beside a plan's model as its own piece, so a narrow pane can put it on the next line", async () => {
+  it("says once that the steps run in Claude Code, and names it on each only on hover", async () => {
     localStorage.setItem("shoji.prefs", JSON.stringify({ repo: "/work/pricing-page", setupDone: true }));
     const fake = fakeBridge();
     fake.agents.found = ["claude-code"];
@@ -76,8 +76,9 @@ describe("Home's stack drawer", () => {
       fireEvent.click(await screen.findByRole("menuitemradio", { name: /On my Claude plan/ }));
     });
     const plan = screen.getByRole("button", { name: "Plan model" });
-    expect(plan.textContent).toBe("Opus 5.6 in Claude Code");
-    expect(plan.querySelector(".agent")!.textContent).toBe("in Claude Code");
+    expect(plan.textContent).toBe("Opus 5.6");
+    expect(plan.title).toBe("Opus 5.6 in Claude Code");
+    expect(screen.getByText("Runs on Claude Code")).toBeTruthy();
   });
 
   it("calls a stack by one name, Stack's own, and offers the person's own once there is one", async () => {
@@ -86,7 +87,7 @@ describe("Home's stack drawer", () => {
     const offered = () =>
       [...screen.getByRole("menu").querySelectorAll("button")].map((i) => i.textContent!.replace("✓", "").replace(/[A-Z][a-z]+ [\d.]+ builds$/, ""));
     fireEvent.click(bar());
-    expect(offered()).toEqual(["Balanced", "Opus", "Haiku", "Edit in Stack"]);
+    expect(offered()).toEqual(["Your stack", "", "Balanced", "Opus", "Haiku"]);
     // Each says the one model that tells it apart.
     expect(screen.getByRole("menuitemradio", { name: /^Haiku/ }).textContent).toMatch(/^HaikuHaiku [\d.]+ builds$/);
     await act(async () => {
@@ -102,13 +103,15 @@ describe("Home's stack drawer", () => {
     });
     expect(bar().textContent).toBe("Your stack");
     fireEvent.click(bar());
-    expect(offered()).toEqual(["Your stack", "Balanced", "Opus", "Haiku", "Edit in Stack"]);
+    expect(offered()).toEqual(["Your stack", "", "Balanced", "Opus", "Haiku"]);
+    // Your stack stands apart: the presets are a group of their own.
+    expect(within(screen.getByRole("group", { name: "Presets" })).queryByText("Your stack")).toBeNull();
   });
 
-  it("opens Stack from the stack's menu", async () => {
+  it("opens Stack from the pencil beside your stack", async () => {
     await home();
     fireEvent.click(screen.getByRole("button", { name: "Stack: Balanced" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Edit in Stack/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit your stack" }));
     expect(await screen.findByRole("radio", { name: "Balanced" })).toBeTruthy();
   });
 });
