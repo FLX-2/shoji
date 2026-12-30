@@ -187,10 +187,12 @@ describe("Home's stack drawer", () => {
   it("offers the person's own stack first, then the presets, each with who builds", async () => {
     await home();
     fireEvent.click(screen.getByRole("button", { name: "Stack: Your stack" }));
+    const mine = screen.getByRole("menuitemradio", { name: "Your stack", description: "Sonnet 5.6 builds" });
+    expect(mine.getAttribute("aria-checked")).toBe("true");
     const offered = [...screen.getByRole("menu").querySelectorAll("button")].map((i) => i.textContent);
     expect(offered).toEqual([
-      "Your stackSonnet 5.6 builds✓",
-      // The pencil that edits it.
+      "Your stack",
+      // The pencil that edits it, right after its name. What builds stands past it, out of the button.
       "",
       "BalancedSonnet 5.6 builds",
       "OpusOpus 5.6 builds",

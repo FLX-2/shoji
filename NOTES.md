@@ -15,6 +15,22 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-30: Every menu highlights its pick
+
+Repeated: the highlight. It was picked for one menu, and the others needed a question of their own.
+Generic: nothing.
+Missed: a taste note about one menu was a note about all of them, and the first pictures showed only the one. In the build, the open threads that wait for the person dimmed with the rest, and the line around the row picked by key was lost on the pick itself. Only pictures showed either.
+Too much: nothing.
+Asked for: before and after pictures of each menu.
+
+## 2026-12-29: The stack menu, round 2
+
+Repeated: the menu. It was picked from pictures and turned down a few hours later in the installed app.
+Generic: nothing.
+Missed: the first round's picture showed the empty column on the right, and the critique didn't name it. A second button in one row had made every other row leave room for it. In the build, the highlight had no colour at first, because menus stand outside the app's own box and its colour was set there; the tests passed, and only a picture showed it.
+Too much: nothing.
+Asked for: the pencil by the name, and a highlight in place of the tick.
+
 ## 2026-12-29: The stack menu, Run trial, and two labels less
 
 Repeated: Run trial's place. It was made a filled button the day before and left at the end of a card that was mostly empty.

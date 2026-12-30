@@ -97,6 +97,8 @@ export function ModelPick({
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [active, setActive] = useState<ModelId>(value);
+  // Whether the arrow keys put it there, so Enter's row is outlined as in a menu, and the pointer's is not.
+  const [byKey, setByKey] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -118,6 +120,7 @@ export function ModelPick({
   // Placed before it draws, since reaching the picked model in a list that ran off the edge would scroll the page.
   const show = () => {
     setActive(value);
+    setByKey(false);
     if (button.current) setPlace(placeFor(button.current));
     setOpen(true);
   };
@@ -157,9 +160,11 @@ export function ModelPick({
     const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (move && shown.length) {
       e.preventDefault();
+      setByKey(true);
       setActive(shown[(shown.indexOf(current) + move + shown.length) % shown.length]);
     } else if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
+      setByKey(true);
       setActive(e.key === "Home" ? shown[0] : shown[shown.length - 1]);
     } else if ((e.key === "Enter" || (e.key === " " && !filtering)) && current) {
       e.preventDefault();
@@ -181,18 +186,20 @@ export function ModelPick({
       role="option"
       aria-selected={model === value}
       data-active={model === current || undefined}
+      data-keyed={(byKey && model === current) || undefined}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => pick(model)}
-      onMouseMove={() => model !== current && setActive(model)}
+      onMouseMove={() => {
+        if (model === current) return;
+        setByKey(false);
+        setActive(model);
+      }}
     >
       <b>
         {labelOf(model)}
         {fresh.includes(model) && <i className="new">New</i>}
       </b>
       <span>{priceLine(model)}</span>
-      <svg className="tick" viewBox="0 0 12 12" aria-hidden="true">
-        <path d="M2.5 6.5l2.5 2.5 4.5-5.5" />
-      </svg>
     </li>
   );
 

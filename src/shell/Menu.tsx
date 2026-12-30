@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFocusBack } from "./focus";
 import { Name } from "./Name";
@@ -11,15 +11,16 @@ export interface MenuItem {
   hint?: string;
   /** Shown dimmer on the right in words, such as how a project stands. */
   note?: string;
-  /** Something else to do with it than pick it, on a small button of its own at the row's end. */
+  /** Something else to do with it than pick it, on a small button of its own right after its name. */
   also?: { label: string; mark: ReactNode; run: () => void };
   /** Its note matters more than the others': the place it leads to waits for the person. */
   needs?: boolean;
   /** A small mark before its name. */
   mark?: ReactNode;
-  /** Something that's on or off, which is ticked while it's on. In a group, one is on at a time. */
+  /** Something that's on or off, which is ticked while it's on. In a group, one is on at a time, and its row is
+   *  lifted instead. */
   checked?: boolean;
-  /** Outside a group, it's one of a few of which one is on, such as the project in use. */
+  /** Outside a group, it's one of a few of which one is on, such as the project in use, so it's lifted too. */
   oneOf?: boolean;
   run: () => void;
   disabled?: boolean;
@@ -60,6 +61,7 @@ interface MenuProps {
 /** A short list of actions, from a right-click or a ⋯ button. Arrow keys move, Enter picks, Escape closes. */
 export function Menu({ at, label, items, places, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
+  const id = useId();
   const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
   // The item whose question was last asked, which the focus goes back to when it's called off.
@@ -134,45 +136,57 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
   const row = (item: MenuItem, oneOf = false, at?: number) => {
     if (!item.also) return choice(item, oneOf, at);
     const { label, mark, run } = item.also;
+    const { note, ...named } = item;
+    const says = `${id}-${item.label.replaceAll(" ", "-")}`;
+    // The note stands past the second button, so it's beside the choice rather than in it, and still said with it.
     return (
       <div key={item.label} className="mrow" role="none">
-        {choice(item, oneOf, at)}
+        {choice(named, oneOf, at, note && says)}
         <button type="button" role="menuitem" className="also" aria-label={label} title={label} onClick={() => pick({ label, run })}>
           {mark}
         </button>
+        {note && (
+          <span id={says} className="note">
+            {note}
+          </span>
+        )}
       </div>
     );
   };
 
-  const choice = (item: MenuItem, oneOf = false, at?: number) => (
-    <button
-      key={at === undefined ? item.label : `${at}-${item.label}`}
-      type="button"
-      role={item.checked === undefined ? "menuitem" : oneOf || item.oneOf ? "menuitemradio" : "menuitemcheckbox"}
-      aria-checked={item.checked}
-      disabled={item.disabled}
-      data-item={item.label}
-      data-needs={item.needs || undefined}
-      onClick={() => pick(item)}
-    >
-      {item.mark}
-      {places ? <span className="name"><Name text={item.label} end={item.end} /></span> : item.label}
-      {item.confirm && "…"}
-      {item.note && <span className="note">{item.note}</span>}
-      {item.hint && <kbd>{item.hint}</kbd>}
-      {item.checked !== undefined && (
-        <span className="tick" aria-hidden="true">
-          {item.checked && "✓"}
-        </span>
-      )}
-    </button>
-  );
+  const choice = (item: MenuItem, inGroup = false, at?: number, says?: string) => {
+    const oneOf = inGroup || !!item.oneOf;
+    return (
+      <button
+        key={at === undefined ? item.label : `${at}-${item.label}`}
+        type="button"
+        role={item.checked === undefined ? "menuitem" : oneOf ? "menuitemradio" : "menuitemcheckbox"}
+        aria-checked={item.checked}
+        aria-describedby={says}
+        disabled={item.disabled}
+        data-item={item.label}
+        data-needs={item.needs || undefined}
+        onClick={() => pick(item)}
+      >
+        {item.mark}
+        {places ? <span className="name"><Name text={item.label} end={item.end} /></span> : item.label}
+        {item.confirm && "…"}
+        {item.note && <span className="note">{item.note}</span>}
+        {item.hint && <kbd>{item.hint}</kbd>}
+        {!oneOf && item.checked !== undefined && (
+          <span className="tick" aria-hidden="true">
+            {item.checked && "✓"}
+          </span>
+        )}
+      </button>
+    );
+  };
 
   // On the page itself, so no frosted pane around the button that opened it can clip it.
   return createPortal(
     <div
       ref={box}
-      className={places ? "menu places" : "menu"}
+      className={`menu${places ? " places" : ""}`}
       role="menu"
       aria-label={label}
       data-up={place.up || undefined}

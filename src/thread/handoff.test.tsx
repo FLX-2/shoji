@@ -80,10 +80,11 @@ describe("handing a thread to another stack", () => {
     expect(how().textContent).toBe("Standard");
     await open();
     expect(within(runsOn()).getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual([
-      "Your stackAnthropic✓",
+      "Your stackAnthropic",
       "On this computerOllama",
       "Claude checksOllama and Anthropic",
     ]);
+    expect(within(runsOn()).getByRole("menuitemradio", { checked: true }).textContent).toBe("Your stackAnthropic");
     await act(async () => fireEvent.click(within(runsOn()).getByRole("menuitemradio", { name: /On this computer/ })));
     // Off the person's own stack there's no tier to name, so the box says who runs it.
     expect(how().textContent).toBe("Ollama");

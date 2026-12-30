@@ -55,6 +55,7 @@ Likes:
 
 Dislikes:
 
+- Empty space left down one side of a list for something only one row has, and ticks at its far right: "What if it was just highlighted" (2026-12-29).
 - A label that looks like a button: "The label shouldn't look just like the button" (2026-12-29).
 - "Everything gets lost": flat hierarchy.
 - Anything "very AI": glows, spectral gradients, glass everywhere, flashy text.
@@ -76,6 +77,23 @@ Dislikes:
 ---
 
 Entries dated before 2026-12-15 were written on 2026-12-15 from the project's history: the owner's dated decisions kept in project notes, the pull requests, and the pages linked. The date is when the owner made the call. Where the record holds no reason or no rejected option, the entry says so. Pages marked "deleted" were removed at the owner's request on 2026-10-31.
+
+## 2026-12-30: Every menu highlights its pick, and a tick is only for what's on or off
+
+Area: layout
+Compared: a tick against the stack menu's highlighted row, before and after, in both themes, for the six other lists that hold one of a few: how a message is sent, projects in the sidebar, on Home and in Receipts, the models, and the open threads. In `evidence/proof/menu-picks/`.
+Chosen: the highlight everywhere, the owner's pick and the recommendation: "Sure, but show me those changes before and after through visualizations", then "Yes, in 1.0.2" on the card. One release would otherwise show a pick in two ways. "Check the plan first" and the race keep their tick, because each is on or off by itself. The row under the pointer is fainter than the pick, and only the arrow keys draw a line around a row.
+Rejected: keeping the ticks in these menus, and shipping the highlight a release later.
+Evidence: `evidence/proof/menu-picks/`, `src/home/projects.test.tsx`, `src/stack/tier.test.tsx`, `src/thread/handoff.test.tsx`.
+
+## 2026-12-29: The pencil stands by your stack's name, and the pick is a highlighted row
+
+Area: layout
+Compared: (1) the pencil right after the name, (2) the pencil in place of the "builds" note, (3) the notes moved beside the names with the pencil on the right edge, (4) your stack with its pencil and the presets as two switches on the bar, from the round before, tightened. In all four the pick is a highlighted row and the ticks are gone. Built in the app and drawn side by side in both themes, in `evidence/options/stack-menu-round-2/`.
+Chosen: (1), the owner's pick and the recommendation. The notes line up on the right edge again, and the pencil is by the name it edits whichever stack is on. It replaces where the pencil sat in the entry below, "Your stack stands apart in the menu", which the owner turned down after using it: "I don't love how it just creates all that empty space on the right".
+Rejected: (2), which says nothing about what your stack builds with while a preset is on. (3), whose notes no longer line up. (4), which cuts the bar's sentence in a 960 px window.
+Evidence: `evidence/proof/stack-menu-round-2/`, `src/home/drawer.test.tsx`.
+Follow-up: the app's other menus follow it, in the entry above.
 
 ## 2026-12-29: Your stack stands apart in the menu, and Run trial sits under the stack it tries
 
