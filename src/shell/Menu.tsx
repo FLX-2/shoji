@@ -17,9 +17,10 @@ export interface MenuItem {
   needs?: boolean;
   /** A small mark before its name. */
   mark?: ReactNode;
-  /** Something that's on or off, which is ticked while it's on. In a group, one is on at a time. */
+  /** Something that's on or off, which is ticked while it's on. In a group, one is on at a time, and its row is
+   *  lifted instead. */
   checked?: boolean;
-  /** Outside a group, it's one of a few of which one is on, such as the project in use. */
+  /** Outside a group, it's one of a few of which one is on, such as the project in use, so it's lifted too. */
   oneOf?: boolean;
   run: () => void;
   disabled?: boolean;
@@ -54,13 +55,11 @@ interface MenuProps {
   /** A list of places, one of which the person is in: it starts there, keeps each name to a line, and scrolls
    *  under its button rather than cover the bar the button is in. */
   places?: boolean;
-  /** Its picks are lifted rows, as a switch's are, rather than ticked. */
-  lit?: boolean;
   onClose: () => void;
 }
 
 /** A short list of actions, from a right-click or a ⋯ button. Arrow keys move, Enter picks, Escape closes. */
-export function Menu({ at, label, items, places, lit, onClose }: MenuProps) {
+export function Menu({ at, label, items, places, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
   const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
@@ -155,36 +154,39 @@ export function Menu({ at, label, items, places, lit, onClose }: MenuProps) {
     );
   };
 
-  const choice = (item: MenuItem, oneOf = false, at?: number, says?: string) => (
-    <button
-      key={at === undefined ? item.label : `${at}-${item.label}`}
-      type="button"
-      role={item.checked === undefined ? "menuitem" : oneOf || item.oneOf ? "menuitemradio" : "menuitemcheckbox"}
-      aria-checked={item.checked}
-      aria-describedby={says}
-      disabled={item.disabled}
-      data-item={item.label}
-      data-needs={item.needs || undefined}
-      onClick={() => pick(item)}
-    >
-      {item.mark}
-      {places ? <span className="name"><Name text={item.label} end={item.end} /></span> : item.label}
-      {item.confirm && "…"}
-      {item.note && <span className="note">{item.note}</span>}
-      {item.hint && <kbd>{item.hint}</kbd>}
-      {!lit && item.checked !== undefined && (
-        <span className="tick" aria-hidden="true">
-          {item.checked && "✓"}
-        </span>
-      )}
-    </button>
-  );
+  const choice = (item: MenuItem, inGroup = false, at?: number, says?: string) => {
+    const oneOf = inGroup || !!item.oneOf;
+    return (
+      <button
+        key={at === undefined ? item.label : `${at}-${item.label}`}
+        type="button"
+        role={item.checked === undefined ? "menuitem" : oneOf ? "menuitemradio" : "menuitemcheckbox"}
+        aria-checked={item.checked}
+        aria-describedby={says}
+        disabled={item.disabled}
+        data-item={item.label}
+        data-needs={item.needs || undefined}
+        onClick={() => pick(item)}
+      >
+        {item.mark}
+        {places ? <span className="name"><Name text={item.label} end={item.end} /></span> : item.label}
+        {item.confirm && "…"}
+        {item.note && <span className="note">{item.note}</span>}
+        {item.hint && <kbd>{item.hint}</kbd>}
+        {!oneOf && item.checked !== undefined && (
+          <span className="tick" aria-hidden="true">
+            {item.checked && "✓"}
+          </span>
+        )}
+      </button>
+    );
+  };
 
   // On the page itself, so no frosted pane around the button that opened it can clip it.
   return createPortal(
     <div
       ref={box}
-      className={`menu${places ? " places" : ""}${lit ? " lit" : ""}`}
+      className={`menu${places ? " places" : ""}`}
       role="menu"
       aria-label={label}
       data-up={place.up || undefined}
