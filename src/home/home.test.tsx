@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import App from "../App";
 import type { LedgerThread } from "../bridge";
@@ -29,6 +29,7 @@ describe("Home", () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
+    vi.useRealTimers();
   });
 
   async function home(ledger: LedgerThread[], more: object = {}) {
@@ -43,6 +44,8 @@ describe("Home", () => {
   }
 
   it("says how each project stands in the project chip's menu, and switches between them", async () => {
+    // Minutes ago is a time only on the same day, so just past midnight the menu would say the day.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 29, 12) });
     await home([
       thread(1, "Add a FAQ", "/work/pricing-page", "ready"),
       thread(2, "Fix the build", "/work/docs-site", "needs-work"),

@@ -23,6 +23,14 @@ Missed: a taste note about one menu was a note about all of them, and the first 
 Too much: nothing.
 Asked for: before and after pictures of each menu.
 
+## 2026-12-29: Shoji 1.0.2
+
+Repeated: raising the version in four files by hand, as for every release.
+Generic: nothing.
+Missed: the website said a pick is saved to `stack.lock`, which stopped being true with the last two changes. It now says so of your own stack only. The Installed app check never opened the stack menu, where all of this release's changes are; on Windows it now picks a preset, goes back, and checks that `stack.lock` didn't change. A test of the project menu's times failed when it ran at midnight.
+Too much: nothing.
+Asked for: a build to try before the release.
+
 ## 2026-12-29: The stack menu, round 2
 
 Repeated: the menu. It was picked from pictures and turned down a few hours later in the installed app.
