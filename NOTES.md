@@ -19,9 +19,17 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 Repeated: raising the version in four files by hand, as for every release.
 Generic: nothing.
-Missed: the website said a pick is saved to `stack.lock`, which stopped being true with the last two changes. It now says so of your own stack only.
+Missed: the website said a pick is saved to `stack.lock`, which stopped being true with the last two changes. It now says so of your own stack only. The Installed app check never opened the stack menu, where all of this release's changes are; on Windows it now picks a preset, goes back, and checks that `stack.lock` didn't change. A test of the project menu's times failed when it ran at midnight.
 Too much: nothing.
 Asked for: a build to try before the release.
+
+## 2026-12-29: The stack menu, round 2
+
+Repeated: the menu. It was picked from pictures and turned down a few hours later in the installed app.
+Generic: nothing.
+Missed: the first round's picture showed the empty column on the right, and the critique didn't name it. A second button in one row had made every other row leave room for it. In the build, the highlight had no colour at first, because menus stand outside the app's own box and its colour was set there; the tests passed, and only a picture showed it.
+Too much: nothing.
+Asked for: the pencil by the name, and a highlight in place of the tick.
 
 ## 2026-12-29: The stack menu, Run trial, and two labels less
 

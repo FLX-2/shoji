@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFocusBack } from "./focus";
 import { Name } from "./Name";
@@ -11,7 +11,7 @@ export interface MenuItem {
   hint?: string;
   /** Shown dimmer on the right in words, such as how a project stands. */
   note?: string;
-  /** Something else to do with it than pick it, on a small button of its own at the row's end. */
+  /** Something else to do with it than pick it, on a small button of its own right after its name. */
   also?: { label: string; mark: ReactNode; run: () => void };
   /** Its note matters more than the others': the place it leads to waits for the person. */
   needs?: boolean;
@@ -54,12 +54,15 @@ interface MenuProps {
   /** A list of places, one of which the person is in: it starts there, keeps each name to a line, and scrolls
    *  under its button rather than cover the bar the button is in. */
   places?: boolean;
+  /** Its picks are lifted rows, as a switch's are, rather than ticked. */
+  lit?: boolean;
   onClose: () => void;
 }
 
 /** A short list of actions, from a right-click or a ⋯ button. Arrow keys move, Enter picks, Escape closes. */
-export function Menu({ at, label, items, places, onClose }: MenuProps) {
+export function Menu({ at, label, items, places, lit, onClose }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
+  const id = useId();
   const [place, setPlace] = useState<{ x: number; y: number; up?: boolean; right?: boolean }>(at);
   const [asking, setAsking] = useState<MenuItem | null>(null);
   // The item whose question was last asked, which the focus goes back to when it's called off.
@@ -134,22 +137,31 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
   const row = (item: MenuItem, oneOf = false, at?: number) => {
     if (!item.also) return choice(item, oneOf, at);
     const { label, mark, run } = item.also;
+    const { note, ...named } = item;
+    const says = `${id}-${item.label.replaceAll(" ", "-")}`;
+    // The note stands past the second button, so it's beside the choice rather than in it, and still said with it.
     return (
       <div key={item.label} className="mrow" role="none">
-        {choice(item, oneOf, at)}
+        {choice(named, oneOf, at, note && says)}
         <button type="button" role="menuitem" className="also" aria-label={label} title={label} onClick={() => pick({ label, run })}>
           {mark}
         </button>
+        {note && (
+          <span id={says} className="note">
+            {note}
+          </span>
+        )}
       </div>
     );
   };
 
-  const choice = (item: MenuItem, oneOf = false, at?: number) => (
+  const choice = (item: MenuItem, oneOf = false, at?: number, says?: string) => (
     <button
       key={at === undefined ? item.label : `${at}-${item.label}`}
       type="button"
       role={item.checked === undefined ? "menuitem" : oneOf || item.oneOf ? "menuitemradio" : "menuitemcheckbox"}
       aria-checked={item.checked}
+      aria-describedby={says}
       disabled={item.disabled}
       data-item={item.label}
       data-needs={item.needs || undefined}
@@ -160,7 +172,7 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
       {item.confirm && "…"}
       {item.note && <span className="note">{item.note}</span>}
       {item.hint && <kbd>{item.hint}</kbd>}
-      {item.checked !== undefined && (
+      {!lit && item.checked !== undefined && (
         <span className="tick" aria-hidden="true">
           {item.checked && "✓"}
         </span>
@@ -172,7 +184,7 @@ export function Menu({ at, label, items, places, onClose }: MenuProps) {
   return createPortal(
     <div
       ref={box}
-      className={places ? "menu places" : "menu"}
+      className={`menu${places ? " places" : ""}${lit ? " lit" : ""}`}
       role="menu"
       aria-label={label}
       data-up={place.up || undefined}

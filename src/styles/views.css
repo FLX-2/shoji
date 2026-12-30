@@ -6754,27 +6754,30 @@ button.rrow:focus-visible {
   color: var(--z9);
 }
 
-/* A row with something else to do at its end, as the pencil by your stack. The rows under it leave the same room,
-   so notes and ticks keep one column. */
-.menu:has(.mrow) {
-  --also: 32px;
-  max-width: min(480px, 100vw - 16px);
-}
-
+/* A row with something else to do, as the pencil by your stack: it stands right after the name, and the note keeps
+   the right edge with the others'. The choice reaches under both, so the whole row picks it. */
 .menu .mrow {
+  position: relative;
   display: flex;
-  gap: 2px;
+  align-items: center;
+  padding-right: 10px;
+  border-radius: var(--r-tile);
 }
 
 .menu .mrow > button:first-child {
-  flex: 1;
+  padding-right: 4px;
+}
+
+.menu .mrow > button:first-child::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
 
 .menu .mrow > .also {
-  box-sizing: border-box;
-  justify-content: center;
-  width: calc(var(--also) - 2px);
-  padding: 0;
+  position: relative;
+  padding: 5px;
   color: var(--z7);
 }
 
@@ -6788,21 +6791,52 @@ button.rrow:focus-visible {
   stroke-linejoin: round;
 }
 
-.menu:has(.mrow) .grp > button {
-  padding-right: calc(10px + var(--also));
-}
-
 .menu > button:hover:not(:disabled),
 .menu > button:focus-visible,
-.menu :is(.grp, .mrow) > button:hover:not(:disabled),
-.menu :is(.grp, .mrow) > button:focus-visible {
+.menu .grp > button:hover:not(:disabled),
+.menu .grp > button:focus-visible,
+.menu .mrow:has(> button:first-child:is(:hover, :focus-visible)),
+.menu .mrow > .also:is(:hover, :focus-visible) {
   background: var(--z3);
   color: var(--z10);
 }
 
+/* Where the pick is a lifted row and not a ticked one, the other names step back, and the row under the pointer
+   is fainter than the pick. */
+.menu.lit [aria-checked="false"]:not(:hover, :focus-visible) {
+  color: var(--z8);
+}
+
+.menu.lit :is(button, .mrow):hover {
+  background: rgba(var(--ink-rgb), 0.05);
+}
+
+.menu.lit .mrow > button:first-child {
+  background: none;
+}
+
+.menu.lit hr {
+  margin: 6px;
+}
+
+.menu.lit > button[aria-checked="true"],
+.menu.lit .grp > button[aria-checked="true"],
+.menu.lit .mrow:has(> [aria-checked="true"]) {
+  background: var(--here);
+  box-shadow: var(--lifted-edge);
+  color: var(--z10);
+}
+
+.menu.lit [aria-checked="true"] > .note,
+.menu.lit [aria-checked="true"] ~ .note {
+  color: var(--z7);
+}
+
 /* Going through a menu by key, the row Enter will pick has to be plain, in both themes. */
 .menu > button:focus-visible,
-.menu :is(.grp, .mrow) > button:focus-visible {
+.menu .grp > button:focus-visible,
+.menu .mrow > button:first-child:focus-visible::after,
+.menu .mrow > .also:focus-visible {
   box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), 0.3);
 }
 
