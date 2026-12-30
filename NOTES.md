@@ -15,6 +15,14 @@ Asked for: <what the owner had to ask for that the kit should have offered>
 
 ---
 
+## 2026-12-30: Every menu highlights its pick
+
+Repeated: the highlight. It was picked for one menu, and the others needed a question of their own.
+Generic: nothing.
+Missed: a taste note about one menu was a note about all of them, and the first pictures showed only the one. In the build, the open threads that wait for the person dimmed with the rest, and the line around the row picked by key was lost on the pick itself. Only pictures showed either.
+Too much: nothing.
+Asked for: before and after pictures of each menu.
+
 ## 2026-12-29: Shoji 1.0.2
 
 Repeated: raising the version in four files by hand, as for every release.

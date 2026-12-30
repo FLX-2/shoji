@@ -326,6 +326,7 @@ export function ReceiptsView({
               label: p.repo ? folderName(p.repo) : "All projects",
               note: formatCost(p.spent),
               checked: p.repo === picked,
+              oneOf: true,
               run: () => pickProject(p.repo),
             }))}
             onClose={() => setPicking(null)}

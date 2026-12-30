@@ -131,7 +131,6 @@ export function StackDrawer({ stack, route = "task", racing, own, pick, presets,
         <Menu
           at={menuAt}
           label="Stack"
-          lit
           items={[
             {
               label: OWN_STACK,

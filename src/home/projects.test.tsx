@@ -66,20 +66,22 @@ describe("projects", () => {
     await click(chip);
     expect([...screen.getByRole("menu").querySelectorAll("button")].map((m) => m.textContent)).toEqual([
       "docs-site1 needs you",
-      "pricing-page✓",
+      "pricing-page",
       "Open another folder…",
       "Show in folder",
       "Remove from the list…",
     ]);
+    expect(screen.getByRole("menuitemradio", { checked: true }).textContent).toBe("pricing-page");
     await click(screen.getByRole("menuitemradio", { name: /^docs-site/ }));
     expect(prefs().repo).toBe("/work/docs-site");
     // The sidebar's filter says how each project stands too.
     await click(screen.getByRole("button", { name: "Show threads of" }));
     expect([...screen.getByRole("menu").querySelectorAll("button")].map((m) => m.textContent)).toEqual([
-      "All projects✓",
+      "All projects",
       "docs-site1 needs you",
       "pricing-page1 needs you",
     ]);
+    expect(screen.getByRole("menuitemradio", { checked: true }).textContent).toBe("All projects");
   });
 
   it("removes a project from the list, with an undo, and keeps its threads", async () => {
